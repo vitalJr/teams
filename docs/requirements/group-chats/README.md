@@ -124,7 +124,52 @@ Apenas o Realtime Database (Q2 = B, custo zero):
 
 Nenhuma; os pontos pendentes estão nas perguntas.
 
-## 13. Registro de decisões
+## 13. Ordem de implementação
+
+> Agentes: **BA** = `business-analyst-senior` · **DADOS** = `data-architect-nosql-senior` · **UI** = `ui-designer-senior` · **MOB** = `dev-mobile-senior`.
+> **RG** = fluxos essenciais que todo passo precisa manter funcionando, no Android e no iOS: entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair (aba Conta). **DM-n** = passo n da ordem do modelo de dados ([`data-model` §11](../../data-model/README.md)). Ordem entre funcionalidades: [índice §4.1](../README.md#41-ordem-de-implementação-da-fase-1).
+> Regras do banco e app do mesmo passo são publicados juntos (data-model §9). Rollback padrão: reverter o commit do passo e, se o passo mudou `database.rules.json`, publicar a versão anterior das regras.
+
+Esta funcionalidade é entregue em duas fases. **Só os passos da fase 1 estão definidos agora** (a estrutura de dados, Q11 = A). Os passos da fase 3 (o recurso de grupos visível para o usuário) serão definidos quando a fase 3 for planejada.
+
+| ID | Fase | Título | Escopo | Depende de | Agentes | Status |
+|---|---|---|---|---|---|---|
+| STEP-GRP-01 | **1** | Fundação: premissas das regras no emulador e chaves de conversa | §8 (`chatId` com `_` = 1:1); DM-0, DM-1 | — | DADOS, MOB | A fazer |
+| STEP-GRP-02 | **1** | Resumos de conversa chaveados por `chatId` | §8 (`conversations/{uid}/{chatId}`), BA-12, BA-13; entrega também FR-SEC-001, BR-SEC-001, BR-SEC-003 (resumos) e os dados de FR-UNR-001/004; DM-4 | STEP-GRP-01, STEP-SEC-03 | DADOS, MOB | A fazer |
+| STEP-GRP-03 em diante | **3** | Grupos: criar, membros, sair, renomear, mensagens de sistema | FR-GRP-001 a 006, BR-GRP-001 a 011; DM-9 | fase 1 e fase 2 concluídas | — | **A definir na fase 3** |
+
+### STEP-GRP-01 — Fundação: premissas das regras e chaves de conversa (fase 1)
+
+- **Escopo:**
+  - DM-0: confirmar no emulador as premissas V1, V2, V3, V4 e V6 ([`rules-tests.md`](../../data-model/rules-tests.md) §0). Se alguma falhar, DADOS aplica a alternativa do data-model §10 antes do próximo passo e atualiza o data-model.
+  - DM-1: em `src/lib/keys.ts`, `isDirectChatId(id)` (contém `_`) e `peerUid(chatId, uid)`, com testes unitários; macro `«ALIVE»` preparada nas regras de escrita (sem efeito enquanto não existir `deletedUsers`).
+  - Nenhuma mudança visível para o usuário.
+- **Depende de:** nada. É o primeiro passo de dados da fase 1.
+- **Agentes:** DADOS (premissas, macro, testes de regras), MOB (funções de chave e testes unitários).
+- **O que deve continuar funcionando:** RG; `chatIdFor()` gera o mesmo id de hoje para conversas 1:1 (as mensagens existentes continuam no mesmo lugar); `npm run test:rules` continua passando.
+- **Pronto quando:** as premissas estão registradas como confirmadas (ou substituídas) no data-model; testes unitários de `isDirectChatId`/`peerUid` passam, incluindo ids sem `_`.
+- **Riscos e rollback:** uma premissa falhar muda o desenho dos passos seguintes; nesse caso, parar e voltar ao DADOS (e à BA, se houver efeito de negócio). Rollback: reverter o commit.
+
+### STEP-GRP-02 — Resumos de conversa chaveados por `chatId` (fase 1)
+
+- **Escopo:**
+  - `conversations/{uid}/{chatId}` passa a usar o `chatId` como chave (§8), com a regra completa do resumo (DM-4; o ramo de grupo fica inativo até existir `chatMembers`).
+  - O resumo novo leva `lastMessageId` e `updatedAt` do servidor, gravados na mesma operação da mensagem (FR-SEC-001, BR-SEC-001, BR-SEC-003); `name`/`email` validados contra `users/{outro}`.
+  - A mesma operação de envio grava `lastSenderUid` e soma +1 em `unreadCount` do outro (dados de FR-UNR-001/004); abrir o chat zera o próprio `unreadCount` (W17 sem `chatReads`, DM-4). A exibição fica nos passos de UNR.
+  - Sem migração (BA-13 = A): resumos no formato antigo são ignorados e apagados pelo app do dono; a conversa volta à aba Conversas na próxima mensagem.
+  - Zod do resumo novo; ordenação por `updatedAt`.
+- **Depende de:** STEP-GRP-01; STEP-SEC-03 (o resumo aponta para uma mensagem criada com as regras novas de `messages`).
+- **Agentes:** DADOS (regra de `conversations`, write sets W11/W17/W7, testes de abuso de [`rules-tests.md`](../../data-model/rules-tests.md)), MOB (serviço de chat, schema, limpeza tardia).
+- **O que deve continuar funcionando:** RG; abrir uma conversa antiga pela aba Contatos, com todo o histórico; enviar mensagem atualiza a aba Conversas dos dois participantes; estados de lista do STEP-DSG-05.
+- **Comportamento aceito (BA-13):** logo após a publicação, conversas antigas somem da aba Conversas até a próxima mensagem. Não é regressão.
+- **Pronto quando:** testes de regra cobrem gravar só o resumo (rejeitado), texto diferente da mensagem (rejeitado), data falsa (rejeitada), somar mais de 1 em `unreadCount` (rejeitado), outro usuário zerar meu contador (rejeitado); teste manual de envio entre duas contas nos dois sistemas.
+- **Riscos e rollback:** é a mudança de maior impacto da fase 1 (chave de todas as conversas). Rollback: reverter o commit e as regras. Atenção: a limpeza tardia já terá apagado resumos antigos e o rollback não os recupera; a conversa reaparece na próxima mensagem e continua acessível pela aba Contatos (o mesmo efeito aceito na BA-13). Por isso, validar todo o passo no emulador antes de publicar.
+
+### Fase 3 (a definir)
+
+Os passos de criação de grupo, membros, administradores, renomear, sair e mensagens de sistema (FR-GRP-001 a FR-GRP-006, DM-9) serão definidos pela BA quando a fase 3 for planejada, a partir de STEP-GRP-03.
+
+## 14. Registro de decisões
 
 | Data | Decisão |
 |---|---|
@@ -133,7 +178,8 @@ Nenhuma; os pontos pendentes estão nas perguntas.
 | 2026-12-10 | Respostas finais ("confirmo tudo"): Q11 = A (estrutura no início da fase 1), Q17 = A (20 membros), Q18 = A (criador administrador), Q19 = A (só contatos), Q20 = A (só mensagens a partir da entrada). Documento pronto. |
 | 2026-12-10 | Questões do design (rodada 1): renomear só por administradores, com mensagem de sistema (FR-GRP-006, BR-GRP-008); grupos sem foto, avatar com iniciais (BR-GRP-009). A foto de grupo tinha sido incluída pela analista, não pelo usuário, e foi retirada para alinhar ao design entregue. |
 | 2026-12-10 | Revisão do modelo de dados: BA-1 = A (`chatMembers.name`), BA-2 = A (limites só no app, BR-GRP-010), BA-3 = A (§9 corrigido; promoção do mais antigo pelo app), BA-12 confirmado (`chats`/`chatMembers` só para grupos), BA-13 = A (sem migração), BA-15 confirmado (BR-GRP-011), BA-16 confirmado (BR-GRP-007). |
+| 2026-12-10 | Adicionada a §13 "Ordem de implementação" (fase 1), alinhada ao data-model §11 e ao design. Só os passos da fase 1 (STEP-GRP-01 e 02) foram definidos; os da fase 3 serão definidos no planejamento da fase 3. As seções seguintes foram renumeradas (14 e 15). Nenhuma regra de negócio foi alterada. |
 
-## 14. Perguntas em aberto
+## 15. Perguntas em aberto
 
 Nenhuma. Todas as perguntas foram respondidas em 2026-12-10.

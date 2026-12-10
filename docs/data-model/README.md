@@ -2,7 +2,7 @@
 
 > Responsável: `data-architect-nosql-senior`. Atualizado em 2026-12-10.
 > Base: `docs/requirements/` (16 funcionalidades aprovadas, incluindo a rodada 1 das questões do design: BR-ATT-006, FR-GRP-006/BR-GRP-008, BR-GRP-009, BR-REQ-010, BR-CON-006).
-> Status: **desenho revisado; decisões do analista aplicadas (§12, todas resolvidas); ainda não implementado nem testado no emulador**. As premissas da plataforma marcadas **[V1]–[V7]** (§10) precisam ser confirmadas por testes de regras logo no início da fase 1.
+> Status: **desenho revisado; decisões do analista aplicadas (§12, todas resolvidas)**. Fase 1, passos 0 e 1 (DM-0/DM-1, STEP-GRP-01) feitos em 2026-12-10: premissas V1–V4 confirmadas e V6 substituída por igualdade no emulador (§10.1); macro `«ALIVE»` aplicada em `database.rules.json`. V5 e V7 ficam para a fase 3.
 
 Documentos desta pasta:
 
@@ -308,21 +308,35 @@ Deploy das regras: `npx firebase deploy --only database`, só depois de `npm run
 | Tema | Conclusão |
 |---|---|
 | Regras não são filtros | Cada leitura de lista precisa ser permitida no nó lido. Por isso todas as listas ficam sob o uid do leitor, `attachments` e leituras de mensagem avulsa usam regra **por id**, e `chatReads`/`presence`/`publicProfiles` são lidos **um por pessoa**. |
-| Regra baseada na consulta (`joinedAt`) | **Funciona**: `.read` em `messages/$chatId` pode exigir `query.orderByChild === 'createdAt'`, `query.startAt >= joinedAt` e, para quem saiu, `query.endAt <= leftAt`. O app precisa sempre mandar essa forma de consulta. Exigimos também `limitToLast <= 100` para proteger a cota. **[V6]** |
-| Paginação | Usar `endAt(createdAt, key)` (e descartar o item repetido), não `endBefore`, para que a regra veja `query.endAt`. **[V6]** |
+| Regra baseada na consulta (`joinedAt`) | **Funciona só com igualdade** (§10.1, V6): `.read` em `messages/$chatId` pode exigir `query.orderByChild === 'createdAt'`, `query.limitToLast <= n`, `query.startAt === joinedAt` e, para quem saiu, `query.endAt === leftAt`. `>=`/`<=` sobre `query.startAt`/`query.endAt` sempre negam. O app precisa sempre mandar essa forma de consulta. Exigimos também `limitToLast <= 100` para proteger a cota. **[V6]** |
+| Paginação | Usar `endAt(createdAt, key)` (e descartar o item repetido), não `endBefore`. Membro ativo: `startAt` fica fixo em `joinedAt` e só `endAt` anda; a regra não restringe `endAt`. Quem saiu: só a janela `endAt(leftAt)` com `limitToLast` (ver §10.1, pendência da fase 3). **[V6]** |
 | Edições em mensagens antigas | Um listener na consulta inteira baixaria tudo desde `joinedAt`. Como nada muda após 60 min, basta escutar por id só as mensagens carregadas mais novas que 60 min (A14). |
 | Validação entre caminhos de uma mesma escrita | **Funciona**: a regra navega o estado novo com `newData.parent()…child(...)` até a raiz da operação e compara com `root` (estado antigo). Todos os `serverTimestamp()` de uma operação valem o mesmo `now`. **[V4]** |
-| `unreadCount` +1 atômico | `increment(1)` é resolvido no servidor; a regra valida `newData.val() === data.val() + 1`. Duas mensagens simultâneas são aplicadas em sequência e chegam a 2. **[V1]** Se o emulador mostrar que a regra vê o marcador e não o valor, alternativa: gravar `data + 1` literal com nova tentativa no app. |
+| `unreadCount` +1 atômico | `increment(1)` é resolvido no servidor; a regra valida `newData.val() === data.val() + 1`. Duas mensagens simultâneas são aplicadas em sequência e chegam a 2. **[V1]** Confirmado: a regra vê o valor resolvido. Com o contador ausente, `data.val() + 1` nega; usar `(data.exists() ? data.val() : 0) + 1` (já assim em `«UNREAD_OK»`). |
 | Contar filhos | **Impossível** (não há `numChildren()` nas regras). Os limites "até 20 membros" e "pelo menos 3" ficam só no app (BR-GRP-010). |
 | "Último administrador" | As regras não conseguem verificar se resta outro admin. O app promove o membro mais antigo na mesma operação de saída (BR-GRP-010). |
 | Concorrência | As escritas são aplicadas em série e cada uma é validada contra o estado atual. Pedidos cruzados simultâneos: só o primeiro passa (FR-SEC-002). Dois admins removendo um ao outro: só o primeiro passa (BA-3 = A). |
 | Sem funções nas regras | As expressões se repetem (macros em [`rules-design.md`](rules-design.md)). Tamanho estimado do JSON: 35–50 KB, abaixo do limite de 256 KB. |
 | Tempo do `onDisconnect` | A gravação do `onDisconnect` é validada quando registrada; por isso `lastSeenAt` usa `<= now`, e não `=== now`. **[V5]** |
-| Comparação de strings | A forma canônica do `chatId` 1:1 usa `auth.uid < outro`. **[V2]** Alternativa: só aceitar o par se o inverso não existir em `messages`. |
+| Comparação de strings | A forma canônica do `chatId` 1:1 usa `auth.uid < outro`, com a mesma ordem do `<` do JavaScript (`chatIdFor()`). **[V2]** Confirmado. `«PEER»` precisa do guarda `!«PEER».contains('_')`: sem ele `alice_bob_carol` passaria como canônico (§10.1). |
 | `null === null` | Usado para dizer "o campo não mudou" (`archivedAt`, `clearedAt`). **[V3]** Alternativa: comparar `exists()` antes de `val()`. |
 | Excluir com `newData.parent()` | A regra de exclusão do anexo navega o estado novo a partir de um nó apagado. **[V7]** |
 
 As premissas [V1]–[V7] viram os primeiros testes de regras (fase 1, passo 0). Se alguma falhar, as alternativas acima já estão definidas.
+
+### 10.1 Premissas verificadas no emulador (2026-12-10, STEP-GRP-01 / DM-0)
+
+Testes em `rules-tests/premises.test.mts` com regras de sonda em `rules-tests/premises.rules.json` (namespace `demo-teams-premises` do emulador, projeto `demo-teams`; não fazem parte de `database.rules.json`). Ficam como regressão em `npm run test:rules`. Emulador do Database com firebase-tools 15.39 e JDK 21.
+
+| # | Resultado | O que muda no desenho |
+|---|---|---|
+| V1 | **Confirmada.** `increment(1)` chega à regra já resolvido; `=== data + 1` aceita; duas mensagens seguidas e duas simultâneas chegam a 2; `increment(2)` e valor literal forjado são negados. Com o contador ausente, `data.val() + 1` **nega**. | Nenhuma: `«UNREAD_OK»` já usa `(exists ? val : 0) + 1` (testado). |
+| V2 | **Confirmada.** `<` entre strings segue a ordem de code units do JavaScript (dígitos < maiúsculas < minúsculas; prefixo menor). `bob_alice` é negado para os dois participantes. | `«CANONICAL»` ganha `!«PEER».contains('_')` (ids malformados como `alice_bob_carol`; mesmo critério de `peerUid()`). |
+| V3 | **Confirmada.** `null === null` vale para campo ausente nos dois estados; o outro participante não consegue criar nem apagar `archivedAt`. | Nenhuma. |
+| V4 | **Confirmada.** Todos os `serverTimestamp()` de um `update()` valem o mesmo `now`; a regra navega `newData.parent()…` até outro caminho da mesma operação. | Nenhuma. |
+| V6 | **Falhou em parte; substituída.** `query.orderByChild`, `query.limitToLast` (inclusive `<=`), `query.startAt` e `query.endAt` (também com `endAt(valor, key)`) chegam às regras, mas `query.startAt`/`query.endAt` **só aceitam `===`**: qualquer `>=`, `<=`, `<`, `>` nega, mesmo com teste de `null` antes. | Alternativa: `query.startAt === joinedAt` (o app já consulta `startAt(joinedAt)`, A12) e, para quem saiu, `query.endAt === leftAt`. Sem efeito na fase 1 (o 1:1 não usa `startAt`). Efeito na fase 3: ver abaixo. |
+
+**Pendência da fase 3 (V6, quem saiu do grupo, BR-GRP-011):** com igualdade, quem saiu só lê a janela `startAt(joinedAt).endAt(leftAt).limitToLast(n)` — as últimas `n` mensagens antes da saída (n ≤ 100 pela cota). Paginar mais para trás exigiria `endAt < leftAt`, que a regra não consegue validar. Opções a decidir com a BA no planejamento da fase 3: (a) aceitar o histórico de quem saiu limitado às últimas `n` mensagens; (b) permitir `limitToLast` maior só para quem saiu (ex.: 500), com custo de download; (c) outra estrutura (ex.: cópia do histórico). Membros ativos paginam normalmente. `W19` (apagar conversa): a regra de grupo exige `query.startAt === max(joinedAt, clearedAt + 1)`, escrito com ternário (`«START»` em [`rules-design.md`](rules-design.md) §7); comparar `clearedAt` com `joinedAt` é sobre dados e funciona. Testado em `premises.test.mts` (V6).
 
 ---
 
@@ -332,13 +346,14 @@ Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.
 
 ### Fase 1 — parte B (regras e dados)
 
-0. **Premissas no emulador:** V1, V2, V3, V4 e V6 de [`rules-tests.md`](rules-tests.md) §0 (V5 e V7 ficam para a fase 3). Se alguma falhar, aplicar a alternativa do §10 antes de seguir.
-1. **Chaves** (`src/lib/keys.ts`): `isDirectChatId(id)` (= contém `_`), `peerUid(chatId, uid)`; testes unitários. `newGroupId()` só na fase 3. Macro `«ALIVE»` já em toda regra de escrita (não é preciso `deletedUsers` existir; sem o marcador a condição é sempre verdadeira), para não reabrir as regras na fase 4.
+0. **Premissas no emulador:** V1, V2, V3, V4 e V6 de [`rules-tests.md`](rules-tests.md) §0 (V5 e V7 ficam para a fase 3). Se alguma falhar, aplicar a alternativa do §10 antes de seguir. **Feito (2026-12-10):** ver §10.1.
+1. **Chaves** (`src/lib/keys.ts`): `isDirectChatId(id)` (= contém `_`), `peerUid(chatId, uid)`; testes unitários. `newGroupId()` só na fase 3. Macro `«ALIVE»` já em toda regra de escrita (não é preciso `deletedUsers` existir; sem o marcador a condição é sempre verdadeira), para não reabrir as regras na fase 4. **Feito (2026-12-10):** `«ALIVE»` em toda criação/alteração de `users`, `userEmails`, `contactRequests`, `contacts`, `conversations` e `messages`; exclusões continuam sem exigir. `deletedUsers/$uid` tem nó explícito com `.read`/`.write` `false`, `.validate` de `deletedAt` e `$other` falso; a escrita só é liberada na fase 4 (regra de `rules-design.md` §10). Testes em `rules-tests/database.rules.test.mts` ("conta excluída").
 2. **SEC — pedidos e contatos** (FR-SEC-002/003/004):
    - `contactRequests`: `«REQ_CREATE_OK»` **sem** as partes de `sentRequests`, `declinedRequests` e `blocks`, que entram na fase 2. Ficam: `createdAt === now`, pedido cruzado válido, já contatos, destinatário existe, só sobrescreve vencido.
    - `contacts`: `createdAt === now`, pedido não vencido e consumido na mesma operação (`«CONTACT_CREATE_OK»`); exclusão por qualquer um dos dois (já prepara FR-CON-001).
    - "Complete seu cadastro": W1 **sem** `publicProfiles` (entra no passo 5).
 3. **Mensagens 1:1** (FR-SEC-001, FR-HIS-001, FR-DLV):
+   - Substituir o cálculo do outro uid hoje em `database.rules.json` (`$chatId.replace(auth.uid, '').replace('_', '')`, sem ordem canônica: hoje `messages/bob_alice` é gravável por Alice e Bob) por `«IN_DIRECT(auth.uid)»` + `«PEER»` + `«CANONICAL»` (com o guarda de `_` extra) no `.read` e no `.write`. Testes: id invertido, id com dois `_` e chat consigo mesmo negados.
    - `messages/$chatId`: `.indexOn ["createdAt"]`; `.read` por consulta (`orderByChild('createdAt')` + `limitToLast <= 100`), ramo 1:1; `$messageId/.read` (reenvio, A16); criação com `type: 'text'` e `«CAN_SEND»` (sem a parte de `blocks` até a fase 2). Sem edição/exclusão ainda.
    - O app troca `limitToLast(100)` por `orderByChild('createdAt').limitToLast(50)` e paginação com `endAt(createdAt, key)` (A12/A13). Zod: `type` com default `'text'` para mensagens antigas.
 4. **Resumos chaveados por `chatId`** (FR-SEC-001, FR-UNR-001/004):

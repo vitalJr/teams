@@ -72,13 +72,45 @@ Apenas o Realtime Database.
 
 - S-HIS-1 (confirmada): página de 50 mensagens (hoje são 100 fixas).
 
-## 13. Registro de decisões
+## 13. Ordem de implementação
+
+> Agentes: **BA** = `business-analyst-senior` · **DADOS** = `data-architect-nosql-senior` · **UI** = `ui-designer-senior` · **MOB** = `dev-mobile-senior`.
+> **RG** = fluxos essenciais que todo passo precisa manter funcionando, no Android e no iOS: entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair (aba Conta). **DM-n** = passo n da ordem do modelo de dados ([`data-model` §11](../../data-model/README.md)). Ordem entre funcionalidades: [índice §4.1](../README.md#41-ordem-de-implementação-da-fase-1).
+> Regras do banco e app do mesmo passo são publicados juntos (data-model §9). Rollback padrão: reverter o commit do passo e, se o passo mudou `database.rules.json`, publicar a versão anterior das regras.
+
+A primeira página de 50 mensagens (BR-HIS-001 na abertura) é entregue no STEP-SEC-03, porque a consulta nova e a regra de leitura têm de ser publicadas juntas.
+
+| ID | Título | Escopo | Depende de | Agentes | Status |
+|---|---|---|---|---|---|
+| STEP-HIS-01 | Carregar mensagens antigas | FR-HIS-001, BR-HIS-001, BR-HIS-002, BR-HIS-003 | STEP-SEC-03 | UI, MOB | A fazer |
+| STEP-HIS-02 | "Novas mensagens ↓" enquanto leio as antigas | FR-HIS-002 | STEP-HIS-01 | UI, MOB | A fazer |
+
+### STEP-HIS-01 — Carregar mensagens antigas
+
+- **Escopo:** ao chegar ao topo, carregar as 50 anteriores (paginação por `createdAt` e chave, DM-3) sem a tela pular; `HistoryEdge` com carregando, erro "Não foi possível carregar mensagens antigas. Tocar para tentar de novo." e "Início da conversa"; só a página mais recente fica em tempo real; conversa com menos de 50 já mostra "Início da conversa".
+- **Depende de:** STEP-SEC-03 (consulta por `createdAt` permitida pelas regras).
+- **Agentes:** UI (`HistoryEdge`), MOB.
+- **O que deve continuar funcionando:** RG; separadores de data também entre páginas; mensagens novas chegam em tempo real.
+- **Pronto quando:** numa conversa de teste com 230 mensagens, rolar até o topo 4 vezes alcança a primeira, sem duplicar nem pular mensagens com o mesmo `createdAt`; sem internet aparece o erro com nova tentativa.
+- **Riscos e rollback:** só app. Rollback: reverter o commit (volta a mostrar só as 50 mais recentes).
+
+### STEP-HIS-02 — "Novas mensagens ↓" enquanto leio as antigas
+
+- **Escopo:** chegando mensagem enquanto o usuário não está no fim, a tela não rola e aparece `NewMessagesButton`; no fim, rola até a nova mensagem.
+- **Depende de:** STEP-HIS-01. Se o STEP-DLV-01 já estiver pronto, a mensagem que eu envio sempre leva ao fim.
+- **Agentes:** UI (`NewMessagesButton`), MOB.
+- **O que deve continuar funcionando:** RG; STEP-HIS-01; zerar o contador com o chat aberto (STEP-UNR-02, se já entregue).
+- **Pronto quando:** lendo mensagens antigas, uma mensagem recebida mostra o botão e não mexe na posição; tocar no botão leva ao fim.
+- **Riscos e rollback:** só app. Rollback: reverter o commit.
+
+## 14. Registro de decisões
 
 | Data | Decisão |
 |---|---|
 | 2026-12-10 | Proposta #8 aprovada. |
 | 2026-12-10 | Respostas finais ("confirmo tudo"): Q16 = A: S-HIS-1 confirmada. Documento pronto. |
+| 2026-12-10 | Adicionada a §13 "Ordem de implementação" (fase 1), alinhada ao data-model §11 e ao design. As seções seguintes foram renumeradas (14 e 15). Nenhuma regra de negócio foi alterada. |
 
-## 14. Perguntas em aberto
+## 15. Perguntas em aberto
 
 Nenhuma. Todas as perguntas foram respondidas em 2026-12-10.

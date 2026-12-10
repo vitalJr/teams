@@ -8,6 +8,8 @@
 
 Fase 1, passo 0: V1, V2, V3, V4, V6. Fase 3: V5 (presença) e V7 (anexos). Os demais blocos entram no passo correspondente do README §11 (fase 1: §1, §3 sem `sentRequests`/`declinedRequests`/bloqueio, §5 sem bloqueio, §6 sem `archivedAt`/`clearedAt` do app).
 
+Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale com igualdade em `query.startAt`/`query.endAt`.
+
 | # | Caso | Esperado |
 |---|---|---|
 | V1 | `increment(1)` em `unreadCount` com a regra `=== data + 1`; duas mensagens seguidas chegam a 2 | ✅ |
@@ -92,6 +94,7 @@ Fase 1, passo 0: V1, V2, V3, V4, V6. Fase 3: V5 (presença) e V7 (anexos). Os de
 | Envio com bloqueio em qualquer direção | ❌ |
 | Envio para conta excluída / por conta com marcador | ❌ |
 | Eve grava em `messages/alice_bob` | ❌ |
+| Alice ou Bob gravam em `messages/bob_alice` (id invertido), `messages/alice_bob_carol` ou `messages/alice_alice` | ❌ (DM-3; hoje o id invertido passa) |
 | `senderUid` falso; `createdAt` ≠ `now`; texto vazio ou com 1.001 caracteres | ❌ |
 | Sobrescrever mensagem existente (reenvio duplicado) | ❌ (o app trata como sucesso se `senderUid` = eu) |
 | Apagar mensagem fisicamente (`null`) | ❌ |
@@ -182,8 +185,10 @@ Fase 1, passo 0: V1, V2, V3, V4, V6. Fase 3: V5 (presença) e V7 (anexos). Os de
 | Dois admins se removem: a segunda operação (o autor já tem `leftAt`) | ❌ (BA-3 = A, BR-GRP-010) |
 | Admin que saiu ou foi removido tenta promover, remover ou renomear | ❌ |
 | Membro lê com `startAt(joinedAt)` | ✅ |
-| Membro lê sem `startAt` ou com `startAt < joinedAt` | ❌ |
-| Quem saiu lê com `endAt <= leftAt` / sem `endAt` | ✅ / ❌ |
+| Membro lê sem `startAt` ou com `startAt ≠ joinedAt` (antes ou depois) | ❌ |
+| Membro que apagou a conversa (`clearedAt + 1 > joinedAt`) lê com `startAt(clearedAt + 1)` / com `startAt(joinedAt)` | ✅ / ❌ |
+| Membro com `clearedAt + 1 <= joinedAt` lê com `startAt(joinedAt)` | ✅ |
+| Quem saiu lê com `endAt === leftAt` / sem `endAt` / com `endAt ≠ leftAt` | ✅ / ❌ / ❌ |
 | Leitura de mensagem avulsa anterior ao `joinedAt` | ❌ |
 | Quem saiu envia mensagem | ❌ |
 | Escrever no resumo de quem saiu (exceto a mensagem da própria remoção) | ❌ |

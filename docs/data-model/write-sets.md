@@ -162,7 +162,7 @@ chatReads/c/me                 = { lastReadAt: TS }
 conversations/me/c/clearedAt   = TS
 conversations/me/c/unreadCount = 0
 ```
-O app passa a consultar `startAt(max(joinedAt, clearedAt + 1))` e esconde a conversa enquanto `clearedAt >= updatedAt`.
+O app passa a consultar `startAt(max(joinedAt, clearedAt + 1))` e esconde a conversa enquanto `clearedAt >= updatedAt`. Nos grupos a regra exige `query.startAt === max(joinedAt, clearedAt + 1)` (macro `«START»`), com igualdade porque `query.startAt` não aceita `>=` (V6, README §10.1).
 
 ## Grupos
 

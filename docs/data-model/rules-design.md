@@ -14,7 +14,7 @@ Constantes: 30 dias = `2592000000`, 7 dias = `604800000`, 60 min = `3600000`, 15
 | `«IN_DIRECT(u)»` | `($chatId.beginsWith(u + '_') \|\| $chatId.endsWith('_' + u))` | `u` participa do chat 1:1. |
 | `«PEER»` | `$chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '')` | O outro participante, visto por `auth`. |
 | `«PEER_OF($uid)»` | `$chatId.replace($uid + '_', '').replace('_' + $uid, '')` | O outro participante, visto pelo dono do resumo. |
-| `«CANONICAL»` | `(auth.uid < «PEER» ? $chatId === auth.uid + '_' + «PEER» : $chatId === «PEER» + '_' + auth.uid)` | Ordem canônica do `chatId` 1:1. [V2] |
+| `«CANONICAL»` | `(!«PEER».contains('_') && (auth.uid < «PEER» ? $chatId === auth.uid + '_' + «PEER» : $chatId === «PEER» + '_' + auth.uid))` | Ordem canônica do `chatId` 1:1. [V2, confirmada] O guarda rejeita ids com mais de um `_` (`alice_bob_carol`), como `peerUid()`. Sempre junto de `«IN_DIRECT(auth.uid)»`. |
 | `«ME»` | `root.child('chatMembers').child($chatId).child(auth.uid)` | Minha entrada no grupo (estado antigo). |
 | `«PARTICIPANT»` | `(«DIRECT» ? «IN_DIRECT(auth.uid)» : «ME».exists())` | Participa ou participou (leitura de histórico). |
 | `«ACTIVE»` | `(«DIRECT» ? «IN_DIRECT(auth.uid)» : («ME».exists() && !«ME».child('leftAt').exists()))` | Participante atual. |
@@ -222,7 +222,7 @@ O que isso impede: membro comum se promover ou readmitir; mexer no `joinedAt` (v
 ```jsonc
 "messages": { "$chatId": {
   ".indexOn": ["createdAt"],
-  ".read": "auth != null && query.orderByChild === 'createdAt' && query.limitToLast !== null && query.limitToLast <= 100 && («DIRECT» ? «IN_DIRECT(auth.uid)» : («ME».exists() && query.startAt !== null && query.startAt >= «ME».child('joinedAt').val() && (!«ME».child('leftAt').exists() || (query.endAt !== null && query.endAt <= «ME».child('leftAt').val()))))",
+  ".read": "auth != null && query.orderByChild === 'createdAt' && query.limitToLast !== null && query.limitToLast <= 100 && («DIRECT» ? «IN_DIRECT(auth.uid)» : («ME».exists() && query.startAt === «START» && (!«ME».child('leftAt').exists() || query.endAt === «ME».child('leftAt').val())))",   // [V6] só igualdade em query.startAt/endAt (README §10.1)
   "$messageId": {
     ".read": "auth != null && («DIRECT» ? «IN_DIRECT(auth.uid)» : («ME».exists() && (!data.exists() || (data.child('createdAt').val() >= «ME».child('joinedAt').val() && (!«ME».child('leftAt').exists() || data.child('createdAt').val() <= «ME».child('leftAt').val())))))",
     ".write": "auth != null && newData.exists() && («MSG_CREATE» || «MSG_EDIT» || «MSG_DELETE_ALL»)",
@@ -247,6 +247,7 @@ O que isso impede: membro comum se promover ou readmitir; mexer no `joinedAt` (v
 }},
 ```
 
+- `«START»` (início obrigatório da consulta de grupo, W19) = `(«CLEARED».exists() && «CLEARED».val() + 1 > «ME».child('joinedAt').val() ? «CLEARED».val() + 1 : «ME».child('joinedAt').val())`, com `«CLEARED»` = `root.child('conversations').child(auth.uid).child($chatId).child('clearedAt')`. É o `max(joinedAt, clearedAt + 1)` do app, comparado com `===` porque `query.startAt` não aceita `>=` [V6]. No 1:1 a regra não restringe `startAt`; o app usa `startAt(clearedAt + 1)` só para esconder o que foi apagado.
 - `«MSG_CREATE»` = `!data.exists() && («CAN_SEND» || (!«DIRECT» && «ALIVE» && «CREATING_GROUP(3)»))`
 - `«MSG_EDIT»` (BR-MSG-001/002/006/007; só `type === 'text'`, imagem/legenda e sistema não são editáveis) = `data.exists() && data.child('senderUid').val() === auth.uid && data.child('type').val() === 'text' && !data.child('deletedAt').exists() && !newData.child('deletedAt').exists() && now - data.child('createdAt').val() <= 900000 && «CAN_SEND»`
 - `«MSG_DELETE_ALL»` (BR-MSG-003) = `data.exists() && data.child('senderUid').val() === auth.uid && data.child('type').val() !== 'system' && !data.child('deletedAt').exists() && newData.child('deletedAt').exists() && now - data.child('createdAt').val() <= 3600000 && «PARTICIPANT» && «ALIVE»`

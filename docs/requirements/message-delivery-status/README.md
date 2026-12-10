@@ -83,13 +83,45 @@ Realtime Database: a confirmação da escrita indica "enviada".
 - S-DLV-1 (confirmada): mensagens pendentes não sobrevivem ao fechamento do app. A versão web do SDK do Firebase usada no Expo Go não guarda as escritas em disco.
 - S-DLV-2 (confirmada): o tempo-limite de 15 segundos.
 
-## 13. Registro de decisões
+## 13. Ordem de implementação
+
+> Agentes: **BA** = `business-analyst-senior` · **DADOS** = `data-architect-nosql-senior` · **UI** = `ui-designer-senior` · **MOB** = `dev-mobile-senior`.
+> **RG** = fluxos essenciais que todo passo precisa manter funcionando, no Android e no iOS: entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair (aba Conta). **DM-n** = passo n da ordem do modelo de dados ([`data-model` §11](../../data-model/README.md)). Ordem entre funcionalidades: [índice §4.1](../README.md#41-ordem-de-implementação-da-fase-1).
+> Regras do banco e app do mesmo passo são publicados juntos (data-model §9). Rollback padrão: reverter o commit do passo e, se o passo mudou `database.rules.json`, publicar a versão anterior das regras.
+
+| ID | Título | Escopo | Depende de | Agentes | Status |
+|---|---|---|---|---|---|
+| STEP-DLV-01 | Envio otimista com estados "enviando" e "enviada" | FR-DLV-001, FR-DLV-002, FR-DLV-004, BR-DLV-001, BR-DLV-004 | STEP-SEC-03, STEP-GRP-02 | UI, MOB | A fazer |
+| STEP-DLV-02 | Falha, nova tentativa sem duplicar e apagar | FR-DLV-003, BR-DLV-002, BR-DLV-003 | STEP-DLV-01 | UI, MOB | A fazer |
+
+Sem mudança no banco (§8): a leitura de uma mensagem por id, usada para confirmar uma nova tentativa, já vem nas regras do STEP-SEC-03.
+
+### STEP-DLV-01 — Envio otimista com estados "enviando" e "enviada"
+
+- **Escopo:** id da mensagem gerado no aparelho no momento do envio; a bolha aparece na hora com "enviando" (relógio) e o campo é limpo e liberado para a próxima mensagem; ao confirmar, passa a "enviada" (✓) com o horário do servidor; pendentes continuam sendo enviadas ao voltar a conexão, na ordem em que foram escritas, mesmo saindo da conversa (enquanto o app estiver aberto); textos acessíveis dos estados.
+- **Depende de:** STEP-SEC-03 (regras de criação de mensagem) e STEP-GRP-02 (operação de envio com o resumo chaveado por `chatId`), para não refazer o envio duas vezes.
+- **Agentes:** UI (estados na `MessageBubble`), MOB.
+- **O que deve continuar funcionando:** RG; agrupamento, hora e separadores do chat (STEP-DSG-06); resumo e contador atualizados a cada envio (STEP-GRP-02); limite de 1000 caracteres.
+- **Pronto quando:** a bolha aparece em até 100 ms; em modo avião, 3 mensagens seguidas chegam ao outro na ordem certa quando a conexão volta.
+- **Riscos e rollback:** só app. Rollback: reverter o commit (volta ao envio com botão carregando).
+
+### STEP-DLV-02 — Falha, nova tentativa sem duplicar e apagar
+
+- **Escopo:** "falhou" após 15 s sem confirmação ou em rejeição; tocar na bolha oferece "Tentar de novo" (mesmo id; se já existe no servidor com o mesmo autor, vira "enviada") e "Apagar" (some do aparelho); rejeição por permissão mostra o motivo, sem "Tentar de novo".
+- **Depende de:** STEP-DLV-01.
+- **Agentes:** UI (estado de falha e menu de ações, `chat-light-failed*.png`), MOB.
+- **O que deve continuar funcionando:** RG; tudo do STEP-DLV-01.
+- **Pronto quando:** nova tentativa após uma primeira gravação que chegou ao servidor não cria mensagem duplicada (teste com o emulador desligado e religado); "Apagar" não grava nada no banco.
+- **Riscos e rollback:** só app. Rollback: reverter o commit (fica o STEP-DLV-01).
+
+## 14. Registro de decisões
 
 | Data | Decisão |
 |---|---|
 | 2026-12-10 | Proposta #7 aprovada. |
 | 2026-12-10 | Respostas finais ("confirmo tudo"): Q16 = A: S-DLV-1 e S-DLV-2 confirmadas. Documento pronto. |
+| 2026-12-10 | Adicionada a §13 "Ordem de implementação" (fase 1), alinhada ao data-model §11 e ao design. As seções seguintes foram renumeradas (14 e 15). Nenhuma regra de negócio foi alterada. |
 
-## 14. Perguntas em aberto
+## 15. Perguntas em aberto
 
 Nenhuma. Todas as perguntas foram respondidas em 2026-12-10.

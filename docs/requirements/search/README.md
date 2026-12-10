@@ -75,14 +75,46 @@ Nenhuma.
 
 - S-SRC-1 (confirmada): a busca não inclui o conteúdo das mensagens.
 
-## 13. Registro de decisões
+## 13. Ordem de implementação
+
+> Agentes: **BA** = `business-analyst-senior` · **DADOS** = `data-architect-nosql-senior` · **UI** = `ui-designer-senior` · **MOB** = `dev-mobile-senior`.
+> **RG** = fluxos essenciais que todo passo precisa manter funcionando, no Android e no iOS: entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair (aba Conta). **DM-n** = passo n da ordem do modelo de dados ([`data-model` §11](../../data-model/README.md)). Ordem entre funcionalidades: [índice §4.1](../README.md#41-ordem-de-implementação-da-fase-1).
+> Regras do banco e app do mesmo passo são publicados juntos (data-model §9). Rollback padrão: reverter o commit do passo e, se o passo mudou `database.rules.json`, publicar a versão anterior das regras.
+
+| ID | Título | Escopo | Depende de | Agentes | Status |
+|---|---|---|---|---|---|
+| STEP-SRC-01 | Busca na aba Contatos | FR-SRC-001, FR-SRC-003, BR-SRC-001 a BR-SRC-004 | — (STEP-DSG-05 já concluído) | UI, MOB | A fazer |
+| STEP-SRC-02 | Busca na aba Conversas | FR-SRC-002, FR-SRC-003, BR-SRC-001 a BR-SRC-004 | STEP-SRC-01, STEP-GRP-02 | UI, MOB | A fazer |
+
+Sem mudança no banco (§8).
+
+### STEP-SRC-01 — Busca na aba Contatos
+
+- **Escopo:** `SearchField` no cabeçalho de Contatos; filtro local a cada tecla por nome e e-mail, sem diferenciar maiúsculas nem acentos; ordem alfabética mantida; termo vazio ou só espaços = sem busca; "x" limpa; "Nenhum contato encontrado para "{termo}"."; o termo é mantido ao trocar de aba; rótulo acessível "Buscar contatos". A busca não aparece nos estados carregando, vazio e erro. A função de comparação fica em `src/lib/` com testes unitários, para ser reutilizada no STEP-SRC-02.
+- **Depende de:** nada novo. Pode começar já, em paralelo com os passos de dados.
+- **Agentes:** UI (`SearchField`), MOB.
+- **O que deve continuar funcionando:** RG; abrir chat a partir de Contatos; estados da aba Contatos.
+- **Pronto quando:** testes unitários cobrem "JOSÉ" = "jose", termo no meio do texto e termo só com espaços; filtro em lista de 1.000 contatos responde em até 300 ms por tecla.
+- **Riscos e rollback:** só app. Rollback: reverter o commit.
+
+### STEP-SRC-02 — Busca na aba Conversas
+
+- **Escopo:** o mesmo campo em Conversas, filtrando por nome e pela prévia exibida (texto ou rótulo do app); ordem por data mantida; atualização em tempo real durante a busca; "Nenhuma conversa encontrada para "{termo}"."; rótulo acessível "Buscar conversas".
+- **Depende de:** STEP-SRC-01 (componente e função de comparação) e STEP-GRP-02 (resumo novo, que define a lista). Recomendado depois do STEP-UNR-01, que define a prévia exibida.
+- **Agentes:** UI, MOB.
+- **O que deve continuar funcionando:** RG; contador, badge, datas e "Você:" (STEP-UNR-01/02, se já entregues); busca em Contatos.
+- **Pronto quando:** "reuniao" encontra "reunião" na prévia; mensagem nova chegando durante a busca aparece ou some do filtro na hora.
+- **Riscos e rollback:** só app. Rollback: reverter o commit.
+
+## 14. Registro de decisões
 
 | Data | Decisão |
 |---|---|
 | 2026-12-10 | Proposta #12 aprovada. |
 | 2026-12-10 | Respostas finais ("confirmo tudo"): Q16 = A: S-SRC-1 confirmada. Documento pronto. |
 | 2026-12-10 | Revisão do modelo de dados: BA-5 confirmado: a busca usa a prévia exibida, porque os rótulos não ficam no banco. |
+| 2026-12-10 | Adicionada a §13 "Ordem de implementação" (fase 1), alinhada ao data-model §11 e ao design. As seções seguintes foram renumeradas (14 e 15). Nenhuma regra de negócio foi alterada. |
 
-## 14. Perguntas em aberto
+## 15. Perguntas em aberto
 
 Nenhuma. Todas as perguntas foram respondidas em 2026-12-10.
