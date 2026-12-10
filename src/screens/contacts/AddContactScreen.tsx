@@ -43,7 +43,6 @@ export function AddContactScreen(_props: RootScreenProps<'AddContact'>) {
       />
       <Button
         title="Enviar pedido"
-        variant="light"
         isLoading={isRunning}
         onPress={handleSubmit}
       />
@@ -68,7 +67,7 @@ const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
     gif: { width: 100, height: 100, alignSelf: 'center' },
     message: {
-      color: c.onPrimary,
+      color: c.onSurface,
       fontSize: 18,
       fontWeight: 'bold',
       textAlign: 'center',

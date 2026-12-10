@@ -1,11 +1,9 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { images } from '../images';
-import { spacing } from '../theme';
-import type { ColorTokens } from '../theme';
-import { IconButton, TextField } from '../ui';
-import { useThemedStyles } from '../../hooks/useTheme';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
+import { radius, spacing, typography, type ColorTokens } from '../theme';
+import { IconButton } from '../ui';
 
 type MessageComposerProps = {
   text: string;
@@ -24,6 +22,7 @@ export function MessageComposer({
   maxLength,
 }: MessageComposerProps) {
   const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const canSend = text.trim().length > 0 && !isSending;
 
@@ -31,18 +30,21 @@ export function MessageComposer({
     <View
       style={[styles.composer, { paddingBottom: insets.bottom + spacing.sm }]}
     >
-      <TextField
+      <TextInput
+        accessibilityLabel="Mensagem"
         style={styles.input}
         placeholder="Mensagem"
+        placeholderTextColor={colors.onSurfaceVariant}
+        selectionColor={colors.primary}
         multiline
         maxLength={maxLength}
         value={text}
         onChangeText={onChangeText}
       />
       <IconButton
+        icon="send"
         label="Enviar mensagem"
-        source={images.send}
-        size="lg"
+        variant="filled"
         disabled={!canSend}
         onPress={onSend}
       />
@@ -50,15 +52,33 @@ export function MessageComposer({
   );
 }
 
+const INPUT_MIN_HEIGHT = 44;
+const INPUT_MAX_HEIGHT = 120;
+
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
     composer: {
       flexDirection: 'row',
       alignItems: 'flex-end',
       gap: spacing.sm,
-      paddingHorizontal: spacing.sm,
+      paddingHorizontal: spacing.ms,
       paddingTop: spacing.sm,
-      backgroundColor: c.primary,
+      backgroundColor: c.surface,
+      borderTopWidth: 1,
+      borderTopColor: c.outlineVariant,
     },
-    input: { flex: 1, maxHeight: 120 },
+    input: {
+      flex: 1,
+      minHeight: INPUT_MIN_HEIGHT,
+      maxHeight: INPUT_MAX_HEIGHT,
+      borderRadius: radius.xl + 2,
+      borderWidth: 1,
+      borderColor: c.outline,
+      backgroundColor: c.surface,
+      color: c.onSurface,
+      fontSize: typography.body.fontSize,
+      paddingHorizontal: spacing.md,
+      paddingTop: spacing.ms,
+      paddingBottom: spacing.ms,
+    },
   });

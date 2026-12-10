@@ -8,7 +8,7 @@ import {
   EmailField,
   ErrorText,
   FormScreen,
-  TextField,
+  PasswordField,
 } from '../../components/ui';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { signIn } from '../../modules/auth/auth.service';
@@ -33,9 +33,7 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
       <View style={styles.card}>
         <Image source={images.logo} style={styles.logo} />
         <EmailField value={email} onChangeText={setEmail} />
-        <TextField
-          placeholder="Senha"
-          secureTextEntry
+        <PasswordField
           autoComplete="current-password"
           textContentType="password"
           value={password}
@@ -82,6 +80,6 @@ const createStyles = (c: ColorTokens) =>
     },
     logo: { width: 56, height: 56, alignSelf: 'center' },
     link: { alignSelf: 'center' },
-    linkText: { color: c.onPrimary, fontWeight: '800' },
+    linkText: { color: c.primary, fontWeight: '800' },
     pressed: { opacity: 0.6 },
   });

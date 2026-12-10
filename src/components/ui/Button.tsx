@@ -1,60 +1,161 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
-import { radius, spacing } from '../theme';
-import type { ColorTokens } from '../theme';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type Insets,
+} from 'react-native';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
+import {
+  iconSize,
+  radius,
+  sizes,
+  spacing,
+  stateOpacity,
+  typography,
+  type ColorTokens,
+} from '../theme';
+import type { IconName } from './icons';
+
+export type ButtonVariant = 'filled' | 'tonal' | 'outline' | 'text';
 
 type ButtonProps = {
   title: string;
   onPress: () => void;
+  variant?: ButtonVariant;
+  size?: 'md' | 'sm';
+  icon?: IconName;
   isLoading?: boolean;
-  variant?: 'primary' | 'light';
+  /** Rótulo mostrado (e lido) durante o carregamento, ex.: "Entrando…". */
+  loadingTitle?: string;
+  isDestructive?: boolean;
+  disabled?: boolean;
+  /** Ocupa a largura toda. Padrão: `true` no `md`, `false` no `sm`. */
+  fullWidth?: boolean;
+};
+
+// O botão pequeno tem 36 de altura visual; o hitSlop completa os 48 de toque.
+const SMALL_HIT_SLOP: Insets = {
+  top: (sizes.touchTarget - sizes.buttonHeightSmall) / 2,
+  bottom: (sizes.touchTarget - sizes.buttonHeightSmall) / 2,
 };
 
 export function Button({
   title,
   onPress,
+  variant = 'filled',
+  size = 'md',
+  icon,
   isLoading = false,
-  variant = 'primary',
+  loadingTitle,
+  isDestructive = false,
+  disabled = false,
+  fullWidth,
 }: ButtonProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
-  const isLight = variant === 'light';
+  const contentColor = buttonContentColor(colors, variant, isDestructive);
+  const visibleTitle = isLoading && loadingTitle ? loadingTitle : title;
+  const isSmall = size === 'sm';
+
   return (
     <Pressable
       accessibilityRole="button"
-      disabled={isLoading}
+      accessibilityLabel={visibleTitle}
+      accessibilityState={{ disabled, busy: isLoading }}
+      disabled={disabled || isLoading}
+      hitSlop={isSmall ? SMALL_HIT_SLOP : undefined}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.button,
-        isLight && styles.buttonLight,
-        (pressed || isLoading) && styles.pressed,
+        isSmall ? styles.small : styles.medium,
+        (fullWidth ?? !isSmall) && styles.fullWidth,
+        styles[variant],
+        isDestructive && variant === 'filled' && styles.filledDestructive,
+        disabled && styles.disabled,
       ]}
     >
-      {isLoading ? (
-        <ActivityIndicator
-          color={isLight ? colors.primary : colors.onPrimary}
-        />
-      ) : (
-        <Text style={[styles.text, isLight && styles.textLight]}>{title}</Text>
+      {({ pressed }) => (
+        <>
+          {pressed && <View style={styles.pressedOverlay} />}
+          {isLoading ? (
+            <ActivityIndicator size="small" color={contentColor} />
+          ) : (
+            icon !== undefined && (
+              <Ionicons name={icon} size={iconSize.md} color={contentColor} />
+            )
+          )}
+          <Text
+            style={[
+              isSmall ? styles.labelSmall : styles.label,
+              { color: contentColor },
+            ]}
+          >
+            {visibleTitle}
+          </Text>
+        </>
       )}
     </Pressable>
   );
 }
 
+/** Cor do texto e do ícone para cada variante (components.md §1). */
+function buttonContentColor(
+  c: ColorTokens,
+  variant: ButtonVariant,
+  isDestructive: boolean,
+): string {
+  if (variant === 'filled') {
+    return isDestructive ? c.onError : c.onPrimary;
+  }
+  if (isDestructive) {
+    return c.error;
+  }
+  return variant === 'tonal' ? c.onPrimaryContainer : c.primary;
+}
+
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
     button: {
-      backgroundColor: c.primary,
-      borderRadius: radius.md,
-      paddingVertical: 14,
-      paddingHorizontal: spacing.lg,
+      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: 48,
+      gap: spacing.sm,
+      borderRadius: radius.pill,
+      overflow: 'hidden',
     },
-    buttonLight: { backgroundColor: c.background },
-    pressed: { opacity: 0.7 },
-    text: { color: c.onPrimary, fontSize: 16, fontWeight: '700' },
-    textLight: { color: c.primary },
+    medium: {
+      minHeight: sizes.buttonHeight,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.xs,
+    },
+    small: {
+      minHeight: sizes.buttonHeightSmall,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xxs,
+    },
+    fullWidth: { alignSelf: 'stretch' },
+    filled: { backgroundColor: c.primary },
+    filledDestructive: { backgroundColor: c.error },
+    tonal: { backgroundColor: c.primaryContainer },
+    outline: { borderWidth: 1, borderColor: c.outline },
+    text: {},
+    disabled: { opacity: stateOpacity.disabled },
+    pressedOverlay: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: c.pressedOverlay,
+    },
+    label: { ...typography.label, textAlign: 'center', flexShrink: 1 },
+    labelSmall: {
+      ...typography.labelSmall,
+      textAlign: 'center',
+      flexShrink: 1,
+    },
   });

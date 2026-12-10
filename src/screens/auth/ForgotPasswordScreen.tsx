@@ -36,21 +36,16 @@ export function ForgotPasswordScreen(
           Se este e-mail estiver cadastrado, você receberá o link em instantes.
         </Text>
       )}
-      <Button
-        title="Enviar"
-        variant="light"
-        isLoading={isRunning}
-        onPress={handleSubmit}
-      />
+      <Button title="Enviar" isLoading={isRunning} onPress={handleSubmit} />
     </FormScreen>
   );
 }
 
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
-    title: { color: c.onPrimary, fontSize: 22, fontWeight: 'bold' },
+    title: { color: c.onSurface, fontSize: 22, fontWeight: 'bold' },
     success: {
-      color: c.onPrimary,
+      color: c.onSurface,
       fontSize: 16,
       fontWeight: '600',
       textAlign: 'center',

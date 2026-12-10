@@ -7,6 +7,7 @@ import {
   EmailField,
   ErrorText,
   FormScreen,
+  PasswordField,
   TextField,
 } from '../../components/ui';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
@@ -26,16 +27,15 @@ export function SignUpScreen(_props: RootScreenProps<'SignUp'>) {
     <FormScreen>
       <Text style={styles.title}>Tenha conversas incríveis!</Text>
       <TextField
-        placeholder="Nome"
+        label="Nome"
         autoComplete="name"
         textContentType="name"
         value={name}
         onChangeText={setName}
       />
       <EmailField value={email} onChangeText={setEmail} />
-      <TextField
-        placeholder="Senha (mínimo 6 caracteres)"
-        secureTextEntry
+      <PasswordField
+        helperText="Mínimo de 6 caracteres."
         autoComplete="new-password"
         textContentType="newPassword"
         value={password}
@@ -44,7 +44,6 @@ export function SignUpScreen(_props: RootScreenProps<'SignUp'>) {
       <ErrorText message={error} />
       <Button
         title="Cadastrar"
-        variant="light"
         isLoading={isRunning}
         onPress={() => run({ name, email, password })}
       />
@@ -55,7 +54,7 @@ export function SignUpScreen(_props: RootScreenProps<'SignUp'>) {
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
     title: {
-      color: c.onPrimary,
+      color: c.onSurface,
       fontSize: 28,
       fontWeight: 'bold',
       textAlign: 'center',
