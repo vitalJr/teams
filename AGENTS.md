@@ -65,7 +65,7 @@ src/
   components/
     ui/                 # shared UI, one component per file, re-exported by ui/index.ts
     <feature>/          # visual pieces of one feature (e.g. chat/MessageBubble.tsx)
-    images.ts           # every local image (require) in one place
+    images.ts           # every local image (require) in one place (create it when needed)
     theme.ts            # theme tokens
 database.rules.json     # Realtime Database Security Rules
 rules-tests/            # rules tests (run on the emulator)
@@ -150,7 +150,8 @@ screens → hooks → modules (services) → lib / config
 - **Keep files small.** One component per file. If a screen grows past ~120 lines or holds
   helper components, move those pieces to `src/components/<feature>/`.
 - Components do not import services (`modules/`): they receive data and callbacks via props.
-- Local images come from `src/components/images.ts`, never a `require` inside JSX.
+- Local images come from `src/components/images.ts`, never a `require` inside JSX. Icons are
+  Ionicons, not PNGs.
 
 ### Lists, touch, keyboard and safe areas
 

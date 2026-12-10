@@ -6,7 +6,6 @@ export { ConnectionBanner } from './ConnectionBanner';
 export { EmailField } from './EmailField';
 export { EmptyState } from './EmptyState';
 export { ErrorState } from './ErrorState';
-export { ErrorText } from './ErrorText';
 export { FormScreen } from './FormScreen';
 export { IconButton } from './IconButton';
 export type { IconName } from './icons';

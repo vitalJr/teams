@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, Text } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useThemedStyles } from '../../hooks/useTheme';
 import {
@@ -32,6 +33,7 @@ export function Snackbar({
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const isReduceMotion = useReduceMotion();
+  const keyboardHeight = useKeyboardHeight();
   const opacity = useRef(new Animated.Value(isReduceMotion ? 1 : 0)).current;
 
   useEffect(() => {
@@ -44,7 +46,12 @@ export function Snackbar({
     return () => animation.stop();
   }, [opacity]);
 
-  const bottom = (bottomOffset > 0 ? bottomOffset : insets.bottom) + spacing.md;
+  // No iOS o teclado cobre a janela: o aviso sobe junto para continuar visível.
+  // No Android a janela já encolhe com o teclado.
+  const keyboardOffset = Platform.OS === 'ios' ? keyboardHeight : 0;
+  const bottom =
+    Math.max(bottomOffset > 0 ? bottomOffset : insets.bottom, keyboardOffset) +
+    spacing.md;
 
   return (
     <Animated.View style={[styles.container, { bottom, opacity }]}>
