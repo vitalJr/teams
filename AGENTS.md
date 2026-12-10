@@ -141,9 +141,12 @@ screens → hooks → modules (services) → lib / config
   const createStyles = (c: ColorTokens) => StyleSheet.create({ ... });
   ```
 - Before creating a visual component, check whether `src/components/ui/` already has one
-  (`Button`, `SmallButton`, `IconButton`, `TextField`, `EmailField`, `ErrorText`, `ListItem`,
-  `EmptyState`, `LoadingView`, `FormScreen`, `SubscriptionList`). If the new component is
-  reusable, add it there in its own file and export it from `ui/index.ts`.
+  (`Button`, `IconButton`, `TextField`, `EmailField`, `PasswordField`, `InlineMessage`,
+  `Avatar`, `Badge`, `ListItem`, `EmptyState`, `ErrorState`, `SkeletonList`, `LoadingView`,
+  `ConnectionBanner`, `SettingsGroup`, `SettingsRow`, `FormScreen`, `SubscriptionList`,
+  `SnackbarProvider` + `useSnackbar`). Icons are Ionicons (`@expo/vector-icons`). If the new
+  component is reusable, add it there in its own file and export it from `ui/index.ts`.
+  The visual spec lives in `docs/design/design-refresh/`.
 - **Keep files small.** One component per file. If a screen grows past ~120 lines or holds
   helper components, move those pieces to `src/components/<feature>/`.
 - Components do not import services (`modules/`): they receive data and callbacks via props.

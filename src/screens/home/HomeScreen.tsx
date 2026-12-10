@@ -9,7 +9,8 @@ import {
   TabHeader,
   type TabHeaderAction,
 } from '../../components/home/TabHeader';
-import type { IconName } from '../../components/ui';
+import { ConnectionBanner, type IconName } from '../../components/ui';
+import { useIsOffline } from '../../hooks/useConnection';
 import { useTheme } from '../../hooks/useTheme';
 import type { HomeTabParamList, RootScreenProps } from '../../navigation/types';
 import { AccountTab } from './AccountTab';
@@ -24,6 +25,7 @@ type TabConfig = {
   icon: IconName;
   iconFocused: IconName;
   action?: TabHeaderAction;
+  isOffline: boolean;
 };
 
 /** Opções de uma aba: cabeçalho próprio, ícone e rótulo (screens.md §0). */
@@ -32,10 +34,16 @@ function tabOptions({
   icon,
   iconFocused,
   action,
+  isOffline,
 }: TabConfig): BottomTabNavigationOptions {
   return {
     title,
-    header: () => <TabHeader title={title} action={action} />,
+    header: () => (
+      <>
+        <TabHeader title={title} action={action} />
+        <ConnectionBanner isVisible={isOffline} />
+      </>
+    ),
     tabBarIcon: ({ focused }) => (
       <TabBarIcon isFocused={focused} icon={icon} iconFocused={iconFocused} />
     ),
@@ -47,6 +55,7 @@ function tabOptions({
 
 export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
   const { colors } = useTheme();
+  const isOffline = useIsOffline();
 
   const screenOptions = useMemo<BottomTabNavigationOptions>(
     () => ({
@@ -72,26 +81,30 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
         icon: 'chatbubble-outline',
         iconFocused: 'chatbubble',
         action: addContact,
+        isOffline,
       }),
       contacts: tabOptions({
         title: 'Contatos',
         icon: 'people-outline',
         iconFocused: 'people',
         action: addContact,
+        isOffline,
       }),
       requests: tabOptions({
         title: 'Pedidos',
         icon: 'mail-outline',
         iconFocused: 'mail',
         action: addContact,
+        isOffline,
       }),
       account: tabOptions({
         title: 'Conta',
         icon: 'person-circle-outline',
         iconFocused: 'person-circle',
+        isOffline,
       }),
     };
-  }, [navigation]);
+  }, [navigation, isOffline]);
 
   return (
     <Tab.Navigator screenOptions={screenOptions}>

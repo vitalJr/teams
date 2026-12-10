@@ -1,29 +1,29 @@
 import React, { type ReactElement } from 'react';
-import { FlatList, StyleSheet, type ImageSourcePropType } from 'react-native';
-import type { SubscriptionState } from '../../hooks/useSubscription';
-import { EmptyState } from './EmptyState';
-import { ErrorText } from './ErrorText';
-import { LoadingView } from './LoadingView';
+import { FlatList, StyleSheet } from 'react-native';
+import type { SubscriptionResult } from '../../hooks/useSubscription';
+import { EmptyState, type EmptyStateProps } from './EmptyState';
+import { ErrorState } from './ErrorState';
+import { SkeletonList } from './SkeletonList';
 
 type SubscriptionListProps<T extends { id: string }> = {
-  state: SubscriptionState<T[]>;
+  state: SubscriptionResult<T[]>;
   renderItem: (item: T) => ReactElement;
-  emptyMessage: string;
-  emptyImage?: ImageSourcePropType;
+  empty: EmptyStateProps;
+  ListHeaderComponent?: ReactElement;
 };
 
-/** Lista em tempo real: mostra carregando, erro ou os itens (ou o estado vazio). */
+/** Lista em tempo real com os estados carregando, erro (com nova tentativa) e vazio. */
 export function SubscriptionList<T extends { id: string }>({
   state,
   renderItem,
-  emptyMessage,
-  emptyImage,
+  empty,
+  ListHeaderComponent,
 }: SubscriptionListProps<T>) {
   if (state.status === 'loading') {
-    return <LoadingView />;
+    return <SkeletonList />;
   }
   if (state.status === 'error') {
-    return <ErrorText message={state.message} />;
+    return <ErrorState message={state.message} onRetry={state.retry} />;
   }
   return (
     <FlatList
@@ -31,9 +31,8 @@ export function SubscriptionList<T extends { id: string }>({
       keyExtractor={item => item.id}
       renderItem={({ item }) => renderItem(item)}
       contentContainerStyle={styles.content}
-      ListEmptyComponent={
-        <EmptyState message={emptyMessage} image={emptyImage} />
-      }
+      ListHeaderComponent={ListHeaderComponent}
+      ListEmptyComponent={<EmptyState {...empty} />}
     />
   );
 }
