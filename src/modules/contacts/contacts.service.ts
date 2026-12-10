@@ -46,14 +46,22 @@ export async function sendContactRequest(
     );
   }
 
-  const [profile, existingContact] = await Promise.all([
+  const [profile, existingContact, receivedRequest] = await Promise.all([
     getMyProfile(),
     get(ref(db, `contacts/${user.uid}/${targetUid.data}`)),
+    get(ref(db, `contactRequests/${user.uid}/${targetUid.data}`)),
   ]);
   if (existingContact.exists()) {
     throw new AppError(
       'already-contact',
       'Este usuário já está nos seus contatos.',
+    );
+  }
+  // Evita dois pedidos cruzados entre as mesmas pessoas.
+  if (receivedRequest.exists()) {
+    throw new AppError(
+      'request-already-received',
+      'Este usuário já te enviou um pedido. Veja na aba Pedidos.',
     );
   }
 

@@ -5,6 +5,7 @@ export type AppErrorCode =
   | 'user-not-found'
   | 'self-request'
   | 'already-contact'
+  | 'request-already-received'
   | 'profile-missing'
   | 'validation'
   | 'unexpected';
