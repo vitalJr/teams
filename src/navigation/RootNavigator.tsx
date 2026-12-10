@@ -14,6 +14,11 @@ import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
+const SCREEN_OPTIONS = {
+  headerStyle: { backgroundColor: colors.background },
+  headerTintColor: colors.primary,
+};
+
 // As telas disponíveis dependem da sessão: deslogado nunca alcança Home/Chat,
 // e o botão "voltar" não leva de volta ao login depois de entrar.
 export function RootNavigator() {
@@ -25,12 +30,7 @@ export function RootNavigator() {
 
   return (
     <NavigationContainer>
-      <Stack.Navigator
-        screenOptions={{
-          headerStyle: { backgroundColor: colors.background },
-          headerTintColor: colors.primary,
-        }}
-      >
+      <Stack.Navigator screenOptions={SCREEN_OPTIONS}>
         {user === null ? (
           <>
             <Stack.Screen
@@ -61,7 +61,11 @@ export function RootNavigator() {
               component={AddContactScreen}
               options={{ title: 'Adicionar contato' }}
             />
-            <Stack.Screen name="Chat" component={ChatScreen} />
+            <Stack.Screen
+              name="Chat"
+              component={ChatScreen}
+              options={({ route }) => ({ title: route.params.name })}
+            />
           </>
         )}
       </Stack.Navigator>

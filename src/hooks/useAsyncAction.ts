@@ -37,5 +37,5 @@ export function useAsyncAction<A extends unknown[]>(
     [action],
   );
 
-  return { run, isRunning, error, clearError: () => setError(null) };
+  return { run, isRunning, error };
 }

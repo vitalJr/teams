@@ -1,91 +1,73 @@
 import React, { useState } from 'react';
-import {
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { Button, ErrorText, TextField } from '../../components/ui';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { images } from '../../components/images';
 import { colors, radius, spacing } from '../../components/theme';
+import {
+  Button,
+  EmailField,
+  ErrorText,
+  FormScreen,
+  TextField,
+} from '../../components/ui';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { signIn } from '../../modules/auth/auth.service';
 import type { RootScreenProps } from '../../navigation/types';
 
+// Ao autenticar, o RootNavigator troca para a pilha logada sozinho.
 export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const { run, isRunning, error } = useAsyncAction(signIn);
 
-  // Ao autenticar, o RootNavigator troca para a pilha logada sozinho.
   const handleSubmit = async () => {
-    const isSuccess = await run({ email, password });
-    if (!isSuccess) {
+    if (!(await run({ email, password }))) {
       setPassword('');
     }
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.card}>
-          <Image
-            source={require('../../../img/teams.png')}
-            style={styles.logo}
-          />
-          <TextField
-            placeholder="E-mail"
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            textContentType="emailAddress"
-            value={email}
-            onChangeText={setEmail}
-          />
-          <TextField
-            placeholder="Senha"
-            secureTextEntry
-            autoComplete="current-password"
-            textContentType="password"
-            value={password}
-            onChangeText={setPassword}
-            onSubmitEditing={handleSubmit}
-          />
-          <ErrorText message={error} />
-          <Button title="Entrar" onPress={handleSubmit} isLoading={isRunning} />
-        </View>
+    <FormScreen isCentered>
+      <View style={styles.card}>
+        <Image source={images.logo} style={styles.logo} />
+        <EmailField value={email} onChangeText={setEmail} />
+        <TextField
+          placeholder="Senha"
+          secureTextEntry
+          autoComplete="current-password"
+          textContentType="password"
+          value={password}
+          onChangeText={setPassword}
+          onSubmitEditing={handleSubmit}
+        />
+        <ErrorText message={error} />
+        <Button title="Entrar" onPress={handleSubmit} isLoading={isRunning} />
+      </View>
 
-        <Pressable
-          onPress={() => navigation.navigate('SignUp')}
-          style={styles.link}
-        >
-          <Text style={styles.linkText}>
-            Ainda não tem uma conta? Registre-se
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => navigation.navigate('ForgotPassword')}
-          style={styles.link}
-        >
-          <Text style={styles.linkText}>Esqueceu a senha?</Text>
-        </Pressable>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      <TextLink
+        label="Ainda não tem uma conta? Registre-se"
+        onPress={() => navigation.navigate('SignUp')}
+      />
+      <TextLink
+        label="Esqueceu a senha?"
+        onPress={() => navigation.navigate('ForgotPassword')}
+      />
+    </FormScreen>
+  );
+}
+
+function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.link, pressed && styles.pressed]}
+    >
+      <Text style={styles.linkText}>{label}</Text>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.primary },
-  content: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg },
   card: {
     backgroundColor: colors.background,
     borderRadius: radius.md * 2,
@@ -94,6 +76,7 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   logo: { width: 56, height: 56, alignSelf: 'center' },
-  link: { alignSelf: 'center', marginTop: spacing.md },
+  link: { alignSelf: 'center' },
   linkText: { color: colors.textOnPrimary, fontWeight: '800' },
+  pressed: { opacity: 0.6 },
 });

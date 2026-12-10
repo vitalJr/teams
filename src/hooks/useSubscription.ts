@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { toUserMessage } from '../lib/errors';
 import type { Unsubscribe } from '../lib/realtime';
 
-type SubscriptionState<T> =
+export type SubscriptionState<T> =
   | { status: 'loading' }
   | { status: 'ready'; data: T }
   | { status: 'error'; message: string };
 
-type Subscribe<T> = (
+export type Subscribe<T> = (
   onData: (data: T) => void,
   onError: (error: Error) => void,
 ) => Unsubscribe;

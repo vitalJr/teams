@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text } from 'react-native';
-import { colors, spacing } from '../../components/theme';
-import { Button, ErrorText, TextField } from '../../components/ui';
+import { Image, StyleSheet, Text } from 'react-native';
+import { images } from '../../components/images';
+import { colors } from '../../components/theme';
+import { Button, EmailField, ErrorText, FormScreen } from '../../components/ui';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { sendContactRequest } from '../../modules/contacts/contacts.service';
 import type { RootScreenProps } from '../../navigation/types';
@@ -13,6 +14,7 @@ export function AddContactScreen(_props: RootScreenProps<'AddContact'>) {
   const [isSent, setIsSent] = useState(false);
   const { run, isRunning, error } = useAsyncAction(sendContactRequest);
 
+  // A mensagem de sucesso some sozinha depois de alguns segundos.
   useEffect(() => {
     if (!isSent) {
       return undefined;
@@ -30,15 +32,9 @@ export function AddContactScreen(_props: RootScreenProps<'AddContact'>) {
   };
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      <TextField
+    <FormScreen>
+      <EmailField
         placeholder="E-mail do usuário"
-        autoCapitalize="none"
-        keyboardType="email-address"
         value={email}
         onChangeText={setEmail}
         onSubmitEditing={handleSubmit}
@@ -51,35 +47,24 @@ export function AddContactScreen(_props: RootScreenProps<'AddContact'>) {
       />
 
       {isRunning ? (
-        <Image
-          source={require('../../../img/enviando-pedido.gif')}
-          style={styles.gif}
-        />
+        <Image source={images.sendingRequest} style={styles.gif} />
       ) : (
-        <Text style={styles.hint}>Envie um pedido para um amigo!</Text>
+        <Text style={styles.message}>Envie um pedido para um amigo!</Text>
       )}
 
       <ErrorText message={error} />
       {isSent && (
-        <Text style={styles.success}>
+        <Text style={styles.message}>
           Pedido enviado com sucesso! Aguarde até o usuário aceitar.
         </Text>
       )}
-    </ScrollView>
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.primary },
-  content: { padding: spacing.lg, gap: spacing.md },
   gif: { width: 100, height: 100, alignSelf: 'center' },
-  hint: {
-    color: colors.textOnPrimary,
-    fontWeight: 'bold',
-    fontSize: 18,
-    textAlign: 'center',
-  },
-  success: {
+  message: {
     color: colors.textOnPrimary,
     fontSize: 18,
     fontWeight: 'bold',

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
-import { Button, ErrorText, TextField } from '../../components/ui';
-import { colors, spacing } from '../../components/theme';
+import { StyleSheet, Text } from 'react-native';
+import { colors } from '../../components/theme';
+import { Button, EmailField, ErrorText, FormScreen } from '../../components/ui';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { requestPasswordReset } from '../../modules/auth/auth.service';
 import type { RootScreenProps } from '../../navigation/types';
@@ -18,17 +18,14 @@ export function ForgotPasswordScreen(
   };
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <FormScreen>
       <Text style={styles.title}>
         Informe seu e-mail para receber um link de redefinição de senha.
       </Text>
-      <TextField
-        placeholder="E-mail"
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
+      <EmailField
         value={email}
         onChangeText={setEmail}
+        onSubmitEditing={handleSubmit}
       />
       <ErrorText message={error} />
       {isSent && (
@@ -43,13 +40,11 @@ export function ForgotPasswordScreen(
         isLoading={isRunning}
         onPress={handleSubmit}
       />
-    </ScrollView>
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.primary },
-  content: { padding: spacing.lg, gap: spacing.md },
   title: { color: colors.textOnPrimary, fontSize: 22, fontWeight: 'bold' },
   success: {
     color: colors.textOnPrimary,

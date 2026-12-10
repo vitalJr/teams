@@ -1,6 +1,7 @@
 import {
   createUserWithEmailAndPassword,
   deleteUser,
+  onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
@@ -10,6 +11,7 @@ import { get, ref, serverTimestamp, update } from 'firebase/database';
 import { auth, db } from '../../config/firebase';
 import { AppError } from '../../lib/errors';
 import { emailKey } from '../../lib/keys';
+import type { Unsubscribe } from '../../lib/realtime';
 import { parseInput } from '../../lib/validation';
 import {
   EmailSchema,
@@ -18,6 +20,15 @@ import {
   UserProfileSchema,
   type UserProfile,
 } from './auth.schema';
+
+export type AuthUser = User;
+
+/** Escuta login/logout. `null` = deslogado. Retorna a função que cancela o listener. */
+export function subscribeAuthState(
+  onChange: (user: AuthUser | null) => void,
+): Unsubscribe {
+  return onAuthStateChanged(auth, onChange);
+}
 
 export async function signUp(input: unknown): Promise<void> {
   const { name, email, password } = parseInput(SignUpInputSchema, input);
