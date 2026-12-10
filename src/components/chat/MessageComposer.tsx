@@ -2,8 +2,10 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { images } from '../images';
-import { colors, spacing } from '../theme';
+import { spacing } from '../theme';
+import type { ColorTokens } from '../theme';
 import { IconButton, TextField } from '../ui';
+import { useThemedStyles } from '../../hooks/useTheme';
 
 type MessageComposerProps = {
   text: string;
@@ -21,6 +23,7 @@ export function MessageComposer({
   isSending,
   maxLength,
 }: MessageComposerProps) {
+  const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const canSend = text.trim().length > 0 && !isSending;
 
@@ -47,14 +50,15 @@ export function MessageComposer({
   );
 }
 
-const styles = StyleSheet.create({
-  composer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    paddingTop: spacing.sm,
-    backgroundColor: colors.primary,
-  },
-  input: { flex: 1, maxHeight: 120 },
-});
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    composer: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.sm,
+      paddingTop: spacing.sm,
+      backgroundColor: c.primary,
+    },
+    input: { flex: 1, maxHeight: 120 },
+  });

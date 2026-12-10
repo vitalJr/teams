@@ -1,8 +1,10 @@
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { colors } from '../theme';
+import type { ColorTokens } from '../theme';
+import { useThemedStyles } from '../../hooks/useTheme';
 
 export function ErrorText({ message }: { message: string | null }) {
+  const styles = useThemedStyles(createStyles);
   if (message === null) {
     return null;
   }
@@ -13,11 +15,12 @@ export function ErrorText({ message }: { message: string | null }) {
   );
 }
 
-const styles = StyleSheet.create({
-  error: {
-    color: colors.error,
-    fontSize: 15,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-});
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    error: {
+      color: c.error,
+      fontSize: 15,
+      fontWeight: '600',
+      textAlign: 'center',
+    },
+  });

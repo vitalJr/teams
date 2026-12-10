@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text } from 'react-native';
 import { images } from '../../components/images';
-import { colors } from '../../components/theme';
+import type { ColorTokens } from '../../components/theme';
 import { Button, EmailField, ErrorText, FormScreen } from '../../components/ui';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { sendContactRequest } from '../../modules/contacts/contacts.service';
 import type { RootScreenProps } from '../../navigation/types';
+import { useThemedStyles } from '../../hooks/useTheme';
 
 const SUCCESS_MESSAGE_MS = 8000;
 
 export function AddContactScreen(_props: RootScreenProps<'AddContact'>) {
+  const styles = useThemedStyles(createStyles);
   const [email, setEmail] = useState('');
   const [isSent, setIsSent] = useState(false);
   const { run, isRunning, error } = useAsyncAction(sendContactRequest);
@@ -62,12 +64,13 @@ export function AddContactScreen(_props: RootScreenProps<'AddContact'>) {
   );
 }
 
-const styles = StyleSheet.create({
-  gif: { width: 100, height: 100, alignSelf: 'center' },
-  message: {
-    color: colors.textOnPrimary,
-    fontSize: 18,
-    fontWeight: 'bold',
-    textAlign: 'center',
-  },
-});
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    gif: { width: 100, height: 100, alignSelf: 'center' },
+    message: {
+      color: c.onPrimary,
+      fontSize: 18,
+      fontWeight: 'bold',
+      textAlign: 'center',
+    },
+  });

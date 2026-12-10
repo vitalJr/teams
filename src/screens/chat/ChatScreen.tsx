@@ -9,7 +9,8 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MessageBubble } from '../../components/chat/MessageBubble';
 import { MessageComposer } from '../../components/chat/MessageComposer';
-import { colors, spacing } from '../../components/theme';
+import { spacing } from '../../components/theme';
+import type { ColorTokens } from '../../components/theme';
 import { ErrorText, LoadingView } from '../../components/ui';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { useCurrentUser } from '../../hooks/useAuth';
@@ -20,11 +21,13 @@ import {
 } from '../../modules/chat/chat.schema';
 import { sendMessage } from '../../modules/chat/chat.service';
 import type { RootScreenProps } from '../../navigation/types';
+import { useThemedStyles } from '../../hooks/useTheme';
 
 /** Altura aproximada do header nativo no iOS, para o teclado não cobrir o campo. */
 const IOS_HEADER_HEIGHT = 44;
 
 export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
+  const styles = useThemedStyles(createStyles);
   const { contactId, name, email } = route.params;
   const user = useCurrentUser();
   const insets = useSafeAreaInsets();
@@ -84,7 +87,8 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  messages: { flex: 1, paddingHorizontal: spacing.sm },
-});
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: c.background },
+    messages: { flex: 1, paddingHorizontal: spacing.sm },
+  });

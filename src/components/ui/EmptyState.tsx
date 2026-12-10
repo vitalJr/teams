@@ -6,11 +6,14 @@ import {
   View,
   type ImageSourcePropType,
 } from 'react-native';
-import { colors, spacing } from '../theme';
+import { spacing } from '../theme';
+import type { ColorTokens } from '../theme';
+import { useThemedStyles } from '../../hooks/useTheme';
 
 type EmptyStateProps = { message: string; image?: ImageSourcePropType };
 
 export function EmptyState({ message, image }: EmptyStateProps) {
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.container}>
       {image !== undefined && <Image source={image} style={styles.image} />}
@@ -19,18 +22,19 @@ export function EmptyState({ message, image }: EmptyStateProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  image: { width: 140, height: 140, marginBottom: spacing.md },
-  text: {
-    color: colors.primary,
-    fontSize: 17,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-});
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+    },
+    image: { width: 140, height: 140, marginBottom: spacing.md },
+    text: {
+      color: c.primary,
+      fontSize: 17,
+      fontWeight: '700',
+      textAlign: 'center',
+    },
+  });

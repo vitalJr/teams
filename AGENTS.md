@@ -127,8 +127,19 @@ screens → hooks → modules (services) → lib / config
 - **Always use `StyleSheet.create`**, at the end of the file. Inline styles are blocked by the
   linter (`react-native/no-inline-styles`). Accepted exception: dynamic styles that depend on
   runtime values, such as `insets.top` or `pressed`.
-- **Use the tokens from `src/components/theme.ts`** (`colors`, `spacing`, `radius`). Do not
-  hardcode colors or spacing in screens (`'#5458af'`, `margin: 13`).
+- **Use the tokens from `src/components/theme.ts`** (`spacing`, `radius`, `typography`,
+  `sizes`, `iconSize`, ...). Do not hardcode colors or spacing in screens (`'#5458af'`,
+  `margin: 13`).
+- **Colors come from the theme** (light/dark, following the device). Never import
+  `lightColors`/`darkColors`/`palette` in components. Use the semantic roles of `ColorTokens`
+  (`onSurface`, `primary`, ...) through `src/hooks/useTheme.ts`:
+
+  ```tsx
+  const styles = useThemedStyles(createStyles); // inside the component
+  const { colors } = useTheme(); // only for props that take a color (icons, spinners)
+  // ...end of the file:
+  const createStyles = (c: ColorTokens) => StyleSheet.create({ ... });
+  ```
 - Before creating a visual component, check whether `src/components/ui/` already has one
   (`Button`, `SmallButton`, `IconButton`, `TextField`, `EmailField`, `ErrorText`, `ListItem`,
   `EmptyState`, `LoadingView`, `FormScreen`, `SubscriptionList`). If the new component is

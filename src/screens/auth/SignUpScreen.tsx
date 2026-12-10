@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { colors, spacing } from '../../components/theme';
+import { spacing } from '../../components/theme';
+import type { ColorTokens } from '../../components/theme';
 import {
   Button,
   EmailField,
@@ -11,9 +12,11 @@ import {
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { signUp } from '../../modules/auth/auth.service';
 import type { RootScreenProps } from '../../navigation/types';
+import { useThemedStyles } from '../../hooks/useTheme';
 
 // Após o cadastro o usuário já fica logado e o RootNavigator vai para a Home.
 export function SignUpScreen(_props: RootScreenProps<'SignUp'>) {
+  const styles = useThemedStyles(createStyles);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -49,12 +52,13 @@ export function SignUpScreen(_props: RootScreenProps<'SignUp'>) {
   );
 }
 
-const styles = StyleSheet.create({
-  title: {
-    color: colors.textOnPrimary,
-    fontSize: 28,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: spacing.sm,
-  },
-});
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    title: {
+      color: c.onPrimary,
+      fontSize: 28,
+      fontWeight: 'bold',
+      textAlign: 'center',
+      marginBottom: spacing.sm,
+    },
+  });

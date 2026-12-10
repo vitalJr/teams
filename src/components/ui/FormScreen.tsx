@@ -5,7 +5,9 @@ import {
   ScrollView,
   StyleSheet,
 } from 'react-native';
-import { colors, spacing } from '../theme';
+import { spacing } from '../theme';
+import type { ColorTokens } from '../theme';
+import { useThemedStyles } from '../../hooks/useTheme';
 
 type FormScreenProps = {
   children: ReactNode;
@@ -15,6 +17,7 @@ type FormScreenProps = {
 
 /** Fundo da tela de formulário: sobe com o teclado e rola quando precisa. */
 export function FormScreen({ children, isCentered = false }: FormScreenProps) {
+  const styles = useThemedStyles(createStyles);
   return (
     <KeyboardAvoidingView
       style={styles.screen}
@@ -30,8 +33,9 @@ export function FormScreen({ children, isCentered = false }: FormScreenProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.primary },
-  content: { flexGrow: 1, padding: spacing.lg, gap: spacing.md },
-  centered: { justifyContent: 'center' },
-});
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: c.primary },
+    content: { flexGrow: 1, padding: spacing.lg, gap: spacing.md },
+    centered: { justifyContent: 'center' },
+  });

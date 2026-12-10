@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { colors } from '../../components/theme';
+import type { ColorTokens } from '../../components/theme';
 import { Button, EmailField, ErrorText, FormScreen } from '../../components/ui';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { requestPasswordReset } from '../../modules/auth/auth.service';
 import type { RootScreenProps } from '../../navigation/types';
+import { useThemedStyles } from '../../hooks/useTheme';
 
 export function ForgotPasswordScreen(
   _props: RootScreenProps<'ForgotPassword'>,
 ) {
+  const styles = useThemedStyles(createStyles);
   const [email, setEmail] = useState('');
   const [isSent, setIsSent] = useState(false);
   const { run, isRunning, error } = useAsyncAction(requestPasswordReset);
@@ -44,12 +46,13 @@ export function ForgotPasswordScreen(
   );
 }
 
-const styles = StyleSheet.create({
-  title: { color: colors.textOnPrimary, fontSize: 22, fontWeight: 'bold' },
-  success: {
-    color: colors.textOnPrimary,
-    fontSize: 16,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-});
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    title: { color: c.onPrimary, fontSize: 22, fontWeight: 'bold' },
+    success: {
+      color: c.onPrimary,
+      fontSize: 16,
+      fontWeight: '600',
+      textAlign: 'center',
+    },
+  });

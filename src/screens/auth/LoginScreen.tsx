@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { images } from '../../components/images';
-import { colors, radius, spacing } from '../../components/theme';
+import { radius, spacing } from '../../components/theme';
+import type { ColorTokens } from '../../components/theme';
 import {
   Button,
   EmailField,
@@ -12,9 +13,11 @@ import {
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { signIn } from '../../modules/auth/auth.service';
 import type { RootScreenProps } from '../../navigation/types';
+import { useThemedStyles } from '../../hooks/useTheme';
 
 // Ao autenticar, o RootNavigator troca para a pilha logada sozinho.
 export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
+  const styles = useThemedStyles(createStyles);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const { run, isRunning, error } = useAsyncAction(signIn);
@@ -56,6 +59,7 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
 }
 
 function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -67,16 +71,17 @@ function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.background,
-    borderRadius: radius.md * 2,
-    padding: spacing.lg,
-    gap: spacing.md,
-    elevation: 5,
-  },
-  logo: { width: 56, height: 56, alignSelf: 'center' },
-  link: { alignSelf: 'center' },
-  linkText: { color: colors.textOnPrimary, fontWeight: '800' },
-  pressed: { opacity: 0.6 },
-});
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: c.background,
+      borderRadius: radius.md * 2,
+      padding: spacing.lg,
+      gap: spacing.md,
+      elevation: 5,
+    },
+    logo: { width: 56, height: 56, alignSelf: 'center' },
+    link: { alignSelf: 'center' },
+    linkText: { color: c.onPrimary, fontWeight: '800' },
+    pressed: { opacity: 0.6 },
+  });

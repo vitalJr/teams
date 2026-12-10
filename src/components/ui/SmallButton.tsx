@@ -1,6 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { colors, radius } from '../theme';
+import { radius } from '../theme';
+import type { ColorTokens } from '../theme';
+import { useThemedStyles } from '../../hooks/useTheme';
 
 type SmallButtonProps = {
   label: string;
@@ -16,6 +18,7 @@ export function SmallButton({
   disabled = false,
   isOutline = false,
 }: SmallButtonProps) {
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -34,17 +37,18 @@ export function SmallButton({
   );
 }
 
-const styles = StyleSheet.create({
-  button: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-  },
-  buttonOutline: { backgroundColor: 'transparent' },
-  pressed: { opacity: 0.6 },
-  text: { color: colors.textOnPrimary, fontWeight: 'bold' },
-  textOutline: { color: colors.primary },
-});
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    button: {
+      backgroundColor: c.primary,
+      borderColor: c.primary,
+      borderWidth: 1,
+      borderRadius: radius.sm,
+      paddingVertical: 6,
+      paddingHorizontal: 10,
+    },
+    buttonOutline: { backgroundColor: 'transparent' },
+    pressed: { opacity: 0.6 },
+    text: { color: c.onPrimary, fontWeight: 'bold' },
+    textOutline: { color: c.primary },
+  });

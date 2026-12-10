@@ -1,25 +1,32 @@
 import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { HomeHeader } from '../../components/home/HomeHeader';
-import { colors } from '../../components/theme';
+import type { ColorTokens } from '../../components/theme';
 import { toUserMessage } from '../../lib/errors';
 import { signOut } from '../../modules/auth/auth.service';
 import type { HomeTabParamList, RootScreenProps } from '../../navigation/types';
 import { ContactsTab } from './ContactsTab';
 import { ConversationsTab } from './ConversationsTab';
 import { RequestsTab } from './RequestsTab';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 
 const Tab = createMaterialTopTabNavigator<HomeTabParamList>();
 
-const TAB_OPTIONS = {
-  tabBarActiveTintColor: colors.primary,
-  tabBarInactiveTintColor: colors.textMuted,
-  tabBarIndicatorStyle: { backgroundColor: colors.primary },
-  tabBarLabelStyle: { fontWeight: '700', textTransform: 'none' },
-} as const;
-
 export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const tabOptions = useMemo(
+    () =>
+      ({
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.onSurfaceVariant,
+        tabBarIndicatorStyle: { backgroundColor: colors.primary },
+        tabBarStyle: { backgroundColor: colors.surface },
+        tabBarLabelStyle: { fontWeight: '700', textTransform: 'none' },
+      } as const),
+    [colors],
+  );
   // Após sair, o RootNavigator volta para o login sozinho.
   const handleSignOut = () => {
     signOut().catch(error => Alert.alert('Erro ao sair', toUserMessage(error)));
@@ -31,7 +38,7 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
         onAddContact={() => navigation.navigate('AddContact')}
         onSignOut={handleSignOut}
       />
-      <Tab.Navigator screenOptions={TAB_OPTIONS}>
+      <Tab.Navigator screenOptions={tabOptions}>
         <Tab.Screen
           name="Conversations"
           component={ConversationsTab}
@@ -52,6 +59,7 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-});
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: c.background },
+  });

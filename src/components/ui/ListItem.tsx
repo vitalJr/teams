@@ -1,7 +1,9 @@
 import React, { type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { images } from '../images';
-import { colors, spacing } from '../theme';
+import { spacing } from '../theme';
+import type { ColorTokens } from '../theme';
+import { useThemedStyles } from '../../hooks/useTheme';
 
 type ListItemProps = {
   title: string;
@@ -11,6 +13,7 @@ type ListItemProps = {
 };
 
 export function ListItem({ title, subtitle, onPress, right }: ListItemProps) {
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
@@ -32,19 +35,25 @@ export function ListItem({ title, subtitle, onPress, right }: ListItemProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  pressed: { backgroundColor: colors.background },
-  avatar: { width: 52, height: 52, borderRadius: 26, marginRight: spacing.md },
-  text: { flex: 1 },
-  title: { fontSize: 17, color: colors.text, fontWeight: '600' },
-  subtitle: { fontSize: 14, color: colors.textMuted, marginTop: 2 },
-});
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    item: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: c.surface,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.md,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: c.outlineVariant,
+    },
+    pressed: { backgroundColor: c.background },
+    avatar: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      marginRight: spacing.md,
+    },
+    text: { flex: 1 },
+    title: { fontSize: 17, color: c.onSurface, fontWeight: '600' },
+    subtitle: { fontSize: 14, color: c.onSurfaceVariant, marginTop: 2 },
+  });
