@@ -31,6 +31,7 @@ const FIELD_ERROR_CODES: ReadonlySet<AppErrorCode> = new Set([
   'self-request',
   'already-contact',
   'request-already-received',
+  'request-not-allowed',
 ]);
 
 export function AddContactScreen(_props: RootScreenProps<'AddContact'>) {

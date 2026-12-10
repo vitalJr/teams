@@ -5,7 +5,10 @@ import {
   resetMocks,
 } from '../test-utils/firebaseMocks';
 import { signOut } from '../src/modules/auth/auth.service';
-import { sendContactRequest } from '../src/modules/contacts/contacts.service';
+import {
+  acceptContactRequest,
+  sendContactRequest,
+} from '../src/modules/contacts/contacts.service';
 
 jest.mock(
   'firebase/database',
@@ -63,5 +66,126 @@ describe('sendContactRequest', () => {
     await expect(sendContactRequest('bia@example.com')).rejects.toThrow(
       'Este usuário já está nos seus contatos.',
     );
+  });
+
+  describe('when the rules deny the request', () => {
+    const permissionDenied = () =>
+      Object.assign(new Error('PERMISSION_DENIED: Permission denied'), {
+        code: 'PERMISSION_DENIED',
+      });
+
+    it('should explain that the target sent a request at the same time', async () => {
+      databaseMock.set.mockImplementationOnce(async () => {
+        mockData['contactRequests/ana/bia'] = {
+          name: 'Bia',
+          email: 'bia@example.com',
+          createdAt: 1,
+        };
+        throw permissionDenied();
+      });
+
+      await expect(sendContactRequest('bia@example.com')).rejects.toThrow(
+        'Este usuário já te enviou um pedido. Veja na aba Pedidos.',
+      );
+    });
+
+    it('should explain that they became contacts in the meantime', async () => {
+      databaseMock.set.mockImplementationOnce(async () => {
+        mockData['contacts/ana/bia'] = {
+          name: 'Bia',
+          email: 'bia@example.com',
+          createdAt: 1,
+        };
+        throw permissionDenied();
+      });
+
+      await expect(sendContactRequest('bia@example.com')).rejects.toThrow(
+        'Este usuário já está nos seus contatos.',
+      );
+    });
+
+    it('should show a neutral message when the cause cannot be seen', async () => {
+      databaseMock.set.mockImplementationOnce(async () => {
+        throw permissionDenied();
+      });
+
+      await expect(sendContactRequest('bia@example.com')).rejects.toThrow(
+        'Não foi possível enviar o pedido para este usuário.',
+      );
+    });
+
+    it('should keep the write error when re-reading the cause fails', async () => {
+      const writeError = permissionDenied();
+      databaseMock.set.mockImplementationOnce(async () => {
+        throw writeError;
+      });
+      const realGet = databaseMock.get.getMockImplementation();
+      databaseMock.get.mockImplementation(async (path: string) => {
+        if (databaseMock.set.mock.calls.length > 0) {
+          throw new Error('offline');
+        }
+        return {
+          val: () => mockData[path] ?? null,
+          exists: () => mockData[path] !== undefined,
+        };
+      });
+
+      try {
+        await expect(sendContactRequest('bia@example.com')).rejects.toBe(
+          writeError,
+        );
+      } finally {
+        databaseMock.get.mockImplementation(realGet);
+      }
+    });
+  });
+
+  it('should rethrow other write errors without re-reading', async () => {
+    const error = new Error('network');
+    databaseMock.set.mockImplementationOnce(async () => {
+      throw error;
+    });
+
+    await expect(sendContactRequest('bia@example.com')).rejects.toBe(error);
+    expect(databaseMock.get).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('acceptContactRequest', () => {
+  beforeEach(async () => {
+    await signOut(); // limpa o cache do perfil
+    resetMocks();
+    mockAuth.currentUser = { uid: 'ana', email: 'ana@example.com' };
+    mockData['users/ana'] = {
+      name: 'Ana',
+      email: 'ana@example.com',
+      createdAt: 1,
+    };
+  });
+
+  it('should create both contacts and consume the request in one atomic update', async () => {
+    await acceptContactRequest({
+      id: 'bia',
+      name: 'Bia',
+      email: 'bia@example.com',
+      createdAt: 1,
+    });
+
+    expect(databaseMock.update).toHaveBeenCalledTimes(1);
+    expect(databaseMock.update).toHaveBeenCalledWith('', {
+      'contacts/ana/bia': {
+        name: 'Bia',
+        email: 'bia@example.com',
+        createdAt: 0,
+      },
+      'contacts/bia/ana': {
+        name: 'Ana',
+        email: 'ana@example.com',
+        createdAt: 0,
+      },
+      'contactRequests/ana/bia': null,
+    });
+    expect(databaseMock.set).not.toHaveBeenCalled();
+    expect(databaseMock.remove).not.toHaveBeenCalled();
   });
 });

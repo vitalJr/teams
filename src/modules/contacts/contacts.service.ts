@@ -8,7 +8,7 @@ import {
 } from 'firebase/database';
 import { z } from 'zod';
 import { db } from '../../config/firebase';
-import { AppError } from '../../lib/errors';
+import { AppError, isPermissionDenied } from '../../lib/errors';
 import { emailKey } from '../../lib/keys';
 import { subscribeList, type Unsubscribe } from '../../lib/realtime';
 import { parseInput } from '../../lib/validation';
@@ -46,10 +46,53 @@ export async function sendContactRequest(
     );
   }
 
-  const [profile, existingContact, receivedRequest] = await Promise.all([
+  const [profile] = await Promise.all([
     getMyProfile(),
-    get(ref(db, `contacts/${user.uid}/${targetUid.data}`)),
-    get(ref(db, `contactRequests/${user.uid}/${targetUid.data}`)),
+    assertCanRequest(user.uid, targetUid.data),
+  ]);
+
+  try {
+    await set(ref(db, `contactRequests/${targetUid.data}/${user.uid}`), {
+      name: profile.name,
+      email: profile.email,
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    if (isPermissionDenied(error)) {
+      throw await explainDeniedRequest(user.uid, targetUid.data, error);
+    }
+    throw error;
+  }
+}
+
+/**
+ * As regras rejeitam o pedido cruzado (BR-SEC-002), inclusive quando os dois
+ * enviam ao mesmo tempo: relê o que o app pode ver para mostrar o motivo certo.
+ * Outros motivos (o alvo já me tem como contato, conta excluída, pedido já
+ * enviado) não podem ou não devem ser revelados: mensagem neutra (AGENTS.md §14).
+ * Se a releitura falhar por outro motivo, devolve o erro original da gravação.
+ */
+async function explainDeniedRequest(
+  uid: string,
+  targetUid: string,
+  writeError: unknown,
+): Promise<unknown> {
+  try {
+    await assertCanRequest(uid, targetUid);
+  } catch (readError) {
+    return readError instanceof AppError ? readError : writeError;
+  }
+  return new AppError(
+    'request-not-allowed',
+    'Não foi possível enviar o pedido para este usuário.',
+  );
+}
+
+/** Falha se os dois já são contatos ou se `targetUid` já enviou um pedido para `uid`. */
+async function assertCanRequest(uid: string, targetUid: string): Promise<void> {
+  const [existingContact, receivedRequest] = await Promise.all([
+    get(ref(db, `contacts/${uid}/${targetUid}`)),
+    get(ref(db, `contactRequests/${uid}/${targetUid}`)),
   ]);
   if (existingContact.exists()) {
     throw new AppError(
@@ -64,12 +107,6 @@ export async function sendContactRequest(
       'Este usuário já te enviou um pedido. Veja na aba Pedidos.',
     );
   }
-
-  await set(ref(db, `contactRequests/${targetUid.data}/${user.uid}`), {
-    name: profile.name,
-    email: profile.email,
-    createdAt: serverTimestamp(),
-  });
 }
 
 /** Aceita o pedido: cria o contato dos dois lados e apaga o pedido, de forma atômica. */

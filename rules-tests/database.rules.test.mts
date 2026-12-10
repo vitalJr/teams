@@ -8,6 +8,7 @@ import {
   type RulesTestContext,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, it } from 'node:test';
 
@@ -524,7 +525,14 @@ describe('conta excluída («ALIVE»)', () => {
     await assertSucceeds(
       db(ALICE).ref(`conversations/${ALICE.uid}/${BOB.uid}`).remove(),
     );
-    await assertSucceeds(db(ALICE).ref(`contacts/${ALICE.uid}/${BOB.uid}`).remove());
+    await assertSucceeds(
+      db(ALICE)
+        .ref()
+        .update({
+          [`contacts/${ALICE.uid}/${BOB.uid}`]: null,
+          [`contacts/${BOB.uid}/${ALICE.uid}`]: null,
+        }),
+    );
     await assertSucceeds(
       db(ALICE)
         .ref()
@@ -558,5 +566,203 @@ describe('conta excluída («ALIVE»)', () => {
     await assertFails(db(BOB).ref(`deletedUsers/${BOB.uid}`).remove());
     await assertFails(db(ALICE).ref('deletedUsers').get());
     await assertFails(anonDb().ref('deletedUsers').get());
+  });
+});
+
+// STEP-SEC-01 / DM-2 (FR-SEC-002, FR-SEC-003, BR-SEC-002, BR-SEC-003).
+// Expiração de 30 dias, sentRequests, declinedRequests e blocks ficam para a fase 2.
+describe('pedidos: pedido cruzado e data do servidor', () => {
+  const request = (from: TestUser, createdAt: unknown = NOW) => ({
+    name: from.name,
+    email: from.email,
+    createdAt,
+  });
+  const send = (from: TestUser, to: TestUser, createdAt: unknown = NOW) =>
+    db(from).ref(`contactRequests/${to.uid}/${from.uid}`).set(request(from, createdAt));
+
+  it('should reject a crossed request when the opposite request exists', async () => {
+    await seedUsers();
+    await seed({ [`contactRequests/${ALICE.uid}/${BOB.uid}`]: profile(BOB) });
+    await assertFails(send(ALICE, BOB));
+  });
+
+  it('should write at most one of two simultaneous opposite requests', async () => {
+    await seedUsers();
+    const results = await Promise.allSettled([send(ALICE, BOB), send(BOB, ALICE)]);
+    const written = results.filter(r => r.status === 'fulfilled').length;
+    assert.equal(written, 1);
+    let stored: unknown;
+    await env.withSecurityRulesDisabled(async ctx => {
+      const [toBob, toAlice] = await Promise.all([
+        ctx.database().ref(`contactRequests/${BOB.uid}/${ALICE.uid}`).get(),
+        ctx.database().ref(`contactRequests/${ALICE.uid}/${BOB.uid}`).get(),
+      ]);
+      stored = Number(toBob.exists()) + Number(toAlice.exists());
+    });
+    assert.equal(stored, 1);
+  });
+
+  it('should reject a request between contacts, even with only one side stored', async () => {
+    await seedUsers();
+    await seedContacts();
+    await assertFails(send(ALICE, BOB));
+    await assertFails(send(BOB, ALICE));
+    await seed({ [`contacts/${BOB.uid}/${ALICE.uid}`]: null });
+    await assertFails(send(ALICE, BOB));
+  });
+
+  it('should reject a request with a client or forged createdAt', async () => {
+    await seedUsers();
+    await assertFails(send(ALICE, BOB, Date.now()));
+    await assertFails(send(ALICE, BOB, Date.now() - 60_000));
+    await assertFails(send(ALICE, BOB, Date.now() + 60_000));
+    await assertFails(send(ALICE, BOB, 'ontem'));
+  });
+
+  it('should reject a request with extra fields or to a deleted account', async () => {
+    await seedUsers();
+    await assertFails(
+      db(ALICE)
+        .ref(`contactRequests/${BOB.uid}/${ALICE.uid}`)
+        .set({ ...request(ALICE), extra: true }),
+    );
+    await seed({ [`deletedUsers/${BOB.uid}`]: { deletedAt: 1 } });
+    await assertFails(send(ALICE, BOB));
+  });
+
+  it('should reject anonymous users sending, cancelling or accepting', async () => {
+    await seedUsers();
+    await seed({ [`contactRequests/${BOB.uid}/${ALICE.uid}`]: profile(ALICE) });
+    await assertFails(
+      anonDb().ref(`contactRequests/${BOB.uid}/${EVE.uid}`).set(request(EVE)),
+    );
+    await assertFails(anonDb().ref(`contactRequests/${BOB.uid}/${ALICE.uid}`).remove());
+    await assertFails(
+      anonDb().ref(`contacts/${BOB.uid}/${ALICE.uid}`).set({
+        name: ALICE.name,
+        email: ALICE.email,
+        createdAt: NOW,
+      }),
+    );
+  });
+
+  it('should let the sender cancel and resend their own pending request', async () => {
+    await seedUsers();
+    await assertSucceeds(send(ALICE, BOB));
+    await assertSucceeds(send(ALICE, BOB));
+    await assertSucceeds(db(ALICE).ref(`contactRequests/${BOB.uid}/${ALICE.uid}`).remove());
+  });
+
+  it('should reject a third party cancelling a request', async () => {
+    await seedUsers();
+    await seed({ [`contactRequests/${BOB.uid}/${ALICE.uid}`]: profile(ALICE) });
+    await assertFails(db(EVE).ref(`contactRequests/${BOB.uid}/${ALICE.uid}`).remove());
+  });
+
+  it('should keep old requests with a client createdAt acceptable and declinable', async () => {
+    await seedUsers();
+    await seed({
+      [`contactRequests/${BOB.uid}/${ALICE.uid}`]: { ...profile(ALICE), createdAt: 1_600_000_000_000 },
+      [`contactRequests/${BOB.uid}/${EVE.uid}`]: { ...profile(EVE), createdAt: 1_600_000_000_000 },
+    });
+    await assertSucceeds(db(BOB).ref(`contactRequests/${BOB.uid}/${EVE.uid}`).remove());
+    await assertSucceeds(
+      db(BOB)
+        .ref()
+        .update({
+          [`contacts/${BOB.uid}/${ALICE.uid}`]: { name: ALICE.name, email: ALICE.email, createdAt: NOW },
+          [`contacts/${ALICE.uid}/${BOB.uid}`]: { name: BOB.name, email: BOB.email, createdAt: NOW },
+          [`contactRequests/${BOB.uid}/${ALICE.uid}`]: null,
+        }),
+    );
+  });
+});
+
+describe('contatos: aceite atômico, data do servidor e exclusão', () => {
+  const side = (owner: TestUser, other: TestUser, createdAt: unknown = NOW) => ({
+    [`contacts/${owner.uid}/${other.uid}`]: { name: other.name, email: other.email, createdAt },
+  });
+  const consume = { [`contactRequests/${BOB.uid}/${ALICE.uid}`]: null };
+  const seedRequest = () =>
+    seed({ [`contactRequests/${BOB.uid}/${ALICE.uid}`]: profile(ALICE) });
+
+  it('should reject accepting with a forged createdAt on either side', async () => {
+    await seedUsers();
+    await seedRequest();
+    await assertFails(
+      db(BOB).ref().update({ ...side(BOB, ALICE, Date.now()), ...side(ALICE, BOB), ...consume }),
+    );
+    await assertFails(
+      db(BOB).ref().update({ ...side(BOB, ALICE), ...side(ALICE, BOB, 1), ...consume }),
+    );
+  });
+
+  it('should reject accepting without consuming the request in the same update', async () => {
+    await seedUsers();
+    await seedRequest();
+    await assertFails(db(BOB).ref().update({ ...side(BOB, ALICE), ...side(ALICE, BOB) }));
+  });
+
+  it('should reject creating only one side of the contact', async () => {
+    await seedUsers();
+    await seedRequest();
+    await assertFails(db(BOB).ref().update({ ...side(BOB, ALICE), ...consume }));
+    await assertFails(db(BOB).ref().update({ ...side(ALICE, BOB), ...consume }));
+  });
+
+  it('should reject the sender accepting their own request', async () => {
+    await seedUsers();
+    await seedRequest();
+    await assertFails(
+      db(ALICE).ref().update({ ...side(BOB, ALICE), ...side(ALICE, BOB), ...consume }),
+    );
+  });
+
+  it('should reject accepting a request from a deleted account', async () => {
+    await seedUsers();
+    await seedRequest();
+    await seed({ [`deletedUsers/${ALICE.uid}`]: { deletedAt: 1 } });
+    await assertFails(
+      db(BOB).ref().update({ ...side(BOB, ALICE), ...side(ALICE, BOB), ...consume }),
+    );
+  });
+
+  it('should let either side delete the contact (both sides at once)', async () => {
+    const both = {
+      [`contacts/${ALICE.uid}/${BOB.uid}`]: null,
+      [`contacts/${BOB.uid}/${ALICE.uid}`]: null,
+    };
+    await seedUsers();
+    await seedContacts();
+    await assertFails(db(EVE).ref().update(both));
+    await assertFails(db(EVE).ref(`contacts/${ALICE.uid}/${BOB.uid}`).remove());
+    await assertSucceeds(db(ALICE).ref().update(both));
+    await seedContacts();
+    await assertSucceeds(db(BOB).ref().update(both));
+  });
+
+  it('should reject deleting only one side of the contact, by either party', async () => {
+    await seedUsers();
+    await seedContacts();
+    for (const user of [ALICE, BOB]) {
+      await assertFails(db(user).ref(`contacts/${ALICE.uid}/${BOB.uid}`).remove());
+      await assertFails(db(user).ref(`contacts/${BOB.uid}/${ALICE.uid}`).remove());
+    }
+  });
+
+  it('should let the owner delete a legacy one-sided contact', async () => {
+    await seedUsers();
+    await seed({
+      [`contacts/${ALICE.uid}/${BOB.uid}`]: { name: BOB.name, email: BOB.email, createdAt: 1 },
+    });
+    await assertFails(db(EVE).ref(`contacts/${ALICE.uid}/${BOB.uid}`).remove());
+    await assertSucceeds(db(ALICE).ref(`contacts/${ALICE.uid}/${BOB.uid}`).remove());
+  });
+
+  it('should keep existing contacts with an old createdAt readable', async () => {
+    await seedUsers();
+    await seedContacts();
+    const snapshot = await assertSucceeds(db(ALICE).ref(`contacts/${ALICE.uid}`).get());
+    assert.equal(snapshot.child(`${BOB.uid}/createdAt`).val(), 1);
   });
 });

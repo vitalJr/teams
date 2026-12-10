@@ -46,6 +46,8 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 
 ## 3. Pedidos
 
+> Fase 1 (STEP-SEC-01): implementados em `database.rules.test.mts` ("pedidos: pedido cruzado…" e "contatos: aceite atômico…") os casos sem `sentRequests`, `declinedRequests`, `blocks` e prazo, mais: dois pedidos opostos simultâneos (no máximo um gravado), contato de um lado só, aceite gravando só um lado, remetente aceitando o próprio pedido, excluir um lado só do contato (negado para os dois participantes), excluir contato antigo de um lado só (permitido ao dono), pedido antigo com `createdAt` do cliente continua aceitável. Na fase 1 o pedido cruzado é negado com qualquer idade e reenviar o próprio pedido pendente é permitido.
+
 | Caso | Esperado |
 |---|---|
 | W3 com `contactRequests` + `sentRequests` | ✅ |

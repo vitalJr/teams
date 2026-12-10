@@ -6,6 +6,7 @@ export type AppErrorCode =
   | 'self-request'
   | 'already-contact'
   | 'request-already-received'
+  | 'request-not-allowed'
   | 'profile-missing'
   | 'validation'
   | 'unexpected';
@@ -31,16 +32,43 @@ const FIREBASE_MESSAGES: Record<string, string> = {
   PERMISSION_DENIED: 'Você não tem permissão para esta operação.',
 };
 
+/**
+ * Código de um erro do Firebase. O Auth lança `FirebaseError`; o Realtime
+ * Database rejeita gravações com um `Error` comum que tem `code`
+ * (ex.: 'PERMISSION_DENIED').
+ */
+export function firebaseErrorCode(error: unknown): string | undefined {
+  if (error instanceof FirebaseError) {
+    return error.code;
+  }
+  if (
+    error instanceof Error &&
+    'code' in error &&
+    typeof error.code === 'string'
+  ) {
+    return error.code;
+  }
+  return undefined;
+}
+
+/** Gravação ou leitura negada pelas Security Rules. */
+export const isPermissionDenied = (error: unknown): boolean =>
+  firebaseErrorCode(error) === 'PERMISSION_DENIED';
+
 /** Converte qualquer erro em uma mensagem amigável, sem expor detalhes internos. */
 export function toUserMessage(error: unknown): string {
   if (error instanceof AppError) {
     return error.message;
   }
-  if (error instanceof FirebaseError) {
-    const known = FIREBASE_MESSAGES[error.code];
-    if (known !== undefined) {
-      return known;
+  const code = firebaseErrorCode(error);
+  const known = code === undefined ? undefined : FIREBASE_MESSAGES[code];
+  if (known !== undefined) {
+    // Uma negação das regras que chega à tela pode ser regressão nas regras:
+    // registra, como os erros inesperados, mas mostra o texto amigável.
+    if (code === 'PERMISSION_DENIED') {
+      console.error(error);
     }
+    return known;
   }
   // Erros inesperados: registra para depuração, mas mostra texto genérico.
   console.error(error);
