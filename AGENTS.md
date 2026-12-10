@@ -21,7 +21,7 @@ request is accepted, the two of them chat in real time.
 |---|---|
 | App | Expo SDK 58 (managed workflow) · React Native 0.88 · React 19 |
 | Language | TypeScript with `strict` + `noUncheckedIndexedAccess` |
-| Navigation | React Navigation 7 (native stack + material top tabs) |
+| Navigation | React Navigation 7 (native stack + bottom tabs) |
 | Backend | Firebase **modular JS SDK** (Auth + Realtime Database) |
 | Validation | Zod |
 | Tests | Jest (`jest-expo`) · Firebase Emulator for the Security Rules |
@@ -397,8 +397,8 @@ app on one platform only.
    On **each** platform, confirm:
    - the app opens without a red error screen and the Metro logs show no new errors or warnings;
    - **the flow you changed** works end to end;
-   - the **core flows** still work: sign in → tabs (Conversations, Contacts, Requests) →
-     open a chat → send a message → sign out;
+   - the **core flows** still work: sign in → tabs (Conversas, Contatos, Pedidos, Conta) →
+     open a chat → send a message → sign out (Conta tab);
    - layout is correct: nothing hidden by the notch/status bar or the keyboard.
 
    Test against the Firebase Emulator (`USE_FIREBASE_EMULATOR`) or test accounts. Do not create

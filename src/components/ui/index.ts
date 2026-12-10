@@ -10,6 +10,8 @@ export { InlineMessage } from './InlineMessage';
 export { ListItem } from './ListItem';
 export { LoadingView } from './LoadingView';
 export { PasswordField } from './PasswordField';
+export { SettingsGroup } from './SettingsGroup';
+export { SettingsRow } from './SettingsRow';
 export { SmallButton } from './SmallButton';
 export { SubscriptionList } from './SubscriptionList';
 export { TextField, type TextFieldRef } from './TextField';

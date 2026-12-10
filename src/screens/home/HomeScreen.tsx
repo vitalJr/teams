@@ -1,65 +1,120 @@
-import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
+import {
+  createBottomTabNavigator,
+  type BottomTabNavigationOptions,
+} from '@react-navigation/bottom-tabs';
 import React, { useMemo } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import { HomeHeader } from '../../components/home/HomeHeader';
-import type { ColorTokens } from '../../components/theme';
-import { toUserMessage } from '../../lib/errors';
-import { signOut } from '../../modules/auth/auth.service';
+import { TabBarIcon } from '../../components/home/TabBarIcon';
+import { TabBarLabel } from '../../components/home/TabBarLabel';
+import {
+  TabHeader,
+  type TabHeaderAction,
+} from '../../components/home/TabHeader';
+import type { IconName } from '../../components/ui';
+import { useTheme } from '../../hooks/useTheme';
 import type { HomeTabParamList, RootScreenProps } from '../../navigation/types';
+import { AccountTab } from './AccountTab';
 import { ContactsTab } from './ContactsTab';
 import { ConversationsTab } from './ConversationsTab';
 import { RequestsTab } from './RequestsTab';
-import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 
-const Tab = createMaterialTopTabNavigator<HomeTabParamList>();
+const Tab = createBottomTabNavigator<HomeTabParamList>();
 
-export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
-  const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
-  const tabOptions = useMemo(
-    () =>
-      ({
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.onSurfaceVariant,
-        tabBarIndicatorStyle: { backgroundColor: colors.primary },
-        tabBarStyle: { backgroundColor: colors.surface },
-        tabBarLabelStyle: { fontWeight: '700', textTransform: 'none' },
-      } as const),
-    [colors],
-  );
-  // Após sair, o RootNavigator volta para o login sozinho.
-  const handleSignOut = () => {
-    signOut().catch(error => Alert.alert('Erro ao sair', toUserMessage(error)));
+type TabConfig = {
+  title: string;
+  icon: IconName;
+  iconFocused: IconName;
+  action?: TabHeaderAction;
+};
+
+/** Opções de uma aba: cabeçalho próprio, ícone e rótulo (screens.md §0). */
+function tabOptions({
+  title,
+  icon,
+  iconFocused,
+  action,
+}: TabConfig): BottomTabNavigationOptions {
+  return {
+    title,
+    header: () => <TabHeader title={title} action={action} />,
+    tabBarIcon: ({ focused }) => (
+      <TabBarIcon isFocused={focused} icon={icon} iconFocused={iconFocused} />
+    ),
+    tabBarLabel: ({ focused, children }) => (
+      <TabBarLabel isFocused={focused}>{children}</TabBarLabel>
+    ),
   };
-
-  return (
-    <View style={styles.screen}>
-      <HomeHeader
-        onAddContact={() => navigation.navigate('AddContact')}
-        onSignOut={handleSignOut}
-      />
-      <Tab.Navigator screenOptions={tabOptions}>
-        <Tab.Screen
-          name="Conversations"
-          component={ConversationsTab}
-          options={{ title: 'Conversas' }}
-        />
-        <Tab.Screen
-          name="Contacts"
-          component={ContactsTab}
-          options={{ title: 'Contatos' }}
-        />
-        <Tab.Screen
-          name="Requests"
-          component={RequestsTab}
-          options={{ title: 'Pedidos' }}
-        />
-      </Tab.Navigator>
-    </View>
-  );
 }
 
-const createStyles = (c: ColorTokens) =>
-  StyleSheet.create({
-    screen: { flex: 1, backgroundColor: c.background },
-  });
+export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
+  const { colors } = useTheme();
+
+  const screenOptions = useMemo<BottomTabNavigationOptions>(
+    () => ({
+      tabBarStyle: {
+        backgroundColor: colors.surface,
+        borderTopColor: colors.outlineVariant,
+        borderTopWidth: 1,
+      },
+      sceneStyle: { backgroundColor: colors.background },
+    }),
+    [colors],
+  );
+
+  const options = useMemo(() => {
+    const addContact: TabHeaderAction = {
+      icon: 'person-add-outline',
+      label: 'Adicionar contato',
+      onPress: () => navigation.navigate('AddContact'),
+    };
+    return {
+      conversations: tabOptions({
+        title: 'Conversas',
+        icon: 'chatbubble-outline',
+        iconFocused: 'chatbubble',
+        action: addContact,
+      }),
+      contacts: tabOptions({
+        title: 'Contatos',
+        icon: 'people-outline',
+        iconFocused: 'people',
+        action: addContact,
+      }),
+      requests: tabOptions({
+        title: 'Pedidos',
+        icon: 'mail-outline',
+        iconFocused: 'mail',
+        action: addContact,
+      }),
+      account: tabOptions({
+        title: 'Conta',
+        icon: 'person-circle-outline',
+        iconFocused: 'person-circle',
+      }),
+    };
+  }, [navigation]);
+
+  return (
+    <Tab.Navigator screenOptions={screenOptions}>
+      <Tab.Screen
+        name="Conversations"
+        component={ConversationsTab}
+        options={options.conversations}
+      />
+      <Tab.Screen
+        name="Contacts"
+        component={ContactsTab}
+        options={options.contacts}
+      />
+      <Tab.Screen
+        name="Requests"
+        component={RequestsTab}
+        options={options.requests}
+      />
+      <Tab.Screen
+        name="Account"
+        component={AccountTab}
+        options={options.account}
+      />
+    </Tab.Navigator>
+  );
+}

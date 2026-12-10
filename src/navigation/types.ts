@@ -13,6 +13,7 @@ export type HomeTabParamList = {
   Conversations: undefined;
   Contacts: undefined;
   Requests: undefined;
+  Account: undefined;
 };
 
 export type RootScreenProps<K extends keyof RootStackParamList> =
