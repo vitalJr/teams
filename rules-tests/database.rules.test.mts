@@ -414,3 +414,149 @@ describe('mensagens e conversas', () => {
     await assertSucceeds(db(ALICE).ref(`conversations/${ALICE.uid}`).get());
   });
 });
+
+// «ALIVE» (DM-1, BR-DEL-003): toda criação/alteração exige que o autor não tenha
+// marcador em deletedUsers. Enquanto deletedUsers não existe (até a fase 4), a
+// condição é sempre verdadeira: os testes acima cobrem esse caso.
+describe('conta excluída («ALIVE»)', () => {
+  const id = chatId(ALICE.uid, BOB.uid);
+  const markDeleted = (user: TestUser) =>
+    seed({ [`deletedUsers/${user.uid}`]: { deletedAt: 1 } });
+  const header = (other: TestUser) => ({
+    name: other.name,
+    email: other.email,
+    lastMessage: 'Oi!',
+    updatedAt: NOW,
+  });
+
+  it('should reject profile and email index writes from a deleted account', async () => {
+    await markDeleted(ALICE);
+    // Cada caminho sozinho: se uma das regras perder «ALIVE», o teste falha.
+    await assertFails(
+      db(ALICE)
+        .ref(`users/${ALICE.uid}`)
+        .set({ ...profile(ALICE), createdAt: NOW }),
+    );
+    await assertFails(
+      db(ALICE).ref(`userEmails/${emailKey(ALICE.email)}`).set(ALICE.uid),
+    );
+  });
+
+  it('should allow the same profile and email index writes when there is no marker', async () => {
+    await assertSucceeds(
+      db(ALICE)
+        .ref(`users/${ALICE.uid}`)
+        .set({ ...profile(ALICE), createdAt: NOW }),
+    );
+    await assertSucceeds(
+      db(ALICE).ref(`userEmails/${emailKey(ALICE.email)}`).set(ALICE.uid),
+    );
+  });
+
+  it('should reject a contact request sent by a deleted account', async () => {
+    await seedUsers();
+    await markDeleted(ALICE);
+    await assertFails(
+      db(ALICE)
+        .ref(`contactRequests/${BOB.uid}/${ALICE.uid}`)
+        .set({ name: ALICE.name, email: ALICE.email, createdAt: NOW }),
+    );
+  });
+
+  it('should reject accepting a request from a deleted account', async () => {
+    await seedUsers();
+    await seed({
+      [`contactRequests/${BOB.uid}/${ALICE.uid}`]: { ...profile(ALICE) },
+    });
+    await markDeleted(BOB);
+    await assertFails(
+      db(BOB)
+        .ref()
+        .update({
+          [`contacts/${BOB.uid}/${ALICE.uid}`]: {
+            name: ALICE.name,
+            email: ALICE.email,
+            createdAt: NOW,
+          },
+          [`contacts/${ALICE.uid}/${BOB.uid}`]: {
+            name: BOB.name,
+            email: BOB.email,
+            createdAt: NOW,
+          },
+          [`contactRequests/${BOB.uid}/${ALICE.uid}`]: null,
+        }),
+    );
+  });
+
+  it('should reject messages and conversation headers from a deleted account', async () => {
+    await seedUsers();
+    await seedContacts();
+    await markDeleted(ALICE);
+    await assertFails(
+      db(ALICE)
+        .ref(`messages/${id}`)
+        .push({ senderUid: ALICE.uid, text: 'Oi!', createdAt: NOW }),
+    );
+    await assertFails(
+      db(ALICE).ref(`conversations/${BOB.uid}/${ALICE.uid}`).set(header(ALICE)),
+    );
+    await assertFails(
+      db(ALICE).ref(`conversations/${ALICE.uid}/${BOB.uid}`).set(header(BOB)),
+    );
+  });
+
+  it('should still let a deleted account remove its own data', async () => {
+    await seedUsers();
+    await seedContacts();
+    await seed({
+      [`contactRequests/${ALICE.uid}/${EVE.uid}`]: { ...profile(EVE) },
+      [`conversations/${ALICE.uid}/${BOB.uid}`]: {
+        name: BOB.name,
+        email: BOB.email,
+        lastMessage: 'Oi!',
+        updatedAt: 1,
+      },
+    });
+    await markDeleted(ALICE);
+    await assertSucceeds(
+      db(ALICE).ref(`contactRequests/${ALICE.uid}/${EVE.uid}`).remove(),
+    );
+    await assertSucceeds(
+      db(ALICE).ref(`conversations/${ALICE.uid}/${BOB.uid}`).remove(),
+    );
+    await assertSucceeds(db(ALICE).ref(`contacts/${ALICE.uid}/${BOB.uid}`).remove());
+    await assertSucceeds(
+      db(ALICE)
+        .ref()
+        .update({
+          [`users/${ALICE.uid}`]: null,
+          [`userEmails/${emailKey(ALICE.email)}`]: null,
+        }),
+    );
+  });
+
+  it('should not affect other users when one account is deleted', async () => {
+    await seedUsers();
+    await seedContacts();
+    await markDeleted(EVE);
+    await assertSucceeds(
+      db(ALICE)
+        .ref(`messages/${id}`)
+        .push({ senderUid: ALICE.uid, text: 'Oi!', createdAt: NOW }),
+    );
+  });
+
+  it('should deny reading or writing the deletedUsers marker from the app until phase 4', async () => {
+    await markDeleted(BOB);
+    await assertFails(db(EVE).ref(`deletedUsers/${ALICE.uid}`).set({ deletedAt: NOW }));
+    await assertFails(db(ALICE).ref(`deletedUsers/${ALICE.uid}`).set({ deletedAt: NOW }));
+    await assertFails(
+      db(ALICE).ref(`deletedUsers/${ALICE.uid}`).set({ deletedAt: NOW, extra: 1 }),
+    );
+    await assertFails(db(ALICE).ref(`deletedUsers/${ALICE.uid}`).get());
+    await assertFails(db(ALICE).ref(`deletedUsers/${BOB.uid}`).get());
+    await assertFails(db(BOB).ref(`deletedUsers/${BOB.uid}`).remove());
+    await assertFails(db(ALICE).ref('deletedUsers').get());
+    await assertFails(anonDb().ref('deletedUsers').get());
+  });
+});

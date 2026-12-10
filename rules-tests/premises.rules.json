@@ -1,0 +1,81 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "v1Counters": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        "unreadCount": {
+          ".validate": "newData.isNumber() && newData.val() === data.val() + 1"
+        },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "v1GuardedCounters": {
+      "$uid": {
+        ".write": "auth != null",
+        "unreadCount": {
+          ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1"
+        },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "v2Chats": {
+      "$chatId": {
+        ".write": "auth != null && $chatId.contains('_') && ($chatId.beginsWith(auth.uid + '_') || $chatId.endsWith('_' + auth.uid)) && $chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '') !== auth.uid && !$chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '').contains('_') && (auth.uid < $chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '') ? $chatId === auth.uid + '_' + $chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '') : $chatId === $chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '') + '_' + auth.uid)",
+        ".validate": "newData.val() === true"
+      }
+    },
+
+    "v3Summaries": {
+      "$uid": {
+        "$chatId": {
+          ".write": "auth != null && (auth.uid === $uid || newData.child('archivedAt').val() === data.child('archivedAt').val())",
+          "lastMessage": { ".validate": "newData.isString()" },
+          "archivedAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+
+    "v4A": {
+      "$id": {
+        ".write": "auth != null",
+        ".validate": "newData.val() === now"
+      }
+    },
+    "v4B": {
+      "$id": {
+        ".write": "auth != null",
+        ".validate": "newData.val() === now && newData.val() === newData.parent().parent().child('v4A').child($id).val()"
+      }
+    },
+
+    "v6Members": {
+      "$chatId": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "joinedAt": { ".validate": "newData.isNumber()" },
+          "leftAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "v6Messages": {
+      "$chatId": {
+        ".indexOn": ["createdAt"],
+        ".read": "auth != null && root.child('v6Members').child($chatId).child(auth.uid).exists() && query.orderByChild === 'createdAt' && query.limitToLast !== null && query.limitToLast <= 50 && query.startAt === (root.child('v6Summaries').child(auth.uid).child($chatId).child('clearedAt').exists() && root.child('v6Summaries').child(auth.uid).child($chatId).child('clearedAt').val() + 1 > root.child('v6Members').child($chatId).child(auth.uid).child('joinedAt').val() ? root.child('v6Summaries').child(auth.uid).child($chatId).child('clearedAt').val() + 1 : root.child('v6Members').child($chatId).child(auth.uid).child('joinedAt').val()) && (!root.child('v6Members').child($chatId).child(auth.uid).child('leftAt').exists() || query.endAt === root.child('v6Members').child($chatId).child(auth.uid).child('leftAt').val())"
+      }
+    },
+    "v6Relational": {
+      "$chatId": {
+        ".indexOn": ["createdAt"],
+        ".read": "auth != null && query.orderByChild === 'createdAt' && query.startAt >= 100"
+      }
+    }
+  }
+}
