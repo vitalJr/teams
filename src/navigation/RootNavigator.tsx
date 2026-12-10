@@ -1,6 +1,10 @@
 import { NavigationContainer } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import {
+  createNativeStackNavigator,
+  type NativeStackNavigationOptions,
+} from '@react-navigation/native-stack';
 import React, { useMemo } from 'react';
+import { ChatHeaderTitle } from '../components/chat/ChatHeaderTitle';
 import { LoadingView } from '../components/ui';
 import { useAuthState } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
@@ -11,7 +15,7 @@ import { HomeScreen } from '../screens/home/HomeScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { SignUpScreen } from '../screens/auth/SignUpScreen';
 import { navigationThemeFor } from './navigationTheme';
-import type { RootStackParamList } from './types';
+import type { RootScreenProps, RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -66,11 +70,22 @@ export function RootNavigator() {
             <Stack.Screen
               name="Chat"
               component={ChatScreen}
-              options={({ route }) => ({ title: route.params.name })}
+              options={chatOptions}
             />
           </>
         )}
       </Stack.Navigator>
     </NavigationContainer>
   );
+}
+
+/** Header do chat: avatar + nome do contato. */
+function chatOptions({
+  route,
+}: Pick<RootScreenProps<'Chat'>, 'route'>): NativeStackNavigationOptions {
+  const { name, contactId } = route.params;
+  return {
+    title: name,
+    headerTitle: () => <ChatHeaderTitle name={name} uid={contactId} />,
+  };
 }

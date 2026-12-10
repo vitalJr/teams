@@ -1,40 +1,35 @@
-import React, { useRef, useState } from 'react';
-import {
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  View,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MessageBubble } from '../../components/chat/MessageBubble';
+import { useHeaderHeight } from '@react-navigation/elements';
+import React, { useState } from 'react';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { ChatSkeleton } from '../../components/chat/ChatSkeleton';
 import { MessageComposer } from '../../components/chat/MessageComposer';
-import { spacing } from '../../components/theme';
-import type { ColorTokens } from '../../components/theme';
-import { ErrorText, LoadingView } from '../../components/ui';
+import { MessageList } from '../../components/chat/MessageList';
+import { spacing, type ColorTokens } from '../../components/theme';
+import {
+  ConnectionBanner,
+  EmptyState,
+  ErrorState,
+  InlineMessage,
+} from '../../components/ui';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { useCurrentUser } from '../../hooks/useAuth';
+import { useIsOffline } from '../../hooks/useConnection';
 import { useMessages } from '../../hooks/useMessages';
-import {
-  MESSAGE_MAX_LENGTH,
-  type Message,
-} from '../../modules/chat/chat.schema';
+import { useThemedStyles } from '../../hooks/useTheme';
+import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
 import { sendMessage } from '../../modules/chat/chat.service';
 import type { RootScreenProps } from '../../navigation/types';
-import { useThemedStyles } from '../../hooks/useTheme';
-
-/** Altura aproximada do header nativo no iOS, para o teclado não cobrir o campo. */
-const IOS_HEADER_HEIGHT = 44;
 
 export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
-  const styles = useThemedStyles(createStyles);
   const { contactId, name, email } = route.params;
+  const styles = useThemedStyles(createStyles);
   const user = useCurrentUser();
-  const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
+  const isOffline = useIsOffline();
   const messages = useMessages(contactId);
   const send = useAsyncAction(sendMessage);
   const [text, setText] = useState('');
-  const listRef = useRef<FlatList<Message>>(null);
+  const isNewChat = messages.status === 'ready' && messages.data.length === 0;
 
   const handleSend = async () => {
     const draft = text;
@@ -47,41 +42,43 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
   return (
     <KeyboardAvoidingView
       style={styles.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={
-        Platform.OS === 'ios' ? insets.top + IOS_HEADER_HEIGHT : 0
-      }
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={headerHeight}
     >
+      <ConnectionBanner isVisible={isOffline} />
       <View style={styles.messages}>
-        {messages.status === 'loading' && <LoadingView />}
+        {messages.status === 'loading' && <ChatSkeleton />}
         {messages.status === 'error' && (
-          <ErrorText message={messages.message} />
+          <ErrorState message={messages.message} onRetry={messages.retry} />
         )}
-        {messages.status === 'ready' && (
-          <FlatList
-            ref={listRef}
-            data={messages.data}
-            keyExtractor={item => item.id}
-            onContentSizeChange={() =>
-              listRef.current?.scrollToEnd({ animated: false })
-            }
-            renderItem={({ item }) => (
-              <MessageBubble
-                text={item.text}
-                isMine={item.senderUid === user.uid}
-              />
-            )}
+        {isNewChat && (
+          <EmptyState
+            icon="chatbubbles-outline"
+            title="Início da conversa"
+            description={`Diga olá para ${name}!`}
+          />
+        )}
+        {messages.status === 'ready' && !isNewChat && (
+          <MessageList
+            messages={messages.data}
+            myUid={user.uid}
+            partnerName={name}
           />
         )}
       </View>
 
-      <ErrorText message={send.error} />
+      {send.error !== null && (
+        <View style={styles.sendError}>
+          <InlineMessage tone="error" message={send.error} />
+        </View>
+      )}
       <MessageComposer
         text={text}
         onChangeText={setText}
         onSend={handleSend}
         isSending={send.isRunning}
         maxLength={MESSAGE_MAX_LENGTH}
+        autoFocus={isNewChat}
       />
     </KeyboardAvoidingView>
   );
@@ -90,5 +87,6 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
-    messages: { flex: 1, paddingHorizontal: spacing.sm },
+    messages: { flex: 1 },
+    sendError: { paddingHorizontal: spacing.ms, paddingBottom: spacing.sm },
   });
