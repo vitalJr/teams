@@ -43,8 +43,8 @@ npm test               # unit tests (Jest)
 npm run test:rules     # Security Rules on the Firebase Emulator (requires JDK 21+)
 ```
 
-Before any commit, follow the **pre-commit verification** in section 15: automated checks
-**and** a manual test of the app on **both Android and iOS**.
+After each change, follow the **verification** in section 15: automated checks and a test of the
+app on **both the Android emulator and the iOS simulator** before any commit.
 
 ---
 
@@ -392,7 +392,9 @@ app on one platform only.
    If you changed `database.rules.json`, also run `npm run test:rules`.
    If you changed dependencies, also run `npx expo-doctor`.
 
-2. **Manual test on Android _and_ iOS** — start the app on both:
+2. **Emulator test by the agent, after each change** — as soon as a change is finished (not
+   only at the end of a step), the agent itself runs the app on the **Android emulator _and_
+   the iOS simulator**:
 
    ```sh
    npm start              # then press "a" (Android emulator) and "i" (iOS simulator)
@@ -407,6 +409,8 @@ app on one platform only.
 
    Test against the Firebase Emulator (`USE_FIREBASE_EMULATOR`) or test accounts. Do not create
    test data in production with real users' accounts.
+
+   When the test is finished, just inform the user that the emulator test is finished.
 
 3. **If something breaks on either platform, do not commit.** Fix it and repeat steps 1–2.
 
@@ -429,8 +433,8 @@ and have someone test it before merging.
 - [ ] `npm run typecheck`, `npm run lint` and `npm test` pass
 - [ ] `npx expo export --platform all` compiles both bundles
 - [ ] Changed a database rule, path or field: rules + tests updated and `npm run test:rules` passes
-- [ ] App tested manually on the **Android emulator** — changed flow + core flows work
-- [ ] App tested manually on the **iOS simulator** — changed flow + core flows work
+- [ ] App tested by the agent on the **Android emulator** — changed flow + core flows work
+- [ ] App tested by the agent on the **iOS simulator** — changed flow + core flows work
 - [ ] UI copy in Portuguese, with no technical messages
 - [ ] No new `any`, `as` on external data, `console.log` or inline styles
 - [ ] New dependency installed with `npx expo install` and `npx expo-doctor` reports no issues

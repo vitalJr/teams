@@ -106,14 +106,57 @@ Apenas o Firebase Auth e o Realtime Database (Security Rules).
 
 - S-SEC-1 (confirmada): limite de pedidos por dia está fora do escopo; o abuso é tratado por bloqueio e intervalo após recusa ([`contact-requests`](../contact-requests/README.md), [`contact-management`](../contact-management/README.md)).
 
-## 13. Registro de decisões
+## 13. Ordem de implementação
+
+> Agentes: **BA** = `business-analyst-senior` · **DADOS** = `data-architect-nosql-senior` · **UI** = `ui-designer-senior` · **MOB** = `dev-mobile-senior`.
+> **RG** = fluxos essenciais que todo passo precisa manter funcionando, no Android e no iOS: entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair (aba Conta). **DM-n** = passo n da ordem do modelo de dados ([`data-model` §11](../../data-model/README.md)). Ordem entre funcionalidades: [índice §4.1](../README.md#41-ordem-de-implementação-da-fase-1).
+> Regras do banco e app do mesmo passo são publicados juntos (data-model §9). Rollback padrão: reverter o commit do passo e, se o passo mudou `database.rules.json`, publicar a versão anterior das regras.
+
+| ID | Título | Escopo | Depende de | Agentes | Status |
+|---|---|---|---|---|---|
+| STEP-SEC-01 | Pedido cruzado e datas do servidor em pedidos e contatos | FR-SEC-002, FR-SEC-003 (pedidos, contatos), BR-SEC-002, BR-SEC-003; fecha G4; DM-2 | STEP-GRP-01 | DADOS, MOB | A fazer |
+| STEP-SEC-02 | Tela "Complete seu cadastro" | FR-SEC-004, BR-SEC-004; fecha G6; DM-2 (W1 sem `publicProfiles`) | STEP-GRP-01 | UI, DADOS, MOB | A fazer |
+| STEP-SEC-03 | Regras novas de mensagens 1:1 | FR-SEC-003 (mensagens), BR-SEC-003; DM-3 | STEP-GRP-01 | DADOS, MOB | A fazer |
+| (STEP-GRP-02) | Resumo ligado à mensagem real | FR-SEC-001, BR-SEC-001, BR-SEC-003 (resumos); fecha G5 | STEP-GRP-01, STEP-SEC-03 | DADOS, MOB | Entregue no [STEP-GRP-02](../group-chats/README.md#13-ordem-de-implementação) |
+
+FR-SEC-001 é entregue no STEP-GRP-02 porque a regra do resumo é escrita uma única vez, já com a chave `chatId` (DM-4); separar os dois obrigaria a reabrir a mesma regra. A parte da BR-SEC-001a sobre edição, "apagar para todos", imagem e exclusão de conta entra com as funcionalidades das fases 3 e 4.
+
+### STEP-SEC-01 — Pedido cruzado e datas do servidor em pedidos e contatos
+
+- **Escopo:** regras de `contactRequests` e `contacts` (DM-2): `createdAt` igual ao horário do servidor; pedido A→B rejeitado quando existe B→A ou quando já são contatos (BR-SEC-002); criação de contato só com o pedido pendente consumido na mesma operação; exclusão de contato por qualquer um dos dois. As partes de `sentRequests`, `declinedRequests` e `blocks` ficam para a fase 2. O app trata a rejeição mostrando "Este usuário já te enviou um pedido. Veja na aba Pedidos." (a verificação na tela do commit 0cf8b66 continua como primeira barreira).
+- **Depende de:** STEP-GRP-01 (premissas e macro `«ALIVE»`).
+- **Agentes:** DADOS (regras e testes de abuso), MOB (tratamento do erro de permissão, Zod).
+- **O que deve continuar funcionando:** RG; enviar pedido válido; aceitar e recusar pedido; a mensagem "não cadastrado" (Q4 = B); contatos existentes continuam visíveis.
+- **Pronto quando:** testes de regra rejeitam pedido cruzado (incluindo dois pedidos simultâneos: no máximo um é gravado), pedido entre contatos, `createdAt` falso em pedido e contato, contato criado sem pedido, e usuário anônimo.
+- **Riscos e rollback:** pedidos antigos sem `createdAt` válido não são afetados (a regra vale só para gravações novas). Rollback padrão.
+
+### STEP-SEC-02 — Tela "Complete seu cadastro"
+
+- **Escopo:** fluxo da §5; após o login, sem `users/{uid}` válido, o app mostra só esta tela; grava perfil e índice de e-mail na mesma operação (W1 sem `publicProfiles`); casos de erro da §9 (índice de e-mail de outro uid, sem internet, nome inválido). "Sair" volta ao login.
+- **Depende de:** STEP-GRP-01. Usa os componentes do STEP-DSG-02 (`FormScreen`, `TextField`).
+- **Agentes:** UI (a tela não está no design entregue: desenhar seguindo o padrão das telas de auth), DADOS (regra da gravação conjunta perfil + índice), MOB.
+- **O que deve continuar funcionando:** RG; cadastro novo; login de conta com perfil vai direto para a Home; recuperar senha.
+- **Pronto quando:** uma conta de teste sem perfil no emulador vê a tela, completa o cadastro e chega à Home; a navegação troca sozinha (sem navegar manualmente, AGENTS.md §6).
+- **Riscos e rollback:** um perfil inválido por erro de schema poderia mandar usuários reais para esta tela; testar com perfis antigos. Rollback padrão.
+
+### STEP-SEC-03 — Regras novas de mensagens 1:1
+
+- **Escopo:** DM-3 em `messages/$chatId`: `.indexOn ["createdAt"]`; leitura por consulta (`orderByChild('createdAt')` + `limitToLast` até 100) no ramo 1:1; leitura de uma mensagem por id (necessária à nova tentativa do STEP-DLV-02); criação com `type: 'text'`, `createdAt` do servidor e autor = quem grava (sem a parte de `blocks`, que entra na fase 2). O app passa a consultar `orderByChild('createdAt').limitToLast(50)` (primeira página da BR-HIS-001) e o Zod aceita mensagens antigas sem `type` (padrão `'text'`).
+- **Depende de:** STEP-GRP-01.
+- **Agentes:** DADOS (regras e testes), MOB (consulta e schema).
+- **O que deve continuar funcionando:** RG; mensagens antigas aparecem na ordem certa; o visual do chat do STEP-DSG-06 (agrupamento, hora, separadores).
+- **Pronto quando:** testes de regra rejeitam remetente falso, `createdAt` falso, `type` inválido, leitura por quem não é participante e consulta sem limite; o chat abre com as 50 mensagens mais recentes.
+- **Riscos e rollback:** a regra de leitura por consulta exige a consulta nova; regras e app têm de ser publicados juntos. Rollback padrão.
+
+## 14. Registro de decisões
 
 | Data | Decisão |
 |---|---|
 | 2026-12-10 | Proposta #4 aprovada pelo usuário. |
 | 2026-12-10 | Respostas finais ("confirmo tudo"): Q16 = A: S-SEC-1 confirmada. Documento pronto. |
 | 2026-12-10 | Revisão do modelo de dados: BA-5 confirmado: rótulos de interface não ficam no banco (BR-SEC-001a ajustada). |
+| 2026-12-10 | Adicionada a §13 "Ordem de implementação" (fase 1), alinhada ao data-model §11 e ao design. As seções seguintes foram renumeradas (14 e 15). Nenhuma regra de negócio foi alterada. |
 
-## 14. Perguntas em aberto
+## 15. Perguntas em aberto
 
 Nenhuma. Todas as perguntas foram respondidas em 2026-12-10.

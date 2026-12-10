@@ -17,7 +17,7 @@
 
 ## 2. Como está organizado
 
-Cada funcionalidade tem seu documento em `docs/requirements/<funcionalidade>/README.md`, com 14 seções.
+Cada funcionalidade tem seu documento em `docs/requirements/<funcionalidade>/README.md`. Os documentos da fase 1 têm 15 seções, com a §13 "Ordem de implementação"; os das fases 2 a 4 ainda têm 14 e ganham essa seção quando a fase for planejada.
 Os IDs têm prefixo por funcionalidade (por exemplo, `FR-REQ-003`, `BR-DEL-002`), para serem citados por design e desenvolvimento.
 A linha de base do comportamento atual está em [`current/`](current/README.md) (as-is).
 
@@ -71,6 +71,42 @@ A linha de base do comportamento atual está em [`current/`](current/README.md) 
 - **Fase 4 — exclusão de conta.** Depende de pedidos, contatos, grupos e perfil, porque precisa limpar todos eles.
 
 **O que ficou fora do escopo por custo:** push com o app fechado (iOS e Android); foto de perfil em alta resolução; anexos que não sejam imagem (documentos, áudio, vídeo); prazo de 30 dias para desistir da exclusão.
+
+### 4.1 Ordem de implementação da fase 1
+
+Cada documento da fase 1 tem a §13 "Ordem de implementação", com os passos `STEP-<PREFIXO>-NN` em detalhe (escopo, dependências, agentes, o que deve continuar funcionando, como verificar, rollback). Esta seção mostra a ordem **entre** as funcionalidades. Cada passo deixa o app funcionando e pode ser publicado sozinho; regras do banco e app do mesmo passo são publicados juntos.
+
+**Agentes:** BA = `business-analyst-senior` · DADOS = `data-architect-nosql-senior` · UI = `ui-designer-senior` · MOB = `dev-mobile-senior`. **DM-n** = passo n do [data-model §11](../data-model/README.md).
+
+| Onda | Passos (paralelos dentro da onda) | Depende de | Dados (DM) |
+|---|---|---|---|
+| 0 — concluída | STEP-DSG-01 a STEP-DSG-07 (design-refresh) | — | — |
+| 1 | **STEP-GRP-01** (fundação) · STEP-SRC-01 · STEP-UNR-03 | onda 0 | DM-0, DM-1 |
+| 2 | STEP-SEC-01 · STEP-SEC-02 · STEP-SEC-03 | STEP-GRP-01 | DM-2, DM-3 |
+| 3 | **STEP-GRP-02** · STEP-HIS-01 | STEP-SEC-03 (e STEP-GRP-01) | DM-4 |
+| 4 | STEP-UNR-01 · STEP-UNR-02 · STEP-DLV-01 · STEP-SRC-02 · STEP-HIS-02 | STEP-GRP-02 (UNR, DLV, SRC-02 também STEP-SRC-01); STEP-HIS-01 (HIS-02) | — |
+| 5 | STEP-DLV-02 | STEP-DLV-01 | — |
+| — | STEP-DSG-08 (sem entrega isolada: concluído quando os passos de UNR, DLV, HIS e SRC estiverem prontos) | ondas 1–5 | — |
+
+```
+GRP-01 ─┬─ SEC-01
+        ├─ SEC-02
+        └─ SEC-03 ─┬─ GRP-02 ─┬─ UNR-01 ── UNR-02
+                   │          ├─ DLV-01 ── DLV-02
+                   │          └─ SRC-02 (+ SRC-01)
+                   └─ HIS-01 ── HIS-02
+Independentes, a qualquer momento: SRC-01, UNR-03
+```
+
+**Ordem sequencial recomendada** (um passo por vez, para quem trabalha sozinho): GRP-01 → SEC-01 → SEC-03 → GRP-02 → SEC-02 → UNR-01 → UNR-02 → UNR-03 → DLV-01 → DLV-02 → HIS-01 → HIS-02 → SRC-01 → SRC-02. Motivo: primeiro as regras do banco que fecham as falhas de segurança (G4, G5) e a nova chave das conversas, que todos os outros passos usam; depois o que é mais visível no chat do dia a dia.
+
+**Cuidados no paralelismo:** passos da mesma onda podem tocar os mesmos arquivos (`database.rules.json` e `rules-tests/` nos passos SEC; `ConversationsTab` em UNR-01, UNR-02 e SRC-02; `ChatScreen` em DLV-01 e HIS-02). Nesses casos, fazer em sequência ou combinar a ordem dos merges.
+
+**Regressão em todo passo (RG):** entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair, no Android e no iOS, mais o que cada passo lista em "O que deve continuar funcionando".
+
+**Comportamento aceito na publicação do STEP-GRP-02 (BA-13):** conversas antigas saem da aba Conversas até a próxima mensagem e continuam acessíveis pela aba Contatos.
+
+**Passos das fases 2 a 4:** serão definidos quando cada fase for planejada (incluindo STEP-GRP-03 em diante e STEP-DSG-09 a 12).
 
 ## 5. Funcionalidades reduzidas pelo custo zero
 
@@ -145,3 +181,4 @@ Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora d
 | 2026-12-10 | Questões do design (rodada 1), decididas pela analista | (1) atalho "Enviar pedido" na conversa somente leitura, com e-mail preenchido e sem revelar bloqueio (FR-CON-004); (2) `image.width`/`image.height` obrigatórios em mensagens de imagem (BR-ATT-006); (3) só administradores renomeiam o grupo (FR-GRP-006, BR-GRP-008); (4) grupos sem foto, avatar com iniciais; o campo `chats/{chatId}/photo` foi retirado (BR-GRP-009, BR-DSG-005); (5) "Enviados (n)" e "Recebidos (n)" contam só pendentes não vencidos (BR-REQ-010). Sem novas perguntas ao usuário. |
 | 2026-12-10 | Revisão do modelo de dados (BA-1 a BA-18), decidida pela analista | BA-1 = A (nome em `chatMembers`, foto só para contatos) · BA-2 = A (limites de grupo no app) · BA-3 = A (segunda remoção simultânea falha; promoção pelo app) · BA-7 = A (bloqueio não altera os "Enviados" do bloqueado) · BA-8 = A (retenção enquanto o projeto existir) · BA-9 = B (imagens 1024 px / 150 KB; altera S-ATT-1, justificado pela Q2) · BA-10 = A (só texto é editável) · BA-13 = A (sem migração) · confirmados BA-4, 5, 6, 11, 12, 14, 15, 16, 17, 18. Sem novas perguntas ao usuário. |
 | 2026-12-10 | Revisão de consistência | Ajustes derivados das respostas: (1) o bloqueado vê a mesma mensagem do intervalo após recusa (CON alinhado a REQ); (2) cancelar após uma recusa não revela a recusa (REQ); (3) `conversations` passa a usar a chave `chatId` em todos os documentos; (4) exceções ao vínculo resumo-mensagem para edição, exclusão, imagem e exclusão de conta (BR-SEC-001a); (5) logout não mexe mais em token de push (ACS); (6) `chatReads` definido para a confirmação de leitura (PRS). |
+| 2026-12-10 | Ordem de implementação da fase 1 | Adicionada a §4.1 (ordem entre funcionalidades) e a §13 nos documentos da fase 1 (DSG, GRP fase 1, SEC, UNR, DLV, HIS, SRC). STEP-DSG-01 a 07 marcados como concluídos. Nenhuma regra de negócio alterada; sem novas perguntas. |

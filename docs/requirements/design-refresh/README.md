@@ -77,14 +77,60 @@ Nenhuma.
 
 - S-DSG-1 (confirmada): o tema segue o do aparelho, sem opção dentro do app.
 
-## 13. Registro de decisões
+## 13. Ordem de implementação
+
+> Agentes: **BA** = `business-analyst-senior` · **DADOS** = `data-architect-nosql-senior` · **UI** = `ui-designer-senior` · **MOB** = `dev-mobile-senior`.
+> **RG** = fluxos essenciais que todo passo precisa manter funcionando, no Android e no iOS: entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair (aba Conta). **DM-n** = passo n da ordem do modelo de dados ([`data-model` §11](../../data-model/README.md)). Ordem entre funcionalidades: [índice §4.1](../README.md#41-ordem-de-implementação-da-fase-1).
+> Regras do banco e app do mesmo passo são publicados juntos (data-model §9). Rollback padrão: reverter o commit do passo e, se o passo mudou `database.rules.json`, publicar a versão anterior das regras.
+
+Os passos seguem a numeração da "Ordem de implementação sugerida" do design ([`docs/design/design-refresh/README.md`](../../design/design-refresh/README.md) §9): `STEP-DSG-NN` = passo NN do design. Só a fase 1 está definida aqui; os passos 09–12 serão detalhados quando as fases 2–4 forem planejadas.
+
+| ID | Título | Escopo | Depende de | Agentes | Status |
+|---|---|---|---|---|---|
+| STEP-DSG-01 | Tokens e tema claro/escuro | FR-DSG-003, S-DSG-1; §11 (contraste) | — | UI, MOB | **Concluído** (977c76a) |
+| STEP-DSG-02 | Base de componentes | §11 (área de toque, rótulos), BR-DSG-003 | DSG-01 | UI, MOB | **Concluído** (5bab135) |
+| STEP-DSG-03 | Telas de autenticação e marca | BR-DSG-003 | DSG-02 | UI, MOB | **Concluído** (606425b) |
+| STEP-DSG-04 | Abas inferiores e aba Conta com "Sair" | BR-DSG-004, FR-ACS-004 | DSG-02 | UI, MOB | **Concluído** (98441f0) |
+| STEP-DSG-05 | Estados de lista, avatares, faixa sem internet, snackbar | FR-DSG-001, FR-DSG-002, BR-DSG-001, BR-DSG-002 | DSG-04 | UI, MOB | **Concluído** (16b3c8a) |
+| STEP-DSG-06 | Chat: bolhas agrupadas, hora e separadores de data | FR-DSG-002; parte visual de FR-UNR-003 (hora na mensagem e separadores) | DSG-05 | UI, MOB | **Concluído** (16a8c3a) |
+| STEP-DSG-07 | Adicionar contato: erro no campo e snackbar | FR-DSG-002, BR-DSG-003 | DSG-05 | UI, MOB | **Concluído** (f80effc) |
+| STEP-DSG-08 | Partes visuais que dependem de outros requisitos da fase 1 | ver detalhe | passos de UNR, DLV, HIS, SRC | UI, MOB | A fazer (só `src/lib/dates.ts` existe) |
+| STEP-DSG-09 a 12 | Fase 2 (rodada 2), fase 3, fase 4 e limpeza final | — | fases 2–4 | — | Fora da fase 1; a definir |
+
+### Passos concluídos (STEP-DSG-01 a 07)
+
+Implementados e já integrados no `master` (merge 93f5c3e). Para esses passos, **o que deve continuar funcionando** em qualquer passo seguinte: RG; tema claro e escuro seguindo o aparelho; estados carregando / vazio / erro com "Tentar de novo" / sem internet nas abas Conversas, Contatos e Pedidos; avatar com iniciais e cor fixa; confirmação ao sair; erro no campo e snackbar em Adicionar contato.
+
+Observação: o commit 0cf8b66 (anterior ao design) bloqueia o pedido cruzado **só na tela**. A lacuna G4 continua aberta no banco e é fechada no STEP-SEC-01 ([`security-hardening`](../security-hardening/README.md) §13).
+
+### STEP-DSG-08 — Partes visuais das funcionalidades da fase 1
+
+- **Escopo:** os itens do passo 8 do design. **Não é uma entrega isolada:** cada item é construído dentro do passo da funcionalidade correspondente, que já lista UI e MOB como agentes:
+
+  | Item do design | Entregue em |
+  |---|---|
+  | Datas nas listas e "Você:" | STEP-UNR-01 |
+  | Contador por conversa e badge de Conversas | STEP-UNR-02 |
+  | Badge de Pedidos | STEP-UNR-03 |
+  | Estados de envio na bolha (enviando, enviada, falhou) e ações da falha | STEP-DLV-01, STEP-DLV-02 |
+  | `HistoryEdge` e `NewMessagesButton` | STEP-HIS-01, STEP-HIS-02 |
+  | `SearchField` em Contatos e Conversas | STEP-SRC-01, STEP-SRC-02 |
+  | Recebidos/Enviados com "Cancelar" e "Bloquear" | Fase 2 (REQ, CON) — fora da fase 1 |
+
+- **Depende de:** os passos listados na tabela acima.
+- **Agentes:** UI (revisa a tela de cada passo contra `docs/design/design-refresh/`), MOB.
+- **O que deve continuar funcionando:** RG e tudo o que foi listado nos passos concluídos.
+- **Pronto quando:** todos os passos da tabela (exceto fase 2) estão concluídos e o UI confirmou que as telas seguem o design nos temas claro e escuro e com fonte do sistema a 200% (§11).
+
+## 14. Registro de decisões
 
 | Data | Decisão |
 |---|---|
 | 2026-12-10 | Proposta #11 e as 14 propostas de design aprovadas. As decisões de marca, cor, logo e tema escuro foram delegadas ao `ui-designer-senior` (antiga Q10, encerrada). |
 | 2026-12-10 | Respostas finais ("confirmo tudo"): S-DSG-1 confirmada; foto de perfil compacta aprovada (Q22 = B). Documento pronto. |
 | 2026-12-10 | Questões do design (rodada 1): avatar de grupo com iniciais, sem foto (BR-DSG-005). |
+| 2026-12-10 | Adicionada a §13 "Ordem de implementação" (fase 1), alinhada ao data-model §11 e ao design. Passos STEP-DSG-01 a 07 marcados como concluídos (commits 977c76a a f80effc). As seções seguintes foram renumeradas (14 e 15). Nenhuma regra de negócio foi alterada. |
 
-## 14. Perguntas em aberto
+## 15. Perguntas em aberto
 
 Nenhuma. Todas as perguntas foram respondidas em 2026-12-10.
