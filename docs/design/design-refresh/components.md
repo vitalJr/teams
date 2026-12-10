@@ -1,0 +1,386 @@
+# Componentes: especificação
+
+> Parte do [design-refresh](README.md). Todos os valores citados são tokens de [`tokens/theme.ts`](tokens/theme.ts).
+> Componentes compartilhados ficam em `src/components/ui/` (um por arquivo, exportados por `ui/index.ts`). Os do chat ficam em `src/components/chat/`.
+> Legenda: **[novo]** componente novo · **[muda]** componente que já existe e muda · **[mantém]** sem mudança visual relevante.
+
+## 0. Como aplicar o tema (base de tudo)
+
+- `theme.ts` exporta `lightColors` e `darkColors` (do mesmo tipo `ColorTokens`), além de `typography`, `spacing`, `radius`, `elevation`, `iconSize`, `sizes`, `motion` e `avatarColors`.
+- Novo hook `useTheme()` (em `src/hooks/`) usa `useColorScheme()` e devolve `{ colors, isDark }`.
+- Padrão de estilos, compatível com o AGENTS.md (o `StyleSheet.create` continua no fim do arquivo):
+  ```tsx
+  const styles = useThemedStyles(createStyles);
+  // ...
+  const createStyles = (c: ColorTokens) => StyleSheet.create({ ... });
+  ```
+  `useThemedStyles` memoriza o resultado por tema.
+- `NavigationContainer` recebe um `theme` montado a partir dos tokens (`background`, `surface` como card, `onSurface` como texto, `outlineVariant` como borda, `primary`).
+- Barra de status: `<StatusBar style="auto" />` (`expo-status-bar`, incluído no Expo Go).
+- O AGENTS.md (seção 5, "Styles") deve ser atualizado para citar `useTheme` e `useThemedStyles` no lugar de importar `colors` direto.
+
+## 1. Button [muda]
+
+| Propriedade | Valores |
+|---|---|
+| `variant` | `filled` (principal, padrão) · `tonal` (secundária, ex.: "Tentar de novo") · `outline` (secundária com borda) · `text` (links, ações de diálogo) |
+| `size` | `md` (altura `sizes.buttonHeight` = 48) · `sm` (altura visual `sizes.buttonHeightSmall` = 36, área de toque de 48 com `hitSlop`) |
+| `isDestructive` | troca a cor do texto ou do fundo por `error` / `onError` |
+| `icon` | nome de Ionicon opcional, à esquerda, com `iconSize.md` |
+| `isLoading` | spinner no lugar do ícone e rótulo de progresso ("Entrando…"); o botão não aceita novo toque |
+| `fullWidth` | padrão `true` em `md` |
+
+- **Visual:** `radius.pill`; texto `typography.label` (`labelSmall` no `sm`); padding horizontal `spacing.lg` (`md` no `sm`).
+- **Cores por variante:**
+
+  | Variante | Fundo | Texto | Borda |
+  |---|---|---|---|
+  | `filled` | `primary` | `onPrimary` | — |
+  | `tonal` | `primaryContainer` | `onPrimaryContainer` | — |
+  | `outline` | transparente | `primary` | 1 px `outline` |
+  | `text` | transparente | `primary` | — |
+
+- **Estados:**
+  - pressionado: sobreposição `pressedOverlay`, sem opacidade 0,7;
+  - foco (teclado físico ou leitor de tela): anel de 2 px `primary` com 2 px de afastamento;
+  - desabilitado: opacidade `stateOpacity.disabled`;
+  - carregando: conforme `isLoading` acima.
+- **Acessibilidade:** `accessibilityRole="button"` e `accessibilityState={{ disabled, busy: isLoading }}`. Com `isLoading`, o `accessibilityLabel` vira o rótulo de progresso.
+- **Regra D12:** botões de formulário não ficam desabilitados por validação.
+
+## 2. IconButton [muda]
+
+- **Propriedades:**
+  - `icon`: nome de Ionicon (substitui o `source` PNG);
+  - `label` (obrigatório, pt-BR);
+  - `variant`: `standard` (sem fundo, ícone `onSurface`) · `tonal` (círculo de 40 com `primaryContainer` e ícone `onPrimaryContainer`) · `filled` (círculo de 48 com `primary` e ícone `onPrimary`, usado no botão de enviar);
+  - `badge?: number`;
+  - `disabled`.
+- **Tamanhos:** área de toque sempre `sizes.touchTarget` (48 × 48). Ícone `iconSize.lg` (24), ou `iconSize.md` (20) no `tonal` e no `filled`.
+- **Estados:**
+  - pressionado: `pressedOverlay` circular;
+  - desabilitado: o `filled` usa fundo `surfaceVariant` e ícone `onSurfaceVariant`, com opacidade `disabled`;
+  - foco: anel `primary`.
+- **Acessibilidade:** `accessibilityLabel={label}` e `accessibilityState`. Com `badge`, o rótulo vira "{label}, {n} novas".
+
+## 3. TextField / EmailField / PasswordField [muda] / [novo]
+
+- **Anatomia:** rótulo visível acima, campo, texto de ajuda ou de erro abaixo.
+- **Propriedades:**
+  - `label` (obrigatório);
+  - `helperText?`;
+  - `errorText?` (quando presente, o campo fica em estado de erro);
+  - `leadingIcon?`, `trailing?` (slot);
+  - mais as props de `TextInput`.
+- **Visual:**
+  - campo com altura mínima `sizes.inputHeight`, `radius.md`, fundo `surface`, borda 1 px `outline` (4,47:1, cumpre os 3:1);
+  - texto `typography.body` em `onSurface`; placeholder em `onSurfaceVariant`;
+  - rótulo `typography.labelSmall` em `onSurface`, com `spacing.xs + 2` até o campo;
+  - ajuda `typography.bodySmall` em `onSurfaceVariant`.
+- **Estados:**
+  - foco: borda 2 px `primary`;
+  - erro: borda 2 px `error`, texto de erro em `error` com ícone `alert-circle-outline` (`iconSize.sm`), para a cor não ser o único sinal;
+  - desabilitado: opacidade `disabled`.
+- **Acessibilidade:** `accessibilityLabel={label}`. O `accessibilityHint` recebe o texto de ajuda. Erro: o texto ganha `accessibilityLiveRegion="polite"` e é lido junto com o campo.
+- **Validação (D12):** no `onBlur` (depois do primeiro foco) e ao enviar. O erro some assim que o valor fica válido.
+- **EmailField:** como hoje (teclado, autocomplete, sem maiúsculas). O rótulo padrão é "E-mail".
+- **PasswordField [novo]:** `secureTextEntry` mais um `IconButton` `standard` no `trailing` (`eye-outline` / `eye-off-outline`). Rótulos: "Mostrar senha" / "Ocultar senha".
+
+## 4. InlineMessage (banner) [novo, substitui `ErrorText` nos formulários]
+
+- **Propriedades:** `tone`: `error` | `success` | `warning` | `info`; `message`.
+- **Visual:** `radius.md`, padding `spacing.ms`, ícone `iconSize.md` mais o texto `typography.bodySmall`. As cores vêm de `*Container` / `on*Container` (`info` usa `primaryContainer`).
+
+  | Tom | Ícone |
+  |---|---|
+  | `error` | `alert-circle-outline` |
+  | `success` | `checkmark-circle-outline` |
+  | `warning` | `cloud-offline-outline` |
+  | `info` | `information-circle-outline` |
+
+- **Uso:** erros que não são de um campo (credenciais, rede) e mensagens neutras (Esqueceu a senha).
+- **Acessibilidade:** `error` usa `accessibilityRole="alert"`; os outros tons usam `accessibilityLiveRegion="polite"`.
+- O `ErrorText` atual pode virar um atalho: `<InlineMessage tone="error" />`.
+
+## 5. Avatar [novo]
+
+- **Propriedades:** `name`, `uid`, `photo?` (data URI base64, Q22 = B), `isDeleted?`, `size`: `xs` 28 · `sm` 32 · `md` 48 · `lg` 72 · `xl` 96.
+- **Prioridade:** `isDeleted` → ícone `person` branco sobre `avatarDeleted` (D22); `photo` válida → `Image` circular (`resizeMode="cover"`; se não carregar, volta às iniciais); senão, iniciais.
+- **Grupos:** as iniciais vêm do nome do grupo, e a cor vem do id do grupo (mesma função).
+- **Iniciais (BR-DSG-001):** primeira letra da primeira palavra + primeira letra da última, em maiúsculas. Com uma só palavra, 1 letra. Sem letra (só emoji ou símbolo): ícone `person` branco.
+- **Cor (BR-DSG-002):** `avatarColors[hash(uid) % 8]`. O hash é estável, por exemplo a soma dos códigos dos caracteres; a função pura vai para `src/lib/`.
+- **Texto:** `avatarText` (branco), `fontWeight: '600'`. Tamanho da fonte: 11 (`xs`), 13 (`sm`), 17 (`md`), 26 (`lg`) ou 34 (`xl`), com `maxFontSizeMultiplier={1}`, porque o círculo é fixo.
+- **Acessibilidade:** decorativo (`accessible={false}`). O nome é lido pelo item da lista.
+
+## 6. Badge [novo]
+
+- Contador em pílula: altura mínima `sizes.badgeMinSize`, padding horizontal 6, fundo `badge`, texto `onBadge` em `typography.caption` com peso 700. Mostra "99+" acima de 99 (BR-UNR-002). Não aparece quando o valor é 0.
+- Na tab bar, ganha uma borda de 2 px em `surface` para se separar do ícone.
+- **Acessibilidade:** não é lido sozinho. O número entra no rótulo do elemento pai ("Conversas, 2 não lidas").
+
+## 7. ListItem [muda]
+
+- **Slots:**
+  - `leading`: `Avatar md`;
+  - `title`;
+  - `subtitle`;
+  - `meta`: canto superior direito, `typography.caption` (hora, "há 2 dias");
+  - `trailing`: canto inferior direito (`Badge`) ou um botão `text`;
+  - `actions`: linha abaixo do texto, para os botões `sm` (Aceitar/Recusar).
+- **Visual:**
+  - altura mínima `sizes.listItemMinHeight`, padding `spacing.ms` × `spacing.md`, fundo `surface`;
+  - divisor de 1 px `outlineVariant` começando depois do avatar (recuo de 76);
+  - título `typography.title` em `onSurface`; subtítulo `typography.bodySmall` em `onSurfaceVariant`; ambos em 1 linha com "…".
+- **Variante `isUnread`:** título com peso 700, subtítulo em `onSurface` com peso 600, `meta` em `primary` com peso 600, mais o `Badge`. O badge garante que a cor não é o único sinal.
+- **Estados:** pressionado com `pressedOverlay`; foco com anel `primary` interno.
+- **Acessibilidade:** um único elemento acessível, com rótulo composto, por exemplo "Ana Souza, 2 mensagens não lidas, última: Combinado!…, 14:05". As ações de `actions` ficam fora desse elemento, como botões próprios.
+- **Fonte ampliada:** a altura cresce; `meta` e `trailing` passam para baixo do título quando não couberem.
+
+## 8. SearchField [novo]
+
+- Altura 40 (área de toque de 48 pela margem), `radius.pill`, fundo `surfaceVariant`, ícone `search-outline` em `onSurfaceVariant`. Placeholder "Buscar".
+- Com texto, aparece o botão "Limpar busca" (`close-circle`, área de 48).
+- `returnKeyType="search"`, `accessibilityRole="search"`.
+- Fica no cabeçalho de Conversas e Contatos (SRC).
+
+## 9. SegmentedControl [novo]
+
+- Para Recebidos/Enviados em Pedidos (provisório, REQ).
+- Trilho com fundo `surfaceVariant`, `radius.pill` e padding `spacing.xs`.
+- Segmento com altura 40 e `typography.labelSmall`:
+  - ativo no tema claro: fundo `surface`, texto `onSurface`, `elevation.level1`;
+  - ativo no tema escuro: fundo `primaryContainer`, texto `onPrimaryContainer`;
+  - inativo: texto `onSurfaceVariant`.
+- **Acessibilidade:** `accessibilityRole="tablist"` no trilho; cada segmento usa `role="tab"` com `selected`.
+
+## 10. StateView: EmptyState [muda] e ErrorState [novo]
+
+- **Base comum:**
+  - centralizado, padding `spacing.xl`;
+  - círculo de 96 em `primaryContainer` com ícone `iconSize.hero` em `onPrimaryContainer` (no erro: `errorContainer` / `onErrorContainer`);
+  - título `typography.title`;
+  - descrição `typography.bodySmall` em `onSurfaceVariant`;
+  - ação opcional: `Button` com largura do conteúdo, `spacing.md` acima.
+- **EmptyState:** propriedades `icon`, `title`, `description?`, `action?`. A imagem `teamsBV.png` sai.
+- **ErrorState:**
+  - título fixo "Não foi possível carregar";
+  - descrição = `toUserMessage(error)`;
+  - ação `tonal` "Tentar de novo" com ícone `refresh`. Precisa de `retry()` no `useSubscription` (ver as notas no README).
+
+## 11. SkeletonList [novo] e LoadingView [mantém]
+
+- **SkeletonList:** 7 linhas com o mesmo desenho do `ListItem`: círculo de 48 e duas barras (14 e 12 de altura) em `surfaceVariant`, `radius.sm`.
+  - Animação de opacidade de 1 → 0,5 em `motion.duration.slow × 3`, em loop. Fica estática com "Reduzir movimento".
+  - Aparece só depois de `motion.skeletonDelayMs`.
+  - Acessibilidade: `accessibilityLabel="Carregando"`, `accessibilityState={{ busy: true }}`.
+- **LoadingView:** fica para a carga inicial da sessão. O spinner usa `primary`.
+
+## 12. ConnectionBanner [novo]
+
+- Faixa abaixo do cabeçalho da tela, com fundo `warningContainer`, texto `onWarningContainer` (`bodySmall`), ícone `cloud-offline-outline` e padding `spacing.sm` × `spacing.md`.
+- Texto: "Sem conexão. Tentando reconectar…".
+- Entra e sai com altura animada (`motion.duration.normal`).
+- `accessibilityLiveRegion="polite"`.
+- Fonte do estado: `.info/connected`. Aparece depois de 2 s desconectado, para evitar que pisque.
+
+## 13. Snackbar [novo]
+
+- Fica acima da tab bar ou do composer, com margem `spacing.md`.
+- `radius.md`, fundo `inverseSurface`, texto `inverseOnSurface` (`bodySmall`), ícone opcional, ação opcional em `inversePrimary` (`labelSmall`), `elevation.level2`.
+- Dura `motion.snackbarMs`. Some com o toque ou quando aparece um novo. Mostra um por vez.
+- **Acessibilidade:** `AccessibilityInfo.announceForAccessibility(texto)`. Com a ação presente, o tempo dobra.
+- **Implementação:** `SnackbarProvider` + `useSnackbar()` (contexto simples, sem dependência).
+
+## 14. FormScreen [muda]
+
+- Fundo `background` (não mais `primary`).
+- Conteúdo com padding `spacing.lg`, `gap: spacing.md`, `maxWidth: sizes.formMaxWidth`, centralizado na horizontal.
+- `KeyboardAvoidingView`: `padding` no iOS, `height` no Android, com `keyboardVerticalOffset` = `useHeaderHeight()` quando houver header.
+- O `ScrollView` continua com `keyboardShouldPersistTaps="handled"`.
+- `isCentered` continua existindo (usado no Login).
+
+## 15. SubscriptionList [muda]
+
+- `loading` → `SkeletonList`.
+- `error` → `ErrorState` com `onRetry`.
+- `ready` vazio → `EmptyState` com `icon`, `title`, `description` e `action`.
+- Novas props: `empty: { icon; title; description?; action? }` e `ListHeaderComponent?` (para a busca, se ela rolar junto).
+
+## 16. Componentes do chat (`src/components/chat/`)
+
+### MessageBubble [muda]
+
+- **Propriedades:**
+  - `text`, `time` (HH:mm), `isMine`;
+  - `position`: `single` | `first` | `middle` | `last` (D13);
+  - `status?` (só nas minhas): `sending` | `sent` | `failed`;
+  - `onPressFailed?`.
+- **Visual:**
+  - largura máxima `sizes.bubbleMaxWidth`; padding `spacing.sm` (topo) / `spacing.ms` (lados) / 6 (base); `radius.xl`;
+  - cantos do lado do autor: `first` → inferior `xs`; `middle` → superior e inferior `xs`; `last` → superior `xs`;
+  - espaço vertical: `spacing.xxs` dentro do grupo e `spacing.sm` entre grupos;
+  - minhas: fundo `bubbleMine`, texto `onBubbleMine`;
+  - do outro: fundo `bubbleTheirs`, texto `onBubbleTheirs`;
+  - texto `typography.body`, com `selectable`.
+- **Meta** (dentro do balão, alinhada à direita): hora em `typography.caption` com a cor `on*Muted`, mais o ícone de status `iconSize.sm − 2`:
+
+  | Status | Ícone | Rótulo acessível |
+  |---|---|---|
+  | `sending` | `time-outline` | "enviando" |
+  | `sent` | `checkmark` | "enviada" |
+  | `failed` | `alert-circle` | "não enviada" |
+
+- **Falha:** abaixo do balão, uma linha em `error` (`caption`) com ícone: "Não enviada. Toque para tentar de novo." Tocar abre um `ActionSheet` (título "Mensagem não enviada") com "Tentar de novo", "Apagar" (destrutivo) e "Cancelar" (D10). Se o servidor recusou por permissão (FR-DLV-003), a linha mostra o motivo e o alerta não oferece "Tentar de novo".
+- **Acessibilidade:** rótulo "Você, 14:06: Vou levar o notebook. Enviando." ou "Ana Souza, 14:05: Combinado!…". Na falha: `accessibilityRole="button"` e `accessibilityHint="Toque duas vezes para ver as opções"`.
+- **Ajuste:** o `MessageBubble` atual aplica `backgroundColor` e `borderRadius` no `Text`. Passa a ser uma `View` (o balão) com o `Text` dentro.
+
+### DateSeparator [novo]
+
+- Pílula centralizada: fundo `surfaceVariant`, texto `onSurfaceVariant` em `caption` com peso 600, padding `spacing.xs` × `spacing.ms`, margem vertical `spacing.ms`.
+- Texto: "Hoje", "Ontem" ou a data "dd/MM/aaaa" (FR-UNR-003).
+- `accessibilityRole="header"`.
+
+### HistoryEdge [novo]
+
+- Topo da lista:
+  - carregando mais: spinner `primary` pequeno;
+  - fim: "Início da conversa" (`caption`, `onSurfaceVariant`);
+  - falha: `Button text` "Não foi possível carregar mensagens antigas. Tocar para tentar de novo." (FR-HIS-001).
+
+### NewMessagesButton [novo]
+
+- Pílula flutuante centralizada, 16 acima do composer: altura 40 (área de 48), fundo `primary`, texto `onPrimary` em `labelSmall`, ícone `arrow-down`, `elevation.level2`. Texto: "Novas mensagens" (FR-HIS-002).
+- Aparece quando chega uma mensagem e o usuário está a mais de 1 tela do fim. Tocar rola até o fim (sem animação com "Reduzir movimento").
+- Sem mensagens novas, mas longe do fim: só o botão circular de ícone `arrow-down` (`IconButton` com `surface` e `elevation.level2`), com o rótulo "Ir para a mensagem mais recente".
+
+### MessageComposer [muda]
+
+- Barra com fundo `surface`, borda superior de 1 px `outlineVariant`, padding `spacing.sm` (topo) e `spacing.ms` / `spacing.sm` (lados), mais `insets.bottom` quando o teclado está fechado.
+- **Campo:** `TextInput` multilinha, altura mínima 44, máxima de 5 linhas (≈ 120), `radius.xl + 2` (22), borda 1 px `outline`, fundo `surface`, `typography.body`. Placeholder "Mensagem". `accessibilityLabel="Mensagem"`.
+- **Anexar** (fase 3, ATT): `IconButton standard` à esquerda do campo, com o ícone `image-outline` e o rótulo "Anexar imagem". Abre um `ActionSheet` com "Câmera" e "Galeria".
+- **Enviar:** `IconButton` `filled` com o ícone `send` e o rótulo "Enviar mensagem". Fica desabilitado com texto vazio (D12).
+- **Contador:** aparece a partir de 900 caracteres, alinhado à direita acima do campo: "962/1000" (`caption`, `onSurfaceVariant`); em `error` ao chegar a 1000. É anunciado ao cruzar 900 e ao chegar a 1000.
+- O erro de envio deixa de ficar entre a lista e o composer: passa para o balão (status `failed`).
+
+## 17. Componentes da rodada 2 (perfil, conta, bloqueio, imagens, grupos, avisos)
+
+### ActionSheet [novo]
+
+- Folha inferior sobre um `Modal` do RN (sem dependência):
+  - véu `scrim`; folha `surface` (no escuro, `neutral-850`) com `radius.lg` nos cantos de cima;
+  - alça de 32 × 4 em `outline`;
+  - título opcional em `caption`, `onSurfaceVariant`;
+  - itens de 56 de altura com ícone `iconSize.lg` e texto `body`; o item destrutivo fica em `error`;
+  - por último, o item "Cancelar".
+- Respeita `insets.bottom`. Abre com um deslize de `motion.duration.normal` (com "Reduzir movimento", só a opacidade muda).
+- Fecha ao tocar no véu, com o gesto de voltar do Android ou ao escolher um item.
+- **Acessibilidade:** o foco vai para o primeiro item; cada item tem `accessibilityRole="button"`; o escape do iOS (`onAccessibilityEscape`) fecha a folha.
+- **Usos:**
+  - menu "…" do chat e toque longo em Contatos;
+  - "Mais opções" de um pedido recebido;
+  - foto do perfil;
+  - anexar imagem;
+  - mensagem com falha;
+  - membro do grupo;
+  - "Nova conversa".
+
+### NoticeBanner [novo]
+
+- Variação do `InlineMessage` com título e ações: `tone`, `icon`, `title`, `message?` e `actions` (até 2 `Button text sm`).
+- Fica encostado no cabeçalho, ocupa a largura toda, com padding `spacing.ms` × `spacing.md` e sem raio. Cores de `*Container`.
+- **Uso:** a verificação de e-mail (D18), com o título "Confirme seu e-mail", o texto "Enviamos um link para {e-mail}." e as ações "Já confirmei" / "Reenviar e-mail".
+  - Enquanto o reenvio espera: "Reenviar em {s} s" (desabilitado, atualiza a cada segundo; o leitor de tela só anuncia no início e no fim).
+  - "Já confirmei" sem confirmação: o texto do banner vira "Ainda não identificamos a confirmação. Abra o link enviado para seu e-mail." (anunciado).
+  - Reenvio com sucesso: Snackbar "E-mail reenviado.".
+
+### ReadOnlyNotice [novo]
+
+- Ocupa o lugar do `MessageComposer` (D19): fundo `surface`, borda superior `outlineVariant`, padding `spacing.ms` × `spacing.md` + `insets.bottom`.
+- Conteúdo: ícone `iconSize.md` em `onSurfaceVariant`, texto `bodySmall` em `onSurfaceVariant` e um `Button text sm` opcional.
+- **Variantes:**
+
+  | Situação | Ícone | Texto | Ação |
+  |---|---|---|---|
+  | Contato removido (por qualquer lado) ou eu fui bloqueado | `person-remove-outline` | "Vocês não são mais contatos." | "Enviar pedido" (abre Adicionar contato com o e-mail preenchido; ver as perguntas no README) |
+  | Eu bloqueei | `ban-outline` | "Você bloqueou {nome}." | "Desbloquear" (`Alert` de confirmação) |
+  | Conta excluída | `person-outline` | "Esta conta foi excluída." | — |
+  | Saí ou fui removido do grupo | `exit-outline` | "Você não faz mais parte deste grupo." | — |
+
+- `accessibilityLiveRegion="polite"` quando o estado muda com o chat aberto.
+
+### SettingsGroup / SettingsRow [novo]
+
+- **Grupo:** rótulo `caption` em maiúsculas (`onSurfaceVariant`, padding `spacing.lg` × `spacing.xl` / `spacing.sm`) + um cartão `surface` com `radius.lg` e margem lateral `spacing.md`.
+- **Linha:**
+  - altura mínima de 56, padding horizontal `spacing.md`;
+  - ícone `iconSize.lg` em `onSurfaceVariant` e texto `body`;
+  - `value?` em `bodySmall`, `onSurfaceVariant`, à direita;
+  - `chevron-forward` em `outline` quando a linha navega;
+  - divisor de 1 px `outlineVariant` recuado em 56;
+  - variante `isDestructive`: texto e ícone em `error`, sem chevron.
+- **Acessibilidade:** `accessibilityRole="button"`; o rótulo inclui o `value`.
+
+### ProfileHeader [novo]
+
+- Bloco centralizado: `Avatar xl` (96), nome em `headline`, e-mail em `bodySmall` (`onSurfaceVariant`), padding `spacing.lg`.
+- Variante `editable` (Editar perfil): um `IconButton filled` de 36 visual (área de toque de 48) com o ícone `camera` sobreposto ao canto inferior direito do avatar, com o rótulo "Alterar foto". Tocar no avatar faz a mesma coisa.
+
+### ImageBubble [novo] (fase 3, ATT)
+
+- Mesmo contêiner do `MessageBubble`, com padding de 4 e a imagem com `radius.xl - 4`.
+- Tamanho: o lado maior com `sizes.chatImageMax` (240), mantendo a proporção. Sem as dimensões no dado, usa um quadrado de 240 (ver as perguntas).
+- **Estados:**
+
+  | Estado | Visual |
+  |---|---|
+  | Miniatura | A miniatura de 64 px ampliada com `blurRadius` e um selo central (círculo de 48 com `media.controlScrim` e o ícone `image-outline` branco). Rótulo acessível: "Foto. Toque duas vezes para abrir". |
+  | Baixando | O ícone do selo vira um spinner branco. |
+  | Erro | O selo vira o ícone `refresh` + o texto abaixo: "Não foi possível carregar a imagem. Tocar para tentar de novo." (`caption`, `error`). |
+  | Carregada | A imagem completa (cache da sessão). Tocar abre o `ImageViewer`. |
+  | Enviada por mim | Mostra a imagem local na hora. O status (`sending`/`sent`/`failed`) segue o `MessageBubble`. Durante o envio, um spinner sobre a imagem. |
+
+- **Legenda:** opcional, abaixo da imagem, dentro do balão (`body`), seguida da meta de hora. Sem legenda, a hora fica sobre a imagem, numa pílula `media.controlScrim` com texto branco.
+
+### ImageViewer [novo] (fase 3, ATT)
+
+- Tela cheia em modal com fundo `media.background`, a barra de status clara e a imagem em `contain`.
+- **Zoom:** pinça e toque duplo. No iOS, `ScrollView` com `maximumZoomScale={4}`. No Android, o `ScrollView` não tem zoom: usar `react-native-gesture-handler` + `react-native-reanimated` (os dois vêm no Expo Go; a confirmar pelo dev).
+- **Topo:**
+  - `IconButton` "Fechar" (`close`) à esquerda;
+  - "Salvar no aparelho" (`download-outline`) à direita: `expo-media-library` (permissão a confirmar no Expo Go do Android); sucesso → Snackbar "Imagem salva."; sem permissão → `Alert` com "Abrir ajustes".
+- **Base:** o autor e a hora (`bodySmall`, branco) sobre `media.controlScrim`.
+- Um toque mostra ou esconde os controles. Deslizar para baixo fecha.
+
+### ImageSendPreview [novo] (fase 3, ATT)
+
+- Tela cheia com fundo `media.background` e a imagem em `contain`.
+- Topo: "Cancelar" (`close`).
+- Base: o campo "Adicionar legenda" (igual ao campo do composer, sobre `media.controlScrim`, máximo de 1000 caracteres, com o contador a partir de 900) + o botão de enviar `filled`.
+- Erro de tamanho (FR-ATT-001): `Alert` "Não foi possível enviar esta imagem. Escolha outra." e a prévia fecha.
+
+### SystemMessage [novo] (grupos)
+
+- Linha centralizada, sem balão: `caption` em `onSurfaceVariant` (peso 600 nos nomes), com margem vertical `spacing.sm`. Exemplo: "Ana Souza criou o grupo", "Bruno adicionou Carla".
+- `accessibilityRole="text"`.
+
+### SenderLabel [novo] (grupos)
+
+- Nome do autor acima do primeiro balão do grupo de mensagens de outra pessoa: `caption` com peso 600, em `onSurfaceVariant`, recuado 40 (28 do avatar + 12).
+- O `Avatar xs` (28) do autor fica à esquerda do **último** balão do grupo de mensagens. Nos outros balões do grupo, um espaço vazio de 28 mantém o alinhamento.
+
+### SelectableListItem [novo] (grupos)
+
+- `ListItem` com um `trailing` de caixa de seleção: um círculo de 24 com borda de 2 px `outline` quando vazio; preenchido em `primary` com o ícone `checkmark` em `onPrimary` quando marcado.
+- `accessibilityRole="checkbox"` + `accessibilityState={{ checked }}`.
+- Contatos que não podem entrar (bloqueio, BR-GRP-006) não aparecem na lista.
+
+### SelectedChips [novo] (grupos)
+
+- Faixa rolável na horizontal acima da lista: cada chip tem `Avatar xs`, o primeiro nome e um "x" para remover. Altura de 36, `radius.pill`, `surfaceVariant`. O "x" tem 48 de área de toque e o rótulo "Remover {nome}".
+
+### InAppNotice [novo] (fase 3, PSH)
+
+- Cartão no topo: `insets.top + spacing.sm`, margem lateral `spacing.sm`, `radius.lg`, fundo `surface` (no escuro, `neutral-850`), `elevation.level2` e borda de 1 px `outlineVariant`.
+- Conteúdo: `Avatar sm` + título `labelSmall` (nome; num grupo, "{grupo} · {autor}") + 1 linha `bodySmall` (texto com até 100 caracteres e "…", ou "Foto").
+- Entra deslizando de cima (`motion.duration.normal`). Dura `motion.snackbarMs`. Tocar abre o destino; deslizar para cima dispensa. Um novo aviso substitui o atual e reinicia o tempo.
+- **Acessibilidade:** `announceForAccessibility("Nova mensagem de {nome}: {texto}")`; com o leitor de tela ativo, o tempo dobra.

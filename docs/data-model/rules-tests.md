@@ -1,0 +1,224 @@
+# Casos de teste das Security Rules
+
+> Para `rules-tests/database.rules.test.mts` (emulador, projeto `demo-teams`). Personagens: **Alice** e **Bob** (contatos), **Eve** (atacante, logada), **Carol** (contato de Alice, não de Bob), **anônimo** (sem login). `NOW = { '.sv': 'timestamp' }`.
+> ✅ = deve passar (`assertSucceeds`), ❌ = deve falhar (`assertFails`). Cada linha é um teste com nome descritivo em inglês (AGENTS.md §12).
+> Datas "vencidas" são semeadas com `withSecurityRulesDisabled` (ex.: `createdAt: Date.now() - 31 dias`).
+
+## 0. Premissas da plataforma (fazer primeiro)
+
+Fase 1, passo 0: V1, V2, V3, V4, V6. Fase 3: V5 (presença) e V7 (anexos). Os demais blocos entram no passo correspondente do README §11 (fase 1: §1, §3 sem `sentRequests`/`declinedRequests`/bloqueio, §5 sem bloqueio, §6 sem `archivedAt`/`clearedAt` do app).
+
+| # | Caso | Esperado |
+|---|---|---|
+| V1 | `increment(1)` em `unreadCount` com a regra `=== data + 1`; duas mensagens seguidas chegam a 2 | ✅ |
+| V2 | Comparação `auth.uid < outro` entre strings; `chatId` não canônico (`bob_alice`) | ❌ no não canônico |
+| V3 | Outro escreve prévia sem tocar em `archivedAt` ausente (`null === null`) | ✅ |
+| V4 | `serverTimestamp()` em dois caminhos da mesma operação é igual ao `now` dos dois | ✅ |
+| V5 | `onDisconnect().update({ lastSeenAt: TS })` registrado com a regra `<= now` | ✅ |
+| V6 | Consulta `orderByChild('createdAt').startAt(x).endAt(y, key).limitToLast(50)` expõe `query.startAt/endAt/limitToLast` às regras | ✅ |
+| V7 | Regra de exclusão que navega `newData.parent()` a partir de um nó apagado | ✅ |
+
+## 1. Geral
+
+| Caso | Esperado |
+|---|---|
+| Anônimo lê ou grava qualquer caminho novo | ❌ |
+| Gravar campo extra (`$other`) em qualquer nó novo | ❌ |
+| Ler a raiz de `users`, `publicProfiles`, `messages`, `attachments`, `presence`, `chatMembers` | ❌ |
+
+## 2. Perfis
+
+| Caso | Esperado |
+|---|---|
+| Cadastro W1 completo (users + userEmails + publicProfiles) | ✅ |
+| `publicProfiles` com `name` diferente de `users/name` | ❌ |
+| Alterar `users/name` sem alterar `publicProfiles/name` | ❌ |
+| Eve grava `publicProfiles/alice` | ❌ |
+| Foto sem prefixo `data:image/jpeg;base64,`, com 20.001 caracteres ou com caracteres fora do base64 | ❌ |
+| `updatedAt` diferente de `now` | ❌ |
+| Bob (contato) lê `publicProfiles/alice` | ✅ |
+| Eve (sem relação) lê `publicProfiles/alice` | ❌ |
+| Quem recebeu pedido de Eve lê `publicProfiles/eve`; Eve (remetente, `sentRequests` < 30 dias) lê o do destinatário | ✅ |
+| Remetente com `sentRequests` vencido (> 30 dias) lê o perfil | ❌ |
+| Após remover o contato, ex-contato lê o perfil | ❌ |
+
+## 3. Pedidos
+
+| Caso | Esperado |
+|---|---|
+| W3 com `contactRequests` + `sentRequests` | ✅ |
+| `contactRequests` sem `sentRequests` na mesma operação (e o inverso) | ❌ |
+| `createdAt` passado/futuro | ❌ |
+| `name`/`email` diferentes do perfil/token do remetente | ❌ |
+| Pedido para si mesmo; para uid sem `users` | ❌ |
+| Pedido quando já são contatos | ❌ |
+| Pedido cruzado com o inverso válido (FR-SEC-002) | ❌ |
+| Pedido cruzado com o inverso vencido | ✅ |
+| Sobrescrever pedido próprio pendente (< 30 dias) | ❌ |
+| Sobrescrever pedido próprio vencido | ✅ |
+| Pedido com recusa há 6 dias / há 7 dias e 1 min | ❌ / ✅ |
+| Pedido quando o destinatário bloqueou o remetente / o remetente bloqueou o destinatário | ❌ / ❌ |
+| Pedido para conta excluída; pedido feito por conta com marcador | ❌ / ❌ |
+| Eve lê `contactRequests/alice` ou `sentRequests/alice` | ❌ |
+| Remetente cancela (W4) | ✅ |
+| Eve apaga pedido entre Alice e Bob | ❌ |
+| Destinatário recusa (W5) com `declinedAt = now` | ✅ |
+| Remetente lê ou grava `declinedRequests/{destinatário}` | ❌ |
+| Destinatário aceita (W6) | ✅ |
+| Aceitar pedido vencido | ❌ |
+| Criar `contacts` sem apagar o pedido na mesma operação | ❌ |
+| Criar `contacts` sem pedido (Eve se adiciona aos contatos de Alice) | ❌ |
+| Contato com nome/e-mail diferentes do pedido ou `createdAt` ≠ `now` | ❌ |
+
+## 4. Contatos e bloqueio
+
+| Caso | Esperado |
+|---|---|
+| Alice remove os dois lados (W8) | ✅ |
+| Bob remove os dois lados | ✅ |
+| Eve apaga `contacts/alice/bob` | ❌ |
+| Bloqueio W9 | ✅ |
+| Após W9 com pedido pendente do bloqueado: `sentRequests/{bloqueado}/{eu}` continua existindo e `contactRequests/{eu}/{bloqueado}` não | ✅ (BR-CON-007) |
+| Bloqueado tenta novo pedido (sobrescrevendo o próprio vencido) | ❌ |
+| Eve lê ou grava `blocks/alice` | ❌ |
+| Bloquear a si mesmo | ❌ |
+
+## 5. Mensagens 1:1
+
+| Caso | Esperado |
+|---|---|
+| Alice envia W11 (mensagem + 2 resumos + `INC`) | ✅ |
+| Envio sem ser contato dos dois lados (só um lado existe) | ❌ |
+| Envio com bloqueio em qualquer direção | ❌ |
+| Envio para conta excluída / por conta com marcador | ❌ |
+| Eve grava em `messages/alice_bob` | ❌ |
+| `senderUid` falso; `createdAt` ≠ `now`; texto vazio ou com 1.001 caracteres | ❌ |
+| Sobrescrever mensagem existente (reenvio duplicado) | ❌ (o app trata como sucesso se `senderUid` = eu) |
+| Apagar mensagem fisicamente (`null`) | ❌ |
+| Alice lê com `orderByChild('createdAt').limitToLast(50)` | ✅ |
+| Leitura sem `orderByChild('createdAt')`, sem limite ou com `limitToLast(101)` | ❌ |
+| Eve lê `messages/alice_bob` | ❌ |
+| Ex-contato (após W8) lê o histórico | ✅ (Q7 = A) |
+| Ex-contato envia | ❌ |
+
+## 6. Resumos de conversa
+
+| Caso | Esperado |
+|---|---|
+| Bob grava no resumo de Alice uma prévia sem mensagem na mesma operação | ❌ |
+| Prévia com texto diferente da mensagem / tipo diferente / `updatedAt` diferente do `createdAt` | ❌ |
+| Prévia apontando para mensagem de outro autor | ❌ |
+| Prévia apontando para mensagem própria mais antiga que a atual | ❌ |
+| `unreadCount` +2 numa mensagem; +1 sem mensagem nova; valor negativo | ❌ |
+| Bob zera o `unreadCount` de Alice | ❌ |
+| Alice zera o próprio `unreadCount` (W17) | ✅ |
+| Bob grava `archivedAt` ou `clearedAt` de Alice | ❌ |
+| Alice arquiva, desarquiva e limpa (W18/W19) | ✅ |
+| Bob apaga o resumo inteiro de Alice | ❌ |
+| `name` diferente de `users/bob/name`; `email` diferente de `users/bob/email` | ❌ |
+| Bob grava `name`/`email` corretos no resumo de Alice sem `publicProfiles/bob` existir (fase 1) | ✅ |
+| Bob apaga `name`/`email` do resumo de Alice (exclusão de conta) | ✅ |
+| Eve (não participante) grava em `conversations/alice/alice_bob` | ❌ |
+| Alice lê `conversations/bob` | ❌ |
+| Edição da última mensagem atualiza as prévias sem mudar `unreadCount` (W14) | ✅ |
+| Edição com `unreadCount` +1 | ❌ |
+
+## 7. Editar e apagar
+
+| Caso | Esperado |
+|---|---|
+| Autor edita texto com 14 min (`editedAt = now`) | ✅ |
+| Autor edita com 16 min | ❌ |
+| Outro usuário edita | ❌ |
+| Edição sem `editedAt` ou alterando `senderUid`/`createdAt`/`type` | ❌ |
+| Editar legenda de imagem ou mensagem de sistema | ❌ (BR-MSG-007) |
+| Editar após ser bloqueado / após remoção do contato | ❌ |
+| Autor apaga para todos com 59 min, removendo texto/imagem e o anexo (W15) | ✅ |
+| Apagar para todos com 61 min / por outro usuário | ❌ |
+| "Apagada" mantendo `text` ou `image` | ❌ |
+| Editar ou "desapagar" mensagem apagada | ❌ |
+| Apagar para mim (W16); Eve grava `hiddenMessages/alice` | ✅ / ❌ |
+
+## 8. Imagens
+
+| Caso | Esperado |
+|---|---|
+| W13 completo (`width`/`height` inteiros 1–1024) | ✅ |
+| Mensagem de imagem sem anexo na mesma operação; anexo sem mensagem | ❌ |
+| Anexo com 200.000 caracteres / com 200.001 caracteres ou sem prefixo | ✅ / ❌ (BR-ATT-002) |
+| Miniatura com 6.001 caracteres | ❌ |
+| `width` 0, 1025, 12.5, string; sem `height` | ❌ (BR-ATT-006) |
+| Sobrescrever anexo existente | ❌ |
+| Anexo gravado por quem não é o autor da mensagem | ❌ |
+| Participante lê `attachments/c/m` por id | ✅ |
+| Ler `attachments/c` (lista) | ❌ |
+| Eve lê o anexo | ❌ |
+| Membro de grupo lê anexo de antes da entrada | ❌ |
+
+## 9. Grupos
+
+| Caso | Esperado |
+|---|---|
+| Criar grupo W20 com 2 contatos | ✅ |
+| Criar grupo com id contendo `_` | ❌ |
+| Criar grupo com `createdBy` de outro / sem o criador como admin | ❌ |
+| Criar grupo incluindo quem não é contato / com bloqueio em qualquer direção / conta excluída | ❌ |
+| Sobrescrever `chats/g` existente sem ser admin | ❌ |
+| Membro comum renomeia / adiciona / remove / promove | ❌ |
+| Admin renomeia com `name` atualizado em todos os resumos e mensagem de sistema (W24) | ✅ |
+| `name` do grupo num resumo diferente de `chats/g/name` | ❌ |
+| Membro comum grava `name` no resumo de outro membro | ❌ (BR-GRP-008) |
+| `chatMembers/g/x/name` diferente de `users/x/name` | ❌ (BR-PRF-006) |
+| Membro atualiza o próprio `chatMembers/g/me/name` junto com W2 | ✅ |
+| Membro comum altera o `name` de outro membro em `chatMembers` | ❌ |
+| Gravar `photo` em `chats/g` | ❌ (BR-GRP-009) |
+| Membro se promove a admin | ❌ |
+| Membro altera o próprio `joinedAt` (para ver mensagens antigas) | ❌ |
+| Membro que saiu se readmite (apaga `leftAt`) | ❌ |
+| Admin adiciona contato dele (W21) | ✅ |
+| Admin readmite quem saiu (novo `joinedAt`) | ✅ |
+| Membro sai (W23); último admin sai promovendo outro | ✅ |
+| Quem saiu age como admin | ❌ |
+| Dois admins se removem: a segunda operação (o autor já tem `leftAt`) | ❌ (BA-3 = A, BR-GRP-010) |
+| Admin que saiu ou foi removido tenta promover, remover ou renomear | ❌ |
+| Membro lê com `startAt(joinedAt)` | ✅ |
+| Membro lê sem `startAt` ou com `startAt < joinedAt` | ❌ |
+| Quem saiu lê com `endAt <= leftAt` / sem `endAt` | ✅ / ❌ |
+| Leitura de mensagem avulsa anterior ao `joinedAt` | ❌ |
+| Quem saiu envia mensagem | ❌ |
+| Escrever no resumo de quem saiu (exceto a mensagem da própria remoção) | ❌ |
+| Mensagem de sistema `memberAdded` sem a entrada nova em `chatMembers` na mesma operação | ❌ |
+| `memberRemoved` sem `leftAt = now`; `groupRenamed` sem mudar o nome; `adminPromoted` sem mudar o papel | ❌ |
+| Mensagem de sistema em chat 1:1 | ❌ |
+| Não membro lê `chats/g`, `chatMembers/g` ou `messages/g` | ❌ |
+| Envio W12 com 20 membros (desempenho: tempo da regra aceitável) | ✅ |
+
+## 10. Presença, digitando, lida, privacidade
+
+| Caso | Esperado |
+|---|---|
+| Dono grava `connections/{id} = true` e `lastSeenAt` | ✅ |
+| Eve grava `presence/alice` | ❌ |
+| Contato lê presença com as duas preferências ligadas (ou ausentes) | ✅ |
+| Contato lê quando o dono desligou / quando o leitor desligou (recíproco) | ❌ / ❌ |
+| Não contato lê presença | ❌ |
+| Participante grava `typing/c/me` com `updatedAt = now` | ✅ |
+| Gravar `typing` de outro uid / em chat em que não pode enviar | ❌ |
+| Não participante lê `typing/c` | ❌ |
+| Dono grava `chatReads/c/me`; outro grava `chatReads/c/alice` | ✅ / ❌ |
+| Participante lê `chatReads/c/bob` com as duas preferências ligadas / com uma desligada | ✅ / ❌ |
+| Eve grava `privacySettings/alice`; tipos não booleanos | ❌ |
+
+## 11. Exclusão de conta
+
+| Caso | Esperado |
+|---|---|
+| W30 completo | ✅ |
+| `deletedUsers/me` sem apagar `users`, `publicProfiles` ou `userEmails` na mesma operação | ❌ |
+| Eve grava `deletedUsers/alice` | ❌ |
+| Apagar ou sobrescrever `deletedUsers/me` | ❌ |
+| Após o marcador: gravar `users`, `publicProfiles`, pedido, mensagem, contato, bloqueio, presença | ❌ |
+| Após o marcador: outros enviam mensagem ou pedido para o excluído | ❌ |
+| Após o marcador: ex-participante lê o histórico | ✅ (Q8) |
+| Usuário excluído apaga a própria entrada em `contacts/{outro}`, `sentRequests/{outro}`, `contactRequests/{outro}` | ✅ |
+| Eve apaga entradas de Alice nas listas de Bob | ❌ |

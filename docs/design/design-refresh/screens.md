@@ -1,0 +1,375 @@
+# Telas: especificação
+
+> Parte do [design-refresh](README.md). Componentes em [components.md](components.md); tokens em [tokens/theme.ts](tokens/theme.ts). Imagens em [images/](images/).
+> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
+
+## 0. Navegação
+
+```
+Deslogado (stack)                Logado (stack)
+  Login ──► Criar conta            Tabs (bottom)
+     └───► Recuperar senha           ├─ Conversas ──► Chat
+                                     ├─ Contatos  ──► Chat
+                                     ├─ Pedidos
+                                     └─ Conta ──► Editar perfil · Trocar senha
+                                     │          · Usuários bloqueados · Excluir conta
+                                   Adicionar contato (de Contatos, Pedidos, "Nova conversa" e estados vazios)
+                                   Novo grupo (de "Nova conversa") ──► Nome do grupo ──► Chat do grupo
+                                   Chat ──► Perfil do contato | Dados do grupo
+                                   Visualizador de imagem, Prévia de envio (modais)
+```
+
+- **Tab bar** (`@react-navigation/bottom-tabs`):
+  - fundo `surface`, borda superior de 1 px `outlineVariant`;
+  - ícone ativo preenchido com uma pílula `primaryContainer` de 56 × 30 por trás; rótulo ativo em `primary` com peso 600;
+  - inativos com ícone de contorno e rótulo em `onSurfaceVariant`;
+  - rótulos em `typography.caption` com `maxFontSizeMultiplier = maxFontScale.fixed`.
+- **Abas:**
+
+  | Aba | Ícone (Ionicons) | Badge |
+  |---|---|---|
+  | Conversas | `chatbubble-outline` / `chatbubble` | conversas com não lidas (BR-UNR-003) |
+  | Contatos | `people-outline` / `people` | — |
+  | Pedidos | `mail-outline` / `mail` | pedidos recebidos pendentes |
+  | Conta | `person-circle-outline` / `person-circle` | — |
+
+- **Rótulo acessível de cada aba:** "Conversas, 2 não lidas" ou "Pedidos, 1 pendente".
+- **Cabeçalho das abas:** próprio, com título grande (`typography.headline`) à esquerda e, nas abas de lista, um `IconButton tonal` à direita (D17): "Nova conversa" (`create-outline`, abre `ActionSheet` com "Novo grupo" e "Adicionar contato") em Conversas; "Adicionar contato" (`person-add-outline`) em Contatos e Pedidos. Abaixo dele, quando houver: busca ou segmented. Fundo `surface`, com `insets.top`.
+- **Cabeçalho nativo** (Criar conta, Recuperar senha, Adicionar contato, Chat): fundo `surface`, título em `typography.title` com `onSurface`, voltar em `primary`, borda inferior `outlineVariant`.
+- **Transições:** o padrão da native stack.
+
+## 1. Login
+
+<img src="images/login-light-mobile.png" width="240"> <img src="images/login-dark-mobile.png" width="240"> <img src="images/login-light-error.png" width="240"> <img src="images/login-light-loading.png" width="240">
+
+- **Objetivo:** entrar. **Ação principal:** "Entrar".
+- **Layout** (`FormScreen isCentered`, sem header):
+  - marca: logo de 72, "Prosa" (28/34, peso 800) e a frase "Converse com seus contatos em tempo real." (`bodySmall`, `onSurfaceVariant`);
+  - E-mail (`EmailField`);
+  - Senha (`PasswordField`, `returnKeyType="go"`, envia ao confirmar);
+  - "Esqueceu a senha?" (`Button text sm`, alinhado à direita);
+  - "Entrar" (`Button filled`);
+  - no rodapé: "Ainda não tem conta?" + `Button text` "Criar conta".
+- **Estados:**
+
+  | Estado | Comportamento |
+  |---|---|
+  | Padrão | Como no layout. |
+  | Carregando | O botão mostra spinner + "Entrando…"; os campos continuam editáveis. |
+  | Erro de credencial | `InlineMessage error` "E-mail ou senha incorretos." acima dos campos, a senha é limpa e o foco vai para a Senha (CUR-02). |
+  | Campos vazios | Erro no campo: "Digite seu e-mail." / "Digite sua senha." |
+  | Sem internet | `InlineMessage error` com o texto de `toUserMessage`. |
+
+- **Teclado:** o conteúdo rola. O e-mail usa `returnKeyType="next"` e leva o foco para a Senha.
+
+## 2. Criar conta
+
+<img src="images/signup-light-mobile.png" width="240"> <img src="images/signup-dark-mobile.png" width="240"> <img src="images/signup-light-error.png" width="240">
+
+- **Ação principal:** "Criar conta".
+- **Layout:** título "Crie sua conta" (`display`), "Leva menos de um minuto." (`bodySmall`), e então:
+  - Nome, com a ajuda "Como seus contatos vão te ver.";
+  - E-mail;
+  - Senha, com a ajuda "Mínimo de 8 caracteres." (FR-ACS-001; o número vem da constante do schema);
+  - botão "Criar conta".
+- **Validação:** no campo, ao sair dele e ao enviar. Erros de servidor (e-mail já em uso, rede) aparecem num `InlineMessage error` acima do botão.
+- **Sucesso:** o `RootNavigator` troca a pilha sozinho e a Home já mostra o aviso "Confirme seu e-mail" (seção 11; Q9 = B, sem bloqueio).
+
+## 3. Recuperar senha
+
+<img src="images/forgot-light-mobile.png" width="240"> <img src="images/forgot-light-success.png" width="240"> <img src="images/forgot-dark-success.png" width="240">
+
+- O título do header muda de "Esqueceu a senha" para **"Recuperar senha"**.
+- **Layout:** o texto "Informe seu e-mail. Enviaremos um link para você criar uma nova senha.", o E-mail e o botão "Enviar link".
+- **Sucesso:** `InlineMessage success` com o texto neutro atual (CUR-03). O botão vira `outline` "Voltar para o login", que faz `goBack`.
+
+## 4. Conversas (aba)
+
+<img src="images/conversations-light-mobile.png" width="240"> <img src="images/conversations-dark-mobile.png" width="240"> <img src="images/conversations-light-loading.png" width="240"> <img src="images/conversations-light-empty.png" width="240"> <img src="images/conversations-light-error-offline.png" width="240"> <img src="images/conversations-light-search-empty.png" width="240">
+
+- **Objetivo:** retomar conversas. **Ação principal:** tocar numa conversa.
+- **Cabeçalho:** "Conversas", o botão "Adicionar contato" e o `SearchField` (SRC). A busca não aparece nos estados carregando, vazio e erro.
+- **Item** (`ListItem` + `Avatar`):
+  - título: o nome;
+  - meta: a data (BR-UNR-004);
+  - subtítulo: a prévia, com "Você: " quando a última mensagem é minha (FR-UNR-004);
+  - trailing: o `Badge` de não lidas;
+  - com não lidas, usa a variante `isUnread`.
+- **Estados:**
+
+  | Estado | Comportamento |
+  |---|---|
+  | Carregando | `SkeletonList`. |
+  | Vazio | Ícone `chatbubble-outline`, "Nenhuma conversa ainda", "Escolha um contato para começar a conversar." e o botão "Ver contatos" (vai para a aba Contatos). |
+  | Erro | `ErrorState` + "Tentar de novo". |
+  | Sem internet | `ConnectionBanner` abaixo do cabeçalho. A lista já carregada continua visível. |
+  | Busca sem resultado | Ícone `search-outline` + "Nenhuma conversa encontrada para "{termo}"." (FR-SRC-002). |
+
+## 5. Contatos (aba)
+
+<img src="images/contacts-light-mobile.png" width="240"> <img src="images/contacts-dark-mobile.png" width="240"> <img src="images/contacts-light-empty.png" width="240">
+
+- **Item:** avatar, nome e e-mail, em ordem alfabética. Tocar abre o Chat.
+- **Vazio:** ícone `people-outline`, "Você ainda não tem contatos", "Envie um pedido pelo e-mail da pessoa. Quando ela aceitar, vocês podem conversar." e o botão "Adicionar contato" (com ícone).
+- **Busca sem resultado:** "Nenhum contato encontrado para "{termo}"." (FR-SRC-001).
+- **Carregando, erro e sem internet:** iguais aos de Conversas.
+- **Toque longo** (CON): `ActionSheet` com o nome no título e os itens "Ver perfil", "Remover contato" (destrutivo) e "Bloquear" (destrutivo). As mesmas ações ficam em `accessibilityActions` no item, para quem usa leitor de tela. As confirmações estão na seção 8.
+
+## 6. Pedidos (aba)
+
+<img src="images/requests-received-light-mobile.png" width="240"> <img src="images/requests-received-dark-mobile.png" width="240"> <img src="images/requests-sent-light-mobile.png" width="240">
+
+- **Cabeçalho:** "Pedidos", o botão "Adicionar contato" e o `SegmentedControl` "Recebidos (n)" / "Enviados (n)" (FR-REQ-002).
+- **Item recebido:** avatar, nome, e-mail, meta "há 2 dias" (data relativa) e, na linha de ações, `Button filled sm` "Aceitar" e `Button outline sm` "Recusar". Do mais recente para o mais antigo (FR-UNR-005).
+- **Item recebido, mais opções:** um `IconButton` "Mais opções" (`ellipsis-horizontal`) depois de Recusar abre um `ActionSheet` com "Bloquear {nome}" (destrutivo), confirmado pelo `Alert` de bloqueio (seção 8).
+- **Item enviado:** avatar, nome, e-mail, meta ("há 5 dias") e `Button text sm` "Cancelar". Ele continua "pendente" mesmo depois de uma recusa; não existe estado "recusado" (Q6 = A). Pedidos com mais de 30 dias não aparecem (BR-REQ-007).
+- **Comportamento:**
+  - "Aceitar": spinner no próprio botão, e os dois botões daquele item ficam ocupados (os outros itens continuam livres). Ao terminar, o item sai com um fade e aparece o Snackbar "Agora você e {nome} são contatos." com a ação "Conversar", que abre o Chat.
+  - "Recusar": pede confirmação com `Alert` "Recusar pedido de {nome}?", botões "Cancelar" e "Recusar" (destrutivo). Depois, o Snackbar "Pedido recusado.".
+  - "Cancelar" (enviado): `Alert` "Cancelar pedido para {nome}?", botões "Voltar" e "Cancelar pedido" (destrutivo). Depois, o Snackbar "Pedido cancelado.". Se o pedido já foi aceito: Snackbar "Este pedido não está mais pendente." e a lista se atualiza (FR-REQ-003).
+  - Erro numa ação: Snackbar com o texto de `toUserMessage`. O item volta ao estado normal. O `ErrorText` solto no topo deixa de existir.
+- **Vazio:** ícone `mail-outline` + "Nenhum pedido recebido." / "Nenhum pedido enviado." (FR-REQ-002), mais o botão "Adicionar contato".
+
+## 7. Conta (aba) = Minha conta
+
+<img src="images/account-light-mobile.png" width="240"> <img src="images/account-dark-mobile.png" width="240"> <img src="images/account-light-unverified.png" width="240"> <img src="images/account-light-signout-confirm.png" width="240"> <img src="images/account-dark-signout-confirm.png" width="240">
+
+- **Layout** (FR-ACS-005):
+  - título "Conta";
+  - `NoticeBanner` "Confirme seu e-mail", enquanto o e-mail não estiver confirmado (D18);
+  - `ProfileHeader` (avatar `xl` com foto ou iniciais, nome, e-mail) + `Button tonal sm` "Editar perfil";
+  - grupos `SettingsGroup`:
+    - **CONTA:** "Editar perfil" (`person-outline`), "Trocar senha" (`key-outline`);
+    - **PRIVACIDADE:** "Usuários bloqueados" (`ban-outline`, com o número de bloqueados como `value`). "Privacidade" (presença, PRS) entra aqui na fase 4;
+    - **SESSÃO:** "Sair" (destrutivo, `log-out-outline`);
+    - grupo final sem rótulo: "Excluir conta" (destrutivo, `trash-outline`). Fica separado de "Sair" para não ser tocado por engano;
+  - rodapé: "Prosa {versão}".
+- Cada item só aparece quando a funcionalidade dele for entregue.
+- **Sair** (FR-ACS-004 / BR-DSG-004): `Alert` "Sair da conta?", com a mensagem "Você precisará entrar de novo com seu e-mail e senha." e os botões "Cancelar" e "Sair" (destrutivo).
+
+## 8. Chat
+
+<img src="images/chat-light-mobile.png" width="240"> <img src="images/chat-dark-mobile.png" width="240"> <img src="images/chat-light-empty.png" width="240"> <img src="images/chat-light-failed.png" width="240"> <img src="images/chat-dark-failed.png" width="240"> <img src="images/chat-light-failed-actions.png" width="240"> <img src="images/chat-light-new-messages.png" width="240"> <img src="images/chat-light-counter.png" width="240">
+
+- **Cabeçalho nativo:**
+  - `headerTitle` personalizado com `Avatar sm` + o nome (`title`, 1 linha com "…"). O nome completo vai no `accessibilityLabel` (BR-DSG, nomes longos).
+  - Tocar no avatar ou no nome abre **Perfil do contato** (seção 12) ou **Dados do grupo** (seção 18).
+  - À direita, `IconButton` "Mais opções" (`ellipsis-horizontal`), que abre um `ActionSheet`:
+    - conversa 1:1: "Ver perfil", "Remover contato" (destrutivo), "Bloquear" (destrutivo);
+    - grupo: "Dados do grupo", "Sair do grupo" (destrutivo).
+    - Em conversa somente leitura, o menu mostra só "Ver perfil".
+  - **Remover:** `Alert` "Remover {nome} dos contatos?", com os botões "Cancelar" e "Remover" (destrutivo). Depois, o chat passa a somente leitura e aparece o Snackbar "{nome} foi removido dos contatos.".
+  - **Bloquear:** `Alert` "Bloquear {nome}?", com a mensagem "Esta pessoa não poderá te enviar pedidos nem mensagens. Ela não será avisada." e os botões "Cancelar" e "Bloquear" (destrutivo). Depois, o chat fica somente leitura (D20) e aparece o Snackbar "{nome} foi bloqueado.".
+  - Futuro (PRS): um subtítulo "online" / "visto por último".
+- **Lista de mensagens:**
+  - `FlatList` **invertida** (`inverted`), com fundo `background` e padding horizontal `spacing.ms`;
+  - `DateSeparator` quando o dia muda;
+  - agrupamento D13;
+  - `HistoryEdge` no topo (FR-HIS-001).
+  - A rolagem automática só acontece quando o usuário já está no fim (FR-HIS-002). Senão, aparece o `NewMessagesButton`.
+- **Estados:**
+
+  | Estado | Comportamento |
+  |---|---|
+  | Carregando | 4 balões skeleton alternados (esquerda e direita) em `surfaceVariant`. |
+  | Conversa nova | Ícone de chat, "Início da conversa" e "Diga olá para {nome}!", centralizados. O composer já ganha o foco. |
+  | Erro ao carregar | `ErrorState` no lugar da lista. O composer continua visível. |
+  | Sem internet | `ConnectionBanner` abaixo do header. As mensagens enviadas ficam em "enviando" (BR-DLV-004). |
+  | Envio | Otimista: o balão aparece na hora com o status `sending` → `sent`. Depois de 15 s sem confirmação, vira `failed` (FR-DLV-001 a 003). |
+
+- **Composer:** conforme o [MessageComposer](components.md#messagecomposer-muda). O campo é limpo ao enviar.
+- **Somente leitura** (CON, DEL, GRP; D19 e D20): o composer é trocado pelo `ReadOnlyNotice`. O histórico continua visível e rolável, e o menu "…" fica só com "Ver perfil".
+  - **Conta excluída** (Q13 = A): o cabeçalho mostra "Usuário excluído" com o avatar genérico e não abre perfil.
+  - **Envio rejeitado** porque o outro removeu ou bloqueou durante a conversa: o balão fica `failed` com o motivo "Não foi possível enviar. Vocês não são mais contatos." e sem "Tentar de novo" (FR-CON-002, FR-DLV-003). Em seguida, o composer vira o `ReadOnlyNotice`.
+
+<img src="images/chat-light-menu.png" width="240"> <img src="images/chat-light-readonly.png" width="240"> <img src="images/chat-dark-readonly.png" width="240"> <img src="images/chat-light-blocked.png" width="240"> <img src="images/chat-light-deleted-user.png" width="240">
+- **Teclado:**
+  - iOS: `KeyboardAvoidingView behavior="padding"` com `keyboardVerticalOffset = useHeaderHeight()` (no lugar do `IOS_HEADER_HEIGHT` fixo);
+  - Android: `behavior="height"`;
+  - o `insets.bottom` só é aplicado com o teclado fechado.
+  - **A validar no Android com edge-to-edge.**
+
+## 9. Adicionar contato
+
+<img src="images/add-contact-light-mobile.png" width="240"> <img src="images/add-contact-dark-mobile.png" width="240"> <img src="images/add-contact-light-error.png" width="240"> <img src="images/add-contact-light-success.png" width="240"> <img src="images/add-contact-dark-success.png" width="240">
+
+- **Ação principal:** "Enviar pedido".
+- **Layout** (`FormScreen`, header "Adicionar contato"):
+  - círculo de 96 em `primaryContainer` com o ícone `person-add-outline`;
+  - o texto "Digite o e-mail da pessoa. Ela recebe seu pedido e, quando aceitar, vocês podem conversar.";
+  - E-mail, com `autoFocus` e `returnKeyType="send"`;
+  - `Button filled` "Enviar pedido".
+- **Estados:**
+
+  | Estado | Comportamento |
+  |---|---|
+  | Carregando | Spinner no botão + "Enviando…". O GIF sai. |
+  | Erros de regra | Erro no campo: "Não é possível enviar um pedido para si mesmo.", "Este usuário já está nos seus contatos.", "Você já enviou um pedido para esta pessoa.", "Este usuário já te enviou um pedido. Veja na aba Pedidos." e similares (FR-REQ-001). A borda fica em `error` e o foco volta ao campo. |
+  | Rede ou erro genérico | `InlineMessage error` acima do botão. |
+  | Não cadastrado (Q4 = B) | Erro no campo: "Este usuário não está cadastrado na plataforma." |
+  | Recusa há menos de 7 dias, ou bloqueio | Erro no campo: "Não é possível enviar um pedido para esta pessoa agora." (o mesmo texto nos dois casos, FR-REQ-001). |
+  | Sucesso | O campo é limpo e o usuário continua na tela, para poder mandar outro pedido. Snackbar "Pedido enviado com sucesso! Aguarde até o usuário aceitar." (BR-REQ-006), com a ação "Ver enviados", que abre Pedidos → Enviados. |
+  | Vindo do aviso de somente leitura | O e-mail já vem preenchido e o foco vai para o botão. |
+
+## 10. Responsividade, fonte ampliada e tema
+
+- Só retrato no celular (D6). Formulários com no máximo 480 de largura e centralizados.
+- **Fonte ampliada até 200%:**
+  - os textos quebram linha, exceto os títulos de lista, que ficam em 1 linha com "…";
+  - as ações dos itens de Pedidos já ficam numa linha própria;
+  - o cabeçalho grande quebra em 2 linhas;
+  - a tab bar e os badges usam `maxFontScale.fixed` (1,5).
+- **Tema escuro:** todas as telas acima têm a variante escura (imagens `*-dark-*`). Sem sombras: a separação vem das superfícies (`surface` sobre `background`) e dos divisores.
+
+## 11. Aviso "Confirme seu e-mail" (ACS, Q9 = B)
+
+<img src="images/conversations-light-unverified.png" width="240"> <img src="images/conversations-dark-unverified.png" width="240"> <img src="images/account-light-unverified.png" width="240">
+
+- **Componente:** `NoticeBanner` com tom `info` e ícone `mail-unread-outline`, logo abaixo do cabeçalho de **Conversas** e de **Conta** (D18). Não bloqueia nada e não pode ser dispensado.
+- **Textos:** título "Confirme seu e-mail", texto "Enviamos um link para {e-mail}.", ações "Já confirmei" e "Reenviar e-mail".
+- **Comportamento:**
+
+  | Ação | Resultado |
+  |---|---|
+  | "Já confirmei", e-mail confirmado | O banner some (com uma animação de altura). |
+  | "Já confirmei", ainda não confirmado | O texto muda para "Ainda não identificamos a confirmação. Abra o link enviado para seu e-mail." |
+  | "Reenviar e-mail" | Snackbar "E-mail reenviado."; o botão fica desabilitado com "Reenviar em {s} s" por 60 s (BR-ACS-003). |
+  | Rede ou erro genérico | Snackbar com o texto de `toUserMessage`. |
+
+- O banner sai do lugar sem pular o layout: quando some, a lista sobe junto, com a altura animada.
+
+## 12. Perfil do contato (PRF, FR-PRF-003)
+
+<img src="images/contact-profile-light.png" width="240"> <img src="images/contact-profile-dark.png" width="240">
+
+- **Abre** ao tocar no cabeçalho do chat, em "Ver perfil" ou no toque longo em Contatos. Header nativo sem título.
+- **Layout:** `ProfileHeader` (avatar `xl`, nome completo, que pode quebrar em várias linhas, e e-mail) + `Button tonal` "Enviar mensagem" (`chatbubble-outline`, volta para o chat ou o abre) + `SettingsGroup` com "Remover contato" e "Bloquear {nome}" (destrutivos, com os mesmos `Alert`s da seção 8).
+- **Se não for mais contato:** as ações somem e aparece o texto "Vocês não são mais contatos." (`bodySmall`).
+
+## 13. Editar perfil (PRF)
+
+<img src="images/edit-profile-light.png" width="240"> <img src="images/edit-profile-dark.png" width="240"> <img src="images/edit-profile-light-photo-sheet.png" width="240">
+
+- **Ação principal:** "Salvar".
+- **Layout** (`FormScreen`, header "Editar perfil"):
+  - `ProfileHeader editable`;
+  - `TextField` "Nome" com a ajuda "Como seus contatos vão te ver.";
+  - o e-mail apenas como texto (`bodySmall`, `onSurfaceVariant`): "E-mail: {e-mail} (não pode ser alterado)";
+  - `Button filled` "Salvar", desabilitado enquanto nada mudar (D26), com a ajuda "Altere o nome ou a foto para salvar.".
+- **Foto:** "Alterar foto" abre um `ActionSheet` com "Tirar foto", "Escolher da galeria" e "Remover foto" (destrutivo, só quando há foto).
+  - O seletor nativo recorta em quadrado (`allowsEditing`, `aspect: [1, 1]`). O app reduz para 128 px (BR-PRF-002) e mostra a prévia no avatar antes de salvar.
+- **Estados:**
+
+  | Estado | Comportamento |
+  |---|---|
+  | Salvando | Spinner no botão + "Salvando…". |
+  | Sucesso | Snackbar "Perfil atualizado." e volta para Conta. |
+  | Nome inválido | Erro no campo. |
+  | Foto grande demais | `InlineMessage error`: "Não foi possível usar esta imagem. Escolha outra." |
+  | Sem permissão | `InlineMessage warning` com a explicação ("Permita o acesso à câmera para tirar uma foto." / "Permita o acesso às fotos para escolher uma imagem.") e o `Button text sm` "Abrir ajustes" (`Linking.openSettings()`). |
+  | Falha ao gravar | `InlineMessage error`: "Não foi possível salvar a foto. Tente novamente.". A foto anterior continua. |
+
+- **Sair com alterações não salvas:** `Alert` "Descartar alterações?", com os botões "Continuar editando" e "Descartar" (destrutivo).
+
+## 14. Trocar senha (ACS, FR-ACS-003)
+
+<img src="images/change-password-light.png" width="240"> <img src="images/change-password-dark.png" width="240">
+
+- **Layout:** `FormScreen` com header "Trocar senha" e três `PasswordField`:
+  - "Senha atual";
+  - "Nova senha", com a ajuda "Mínimo de 8 caracteres.";
+  - "Confirmar nova senha";
+  - `Button filled` "Alterar senha".
+- **Erros no campo:**
+  - "Senha atual incorreta." (Senha atual);
+  - "A senha precisa ter pelo menos 8 caracteres." e "A nova senha deve ser diferente da atual." (Nova senha);
+  - "As senhas não conferem." (Confirmar).
+- **Sucesso:** Snackbar "Senha alterada." e volta para Conta. A sessão continua.
+
+## 15. Usuários bloqueados (CON, FR-CON-003)
+
+<img src="images/blocked-users-light.png" width="240">
+
+- **Item:** avatar, nome, e-mail e a meta "Bloqueado em 05/11/2026", com `Button text sm` "Desbloquear". Do mais recente para o mais antigo.
+- **Desbloquear:** `Alert` "Desbloquear {nome}?", com a mensagem "Esta pessoa não volta para seus contatos. Para conversar, envie um novo pedido." e os botões "Cancelar" e "Desbloquear". Depois, o Snackbar "{nome} foi desbloqueado.".
+- **Vazio:** ícone `ban-outline` + "Você não bloqueou ninguém.".
+- **Carregando e erro:** como nas outras listas.
+
+## 16. Excluir conta e baixar meus dados (DEL)
+
+<img src="images/delete-account-light.png" width="240"> <img src="images/delete-account-dark.png" width="240"> <img src="images/delete-account-light-confirm.png" width="240"> <img src="images/login-light-account-deleted.png" width="240">
+
+- **Passo 1, informação** (header "Excluir conta"):
+  - círculo de 96 em `errorContainer` com `trash-outline`;
+  - título "Excluir sua conta" (`headline`);
+  - blocos com ícone:
+    - **"Será apagado:** seu perfil, contatos, pedidos, bloqueios e a sua lista de conversas.";
+    - **"Continua visível:** suas mensagens, para quem conversou com você.";
+    - **"Não dá para desfazer."**;
+  - `Button outline` "Baixar meus dados" (`download-outline`);
+  - `Button filled isDestructive` "Continuar";
+  - `Button text` "Cancelar".
+- **Baixar meus dados** (FR-DEL-003): spinner no botão + "Gerando arquivo…". Depois, abre o menu de compartilhamento do sistema. Em caso de falha: Snackbar "Não foi possível gerar o arquivo. Tente novamente.".
+- **Passo 2, confirmação** (header "Confirmar exclusão"):
+  - texto "Digite sua senha para excluir sua conta definitivamente.";
+  - `PasswordField` "Senha";
+  - `Button filled isDestructive` "Excluir minha conta definitivamente";
+  - `Button text` "Cancelar".
+  - Erros: "Senha incorreta." (no campo); "Sem conexão com a internet." e "Não foi possível excluir sua conta. Tente novamente." (`InlineMessage error`).
+- **Concluído:** o app vai para o Login com o `InlineMessage info` "Sua conta foi excluída.".
+- **Exclusão incompleta** (BR-DEL-005): no login, a tela "A exclusão da sua conta não foi concluída." mostra só o campo de senha e o botão destrutivo "Concluir exclusão". É o mesmo layout do Passo 2, com outro título.
+
+## 17. Imagens no chat (ATT, fase 3)
+
+<img src="images/chat-light-images.png" width="240"> <img src="images/chat-dark-images.png" width="240"> <img src="images/image-send-preview.png" width="240"> <img src="images/image-viewer.png" width="240">
+
+- **Enviar:**
+  1. O clipe (`image-outline`) no composer abre um `ActionSheet` com "Câmera" e "Galeria".
+  2. Abre o `ImageSendPreview` com o campo de legenda.
+  3. Enviar fecha a prévia e mostra o `ImageBubble` com o status `sending`.
+- **Receber:** a miniatura aparece desfocada, com um selo. Tocar baixa a imagem (spinner) e abre o `ImageViewer`. A imagem baixada fica no balão durante a sessão.
+- **Conversas:** a prévia mostra "Foto" (com o ícone `image-outline` de 16 antes do texto) ou a legenda; numa mensagem minha, "Você: Foto".
+- **Erros:** "Não foi possível enviar esta imagem. Escolha outra." (`Alert`, na prévia); "Não foi possível carregar a imagem. Tocar para tentar de novo." (no balão); falha de envio como o texto (`ActionSheet` com "Tentar de novo" e "Apagar").
+
+## 18. Grupos (GRP, fase 3)
+
+<img src="images/new-group-select-light.png" width="240"> <img src="images/new-group-name-light.png" width="240"> <img src="images/group-chat-light.png" width="240"> <img src="images/group-chat-dark.png" width="240"> <img src="images/group-info-light.png" width="240">
+
+- **Novo grupo, passo 1** (header "Novo grupo", com "Avançar" à direita):
+  - `SearchField`, `SelectedChips` e a lista de contatos com `SelectableListItem`;
+  - a ajuda abaixo da busca: "Escolha pelo menos 2 contatos." / "{n} de 19 selecionados";
+  - "Avançar" fica desabilitado com menos de 2 (D26);
+  - ao tentar marcar além do limite: o item não marca e aparece o Snackbar "Um grupo pode ter no máximo 20 membros." (FR-GRP-001).
+- **Novo grupo, passo 2** (header "Nome do grupo"):
+  - `Avatar xl` com as iniciais do nome digitado (atualiza ao digitar);
+  - `TextField` "Nome do grupo" (de 1 a 60 caracteres);
+  - a linha "Membros: {n}" com os avatares `xs` empilhados;
+  - `Button filled` "Criar grupo";
+  - ao criar, abre o chat do grupo com a mensagem de sistema "{você} criou o grupo".
+- **Na lista de Conversas:** avatar de iniciais do grupo, o nome do grupo e a prévia "{autor}: {texto}" (ou "Você: …").
+- **Chat do grupo:**
+  - cabeçalho com o avatar do grupo, o nome e o subtítulo "{n} membros" (`caption`);
+  - `SenderLabel` e avatar do autor nas mensagens de outras pessoas (D24);
+  - `SystemMessage` para entradas, saídas e criação;
+  - o novo membro vê só as mensagens a partir da entrada: o topo mostra "Você entrou no grupo" no lugar de "Início da conversa".
+- **Dados do grupo:**
+  - `ProfileHeader` (avatar e nome do grupo, "{n} membros");
+  - grupo "MEMBROS": `ListItem` com o nome e o rótulo "Administrador" (`caption`, `primary`) como meta. Tocar num membro abre um `ActionSheet` com "Ver perfil" e, para administradores, "Tornar administrador" e "Remover do grupo" (destrutivo, com `Alert` "Remover {nome} do grupo?");
+  - "Adicionar membros" (`person-add-outline`, só para administradores): reaproveita o passo 1, sem quem já é membro;
+  - no fim, "Sair do grupo" (destrutivo): `Alert` "Sair do grupo {nome}?", com os botões "Cancelar" e "Sair". Depois, o chat fica somente leitura (D19).
+
+## 19. Avisos dentro do app (PSH, fase 3)
+
+<img src="images/in-app-notice-light.png" width="240"> <img src="images/in-app-notice-dark.png" width="240">
+
+- **Componente:** `InAppNotice` (D25), montado uma vez acima do navegador (provider). Não aparece com o chat daquela conversa aberto, nem para eventos anteriores à abertura do app (BR-PSH-004).
+- **Textos:**
+
+  | Evento | Título | Texto | Destino |
+  |---|---|---|---|
+  | Mensagem 1:1 | "{nome}" | "{texto}" (até 100 caracteres) ou "Foto" | Chat |
+  | Mensagem de grupo | "{grupo} · {autor}" | "{texto}" | Chat do grupo |
+  | Pedido recebido | "Novo pedido" | "{nome} quer adicionar você." | Pedidos → Recebidos |
+  | Pedido aceito | "Pedido aceito" | "{nome} aceitou seu pedido." | Chat |
+
+- **Pedidos:** os avisos de pedido usam o ícone `person-add` em `primaryContainer` no lugar do avatar.
