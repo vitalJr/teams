@@ -1,44 +1,110 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import {
-  Image,
-  Pressable,
-  StyleSheet,
-  type ImageSourcePropType,
-} from 'react-native';
+  iconSize,
+  radius,
+  sizes,
+  stateOpacity,
+  type ColorTokens,
+} from '../theme';
+import type { IconName } from './icons';
+
+export type IconButtonVariant = 'standard' | 'tonal' | 'filled';
 
 type IconButtonProps = {
-  /** Texto lido pelo leitor de tela (em português). */
+  icon: IconName;
+  /** Texto lido pelo leitor de tela (em português). Obrigatório: o botão não tem texto. */
   label: string;
-  source: ImageSourcePropType;
   onPress: () => void;
+  variant?: IconButtonVariant;
   disabled?: boolean;
-  size?: 'md' | 'lg';
 };
 
-/** Botão só com ícone. */
+/** Botão só com ícone. A área de toque é sempre de 48 × 48. */
 export function IconButton({
+  icon,
   label,
-  source,
   onPress,
+  variant = 'standard',
   disabled = false,
-  size = 'md',
 }: IconButtonProps) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const isFilledDisabled = variant === 'filled' && disabled;
+
+  let iconColor = colors.onSurface;
+  if (variant === 'tonal') {
+    iconColor = colors.onPrimaryContainer;
+  } else if (variant === 'filled') {
+    iconColor = isFilledDisabled ? colors.onSurfaceVariant : colors.onPrimary;
+  }
+
   return (
     <Pressable
       accessibilityLabel={label}
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
       disabled={disabled}
-      hitSlop={8}
       onPress={onPress}
-      style={({ pressed }) => [(pressed || disabled) && styles.pressed]}
+      style={[styles.touchArea, disabled && styles.disabled]}
     >
-      <Image source={source} style={styles[size]} />
+      {({ pressed }) => (
+        <View
+          style={[
+            styles.circle,
+            styles[variant],
+            isFilledDisabled && styles.filledDisabled,
+          ]}
+        >
+          {pressed && <View style={styles.pressedOverlay} />}
+          <Ionicons
+            name={icon}
+            size={variant === 'standard' ? iconSize.lg : iconSize.md}
+            color={iconColor}
+          />
+        </View>
+      )}
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  md: { width: 30, height: 30 },
-  lg: { width: 44, height: 44 },
-  pressed: { opacity: 0.6 },
-});
+const TONAL_SIZE = 40;
+
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    touchArea: {
+      width: sizes.touchTarget,
+      height: sizes.touchTarget,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    circle: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.pill,
+      overflow: 'hidden',
+    },
+    standard: { width: sizes.touchTarget, height: sizes.touchTarget },
+    tonal: {
+      width: TONAL_SIZE,
+      height: TONAL_SIZE,
+      backgroundColor: c.primaryContainer,
+    },
+    filled: {
+      width: sizes.touchTarget,
+      height: sizes.touchTarget,
+      backgroundColor: c.primary,
+    },
+    filledDisabled: { backgroundColor: c.surfaceVariant },
+    disabled: { opacity: stateOpacity.disabled },
+    pressedOverlay: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: c.pressedOverlay,
+    },
+  });

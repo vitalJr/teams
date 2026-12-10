@@ -1,36 +1,16 @@
 import React from 'react';
-import {
-  Image,
-  StyleSheet,
-  Text,
-  View,
-  type ImageSourcePropType,
-} from 'react-native';
-import { colors, spacing } from '../theme';
+import type { IconName } from './icons';
+import { StateView, type StateAction } from './StateView';
 
-type EmptyStateProps = { message: string; image?: ImageSourcePropType };
+export type EmptyStateProps = {
+  icon: IconName;
+  title: string;
+  /** Texto que orienta o próximo passo (FR-DSG-002). */
+  description?: string;
+  action?: StateAction;
+};
 
-export function EmptyState({ message, image }: EmptyStateProps) {
-  return (
-    <View style={styles.container}>
-      {image !== undefined && <Image source={image} style={styles.image} />}
-      <Text style={styles.text}>{message}</Text>
-    </View>
-  );
+/** Estado vazio de uma lista ou tela. */
+export function EmptyState(props: EmptyStateProps) {
+  return <StateView {...props} />;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  image: { width: 140, height: 140, marginBottom: spacing.md },
-  text: {
-    color: colors.primary,
-    fontSize: 17,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-});

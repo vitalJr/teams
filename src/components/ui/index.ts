@@ -1,11 +1,21 @@
 // Componentes visuais compartilhados. Importe sempre daqui: '../components/ui'.
+export { Avatar } from './Avatar';
+export { Badge } from './Badge';
 export { Button } from './Button';
+export { ConnectionBanner } from './ConnectionBanner';
+export { EmailField } from './EmailField';
 export { EmptyState } from './EmptyState';
-export { ErrorText } from './ErrorText';
+export { ErrorState } from './ErrorState';
 export { FormScreen } from './FormScreen';
 export { IconButton } from './IconButton';
+export type { IconName } from './icons';
+export { InlineMessage } from './InlineMessage';
 export { ListItem } from './ListItem';
 export { LoadingView } from './LoadingView';
-export { SmallButton } from './SmallButton';
+export { PasswordField } from './PasswordField';
+export { SettingsGroup } from './SettingsGroup';
+export { SettingsRow } from './SettingsRow';
+export { SkeletonList } from './SkeletonList';
+export { SnackbarProvider } from './SnackbarProvider';
 export { SubscriptionList } from './SubscriptionList';
-export { EmailField, TextField } from './TextField';
+export { TextField, type TextFieldRef } from './TextField';

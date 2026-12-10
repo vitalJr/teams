@@ -1,0 +1,259 @@
+# Conjuntos de escrita (mapas de `update()` atômicos)
+
+> Cada operação é **um único** `update(ref(db), {...})` (AGENTS.md §8). `TS` = `serverTimestamp()`, `INC` = `increment(1)`. Caminhos de campos isolados (`a/b/c`) gravam só aquele campo e preservam os demais; caminhos de nó (`a/b`) substituem o nó inteiro.
+> Leituras indicadas em "Antes" são feitas pelo app para montar o mapa e mostrar a mensagem certa; a garantia é sempre da regra.
+
+Notação: `me` = `auth.uid`; `c` = `chatId`; `g` = id de grupo; `m` = id de mensagem (`push().key`, reaproveitado em reenvios); `key(e)` = `emailKey(e)`; `P(x)` = prévia da mensagem `x`:
+
+```ts
+// prévia que espelha a mensagem (regra «PREVIEW_OK»)
+P(msg) = {
+  lastMessageId: msg.id,
+  lastMessage: msg.deletedAt ? '' : (msg.text ?? ''),
+  lastMessageType: msg.deletedAt ? 'deleted' : msg.type,
+  lastSenderUid: msg.senderUid,
+  updatedAt: <mesmo valor de msg.createdAt>,     // TS numa mensagem nova; o número original em edição/exclusão
+}
+```
+
+Os campos da prévia são gravados como caminhos separados (`conversations/u/c/lastMessageId`, …) para não apagar `archivedAt`, `clearedAt`, `name`, `email` do dono.
+
+## Conta e perfil
+
+**W1 — Cadastro / completar cadastro** (FR-SEC-004)
+```
+users/me                 = { name, email: auth.email, createdAt: TS }
+userEmails/key(email)    = me
+publicProfiles/me        = { name, updatedAt: TS }
+```
+
+**W1b — Criação tardia do perfil público** (migração): `publicProfiles/me = { name: users/me/name, updatedAt: TS }`.
+
+**W2 — Editar perfil** (FR-PRF-001/002). Antes: grupos ativos de `conversations/me` (chaves sem `_`).
+```
+users/me/name                    = name
+publicProfiles/me                = { name, photo?, updatedAt: TS }   // photo omitido = removido
+chatMembers/{g}/me/name          = name        // para cada grupo em que sou membro (BR-PRF-006)
+```
+
+## Pedidos
+
+**W3 — Enviar pedido** (FR-REQ-001). Antes: `userEmails/key(e)` → `to`; `contacts/me/to`, `contactRequests/me/to` (cruzado), `sentRequests/me/to` (duplicado) para escolher a mensagem. Bloqueio, recusa < 7 dias e conta excluída só aparecem como rejeição da regra → "Não é possível enviar um pedido para esta pessoa agora."
+```
+contactRequests/to/me    = { name: myName, email: auth.email, createdAt: TS }
+sentRequests/me/to       = { email: e, createdAt: TS }
+```
+Sem `name`: o remetente não pode ler o perfil de `to` antes do pedido. Depois de gravado, a leitura de `publicProfiles/to` passa a ser permitida (pelo `sentRequests`) e a lista "Enviados" mostra esse nome, ou o e-mail se o perfil não carregar.
+
+**W4 — Cancelar** (FR-REQ-003)
+```
+contactRequests/to/me = null
+sentRequests/me/to    = null
+```
+
+**W5 — Recusar** (FR-REQ-004)
+```
+contactRequests/me/from     = null
+declinedRequests/me/from    = { declinedAt: TS }
+```
+
+**W6 — Aceitar** (FR-REQ-005). Antes: o pedido não pode estar vencido (o app esconde vencidos; a regra rejeita).
+```
+contacts/me/from            = { name: req.name, email: req.email, createdAt: TS }
+contacts/from/me            = { name: myName, email: auth.email, createdAt: TS }
+contactRequests/me/from     = null
+sentRequests/from/me        = null
+contactRequests/from/me     = null     // se houver pedido meu vencido para ele
+sentRequests/me/from        = null
+```
+Nada é criado para o chat 1:1 (D1).
+
+**W7 — Limpeza tardia** (dono, ao carregar listas)
+```
+contactRequests/me/x  = null   // createdAt <= agora − 30 dias
+sentRequests/me/x     = null   // idem
+declinedRequests/me/x = null   // declinedAt <= agora − 7 dias
+blocks/me/x           = null   // deletedUsers/x existe (BR-DEL-007)
+conversations/me/k    = null   // formato antigo (k sem '_' e sem lastMessageId)
+```
+
+## Contatos e bloqueio
+
+**W8 — Remover contato** (FR-CON-001)
+```
+contacts/me/x = null
+contacts/x/me = null
+```
+
+**W9 — Bloquear** (FR-CON-002, BR-CON-007).
+```
+blocks/me/x             = { name, email, createdAt: TS }
+contacts/me/x           = null
+contacts/x/me           = null
+contactRequests/me/x    = null     // pedido recebido dele
+contactRequests/x/me    = null     // pedido meu para ele
+sentRequests/me/x       = null
+// sentRequests/x/me NÃO é apagado: o bloqueado continua vendo o pedido como pendente até vencer (BR-CON-007)
+```
+
+**W10 — Desbloquear**: `blocks/me/x = null`.
+
+## Mensagens
+
+**W11 — Enviar texto (1:1)**. `c = chatIdFor(me, x)`.
+```
+messages/c/m                      = { senderUid: me, type: 'text', text, createdAt: TS }
+conversations/me/c/<P(m)>           (5 campos)
+conversations/x/c/<P(m)>            (5 campos)
+conversations/x/c/unreadCount     = INC
+conversations/x/c/name            = myName        // = users/me/name
+conversations/x/c/email           = auth.email
+conversations/me/c/name           = x.name        // opcional (= users/x/name; na fase 2, ler de publicProfiles/x)
+conversations/me/c/email          = x.email       // opcional (= users/x/email)
+typing/c/me                       = null
+```
+Na primeira mensagem, `conversations/me/c/unreadCount = 0` também é gravado (o nó precisa de todos os campos obrigatórios).
+Para o resumo de `x` ainda inexistente, `INC` resulta em 1 (a regra aceita `0 + 1`).
+
+**W12 — Enviar texto (grupo)**. Antes: `chatMembers/g` (lista em memória). Para **cada membro ativo** `u ≠ me`:
+```
+messages/g/m                       = { senderUid: me, type: 'text', text, createdAt: TS }
+conversations/me/g/<P(m)>
+conversations/u/g/<P(m)>
+conversations/u/g/unreadCount      = INC
+typing/g/me                        = null
+```
+Até 20 membros ≈ 120 caminhos. Um membro adicionado no mesmo instante pode ficar sem esta prévia (fica com a anterior; nunca com dado falso).
+
+**W13 — Enviar imagem** (FR-ATT-001). Igual a W11/W12, com:
+```
+messages/c/m      = { senderUid: me, type: 'image', text?: legenda,
+                      image: { thumbnail, width, height }, createdAt: TS }   // width/height = imagem completa, inteiros 1–1024 (BR-ATT-006)
+attachments/c/m   = 'data:image/jpeg;base64,…'                               // ≤ 200.000 caracteres (1024 px / 150 KB, BR-ATT-002)
+```
+
+**W14 — Editar** (FR-MSG-002). Só `type: 'text'` (BR-MSG-007: imagem, legenda e sistema não são editáveis), até 15 min.
+```
+messages/c/m/text       = novoTexto
+messages/c/m/editedAt   = TS
+// se m é a mensagem mais recente do chat, para cada participante ativo u (inclusive me):
+conversations/u/c/<P(m)>     // updatedAt = createdAt original; unreadCount não muda
+```
+
+**W15 — Apagar para todos** (FR-MSG-003). Até 60 min.
+```
+messages/c/m       = { senderUid: me, type, createdAt: <original>, deletedAt: TS }   // remove text, image, editedAt
+attachments/c/m    = null                                                           // se type === 'image'
+// se m é a mais recente: conversations/u/c/<P(m)> para cada participante ativo (lastMessageType 'deleted', lastMessage '')
+```
+
+**W16 — Apagar para mim** (FR-MSG-004): `hiddenMessages/me/c/m = true`.
+
+**W17 — Marcar como lida** (BR-UNR-005; ao abrir o chat e a cada mensagem recebida com o chat aberto)
+```
+conversations/me/c/unreadCount = 0
+chatReads/c/me                 = { lastReadAt: TS }
+```
+
+**W18 — Arquivar / desarquivar** (FR-MSG-005): `conversations/me/c/archivedAt = TS` | `null`.
+
+**W19 — Apagar conversa** (FR-MSG-006)
+```
+conversations/me/c/clearedAt   = TS
+conversations/me/c/unreadCount = 0
+```
+O app passa a consultar `startAt(max(joinedAt, clearedAt + 1))` e esconde a conversa enquanto `clearedAt >= updatedAt`.
+
+## Grupos
+
+**W20 — Criar grupo** (FR-GRP-001). `g = newGroupId()` (sem `_`). Membros `u1..uk` = contatos selecionados (o app garante 2 ≤ k ≤ 19).
+```
+chats/g                       = { name, createdAt: TS, createdBy: me }
+chatMembers/g/me              = { role: 'admin', joinedAt: TS, name: myName }
+chatMembers/g/ui              = { role: 'member', joinedAt: TS, name: ui.name }   // = users/ui/name (BR-PRF-006); o app usa publicProfiles/ui/name, que é igual
+messages/g/m                  = { senderUid: me, type: 'system', event: 'groupCreated', createdAt: TS }
+conversations/me/g            = { ...P(m), unreadCount: 0, name }
+conversations/ui/g            = { ...P(m), unreadCount: 1, name }     // nó novo: unreadCount literal 1 ou INC
+```
+
+**W21 — Adicionar membro** (FR-GRP-002). `x` = contato meu, sem bloqueio.
+```
+chatMembers/g/x                = { role: 'member', joinedAt: TS, name: x.name }   // substitui entrada antiga (readmissão)
+messages/g/m                   = { senderUid: me, type: 'system', event: 'memberAdded', targetUid: x, createdAt: TS }
+conversations/x/g/<P(m)>  +  conversations/x/g/unreadCount = INC  +  conversations/x/g/name = chats/g/name
+conversations/u/g/<P(m)>  +  unreadCount = INC                   // demais membros ativos
+conversations/me/g/<P(m)>
+```
+
+**W22 — Remover membro** (só admin ativo; se outro admin me removeu antes, a operação falha e o app mostra "Você não é mais administrador.", BA-3 = A)
+```
+chatMembers/g/x/leftAt         = TS
+messages/g/m                   = { …, event: 'memberRemoved', targetUid: x }
+conversations/x/g/<P(m)> + unreadCount = INC     // última prévia que x recebe
+conversations/u/g/<P(m)> + unreadCount = INC     // demais ativos
+conversations/me/g/<P(m)>
+```
+
+**W23 — Sair** (FR-GRP-003). Se sou o último admin, promover o membro ativo com menor `joinedAt` na mesma operação (feito pelo app, BR-GRP-010).
+```
+chatMembers/g/me/leftAt        = TS
+chatMembers/g/y/role           = 'admin'      // só se eu era o último admin
+messages/g/m                   = { …, event: 'memberLeft', targetUid: me }
+conversations/u/g/<P(m)> + unreadCount = INC  // ativos
+conversations/me/g/<P(m)>
+```
+
+**W24 — Renomear** (FR-GRP-006, BR-GRP-008)
+```
+chats/g/name                   = novoNome
+messages/g/m                   = { …, event: 'groupRenamed' }
+conversations/u/g/name         = novoNome     // para cada membro ativo, inclusive me
+conversations/u/g/<P(m)> + unreadCount = INC  // u ≠ me
+conversations/me/g/<P(m)>
+```
+
+**W25 — Promover a admin**
+```
+chatMembers/g/x/role           = 'admin'
+messages/g/m                   = { …, event: 'adminPromoted', targetUid: x }
++ prévias como em W24 (sem name)
+```
+
+## Presença e privacidade
+
+**W26 — Ficar online** (app em primeiro plano e `.info/connected === true`)
+```
+presence/me/connections/{connId} = true     // connId = push().key por sessão
+onDisconnect: presence/me/connections/{connId} = null ; presence/me/lastSeenAt = TS
+```
+Ao ir para segundo plano ou sair (BR-ACS-005): `presence/me/connections/{connId} = null`, `presence/me/lastSeenAt = TS`, e cancelar os `onDisconnect`.
+
+**W27 — Digitando** (no máximo a cada 3 s): `typing/c/me = { updatedAt: TS }` com `onDisconnect().remove()`.
+
+**W28 — Privacidade**: `privacySettings/me = { showPresence, showReadReceipts, updatedAt: TS }`.
+
+## Exclusão de conta
+
+**W30 — Excluir conta** (FR-DEL-001, BR-DEL-002). Antes: reautenticar; ler `contacts/me`, `contactRequests/me`, `sentRequests/me`, `conversations/me`, `chatMembers/g` de cada grupo (chaves sem `_`).
+```
+// listas próprias
+users/me = null ; publicProfiles/me = null ; userEmails/key(auth.email) = null
+contacts/me = null ; conversations/me = null ; contactRequests/me = null ; sentRequests/me = null
+declinedRequests/me = null ; blocks/me = null ; hiddenMessages/me = null
+presence/me = null ; privacySettings/me = null
+// minhas entradas nas listas dos outros
+contacts/{c}/me = null                       // para cada contato c
+sentRequests/{r}/me = null                   // para cada pedido recebido de r
+contactRequests/{t}/me = null                // para cada pedido enviado a t
+// anonimização das cópias
+conversations/{x}/{chatIdFor(me,x)}/name  = null    // para cada conversa 1:1
+conversations/{x}/{chatIdFor(me,x)}/email = null
+chatReads/{c}/me = null                       // para cada conversa
+// grupos
+chatMembers/g/me/leftAt = TS ; chatMembers/g/me/name = null      // para cada grupo ativo
+chatMembers/g/y/role = 'admin'                // se eu era o último admin (BR-GRP-010)
+// marcador
+deletedUsers/me = { deletedAt: TS }
+```
+Depois: `deleteUser()` no Auth. Se falhar, o marcador faz o app oferecer só "Concluir exclusão" (BR-DEL-005), que não grava nada no banco.
+Tamanho: ~3 caminhos por contato + 2 por conversa; 500 contatos ≈ 2.500 caminhos, bem abaixo do limite de 16 MB por escrita.

@@ -1,0 +1,412 @@
+# Prosa: renovação de design (design-refresh)
+
+> Responsável: `ui-designer-senior`. Atualizado em 2026-12-10 (rodada 2: REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados).
+> Requisitos: [`docs/requirements/design-refresh`](../../requirements/design-refresh/README.md) (DSG), mais as telas de UNR, DLV, HIS, SRC, REQ e ACS.
+> Detalhes: [decisões](decisions.md) · [componentes](components.md) · [telas](screens.md) · [tokens (`theme.ts`)](tokens/theme.ts) · [protótipo HTML](prototype/index.html)
+
+## 1. Visão geral
+
+- **Objetivo:** renovar o visual do app de chat 1:1 com um design system próprio, acessível (WCAG 2.2 AA) e com tema claro e escuro, cobrindo as 14 propostas de design aprovadas e as telas das fases 1 e 2 que estão prontas.
+- **Usuários:** pessoas que conversam com contatos aceitos por e-mail. O app é um projeto de estudo/portfólio.
+- **Plataformas:** iOS e Android pelo Expo Go, só celular em retrato. Fonte do sistema e ícones Ionicons.
+- **Nova identidade:** o app passa a se chamar **Prosa**, com logo próprio. O roxo `#5458AF` continua como cor da marca.
+
+## 2. Fluxo
+
+```
+Login ─► Criar conta ─► (Home)
+  └──► Recuperar senha ─► Login
+Home (abas inferiores)
+  ├─ Conversas ─► Chat ─► Perfil do contato | Dados do grupo
+  │     └─ [Nova conversa] ─► Novo grupo ─► Nome do grupo ─► Chat do grupo
+  │                        └► Adicionar contato
+  ├─ Contatos  ─► Chat   (toque longo: Ver perfil · Remover · Bloquear)
+  ├─ Pedidos   Recebidos (Aceitar ─► Snackbar "Conversar") | Enviados (Cancelar)
+  └─ Conta     ─► Editar perfil · Trocar senha · Usuários bloqueados
+                 · Sair (confirmação) · Excluir conta ─► Confirmar ─► Login
+  Aviso "Confirme seu e-mail" em Conversas e Conta (não bloqueia)
+  Avisos dentro do app (faixa no topo) ─► Chat ou Pedidos
+```
+
+## 3. Telas
+
+A especificação completa de cada tela (layout, componentes, estados e textos) está em [screens.md](screens.md). Abaixo, o resumo.
+
+### 3.1 Login, Criar conta, Recuperar senha
+
+<img src="images/login-light-mobile.png" alt="Login claro" width="200"> <img src="images/login-dark-mobile.png" alt="Login escuro" width="200"> <img src="images/login-light-error.png" alt="Login com erro" width="200"> <img src="images/login-light-loading.png" alt="Login carregando" width="200">
+
+<img src="images/signup-light-mobile.png" alt="Cadastro" width="200"> <img src="images/signup-dark-mobile.png" alt="Cadastro escuro" width="200"> <img src="images/signup-light-error.png" alt="Cadastro com erro" width="200"> <img src="images/forgot-light-mobile.png" alt="Recuperar senha" width="200"> <img src="images/forgot-light-success.png" alt="Recuperar senha, sucesso" width="200"> <img src="images/forgot-dark-success.png" alt="Recuperar senha, sucesso, escuro" width="200">
+
+- **Ação principal:** "Entrar", "Criar conta" ou "Enviar link".
+- **Layout:** fundo claro (ou escuro no tema escuro), logo, campos com rótulo visível, senha com "Mostrar senha" e botão principal roxo.
+- **Estados:**
+  - erro de credencial em banner;
+  - erros de validação no próprio campo (borda, ícone e texto);
+  - carregamento dentro do botão;
+  - sucesso neutro em banner verde.
+
+### 3.2 Conversas
+
+<img src="images/conversations-light-mobile.png" alt="Conversas claro" width="200"> <img src="images/conversations-dark-mobile.png" alt="Conversas escuro" width="200"> <img src="images/conversations-light-loading.png" alt="Carregando" width="200"> <img src="images/conversations-dark-loading.png" alt="Carregando, escuro" width="200">
+
+<img src="images/conversations-light-empty.png" alt="Vazio" width="200"> <img src="images/conversations-light-error-offline.png" alt="Erro e sem conexão" width="200"> <img src="images/conversations-dark-error-offline.png" alt="Erro e sem conexão, escuro" width="200"> <img src="images/conversations-light-search-empty.png" alt="Busca sem resultado" width="200">
+
+- **Ação principal:** abrir uma conversa.
+- **Layout:**
+  - cabeçalho com título grande, botão "Adicionar contato" e busca;
+  - cada item tem avatar de iniciais, nome, data, prévia com "Você:" e contador de não lidas;
+  - as não lidas usam negrito + badge, para a cor não ser o único sinal.
+- **Estados:** carregando (skeleton), vazio com ação, erro com "Tentar de novo", sem conexão (faixa amarela) e busca sem resultado.
+
+### 3.3 Contatos
+
+<img src="images/contacts-light-mobile.png" alt="Contatos claro" width="200"> <img src="images/contacts-dark-mobile.png" alt="Contatos escuro" width="200"> <img src="images/contacts-light-empty.png" alt="Contatos vazio" width="200">
+
+- Lista em ordem alfabética com busca. O estado vazio leva para "Adicionar contato".
+
+### 3.4 Pedidos
+
+<img src="images/requests-received-light-mobile.png" alt="Recebidos" width="200"> <img src="images/requests-received-dark-mobile.png" alt="Recebidos escuro" width="200"> <img src="images/requests-sent-light-mobile.png" alt="Enviados" width="200">
+
+- **Recebidos:** "Aceitar" e "Recusar" (com confirmação), em botões de 48 de área de toque, numa linha própria (cabe com fonte ampliada).
+- **"Mais opções" (…)** num pedido recebido: "Bloquear {nome}".
+- **Enviados:** cada pedido tem "Cancelar" (com `Alert`). O pedido continua "pendente" depois de uma recusa e some em 30 dias (Q6 = A).
+- **Feedback:** Snackbar ("Agora você e {nome} são contatos." com a ação "Conversar").
+
+### 3.5 Conta (Minha conta)
+
+<img src="images/account-light-mobile.png" alt="Conta claro" width="200"> <img src="images/account-dark-mobile.png" alt="Conta escuro" width="200"> <img src="images/account-light-unverified.png" alt="Conta com aviso de e-mail" width="200"> <img src="images/account-light-signout-confirm.png" alt="Confirmar saída" width="200"> <img src="images/account-dark-signout-confirm.png" alt="Confirmar saída, escuro" width="200">
+
+- Avatar (foto ou iniciais), nome, e-mail e "Editar perfil".
+- Grupos: Conta (Editar perfil, Trocar senha), Privacidade (Usuários bloqueados), Sessão (Sair) e, separado, "Excluir conta".
+- Enquanto o e-mail não for confirmado, aparece o aviso "Confirme seu e-mail".
+
+### 3.6 Chat
+
+<img src="images/chat-light-mobile.png" alt="Chat claro" width="200"> <img src="images/chat-dark-mobile.png" alt="Chat escuro" width="200"> <img src="images/chat-light-empty.png" alt="Conversa nova" width="200"> <img src="images/chat-light-failed.png" alt="Envio com falha" width="200">
+
+<img src="images/chat-dark-failed.png" alt="Falha, escuro" width="200"> <img src="images/chat-light-failed-actions.png" alt="Ações da falha" width="200"> <img src="images/chat-light-new-messages.png" alt="Novas mensagens" width="200"> <img src="images/chat-light-counter.png" alt="Contador" width="200">
+
+- **Ação principal:** enviar uma mensagem.
+- **Cabeçalho:** avatar + nome.
+- **Mensagens:**
+  - separadores "Ontem" / "Hoje";
+  - agrupamento de mensagens seguidas;
+  - hora em todos os balões;
+  - status nas minhas (enviando, enviada, não enviada).
+- **Lista:** invertida, sem pulos, com "Início da conversa" no topo e "Novas mensagens" quando o usuário está lendo o histórico.
+- **Composer:** campo claro em pílula, botão de enviar roxo (desabilitado com o campo vazio) e contador a partir de 900 caracteres.
+- **Menu "…":** Ver perfil, Remover contato, Bloquear (com confirmações).
+- **Somente leitura:** o composer vira um aviso. "Vocês não são mais contatos." (com "Enviar pedido"), "Você bloqueou {nome}." (com "Desbloquear") ou "Esta conta foi excluída." (o nome vira "Usuário excluído").
+
+<img src="images/chat-light-menu.png" alt="Menu do chat" width="200"> <img src="images/chat-light-readonly.png" alt="Somente leitura" width="200"> <img src="images/chat-dark-readonly.png" alt="Somente leitura, escuro" width="200"> <img src="images/chat-light-blocked.png" alt="Bloqueado por mim" width="200"> <img src="images/chat-light-deleted-user.png" alt="Usuário excluído" width="200">
+
+### 3.7 Adicionar contato
+
+<img src="images/add-contact-light-mobile.png" alt="Adicionar" width="200"> <img src="images/add-contact-dark-mobile.png" alt="Adicionar escuro" width="200"> <img src="images/add-contact-light-error.png" alt="Erro no campo" width="200"> <img src="images/add-contact-light-success.png" alt="Sucesso" width="200"> <img src="images/add-contact-dark-success.png" alt="Sucesso escuro" width="200">
+
+- Texto de orientação, campo de e-mail e "Enviar pedido".
+- Erros de regra aparecem no campo. O sucesso aparece num Snackbar, e o campo é limpo para um novo pedido.
+- E-mail não cadastrado: "Este usuário não está cadastrado na plataforma." (Q4 = B).
+- Sucesso: "Pedido enviado com sucesso! Aguarde até o usuário aceitar.", com a ação "Ver enviados".
+
+### 3.8 Aviso "Confirme seu e-mail" (Q9 = B)
+
+<img src="images/conversations-light-unverified.png" alt="Aviso em Conversas" width="200"> <img src="images/conversations-dark-unverified.png" alt="Aviso, escuro" width="200">
+
+- Faixa fixa abaixo do cabeçalho de Conversas e de Conta, com "Já confirmei" e "Reenviar e-mail" (este com espera de 60 s). Não bloqueia nada.
+
+### 3.9 Perfil do contato, Editar perfil, Trocar senha, Bloqueados
+
+<img src="images/contact-profile-light.png" alt="Perfil do contato" width="200"> <img src="images/contact-profile-dark.png" alt="Perfil do contato, escuro" width="200"> <img src="images/edit-profile-light.png" alt="Editar perfil" width="200"> <img src="images/edit-profile-dark.png" alt="Editar perfil, escuro" width="200">
+
+<img src="images/edit-profile-light-photo-sheet.png" alt="Opções de foto" width="200"> <img src="images/change-password-light.png" alt="Trocar senha" width="200"> <img src="images/change-password-dark.png" alt="Trocar senha, escuro" width="200"> <img src="images/blocked-users-light.png" alt="Usuários bloqueados" width="200">
+
+- **Foto de perfil** (Q22 = B): "Tirar foto" / "Escolher da galeria" / "Remover foto", recorte quadrado, 128 px. "Salvar" só fica habilitado quando há alteração.
+- **Trocar senha:** senha atual + nova + confirmação, com os erros no campo.
+- **Usuários bloqueados:** "Desbloquear" com confirmação; desbloquear não volta a pessoa para os contatos.
+
+### 3.10 Excluir conta e baixar meus dados
+
+<img src="images/delete-account-light.png" alt="Excluir conta" width="200"> <img src="images/delete-account-dark.png" alt="Excluir conta, escuro" width="200"> <img src="images/delete-account-light-confirm.png" alt="Confirmar com senha" width="200"> <img src="images/login-light-account-deleted.png" alt="Login após excluir" width="200">
+
+- Explica o que é apagado e o que continua. Oferece "Baixar meus dados" (Q12 = A) antes de continuar. A confirmação pede a senha, e o botão é vermelho.
+
+### 3.11 Imagens no chat (fase 3)
+
+<img src="images/chat-light-images.png" alt="Imagens no chat" width="200"> <img src="images/chat-dark-images.png" alt="Imagens, escuro" width="200"> <img src="images/image-send-preview.png" alt="Prévia de envio" width="200"> <img src="images/image-viewer.png" alt="Visualizador" width="200">
+
+- Clipe → Câmera/Galeria → prévia com legenda → envio. Quem recebe vê a miniatura desfocada até tocar (Q21 = A). O visualizador abre em tela cheia, com zoom e "Salvar no aparelho".
+
+### 3.12 Grupos (fase 3)
+
+<img src="images/new-group-select-light.png" alt="Escolher membros" width="200"> <img src="images/new-group-name-light.png" alt="Nome do grupo" width="200"> <img src="images/group-chat-light.png" alt="Chat do grupo" width="200"> <img src="images/group-chat-dark.png" alt="Chat do grupo, escuro" width="200"> <img src="images/group-info-light.png" alt="Dados do grupo" width="200">
+
+- "Nova conversa" → "Novo grupo": escolher de 2 a 19 contatos, dar um nome e criar.
+- No chat, o nome e o avatar do autor aparecem nas mensagens dos outros, e as entradas e saídas aparecem como mensagens de sistema.
+- Em "Dados do grupo": membros e administradores, adicionar e remover membros, sair do grupo.
+
+### 3.13 Avisos dentro do app (fase 3, sem push)
+
+<img src="images/in-app-notice-light.png" alt="Aviso no topo" width="200"> <img src="images/in-app-notice-dark.png" alt="Aviso, escuro" width="200">
+
+- Cartão no topo por 4 s para nova mensagem, novo pedido ou pedido aceito. Tocar abre o destino.
+
+## 4. Paleta de cores
+
+![Escalas e avatares](images/tokens-scales.png)
+![Papéis, tema claro](images/tokens-colors-light.png)
+![Papéis, tema escuro](images/tokens-colors-dark.png)
+
+**Proporção 60-30-10:**
+- superfícies neutras (`background` / `surface`) dominam;
+- o roxo fica para ação principal, aba ativa e balão próprio;
+- vermelho e amarelo aparecem só para estados.
+
+| Papel | Claro | Escuro | Uso |
+|---|---|---|---|
+| `background` | `#F6F6F9` | `#121217` | Fundo das telas e do chat |
+| `surface` | `#FFFFFF` | `#1B1B22` | Listas, barras, campos, cartões |
+| `surfaceVariant` | `#EDEDF2` | `#2E2E37` | Balão recebido, busca, skeleton, separador |
+| `onSurface` | `#1B1B22` | `#EDEDF2` | Texto principal |
+| `onSurfaceVariant` | `#5E5E6B` | `#C3C3CF` | Texto secundário, ícones inativos |
+| `outline` | `#767684` | `#8C8C9A` | Bordas de campos e botões outline |
+| `outlineVariant` | `#DCDCE4` | `#464651` | Divisores (decorativos) |
+| `primary` | `#5458AF` | `#A6A8E2` | Ação principal, aba ativa, links |
+| `onPrimary` | `#FFFFFF` | `#1B1C38` | Texto sobre `primary` |
+| `primaryContainer` / `on…` | `#E3E3F6` / `#2B2C58` | `#383A75` / `#E3E3F6` | Botão tonal, pílula da aba, ícone de estado vazio |
+| `error` | `#C5221F` | `#F2B8B5` | Erros, ações destrutivas |
+| `errorContainer` / `on…` | `#FCE8E6` / `#8C1D18` | `#5C1A16` / `#F9DEDC` | Banner de erro |
+| `success*` | `#137333`, `#E6F4EA` / `#0D5223` | `#81C995`, `#0F3D1E` / `#C4EED0` | Banner de sucesso |
+| `warning*` | `#8A5300`, `#FEF3D6` / `#5C3A00` | `#FDD663`, `#4A3300` / `#FEF3D6` | Faixa "sem conexão" |
+| `inverseSurface` / `on…` / `inversePrimary` | `#2E2E37` / `#F6F6F9` / `#A6A8E2` | `#EDEDF2` / `#1B1B22` / `#5458AF` | Snackbar |
+| `bubbleMine` / `onBubbleMine` / `…Muted` | `#5458AF` / `#FFFFFF` / `#E3E3F6` | `#454892` / `#FFFFFF` / `#E3E3F6` | Meu balão, a hora dentro dele |
+| `bubbleTheirs` / `on…` / `…Muted` | `#EDEDF2` / `#1B1B22` / `#5E5E6B` | `#2E2E37` / `#EDEDF2` / `#C3C3CF` | Balão recebido |
+| `badge` / `onBadge` | `#C5221F` / `#FFFFFF` | `#F2B8B5` / `#601410` | Contadores |
+
+### Contraste (WCAG 2.2 AA, calculado pela fórmula de luminância relativa)
+
+Texto exige 4,5:1; componentes e ícones exigem 3:1. **Todos os pares passam.**
+
+| Par | Claro | Escuro |
+|---|---|---|
+| `onSurface` / `surface` | 17,12 | 14,67 |
+| `onSurface` / `background` | 15,87 | 16,00 |
+| `onSurfaceVariant` / `surface` | 6,38 | 9,81 |
+| `onSurfaceVariant` / `background` | 5,92 | 10,69 |
+| `onSurfaceVariant` / `surfaceVariant` | 5,47 | 7,70 |
+| `outline` / `surface` (componente, 3:1) | 4,47 | 5,16 |
+| `outline` / `background` (componente, 3:1) | 4,15 | 5,63 |
+| `primary` / `surface` | 6,19 | 7,60 |
+| `primary` / `background` | 5,74 | 8,29 |
+| `onPrimary` / `primary` | 6,19 | 7,34 |
+| `onPrimaryContainer` / `primaryContainer` | 10,34 | 8,17 |
+| `primary` / `primaryContainer` (aba ativa) | 4,89 | — |
+| `error` / `surface` | 5,80 | 10,03 |
+| `error` / `background` | 5,37 | — |
+| `onError` / `error` | 5,80 | 7,66 |
+| `onErrorContainer` / `errorContainer` | 7,74 | 10,23 |
+| `success` / `surface` | 5,95 | 8,74 |
+| `onSuccessContainer` / `successContainer` | 8,23 | 9,66 |
+| `warning` / `surface` | 6,33 | 12,21 |
+| `onWarningContainer` / `warningContainer` | 9,22 | 10,77 |
+| `inverseOnSurface` / `inverseSurface` | 12,46 | 14,67 |
+| `inversePrimary` / `inverseSurface` | 5,97 | 5,31 |
+| `onBubbleMine` / `bubbleMine` | 6,19 | 8,09 |
+| `onBubbleMineMuted` / `bubbleMine` (hora) | 4,89 | 6,39 |
+| `onBubbleTheirs` / `bubbleTheirs` | 14,67 | 11,52 |
+| `onBubbleTheirsMuted` / `bubbleTheirs` (hora) | 5,47 | 7,70 |
+| `onBadge` / `badge` | 5,80 | 7,66 |
+
+**Avatares** (branco sobre a cor):
+- iris 6,19 · azul 6,09 · verde-azulado 6,61 · verde 5,13;
+- rosa 6,97 · laranja 6,04 · roxo 8,20 · ardósia 7,24.
+- "Usuário excluído" (`avatarDeleted` `#5E5E6B`, ícone branco): 6,38.
+
+**Mídia:** branco sobre `media.background` (`#000000`): 21:1. Sobre `media.controlScrim` (preto a 55%), o contraste depende da foto; o véu garante pelo menos 4,5:1 com fotos claras (branco sobre `#737373`, o pior caso de uma foto branca: 4,74).
+
+**Observações:**
+- `outlineVariant` é só decorativo (divisores): nenhum componente depende dele para ser identificado.
+- O fundo do balão recebido (`surfaceVariant` sobre `background`) é de baixo contraste de propósito. O balão não é um controle; o lado, a forma e o texto (14,67:1) identificam o autor. A mesma convenção do iMessage e do Material 3.
+- Estados desabilitados (opacidade 0,38) são isentos pela WCAG 1.4.3 e continuam legíveis.
+
+## 5. Tipografia, espaçamento, raio, elevação, ícones e movimento
+
+![Tipografia](images/tokens-typography.png)
+
+| Estilo | Tamanho/altura de linha · peso | Uso |
+|---|---|---|
+| `display` | 28/34 · 700 | Título de cadastro |
+| `headline` | 22/28 · 700 | Título das abas |
+| `title` | 17/22 · 600 | Header, nomes, títulos de estado |
+| `body` | 16/22 · 400 | Mensagens, campos |
+| `bodySmall` | 14/20 · 400 | Subtítulos, prévias, ajuda e erro |
+| `label` | 16/20 · 600 | Botões |
+| `labelSmall` | 14/18 · 600 | Botões pequenos, rótulos de campo |
+| `caption` | 12/16 · 400 | Hora, separador, badge, tab bar |
+
+**Demais tokens:**
+
+| Grupo | Valores |
+|---|---|
+| Espaçamento (grade de 4) | `xxs 2 · xs 4 · sm 8 · ms 12 · md 16 · lg 24 · xl 32 · xxl 48` |
+| Raio | `xs 4` (canto agrupado) · `sm 8` · `md 12` (campos, banners) · `lg 16` (cartões) · `xl 20` (balões) · `pill` (botões, badge, avatar) |
+| Elevação | `level0`; `level1` (sombra 0/1/3 a 8%); `level2` (0/2/6 a 14%). No tema escuro não há sombra: a separação vem das superfícies. |
+| Ícones | `sm 16 · md 20 · lg 24 · xl 32 · hero 56` |
+| Tamanhos | toque mínimo 48; botão 48 / 36 (pequeno, com toque de 48); campo 48; item de lista ≥ 72; avatar 32 / 48 / 72; badge 20; formulário com no máximo 480 de largura; balão com no máximo 80% |
+| Movimento | 120 / 200 / 300 ms, curva `standard` (0,2, 0, 0, 1); snackbar de 4 s; skeleton depois de 150 ms; "Reduzir movimento" desliga loops e rolagens animadas |
+
+## 6. Componentes
+
+![Componentes, claro](images/components-light.png)
+![Componentes, escuro](images/components-dark.png)
+
+| Componente | Situação | Variantes / observação |
+|---|---|---|
+| `Button` | muda | `filled`, `tonal`, `outline`, `text`; `md`/`sm`; `isDestructive`; `isLoading` com rótulo |
+| `IconButton` | muda | Ionicons; `standard`, `tonal`, `filled`; `badge`; sempre com 48 de toque |
+| `TextField` / `EmailField` | muda | Rótulo visível, ajuda, erro com ícone, foco com borda de 2 px |
+| `PasswordField` | novo | Mostrar/ocultar senha |
+| `InlineMessage` | novo | `error`, `success`, `warning`, `info` (substitui o `ErrorText` nos formulários) |
+| `Avatar` | novo | Iniciais + cor fixa pelo uid; `sm`/`md`/`lg` |
+| `Badge` | novo | "99+"; some no 0 |
+| `ListItem` | muda | Slots `meta`, `trailing`, `actions`; variante `isUnread` |
+| `SearchField` | novo | Botão para limpar; `role="search"` |
+| `SegmentedControl` | novo | Recebidos/Enviados |
+| `EmptyState` | muda | Ícone, título, descrição, ação |
+| `ErrorState` | novo | "Tentar de novo" |
+| `SkeletonList` | novo | Pulso; estático com "Reduzir movimento" |
+| `ConnectionBanner` | novo | `.info/connected` |
+| `Snackbar` + `useSnackbar` | novo | Um por vez, anunciado pelo leitor de tela |
+| `FormScreen` | muda | Fundo claro, largura máxima, offset do header |
+| `SubscriptionList` | muda | Skeleton, erro com nova tentativa, vazio com ação |
+| `MessageBubble` | muda | `position`, `status`, hora; vira uma `View` com `Text` dentro |
+| `DateSeparator`, `HistoryEdge`, `NewMessagesButton` | novo | Chat |
+| `MessageComposer` | muda | Fundo `surface`, campo em pílula, enviar `filled`, contador |
+| `LoadingView` | mantém | Só na carga da sessão |
+| `ActionSheet` | novo | Menus de opções (chat, contato, foto, anexar, falha, membro) |
+| `NoticeBanner` | novo | "Confirme seu e-mail", com ações |
+| `ReadOnlyNotice` | novo | Substitui o composer: removido, bloqueado, excluído, fora do grupo |
+| `SettingsGroup` / `SettingsRow` | novo | Conta, Perfil do contato, Dados do grupo |
+| `ProfileHeader` | novo | Avatar `xl`, nome, e-mail; variante `editable` |
+| `ImageBubble`, `ImageViewer`, `ImageSendPreview` | novo | Imagens no chat (fase 3) |
+| `SystemMessage`, `SenderLabel`, `SelectableListItem`, `SelectedChips` | novo | Grupos (fase 3) |
+| `InAppNotice` | novo | Avisos dentro do app (fase 3) |
+| `Avatar` | muda (rodada 2) | + `photo`, `isDeleted`, tamanhos `xs` e `xl` |
+
+Especificação completa: [components.md](components.md).
+
+## 7. Decisões principais
+
+Registro completo, com o motivo de cada uma: [decisions.md](decisions.md).
+
+- **Marca Prosa** com logo próprio. O roxo `#5458AF` continua, agora numa escala de tons.
+- **Tema escuro agora**, seguindo o aparelho.
+- **Abas embaixo** (Conversas, Contatos, Pedidos, Conta), com "Adicionar contato" no cabeçalho.
+- **Telas de auth claras**: o roxo fica só para a ação principal.
+- **Só celular em retrato**, com larguras máximas.
+- **Fonte do sistema e Ionicons**: nenhuma dependência paga ou nativa fora do Expo Go.
+- **Avatar de iniciais** (custo zero, sem Storage).
+- **Confirmações com `Alert` nativo**; sucesso com Snackbar.
+- **Botões de formulário sempre habilitados** e validação no campo.
+
+## 8. Acessibilidade
+
+- **Contraste:** todos os pares de texto ≥ 4,5:1 e os componentes ≥ 3:1 nos dois temas (seção 4).
+- **Área de toque:** ≥ 48 × 48 em todos os controles. Os botões pequenos usam `hitSlop`.
+- **Rótulos:**
+  - todo ícone sem texto tem rótulo em pt-BR;
+  - campos com rótulo visível e `accessibilityLabel`;
+  - itens de lista com rótulo composto (nome, não lidas, prévia, hora);
+  - balões com autor, hora e status.
+- **Avisos ao leitor de tela:** erros com `role="alert"`; sucesso, sem conexão e snackbar anunciados (`liveRegion` / `announceForAccessibility`).
+- **Cor nunca sozinha:** não lida = negrito + badge; erro = ícone + texto; falha de envio = ícone + texto.
+- **Fonte ampliada até 200%:**
+  - textos quebram linha;
+  - títulos de lista ficam em 1 linha com "…";
+  - ações dos pedidos em linha própria;
+  - tab bar e badges limitados a 1,5×;
+  - avatar com tamanho fixo.
+- **Reduzir movimento:** sem pulso do skeleton e sem rolagem animada.
+- **Foco visível:** anel de 2 px `primary`.
+- **Toque longo nunca é o único caminho:** as ações do toque longo em Contatos também ficam no menu "…" do chat, em Perfil do contato e em `accessibilityActions`.
+- **Texto alternativo nas imagens:** as imagens do chat têm `accessibilityLabel` "Foto de {autor}" mais a legenda, quando houver.
+
+## 9. Notas para desenvolvedores
+
+**Tokens**
+- Copiar [`tokens/theme.ts`](tokens/theme.ts) para `src/components/theme.ts`.
+- Ele substitui `colors`, `spacing` e `radius`. As chaves `colors.text`, `textMuted` e `textOnPrimary` deixam de existir: use `onSurface`, `onSurfaceVariant` e `onPrimary`.
+- Criar `src/hooks/useTheme.ts` com `useTheme()` e `useThemedStyles(createStyles)` (ver [components.md §0](components.md#0-como-aplicar-o-tema-base-de-tudo)).
+- Atualizar o AGENTS.md §5.
+
+**Configuração e dependências**
+- `app.json`: `name: "Prosa"` e `userInterfaceStyle: "automatic"`. Ícone e splash novos a partir do logo, desenhado em SVG em [`prototype/index.html`](prototype/index.html) (`LOGO`).
+- `slug` e `bundleIdentifier` podem continuar iguais.
+- Dependências novas, todas compatíveis com o Expo Go:
+  - `@react-navigation/bottom-tabs` (`npx expo install`);
+  - `expo-status-bar`, se ainda não estiver no projeto;
+  - `@expo/vector-icons` já vem com o Expo.
+- `@react-navigation/material-top-tabs`, `react-native-tab-view` e `react-native-pager-view` saem.
+
+**Imagens**
+- Os PNGs e GIFs em `img/` deixam de ser usados (`teams.png`, `teamsBV.png`, `usuario*.png`, `add.png`, `sair.png`, `send.png`, `*.gif`, `teams_background.jpg`).
+- `images.ts` fica só com o logo novo (PNG exportado do SVG) ou é removido.
+
+**Dependências da rodada 2** (instalar com `npx expo install`; todas rodam no Expo Go, mas confirmar as permissões no Android):
+- foto de perfil e imagens: `expo-image-picker` (com `allowsEditing` para o recorte quadrado) e `expo-image-manipulator` (reduzir e comprimir em JPEG);
+- "Baixar meus dados": `expo-file-system` + `expo-sharing`;
+- "Salvar no aparelho": `expo-media-library` (o Expo Go no Android tem limites de permissão: confirmar antes);
+- zoom no Android: `react-native-gesture-handler` + `react-native-reanimated` (já vêm no Expo Go).
+- Novos tokens: `avatarDeleted`, `media`, `sizes.avatar.xs/xl`, `sizes.chatImageMax`.
+
+**Lógica que o design exige** (sem mudar regras de negócio)
+- `useSubscription` com `retry()` (por exemplo, uma chave incrementada na dependência do efeito).
+- Hook `useConnection()` lendo `.info/connected`.
+- Funções puras em `src/lib/`:
+  - `initials(name)` (BR-DSG-001);
+  - `avatarColorIndex(uid)` (BR-DSG-002);
+  - `groupMessages(messages)`, que devolve a `position` e os separadores de data (D13);
+  - formatadores de data (BR-UNR-004).
+  - Todas com testes unitários.
+- **Chat:**
+  - `FlatList` com `inverted` (a ordem dos dados é invertida);
+  - `useHeaderHeight()` no lugar de `IOS_HEADER_HEIGHT`;
+  - `behavior="height"` no Android.
+  - Testar o teclado no Android (edge-to-edge) e no iOS.
+- **Imagens do documento:** geradas a partir de `prototype/index.html?s=<tela>&v=<estado>&t=<light|dark>`. A galeria completa abre sem parâmetros.
+
+### Ordem de implementação sugerida
+
+Cada passo é um commit, testado no Android e no iOS.
+
+1. **Tokens + tema:** `theme.ts`, `useTheme` / `useThemedStyles`, tema do `NavigationContainer`, `StatusBar` automática, `userInterfaceStyle`. Os componentes antigos passam a usar os novos nomes de papel.
+2. **Base de componentes:** `Button`, `IconButton` (Ionicons), `TextField` / `EmailField` / `PasswordField`, `InlineMessage`, `FormScreen`. Corrige as falhas de contraste e de área de toque (propostas 1 e 2).
+3. **Telas de auth + marca:** Login, Criar conta, Recuperar senha; logo e nome Prosa (propostas 4 e 14).
+4. **Navegação:** bottom tabs + cabeçalho das abas + aba Conta com Sair e confirmação (proposta 12, FR-ACS-004).
+5. **Listas:** `Avatar`, `Badge`, `ListItem`, `EmptyState`, `ErrorState` + `retry`, `SkeletonList`, `SubscriptionList`, `ConnectionBanner`, `Snackbar`. Aplicar em Conversas, Contatos e Pedidos (propostas 7, 8 e 11).
+6. **Chat:** `MessageBubble` com agrupamento e hora, `DateSeparator`, lista invertida, `MessageComposer`, offset do teclado (propostas 5 e 6).
+7. **Adicionar contato:** erro no campo + Snackbar.
+8. **Dependentes de outros requisitos**, conforme forem entregues:
+   - não lidas e datas nas listas (UNR);
+   - status de envio (DLV);
+   - histórico com `HistoryEdge` e `NewMessagesButton` (HIS);
+   - busca (SRC);
+   - Recebidos/Enviados com "Cancelar" e "Bloquear" no pedido (REQ, CON).
+9. **Fase 2, rodada 2:** `ActionSheet`, `NoticeBanner` (verificação de e-mail), `SettingsGroup`, a aba Conta completa, Trocar senha, Editar perfil com foto (`Avatar` com `photo`), Perfil do contato, menu do chat, `ReadOnlyNotice`, Usuários bloqueados.
+10. **Fase 3:** imagens no chat (`ImageBubble`, `ImageSendPreview`, `ImageViewer`), grupos (Novo grupo, chat do grupo, Dados do grupo) e `InAppNotice`.
+11. **Fase 4:** Excluir conta + Baixar meus dados, "Usuário excluído", tela de exclusão incompleta.
+12. **Limpeza:** remover as imagens e dependências antigas; revisar o tema escuro e a fonte de 200% em todas as telas.
+
+## 10. Pendências e perguntas
+
+Resolvidas na rodada 2 (ver [decisions.md](decisions.md#itens-antes-provisórios-agora-resolvidos-rodada-2-2026-12-10)): REQ Q4/Q5/Q6, badge de Pedidos, CON Q7, ACS Q9.
+
+Perguntas em aberto para o `business-analyst-senior`:
+
+1. **Atalho "Enviar pedido" no chat somente leitura.** Quando um contato foi removido, o aviso oferece "Enviar pedido", que abre Adicionar contato com o e-mail preenchido. Para quem foi bloqueado, o envio cai em "Não é possível enviar um pedido para esta pessoa agora.", sem revelar o bloqueio. O atalho pode ficar?
+2. **Proporção das imagens (ATT).** A mensagem pode guardar `width` e `height`? Sem isso, o balão começa com um quadrado de 240 e muda de tamanho quando a imagem carrega.
+3. **Renomear grupo (GRP).** A BR-GRP-004 cita mudança de nome. Quem pode renomear (só administradores?) e onde (em "Dados do grupo")? Desenhei só a exibição do nome.
+4. **Foto de grupo.** Não está nos requisitos. O grupo usa o avatar de iniciais do nome; confirmar que não terá foto.
+5. **Contagem em Enviados.** "Enviados (n)" conta só os pendentes não vencidos (até 30 dias)? Foi o que assumi.

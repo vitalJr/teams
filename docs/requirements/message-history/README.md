@@ -1,0 +1,84 @@
+# Histórico completo de mensagens
+
+> Proposta aprovada: **#8**. Prefixo de IDs: `HIS`. Fase: **1**.
+> Status: **pronto para design e desenvolvimento**.
+
+## 1. Visão geral
+
+**Problema.** Só as últimas 100 mensagens aparecem; as anteriores ficam inacessíveis (lacuna G12).
+**Objetivo.** Carregar mensagens antigas sob demanda.
+**Sucesso.** Todas as mensagens de uma conversa podem ser alcançadas rolando para cima.
+
+## 2. Glossário
+
+| Termo | Significado |
+|---|---|
+| Página | Bloco de mensagens carregado de uma vez. |
+| Início da conversa | A primeira mensagem existente. |
+
+## 3. Usuários e permissões
+
+Sem mudanças: só os participantes leem.
+
+## 4. Escopo
+
+**Inclui:** carregar mais ao rolar até o topo; indicador de carregamento; marcador "Início da conversa".
+**Fora do escopo:** busca dentro das mensagens; pular para uma data.
+
+## 5. Fluxos
+
+1. O chat abre com as 50 mensagens mais recentes.
+2. O usuário rola até o topo e o app carrega as 50 anteriores, mantendo a posição de leitura.
+3. Quando não há mais mensagens, aparece "Início da conversa".
+
+## 6. Requisitos funcionais
+
+**FR-HIS-001 — Carregar mensagens antigas** (BR-HIS-001, BR-HIS-002)
+- Dado uma conversa com 230 mensagens, quando abro, então vejo as 50 mais recentes.
+- Quando rolo até o topo, então aparece um indicador de carregamento e as 50 anteriores são adicionadas acima, sem a tela pular de posição.
+- Dado que todas foram carregadas, então aparece "Início da conversa" e nenhum carregamento novo é disparado.
+- Dado que o carregamento falha, então aparece "Não foi possível carregar mensagens antigas. Tocar para tentar de novo."
+
+**FR-HIS-002 — Novas mensagens enquanto leio as antigas**
+- Dado que estou lendo mensagens antigas e chega uma nova, então a tela não rola sozinha e aparece o botão "Novas mensagens ↓".
+- Dado que estou no fim da conversa e chega uma mensagem, então a tela rola até ela.
+
+## 7. Regras de negócio
+
+- **BR-HIS-001.** O tamanho da página é de 50 mensagens, tanto na abertura quanto em cada carregamento adicional.
+- **BR-HIS-002.** As mensagens antigas carregadas não ficam em tempo real; apenas as mais recentes são escutadas. Exceção: edição e exclusão de mensagens antigas ([`message-and-conversation-management`](../message-and-conversation-management/README.md)) também atualizam as mensagens já carregadas.
+- **BR-HIS-003.** Para contatos removidos (Q7 = A) e contas excluídas, o histórico continua acessível em modo somente leitura.
+
+## 8. Dados
+
+Nenhuma mudança no modelo de dados. As consultas passam a ser paginadas pela chave da mensagem.
+
+## 9. Erros e casos-limite
+
+| Caso | Comportamento |
+|---|---|
+| Conversa com menos de 50 mensagens | Mostra todas e já exibe "Início da conversa". |
+| Sem internet | Mensagem de erro com opção de tentar de novo (FR-HIS-001). |
+
+## 10. Integrações
+
+Apenas o Realtime Database.
+
+## 11. Requisitos não funcionais
+
+- Abrir uma conversa com 10.000 mensagens leva o mesmo tempo que abrir uma com 50: carrega só 1 página.
+
+## 12. Suposições
+
+- S-HIS-1 (confirmada): página de 50 mensagens (hoje são 100 fixas).
+
+## 13. Registro de decisões
+
+| Data | Decisão |
+|---|---|
+| 2026-12-10 | Proposta #8 aprovada. |
+| 2026-12-10 | Respostas finais ("confirmo tudo"): Q16 = A: S-HIS-1 confirmada. Documento pronto. |
+
+## 14. Perguntas em aberto
+
+Nenhuma. Todas as perguntas foram respondidas em 2026-12-10.

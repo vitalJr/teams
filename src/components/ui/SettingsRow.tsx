@@ -1,0 +1,79 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
+import { iconSize, spacing, typography, type ColorTokens } from '../theme';
+import type { IconName } from './icons';
+
+type SettingsRowProps = {
+  icon: IconName;
+  title: string;
+  onPress: () => void;
+  /** Ação destrutiva: texto e ícone em `error`, sem chevron. */
+  isDestructive?: boolean;
+  /** Mostra o chevron quando a linha abre outra tela. */
+  isNavigation?: boolean;
+  /** Divisor abaixo da linha (quando não é a última do grupo). */
+  hasDivider?: boolean;
+};
+
+/** Linha tocável de um `SettingsGroup`. */
+export function SettingsRow({
+  icon,
+  title,
+  onPress,
+  isDestructive = false,
+  isNavigation = false,
+  hasDivider = false,
+}: SettingsRowProps) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const contentColor = isDestructive ? colors.error : colors.onSurfaceVariant;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <Ionicons name={icon} size={iconSize.lg} color={contentColor} />
+      <Text style={[styles.title, isDestructive && styles.destructive]}>
+        {title}
+      </Text>
+      {isNavigation && !isDestructive && (
+        <Ionicons
+          name="chevron-forward"
+          size={iconSize.md}
+          color={colors.outline}
+        />
+      )}
+      {hasDivider && <View style={styles.divider} />}
+    </Pressable>
+  );
+}
+
+const ROW_MIN_HEIGHT = 56;
+
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      minHeight: ROW_MIN_HEIGHT,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+    },
+    // O divisor começa depois do ícone (recuo de 56).
+    divider: {
+      position: 'absolute',
+      left: ROW_MIN_HEIGHT,
+      right: 0,
+      bottom: 0,
+      height: 1,
+      backgroundColor: c.outlineVariant,
+    },
+    pressed: { backgroundColor: c.pressedOverlay },
+    title: { ...typography.body, color: c.onSurface, flex: 1 },
+    destructive: { color: c.error },
+  });

@@ -1,40 +1,168 @@
-import React from 'react';
-import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
-import { colors, radius, spacing } from '../theme';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import React, {
+  useState,
+  type ComponentRef,
+  type ReactNode,
+  type Ref,
+} from 'react';
+import {
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+} from 'react-native';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
+import {
+  iconSize,
+  radius,
+  sizes,
+  spacing,
+  stateOpacity,
+  typography,
+  type ColorTokens,
+} from '../theme';
+import type { IconName } from './icons';
 
-export function TextField(props: TextInputProps) {
+/** Instância do campo, para `ref` (ex.: `ref.current?.focus()`). */
+export type TextFieldRef = ComponentRef<typeof TextInput>;
+
+export type TextFieldProps = Omit<TextInputProps, 'style'> & {
+  /** Rótulo visível acima do campo (também lido pelo leitor de tela). */
+  label: string;
+  helperText?: string;
+  /** Quando presente, o campo fica em estado de erro. */
+  errorText?: string | null;
+  leadingIcon?: IconName;
+  /** Elemento à direita, dentro do campo (ex.: mostrar senha). */
+  trailing?: ReactNode;
+  ref?: Ref<TextFieldRef>;
+};
+
+type FocusHandler = NonNullable<TextInputProps['onFocus']>;
+type BlurHandler = NonNullable<TextInputProps['onBlur']>;
+
+/** Campo de texto com rótulo, ajuda e erro (components.md §3). */
+export function TextField({
+  label,
+  helperText,
+  errorText,
+  leadingIcon,
+  trailing,
+  editable = true,
+  onFocus,
+  onBlur,
+  ref,
+  ...inputProps
+}: TextFieldProps) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const [isFocused, setIsFocused] = useState(false);
+  const hasError = Boolean(errorText);
+
+  const handleFocus: FocusHandler = event => {
+    setIsFocused(true);
+    onFocus?.(event);
+  };
+  const handleBlur: BlurHandler = event => {
+    setIsFocused(false);
+    onBlur?.(event);
+  };
+
   return (
-    <TextInput
-      placeholderTextColor={colors.textMuted}
-      {...props}
-      style={[styles.input, props.style]}
-    />
+    <View style={!editable && styles.disabled}>
+      <Text style={styles.label}>{label}</Text>
+      <View
+        style={[
+          styles.field,
+          isFocused && styles.fieldFocused,
+          hasError && styles.fieldError,
+        ]}
+      >
+        {leadingIcon !== undefined && (
+          <Ionicons
+            name={leadingIcon}
+            size={iconSize.md}
+            color={colors.onSurfaceVariant}
+          />
+        )}
+        <TextInput
+          ref={ref}
+          accessibilityLabel={label}
+          accessibilityHint={errorText || helperText}
+          placeholderTextColor={colors.onSurfaceVariant}
+          selectionColor={colors.primary}
+          editable={editable}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+          {...inputProps}
+          style={styles.input}
+        />
+        {trailing}
+      </View>
+      {hasError ? (
+        <View style={styles.supportRow} accessibilityLiveRegion="polite">
+          <Ionicons
+            name="alert-circle-outline"
+            size={iconSize.sm}
+            color={colors.error}
+          />
+          <Text style={[styles.support, styles.errorText]}>{errorText}</Text>
+        </View>
+      ) : (
+        helperText !== undefined && (
+          <Text style={[styles.support, styles.supportRow]}>{helperText}</Text>
+        )
+      )}
+    </View>
   );
 }
 
-/** Campo de e-mail já configurado (teclado, autocompletar, sem maiúsculas). */
-export function EmailField(props: TextInputProps) {
-  return (
-    <TextField
-      placeholder="E-mail"
-      autoCapitalize="none"
-      autoComplete="email"
-      keyboardType="email-address"
-      textContentType="emailAddress"
-      {...props}
-    />
-  );
-}
+// A borda passa de 1 para 2 px no foco/erro; o padding compensa para o texto não pular.
+const BORDER = 1;
+const BORDER_ACTIVE = 2;
 
-const styles = StyleSheet.create({
-  input: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: colors.text,
-  },
-});
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    disabled: { opacity: stateOpacity.disabled },
+    label: {
+      ...typography.labelSmall,
+      color: c.onSurface,
+      marginBottom: spacing.xs + 2,
+    },
+    field: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      minHeight: sizes.inputHeight,
+      borderRadius: radius.md,
+      backgroundColor: c.surface,
+      borderWidth: BORDER,
+      borderColor: c.outline,
+      paddingHorizontal: spacing.md - BORDER,
+    },
+    fieldFocused: {
+      borderWidth: BORDER_ACTIVE,
+      borderColor: c.primary,
+      paddingHorizontal: spacing.md - BORDER_ACTIVE,
+    },
+    fieldError: {
+      borderWidth: BORDER_ACTIVE,
+      borderColor: c.error,
+      paddingHorizontal: spacing.md - BORDER_ACTIVE,
+    },
+    input: {
+      flex: 1,
+      fontSize: typography.body.fontSize,
+      color: c.onSurface,
+      paddingVertical: spacing.ms,
+    },
+    supportRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      marginTop: spacing.xs,
+    },
+    support: { ...typography.bodySmall, color: c.onSurfaceVariant },
+    errorText: { color: c.error, flexShrink: 1 },
+  });

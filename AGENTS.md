@@ -21,7 +21,7 @@ request is accepted, the two of them chat in real time.
 |---|---|
 | App | Expo SDK 58 (managed workflow) · React Native 0.88 · React 19 |
 | Language | TypeScript with `strict` + `noUncheckedIndexedAccess` |
-| Navigation | React Navigation 7 (native stack + material top tabs) |
+| Navigation | React Navigation 7 (native stack + bottom tabs) |
 | Backend | Firebase **modular JS SDK** (Auth + Realtime Database) |
 | Validation | Zod |
 | Tests | Jest (`jest-expo`) · Firebase Emulator for the Security Rules |
@@ -65,7 +65,7 @@ src/
   components/
     ui/                 # shared UI, one component per file, re-exported by ui/index.ts
     <feature>/          # visual pieces of one feature (e.g. chat/MessageBubble.tsx)
-    images.ts           # every local image (require) in one place
+    images.ts           # every local image (require) in one place (create it when needed)
     theme.ts            # theme tokens
 database.rules.json     # Realtime Database Security Rules
 rules-tests/            # rules tests (run on the emulator)
@@ -127,16 +127,31 @@ screens → hooks → modules (services) → lib / config
 - **Always use `StyleSheet.create`**, at the end of the file. Inline styles are blocked by the
   linter (`react-native/no-inline-styles`). Accepted exception: dynamic styles that depend on
   runtime values, such as `insets.top` or `pressed`.
-- **Use the tokens from `src/components/theme.ts`** (`colors`, `spacing`, `radius`). Do not
-  hardcode colors or spacing in screens (`'#5458af'`, `margin: 13`).
+- **Use the tokens from `src/components/theme.ts`** (`spacing`, `radius`, `typography`,
+  `sizes`, `iconSize`, ...). Do not hardcode colors or spacing in screens (`'#5458af'`,
+  `margin: 13`).
+- **Colors come from the theme** (light/dark, following the device). Never import
+  `lightColors`/`darkColors`/`palette` in components. Use the semantic roles of `ColorTokens`
+  (`onSurface`, `primary`, ...) through `src/hooks/useTheme.ts`:
+
+  ```tsx
+  const styles = useThemedStyles(createStyles); // inside the component
+  const { colors } = useTheme(); // only for props that take a color (icons, spinners)
+  // ...end of the file:
+  const createStyles = (c: ColorTokens) => StyleSheet.create({ ... });
+  ```
 - Before creating a visual component, check whether `src/components/ui/` already has one
-  (`Button`, `SmallButton`, `IconButton`, `TextField`, `EmailField`, `ErrorText`, `ListItem`,
-  `EmptyState`, `LoadingView`, `FormScreen`, `SubscriptionList`). If the new component is
-  reusable, add it there in its own file and export it from `ui/index.ts`.
+  (`Button`, `IconButton`, `TextField`, `EmailField`, `PasswordField`, `InlineMessage`,
+  `Avatar`, `Badge`, `ListItem`, `EmptyState`, `ErrorState`, `SkeletonList`, `LoadingView`,
+  `ConnectionBanner`, `SettingsGroup`, `SettingsRow`, `FormScreen`, `SubscriptionList`,
+  `SnackbarProvider` + `useSnackbar`). Icons are Ionicons (`@expo/vector-icons`). If the new
+  component is reusable, add it there in its own file and export it from `ui/index.ts`.
+  The visual spec lives in `docs/design/design-refresh/`.
 - **Keep files small.** One component per file. If a screen grows past ~120 lines or holds
   helper components, move those pieces to `src/components/<feature>/`.
 - Components do not import services (`modules/`): they receive data and callbacks via props.
-- Local images come from `src/components/images.ts`, never a `require` inside JSX.
+- Local images come from `src/components/images.ts`, never a `require` inside JSX. Icons are
+  Ionicons, not PNGs.
 
 ### Lists, touch, keyboard and safe areas
 
@@ -386,8 +401,8 @@ app on one platform only.
    On **each** platform, confirm:
    - the app opens without a red error screen and the Metro logs show no new errors or warnings;
    - **the flow you changed** works end to end;
-   - the **core flows** still work: sign in → tabs (Conversations, Contacts, Requests) →
-     open a chat → send a message → sign out;
+   - the **core flows** still work: sign in → tabs (Conversas, Contatos, Pedidos, Conta) →
+     open a chat → send a message → sign out (Conta tab);
    - layout is correct: nothing hidden by the notch/status bar or the keyboard.
 
    Test against the Firebase Emulator (`USE_FIREBASE_EMULATOR`) or test accounts. Do not create

@@ -1,16 +1,21 @@
 {
   "expo": {
-    "name": "Teams",
+    "name": "Prosa",
     "slug": "teams",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.teams"
     },
     "ios": {
       "bundleIdentifier": "com.teams",
       "supportsTablet": false
-    }
+    },
+    "plugins": [
+      "expo-status-bar",
+      "expo-font"
+    ]
   }
 }

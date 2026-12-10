@@ -1,73 +1,126 @@
-import React, { useEffect, useState } from 'react';
-import { Image, StyleSheet, Text } from 'react-native';
-import { images } from '../../components/images';
-import { colors } from '../../components/theme';
-import { Button, EmailField, ErrorText, FormScreen } from '../../components/ui';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import React, { useEffect, useRef } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import {
+  iconSize,
+  radius,
+  spacing,
+  typography,
+  type ColorTokens,
+} from '../../components/theme';
+import {
+  Button,
+  EmailField,
+  FormScreen,
+  InlineMessage,
+  type TextFieldRef,
+} from '../../components/ui';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
+import { useField } from '../../hooks/useField';
+import { useSnackbar } from '../../hooks/useSnackbar';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
+import type { AppErrorCode } from '../../lib/errors';
+import { EmailSchema } from '../../modules/auth/auth.schema';
 import { sendContactRequest } from '../../modules/contacts/contacts.service';
 import type { RootScreenProps } from '../../navigation/types';
 
-const SUCCESS_MESSAGE_MS = 8000;
+/** Erros de regra (FR-REQ-001) aparecem no campo; os demais, no banner. */
+const FIELD_ERROR_CODES: ReadonlySet<AppErrorCode> = new Set([
+  'validation',
+  'user-not-found',
+  'self-request',
+  'already-contact',
+  'request-already-received',
+]);
 
 export function AddContactScreen(_props: RootScreenProps<'AddContact'>) {
-  const [email, setEmail] = useState('');
-  const [isSent, setIsSent] = useState(false);
-  const { run, isRunning, error } = useAsyncAction(sendContactRequest);
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const showSnackbar = useSnackbar();
+  const email = useField(EmailSchema);
+  const emailRef = useRef<TextFieldRef>(null);
+  const send = useAsyncAction(sendContactRequest);
+  const isFieldError =
+    send.errorCode !== null && FIELD_ERROR_CODES.has(send.errorCode);
 
-  // A mensagem de sucesso some sozinha depois de alguns segundos.
+  // Depois de um erro de regra, o foco volta ao campo.
   useEffect(() => {
-    if (!isSent) {
-      return undefined;
+    if (isFieldError) {
+      emailRef.current?.focus();
     }
-    const timer = setTimeout(() => setIsSent(false), SUCCESS_MESSAGE_MS);
-    return () => clearTimeout(timer);
-  }, [isSent]);
+  }, [isFieldError, send.error]);
+
+  const handleChangeText = (value: string) => {
+    email.setValue(value);
+    send.clearError();
+  };
 
   const handleSubmit = async () => {
-    setIsSent(false);
-    if (await run(email)) {
-      setEmail('');
-      setIsSent(true);
+    if (!email.validate()) {
+      emailRef.current?.focus();
+      return;
+    }
+    if (await send.run(email.value)) {
+      // O campo é limpo para um novo pedido (BR-REQ-006).
+      email.reset();
+      showSnackbar({
+        message: 'Pedido enviado com sucesso! Aguarde até o usuário aceitar.',
+      });
     }
   };
 
   return (
     <FormScreen>
+      <View style={styles.hero}>
+        <View style={styles.circle}>
+          <Ionicons
+            name="person-add-outline"
+            size={iconSize.hero}
+            color={colors.onPrimaryContainer}
+          />
+        </View>
+        <Text style={styles.intro}>
+          Digite o e-mail da pessoa. Ela recebe seu pedido e, quando aceitar,
+          vocês podem conversar.
+        </Text>
+      </View>
       <EmailField
-        placeholder="E-mail do usuário"
-        value={email}
-        onChangeText={setEmail}
+        ref={emailRef}
+        autoFocus
+        returnKeyType="send"
+        value={email.value}
+        onChangeText={handleChangeText}
+        onBlur={email.onBlur}
+        errorText={email.error ?? (isFieldError ? send.error : null)}
         onSubmitEditing={handleSubmit}
       />
+      <InlineMessage tone="error" message={isFieldError ? null : send.error} />
       <Button
         title="Enviar pedido"
-        variant="light"
-        isLoading={isRunning}
+        loadingTitle="Enviando…"
+        isLoading={send.isRunning}
         onPress={handleSubmit}
       />
-
-      {isRunning ? (
-        <Image source={images.sendingRequest} style={styles.gif} />
-      ) : (
-        <Text style={styles.message}>Envie um pedido para um amigo!</Text>
-      )}
-
-      <ErrorText message={error} />
-      {isSent && (
-        <Text style={styles.message}>
-          Pedido enviado com sucesso! Aguarde até o usuário aceitar.
-        </Text>
-      )}
     </FormScreen>
   );
 }
 
-const styles = StyleSheet.create({
-  gif: { width: 100, height: 100, alignSelf: 'center' },
-  message: {
-    color: colors.textOnPrimary,
-    fontSize: 18,
-    fontWeight: 'bold',
-    textAlign: 'center',
-  },
-});
+const CIRCLE_SIZE = 96;
+
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    hero: { alignItems: 'center', gap: spacing.md },
+    circle: {
+      width: CIRCLE_SIZE,
+      height: CIRCLE_SIZE,
+      borderRadius: radius.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.primaryContainer,
+    },
+    intro: {
+      ...typography.body,
+      color: c.onSurfaceVariant,
+      textAlign: 'center',
+    },
+  });

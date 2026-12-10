@@ -1,0 +1,147 @@
+# Teams — índice de requisitos
+
+> Atualizado em 2026-12-10. Responsável: `business-analyst-senior`.
+> **Status: todas as perguntas foram respondidas. Os requisitos estão prontos para design e desenvolvimento.**
+
+## 1. Contexto e restrições
+
+- **Finalidade (Q1 = A):** projeto de **portfólio/estudo**. Não será publicado nas lojas.
+- **Orçamento (Q2 = B):** **custo zero**. Só o plano gratuito Spark do Firebase (Auth + Realtime Database). Sem Cloud Functions, sem Cloud Storage, sem nenhum serviço pago (inclusive a conta paga da Apple).
+- **Plataforma (Q3 = B):** o app continua rodando no **Expo Go** (iOS e Android), sem build nativo.
+
+**Consequências para todos os documentos:**
+- Toda regra de negócio é aplicada pelo **app** e garantida pelas **Security Rules**. Não há processo no servidor nem tarefa agendada.
+- Prazos (expiração de pedidos, intervalo após recusa, edição de mensagens) são verificados pelas regras com o horário do servidor (`now`). Dados vencidos são limpos de forma "tardia", pelo app do dono, quando ele os encontra.
+- Fotos e imagens ficam no Realtime Database, comprimidas, com limites de tamanho validados pelas regras.
+- Limites do plano Spark que guiaram os tamanhos: 1 GB armazenado, 10 GB/mês de download e 100 conexões simultâneas.
+
+## 2. Como está organizado
+
+Cada funcionalidade tem seu documento em `docs/requirements/<funcionalidade>/README.md`, com 14 seções.
+Os IDs têm prefixo por funcionalidade (por exemplo, `FR-REQ-003`, `BR-DEL-002`), para serem citados por design e desenvolvimento.
+A linha de base do comportamento atual está em [`current/`](current/README.md) (as-is).
+
+## 3. Lacunas da versão atual
+
+| ID | Lacuna | Tratada em |
+|---|---|---|
+| G1 | Não existe exclusão de conta | DEL |
+| G2 | Adicionar contato revela se o e-mail está cadastrado | REQ (mantido de propósito, Q4 = B) |
+| G3 | Pedidos insistentes sem limite; não existe bloqueio | REQ, CON |
+| G4 | O pedido cruzado só é bloqueado na tela, não no banco | SEC |
+| G5 | Um contato pode gravar texto e data falsos no meu resumo de conversa | SEC |
+| G6 | Uma conta sem perfil fica sem saída | SEC |
+| G7 | Senha fraca, e-mail não verificado, sem troca de senha | ACS |
+| G8 | Quem enviou um pedido não vê nem cancela | REQ |
+| G9 | Não dá para remover nem bloquear contato | CON |
+| G10 | Não dá para editar ou apagar mensagens, nem arquivar conversas | MSG |
+| G11 | Não dá para editar o perfil | PRF |
+| G12 | Só as últimas 100 mensagens aparecem | HIS |
+| G13 | Sem notificações, não lidas e horários | UNR, PSH |
+| G14 | Envio travado quando está sem internet | DLV |
+| G15 | Sem busca; pedidos sem ordem | SRC, UNR |
+| G16 | Sem avatar, sem confirmação ao sair, visual a renovar | DSG, ACS, PRF |
+
+## 4. Plano de fases e status
+
+| Fase | Prop. | Funcionalidade | Documento | Status |
+|---|---|---|---|---|
+| 1 | #16 (estrutura) | `conversations` com chave `chatId`; `chats`/`chatMembers` só para grupos; sem migração | [group-chats](group-chats/README.md) §8 e [data-model](../data-model/README.md) | Pronto |
+| 1 | #4 | Reforço de segurança | [security-hardening](security-hardening/README.md) | Pronto |
+| 1 | #11 | Renovação de design (pode começar já) | [design-refresh](design-refresh/README.md) | Pronto |
+| 1 | #5 | Não lidas, horários, badges | [unread-and-timestamps](unread-and-timestamps/README.md) | Pronto |
+| 1 | #7 | Status de envio | [message-delivery-status](message-delivery-status/README.md) | Pronto |
+| 1 | #8 | Histórico completo | [message-history](message-history/README.md) | Pronto |
+| 1 | #12 | Busca | [search](search/README.md) | Pronto |
+| 2 | #2 | Pedidos de contato | [contact-requests](contact-requests/README.md) | Pronto |
+| 2 | #3 | Remover e bloquear | [contact-management](contact-management/README.md) | Pronto |
+| 2 | #9 | Conta mais segura + Minha conta | [account-security](account-security/README.md) | Pronto |
+| 2 | #10 | Perfil (nome + foto compacta) | [profile](profile/README.md) | Pronto |
+| 3 | #16 | Conversas em grupo | [group-chats](group-chats/README.md) | Pronto |
+| 3 | #13 | Online, digitando, lida | [presence-and-read-receipts](presence-and-read-receipts/README.md) | Pronto |
+| 3 | #14 | Editar/apagar mensagens, arquivar | [message-and-conversation-management](message-and-conversation-management/README.md) | Pronto |
+| 3 | #6 | Notificações dentro do app (reduzida) | [push-notifications](push-notifications/README.md) | Pronto |
+| 3 | #15 | Imagens comprimidas (reduzida) | [attachments](attachments/README.md) | Pronto |
+| 4 | #1 | Exclusão de conta | [account-deletion](account-deletion/README.md) | Pronto |
+
+**Por que esta ordem:**
+- **Fase 1 — chat do dia a dia.** É o que mais aparece para quem avalia o portfólio. A estrutura de dados de grupos vem primeiro porque não lidas, presença e edição dependem da chave das conversas.
+- **Fase 2 — contatos, conta e perfil.** A tela Minha conta (ACS) reúne perfil, bloqueados e, mais tarde, a exclusão.
+- **Fase 3 — recursos avançados.**
+- **Fase 4 — exclusão de conta.** Depende de pedidos, contatos, grupos e perfil, porque precisa limpar todos eles.
+
+**O que ficou fora do escopo por custo:** push com o app fechado (iOS e Android); foto de perfil em alta resolução; anexos que não sejam imagem (documentos, áudio, vídeo); prazo de 30 dias para desistir da exclusão.
+
+## 5. Funcionalidades reduzidas pelo custo zero
+
+| Prop. | Como ficou |
+|---|---|
+| #6 PSH | Só avisos dentro do app (faixa no topo), no Expo Go. Sem push. |
+| #10 PRF | Nome lido de `publicProfiles`; foto compacta de 128 px / até 15 KB no banco. |
+| #15 ATT | Só imagens: completa até 1024 px / 150 KB num caminho separado, baixada ao tocar; miniatura de 4 KB na mensagem. |
+| #1 DEL | Exclusão feita pelo app numa única operação + marcador `deletedUsers` + limpeza tardia. Sempre imediata. |
+| #2 REQ | Expiração (30 dias) e intervalo após recusa (7 dias) verificados pelas regras; limpeza tardia. |
+
+## 6. Modelo de dados
+
+A **fonte da verdade técnica** é [`docs/data-model/`](../data-model/README.md), do `data-architect-nosql-senior`: caminhos, tipos, Security Rules, escritas atômicas e testes. Os documentos de requisitos citam caminhos e campos só para explicar regras de negócio. Em caso de divergência técnica, vale o `data-model`; divergência de regra de negócio volta para a analista.
+
+Pontos do modelo com efeito de negócio, decididos na revisão de 2026-12-10:
+
+| Tema | Decisão | Regras |
+|---|---|---|
+| Conversas 1:1 | Sem nós em `chats`/`chatMembers`; a participação é implícita no `chatId`. Remover o contato não tira o acesso ao histórico. | BA-12, BR-CON-001 |
+| Migração | Nenhuma. Os resumos antigos são ignorados; a conversa volta à aba Conversas na próxima mensagem e continua acessível pela aba Contatos. | BA-13 |
+| Nomes em grupos | O nome do membro fica copiado em `chatMembers`; a foto só aparece para contatos. | BA-1, BR-PRF-006 |
+| Limites de grupo | 3–20 membros e "sempre um administrador" aplicados pelo app. | BA-2, BA-3, BR-GRP-010 |
+| Bloqueio e pedidos | Bloquear não altera os "Enviados" do bloqueado. | BA-7, BR-CON-007 |
+| Retenção | Mensagens e imagens mantidas enquanto o projeto existir. | BA-8, BR-DEL-010 |
+| Imagens | 1024 px / 150 KB (≈ 4.900 imagens em 1 GB). | BA-9, BR-ATT-002 |
+| Edição | Só mensagens de texto. | BA-10, BR-MSG-007 |
+| Rótulos | "Foto", "Mensagem apagada" e avisos de sistema não ficam no banco. | BA-5, BR-SEC-001a |
+| Leitura | `lastReadAt` só em `chatReads`; arquivamento por data (`archivedAt`). | BA-6, BA-11 |
+
+## 7. Perguntas em aberto
+
+**Nenhuma.** Todas foram respondidas em 2026-12-10 (seção 9).
+
+## 8. Suposições (todas confirmadas em 2026-12-10, Q16 = A)
+
+| ID | Suposição |
+|---|---|
+| S-SEC-1 | Limite de pedidos por dia fica fora do escopo (o abuso é tratado por bloqueio e intervalo após recusa). |
+| S-ACS-1 | Senha mínima de 8 caracteres, sem exigir tipos de caractere. |
+| S-ACS-2 | Usuários antigos não são obrigados a trocar a senha. |
+| S-REQ-1 | Cancelar um pedido não avisa o destinatário. |
+| S-CON-1 | O bloqueado não é avisado de forma alguma. |
+| S-CON-2 | Denúncia fica fora do escopo. |
+| S-UNR-1 | Datas: "14:05" / "Ontem" / dia da semana / "05/11/2026". |
+| S-UNR-2 | O badge de Conversas conta conversas, não mensagens. |
+| S-DLV-1 | Mensagens pendentes se perdem se o app for fechado antes de enviar. |
+| S-DLV-2 | Tempo-limite de 15 s para marcar "falhou". |
+| S-HIS-1 | Página de 50 mensagens. |
+| S-SRC-1 | A busca não inclui o conteúdo das mensagens. |
+| S-DSG-1 | O tema segue o do aparelho, sem opção no app. |
+| S-PRF-1 | Foto compacta de 128 px, até 15 KB. |
+| S-PSH-2 | A faixa do aviso no app dura 4 s. |
+| S-PRS-1 | A privacidade de presença e leitura é recíproca e vem ligada por padrão. |
+| S-PRS-2 | Em grupo, ✓✓ só quando todos leram. |
+| S-MSG-1 | Editar em até 15 min; apagar para todos em até 60 min. |
+| S-MSG-2 | "Apagar para todos" remove o texto do banco (exceção à Q8, por ação do autor). |
+| S-ATT-1 | Imagem completa de até 150 KB / 1024 px; miniatura de até 4 KB (alterada pela BA-9). |
+
+Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora do escopo).
+
+## 9. Registro de decisões
+
+| Data | Pergunta / tema | Decisão |
+|---|---|---|
+| 2026-12-10 | Propostas #1–#16 | Todas aprovadas pelo usuário. |
+| 2026-12-10 | 14 propostas de design do `ui-designer-senior` | Todas aprovadas. |
+| 2026-12-10 | Q8 — mensagens após exclusão de conta | "Após excluir uma conta as mensagens devem ser mantidas em histórico do firebase, mas o usuário não tem mais acesso, a não ser que tenha salvado backup." |
+| 2026-12-10 | Q10 — marca, cor, logo, tema escuro | Delegado ao `ui-designer-senior`. |
+| 2026-12-10 | Q1, Q2 — finalidade e orçamento | "O app é para portfólio. Não quero gastar dinheiro com a aplicação no momento, é apenas para estudos." Q1 = A, Q2 = B. Q14 encerrada (só exclusão imediata). |
+| 2026-12-10 | Respostas finais ("confirmo tudo") | Q3 = B (só avisos no app, Expo Go) · Q4 = B (manter a mensagem "não cadastrado") · Q5 = A (7 dias após recusa) · Q6 = A (recusa não avisada; expiração em 30 dias) · Q7 = A (remove dos dois lados, histórico somente leitura) · Q9 = B (verificação de e-mail como aviso) · Q11 = A (estrutura de grupos na fase 1) · Q12 = A (Baixar meus dados) · Q13 = A ("Usuário excluído") · Q15 = A (e-mail livre para conta nova) · Q16 = A (suposições confirmadas) · Q17 = A (20 membros) · Q18 = A (criador administrador) · Q19 = A (só contatos) · Q20 = A (só mensagens a partir da entrada) · Q21 = A (imagens comprimidas no banco) · Q22 = B (foto compacta). |
+| 2026-12-10 | Questões do design (rodada 1), decididas pela analista | (1) atalho "Enviar pedido" na conversa somente leitura, com e-mail preenchido e sem revelar bloqueio (FR-CON-004); (2) `image.width`/`image.height` obrigatórios em mensagens de imagem (BR-ATT-006); (3) só administradores renomeiam o grupo (FR-GRP-006, BR-GRP-008); (4) grupos sem foto, avatar com iniciais; o campo `chats/{chatId}/photo` foi retirado (BR-GRP-009, BR-DSG-005); (5) "Enviados (n)" e "Recebidos (n)" contam só pendentes não vencidos (BR-REQ-010). Sem novas perguntas ao usuário. |
+| 2026-12-10 | Revisão do modelo de dados (BA-1 a BA-18), decidida pela analista | BA-1 = A (nome em `chatMembers`, foto só para contatos) · BA-2 = A (limites de grupo no app) · BA-3 = A (segunda remoção simultânea falha; promoção pelo app) · BA-7 = A (bloqueio não altera os "Enviados" do bloqueado) · BA-8 = A (retenção enquanto o projeto existir) · BA-9 = B (imagens 1024 px / 150 KB; altera S-ATT-1, justificado pela Q2) · BA-10 = A (só texto é editável) · BA-13 = A (sem migração) · confirmados BA-4, 5, 6, 11, 12, 14, 15, 16, 17, 18. Sem novas perguntas ao usuário. |
+| 2026-12-10 | Revisão de consistência | Ajustes derivados das respostas: (1) o bloqueado vê a mesma mensagem do intervalo após recusa (CON alinhado a REQ); (2) cancelar após uma recusa não revela a recusa (REQ); (3) `conversations` passa a usar a chave `chatId` em todos os documentos; (4) exceções ao vínculo resumo-mensagem para edição, exclusão, imagem e exclusão de conta (BR-SEC-001a); (5) logout não mexe mais em token de push (ACS); (6) `chatReads` definido para a confirmação de leitura (PRS). |

@@ -1,0 +1,390 @@
+# Teams — modelo de dados (Realtime Database)
+
+> Responsável: `data-architect-nosql-senior`. Atualizado em 2026-12-10.
+> Base: `docs/requirements/` (16 funcionalidades aprovadas, incluindo a rodada 1 das questões do design: BR-ATT-006, FR-GRP-006/BR-GRP-008, BR-GRP-009, BR-REQ-010, BR-CON-006).
+> Status: **desenho revisado; decisões do analista aplicadas (§12, todas resolvidas); ainda não implementado nem testado no emulador**. As premissas da plataforma marcadas **[V1]–[V7]** (§10) precisam ser confirmadas por testes de regras logo no início da fase 1.
+
+Documentos desta pasta:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `README.md` (este) | Visão geral, decisões, padrões de acesso, caminhos e tipos, classificação, retenção, índices, cotas, migração, ordem de implementação e itens para o analista |
+| [`rules-design.md`](rules-design.md) | Desenho das Security Rules por caminho (rascunho em JSON com macros) |
+| [`write-sets.md`](write-sets.md) | Mapas de `update()` atômicos de cada operação |
+| [`rules-tests.md`](rules-tests.md) | Casos de teste de regras obrigatórios (permitidos e de abuso) |
+
+---
+
+## 1. Visão geral
+
+- **Banco:** Firebase Realtime Database (RTDB), plano Spark, acesso só pelo app (SDK modular JS). Sem Cloud Functions, sem Storage, sem servidor.
+- **Consequência:** toda integridade entre usuários é garantida por **escritas multi-caminho atômicas** (`update(ref(db), {...})`) validadas pelas **Security Rules**, que conseguem ler o estado antigo (`root`) e o estado novo completo da operação (`newData.parent()…`).
+- **Princípios adotados:**
+  1. Cada lista que um usuário precisa ler fica sob o uid dele (as regras não são filtros).
+  2. Cada cópia desnormalizada tem uma fonte da verdade definida e é **presa à fonte pela regra** sempre que possível (ex.: o resumo da conversa precisa espelhar a mensagem real).
+  3. Nada de contadores ou listas que as regras não conseguem validar.
+  4. Sem migração de dados: o modelo novo convive com os dados antigos (§9).
+
+### 1.1 Mudanças em relação à proposta do analista (README de requisitos §6)
+
+| # | Proposta | Decisão do arquiteto | Por quê |
+|---|---|---|---|
+| D1 | `chats` + `chatMembers` também para conversas 1:1 | **Só para grupos.** Numa conversa 1:1 a participação é implícita no `chatId` (`uidA_uidB`), como hoje. | Elimina a migração, metade das gravações e uma classe de inconsistência (membro 1:1 sem nó). O `chatId` continua o mesmo e `conversations` passa a usar o `chatId` já na fase 1, que era o objetivo da Q11 = A. |
+| D2 | `conversations.type` | **Derivado do `chatId`**: contém `_` → 1:1; caso contrário → grupo. Os ids de grupo nunca têm `_` (§3.3). | Campo derivável = campo a manter em sincronia. A mesma função existe em `src/lib/keys.ts` e nas regras. |
+| D3 | `conversations.isArchived` (booleano) | **`archivedAt` (número).** A conversa está arquivada se `archivedAt >= updatedAt`. | Uma mensagem nova (`updatedAt` maior) desarquiva sozinha (BR-MSG-004), sem que o remetente grave no campo do outro. |
+| D4 | Apagar conversa removendo o nó | **`clearedAt`**, e a conversa some da lista se `clearedAt >= updatedAt`. | Se o nó fosse apagado, a próxima mensagem recriaria o resumo sem o `clearedAt` e o histórico oculto voltaria. |
+| D5 | `conversations.lastReadAt` + `chatReads` | **Só `chatReads/{chatId}/{uid}/lastReadAt`.** O resumo guarda só `unreadCount`. | Uma fonte da verdade para "lido até". |
+| D6 | `lastMessage` = "Foto" / "Mensagem apagada" | `lastMessage` = **texto real da mensagem ou `''`**; o rótulo ("Foto", "Mensagem apagada", aviso de sistema) é escolhido pelo app a partir de `lastMessageType`. | A regra consegue exigir que o resumo seja um espelho exato da mensagem. Textos de interface não ficam no banco. |
+| D7 | `unreadCount` +1 quando "o id muda" | +1 **somente quando a mensagem referenciada foi criada na mesma operação** (`createdAt === now`). | Edição e "apagar para todos" reescrevem o resumo sem mexer no contador. |
+| D8 | Exclusão de conta reescreve `name` = "Usuário excluído", `email` = "" | O excluído **apaga** `name` e `email` dos resumos 1:1 dos outros. O app mostra "Usuário excluído" quando existe `deletedUsers/{uid}`. | Anonimização real (a cópia some), sem texto de interface no banco. Mesmo comportamento visível (Q13 = A). |
+| D9 | `chats.photo` | **Removido** (BR-GRP-009, atualização do analista). | — |
+| D10 | Leitura de `publicProfiles` por "membros de grupos em comum" | **Não aplicável nas regras** (as regras não conseguem descobrir grupos em comum). Decidido: nome em `chatMembers/{g}/{uid}/name`; foto só para contatos (BA-1 = A, BR-PRF-006). | Limitação das regras do RTDB. |
+
+---
+
+## 2. Padrões de acesso
+
+Legenda: L = leitura, E = escrita. "Atômica" = um único `update()` multi-caminho (detalhes em [`write-sets.md`](write-sets.md)).
+
+| # | Operação | Como é atendida | Requisito |
+|---|---|---|---|
+| A1 | Cadastro / completar cadastro (E) | Atômica: `users/{me}` + `userEmails/{key}` + `publicProfiles/{me}` | FR-SEC-004 |
+| A2 | Ler meu perfil (L) | `users/{me}` (privado) | atual |
+| A3 | Achar uid pelo e-mail (L) | `userEmails/{emailKey}`, leitura chave a chave | FR-REQ-001 (Q4 = B) |
+| A4 | Nome/foto de contatos, de quem tem pedido comigo (L) | `publicProfiles/{uid}`, um listener por pessoa; a foto é cacheada pelo `updatedAt` (§8) | BR-PRF-003 |
+| A5 | Editar nome/foto (E) | Atômica: `users/{me}/name` + `publicProfiles/{me}` + `chatMembers/{g}/{me}/name` dos meus grupos | FR-PRF-001/002 |
+| A6 | Listar pedidos recebidos / enviados (L) | `contactRequests/{me}` e `sentRequests/{me}` (lista inteira; os vencidos > 30 dias são escondidos e limpos pelo app; contadores pela BR-REQ-010, no app) | FR-REQ-002, BR-REQ-010 |
+| A7 | Enviar, cancelar, recusar, aceitar pedido (E) | Atômicas sobre `contactRequests` + `sentRequests` (+ `declinedRequests` / `contacts`) | FR-REQ-001..005 |
+| A8 | Listar contatos (L) | `contacts/{me}` (lista inteira, ordenada no app) | atual, FR-SRC-001 |
+| A9 | Remover contato (E) | Atômica: os dois lados de `contacts` | FR-CON-001 |
+| A10 | Bloquear / desbloquear / listar bloqueados (E/L) | `blocks/{me}/{x}` + remoções atômicas | FR-CON-002/003 |
+| A11 | Lista de conversas com não lidas e prévia (L) | `conversations/{me}` (lista inteira, ordenada por `updatedAt` no app) | FR-UNR-001/002/004, FR-SRC-002 |
+| A12 | Abrir chat: 50 últimas mensagens em tempo real (L) | `messages/{chatId}` `orderByChild('createdAt')` `[startAt(joinedAt)]` `limitToLast(50)` | FR-HIS-001, BR-GRP-003 |
+| A13 | Paginar para trás (L) | mesma consulta + `endAt(cursorCreatedAt, cursorKey)` `limitToLast(51)`, descartando a repetida | FR-HIS-001 |
+| A14 | Edição/exclusão de mensagens antigas já carregadas (L) | listener **por mensagem** (`messages/{chatId}/{id}`) só para as carregadas com `createdAt > agora − 60 min` (depois disso nada muda) | BR-HIS-002 |
+| A15 | Enviar texto / imagem / sistema (E) | Atômica: mensagem + (anexo) + resumo de cada participante ativo (≤ 20) | FR-SEC-001, FR-UNR-001, FR-ATT-001 |
+| A16 | Reenvio com o mesmo id (E) | Mesmo `update()`; se rejeitado porque o id já existe, `get` da mensagem: se `senderUid === eu`, sucesso | BR-DLV-003 |
+| A17 | Editar / apagar para todos / apagar para mim (E) | Atômicas (§[write-sets](write-sets.md)) | FR-MSG-002..004 |
+| A18 | Arquivar / apagar conversa / marcar como lida (E) | Campos do próprio dono em `conversations/{me}/{chatId}` + `chatReads` | FR-MSG-005/006, BR-UNR-005 |
+| A19 | Ver imagem completa (L) | `attachments/{chatId}/{messageId}` (leitura só por id, sob demanda) | FR-ATT-002 |
+| A20 | Grupo: criar, adicionar, remover, sair, promover, renomear (E) | Atômicas sobre `chats`, `chatMembers`, `messages` (sistema) e `conversations` dos membros | FR-GRP-001..006 |
+| A21 | Grupo: membros e nomes (L) | `chatMembers/{groupId}` (lista inteira, ≤ 20 ativos) | FR-GRP-004 |
+| A22 | Online / visto por último (L/E) | `presence/{uid}` (`connections` + `onDisconnect`) | FR-PRS-001 |
+| A23 | Digitando (L/E) | `typing/{chatId}` (um listener por conversa aberta ou visível) | FR-PRS-002 |
+| A24 | Lida (L) | `chatReads/{chatId}/{uid}`, um listener por membro | FR-PRS-003 |
+| A25 | Preferências de privacidade (L/E) | `privacySettings/{uid}` | FR-PRS-004 |
+| A26 | Excluir conta (E) | Uma única atômica (§[write-sets](write-sets.md) W30) | FR-DEL-001 |
+| A27 | Saber se alguém foi excluído (L) | `deletedUsers/{uid}` | FR-DEL-002 |
+| A28 | Exportar meus dados (L) | Leituras paginadas das listas próprias e das mensagens (A12/A13) | FR-DEL-003 |
+| A29 | Busca (L) | Local, sobre dados já carregados; nada no banco | BR-SRC-004 |
+| A30 | Avisos no app (L) | Eventos dos listeners já ativos (A6, A8, A11) | FR-PSH-001/002 |
+
+---
+
+## 3. Caminhos e documentos
+
+Notação Zod: os tipos são os que os `*.schema.ts` devem declarar (validação na leitura, AGENTS.md §8). `now` = horário do servidor (`serverTimestamp()`), exigido pelas regras como `=== now`. Strings base64 sempre com o prefixo `data:image/jpeg;base64,`.
+
+```ts
+const Uid = z.string().min(1).max(128);
+const PushId = z.string().length(20);
+const ServerTime = z.number().int().nonnegative();
+const Name = z.string().min(1).max(60);
+const Email = z.string().min(3).max(254);
+const JpegDataUrl = (max: number) =>
+  z.string().max(max).startsWith('data:image/jpeg;base64,');
+```
+
+### 3.1 Tabela final
+
+| Caminho | Campos (Zod) | Obrig. | Quem grava | Quem lê | Fonte / observação |
+|---|---|---|---|---|---|
+| `users/{uid}` | `name: Name`, `email: Email`, `createdAt: ServerTime` | todos | dono | dono | Privado. `name` precisa ser igual a `publicProfiles/{uid}/name` quando este existir. |
+| `userEmails/{emailKey}` | `Uid` (valor) | — | dono | qualquer logado, por chave | Sem mudança. |
+| `publicProfiles/{uid}` | `name: Name`, `photo?: JpegDataUrl(20000)`, `updatedAt: ServerTime` | name, updatedAt | dono | dono, contatos, quem me enviou pedido pendente, quem recebeu pedido meu (`sentRequests` < 30 dias) | **Fonte da verdade do nome** (exibição). Em grupos, não contatos usam `chatMembers/{g}/{uid}/name` (BR-PRF-006). |
+| `contactRequests/{toUid}/{fromUid}` | `name: Name`, `email: Email`, `createdAt: ServerTime` | todos | remetente cria; remetente ou destinatário apagam | destinatário | `name`/`email` = do remetente. Vencido após 30 dias. |
+| `sentRequests/{fromUid}/{toUid}` | `name?: Name`, `email: Email`, `createdAt: ServerTime` | email, createdAt | remetente (só junto com o pedido); remetente ou destinatário apagam | remetente | Espelho de `contactRequests`. Fica após recusa até vencer. |
+| `declinedRequests/{toUid}/{fromUid}` | `declinedAt: ServerTime` | todos | destinatário | destinatário | Usado pelas regras (7 dias). |
+| `contacts/{uid}/{contactUid}` | `name: Name`, `email: Email`, `createdAt: ServerTime` | todos | criado no aceite; qualquer um dos dois apaga | dono | `name` é reserva; o app mostra `publicProfiles`. |
+| `blocks/{blockerUid}/{blockedUid}` | `name: z.string().max(60)`, `email: z.string().max(254)`, `createdAt: ServerTime` | todos | dono | dono | Cópia para a lista de bloqueados. |
+| `chats/{groupId}` | `name: Name`, `createdAt: ServerTime`, `createdBy: Uid` | todos | criador cria; admins renomeiam | membros (ativos ou que saíram) | **Só grupos.** Sem foto (BR-GRP-009). |
+| `chatMembers/{groupId}/{uid}` | `role: z.enum(['admin','member'])`, `joinedAt: ServerTime`, `leftAt?: ServerTime`, `name?: Name` | role, joinedAt | criador, admins, o próprio (sair, nome) | membros (ativos ou que saíram) | `name` = cópia do nome do membro (BR-PRF-006); a regra exige igualdade com `users/{uid}/name` no estado novo, que por sua vez é igual a `publicProfiles/{uid}/name`. Atualizada pelo próprio membro na edição de perfil (W2). Apagada na exclusão de conta. |
+| `conversations/{uid}/{chatId}` | ver 3.2 | — | dono; outros participantes só nos campos de prévia e contador | dono | Resumo. |
+| `chatReads/{chatId}/{uid}` | `lastReadAt: ServerTime` | todos | dono | dono; participantes, se os dois permitirem leitura (recíproco) | Fonte de "lido até". |
+| `messages/{chatId}/{messageId}` | ver 3.2 | — | participante ativo cria; autor edita/apaga | participantes (grupo: só da entrada até a saída) | Nunca apagadas fisicamente (Q8). |
+| `attachments/{chatId}/{messageId}` | `JpegDataUrl(200000)` (valor, ≤ 150 KB, BR-ATT-002) | — | autor, só junto com a mensagem; autor apaga em "apagar para todos" | igual a `messages`, só por id | Imagem completa. |
+| `hiddenMessages/{uid}/{chatId}/{messageId}` | `z.literal(true)` | — | dono | dono | "Apagar para mim". |
+| `presence/{uid}` | `connections?: z.record(z.string(), z.literal(true))`, `lastSeenAt?: ServerTime` | — | dono (`onDisconnect`) | dono; contatos, se os dois mostram presença | Online = `connections` não vazio. |
+| `typing/{chatId}/{uid}` | `updatedAt: ServerTime` | todos | dono, se pode enviar no chat | participantes ativos | Efêmero (`onDisconnect().remove()`). |
+| `privacySettings/{uid}` | `showPresence: z.boolean()`, `showReadReceipts: z.boolean()`, `updatedAt: ServerTime` | todos | dono | qualquer logado | Ausente = tudo ligado (S-PRS-1). |
+| `deletedUsers/{uid}` | `deletedAt: ServerTime` | todos | o próprio, só na operação de exclusão | qualquer logado | Marcador permanente; só o uid. |
+
+### 3.2 Documentos principais
+
+**`messages/{chatId}/{messageId}`**
+
+```ts
+const MessageBase = z.object({
+  senderUid: Uid,                       // = auth.uid na criação; imutável
+  createdAt: ServerTime,                // = now na criação; imutável
+  editedAt: ServerTime.optional(),      // = now a cada edição
+  deletedAt: ServerTime.optional(),     // = now em "apagar para todos"
+});
+const TextMessage = MessageBase.extend({ type: z.literal('text'), text: z.string().min(1).max(1000) });
+const ImageMessage = MessageBase.extend({
+  type: z.literal('image'),
+  text: z.string().min(1).max(1000).optional(),          // legenda
+  image: z.object({
+    thumbnail: JpegDataUrl(6000),
+    width: z.number().int().min(1).max(1024),             // BR-ATT-006: dimensões da imagem completa
+    height: z.number().int().min(1).max(1024),
+  }),
+});
+const SystemMessage = MessageBase.extend({
+  type: z.literal('system'),            // só em grupos; senderUid = quem fez a ação
+  event: z.enum(['groupCreated','memberAdded','memberRemoved','memberLeft','groupRenamed','adminPromoted']),
+  targetUid: Uid.optional(),            // obrigatório exceto groupCreated / groupRenamed
+});
+// "Apagada para todos": só { senderUid, type, createdAt, deletedAt } (sem text, image, event, editedAt).
+// Mensagem antiga (antes desta versão): { senderUid, text, createdAt } sem type → ler como 'text'.
+```
+
+Exemplo:
+
+```json
+{ "senderUid": "Kq3…", "type": "image", "text": "Olha isso",
+  "image": { "thumbnail": "data:image/jpeg;base64,/9j/4AAQ…", "width": 1024, "height": 768 },
+  "createdAt": 1765400000000 }
+```
+
+**`conversations/{uid}/{chatId}`**
+
+```ts
+const Conversation = z.object({
+  lastMessageId: PushId,
+  lastMessage: z.string().max(1000),     // texto exato da mensagem, ou '' (imagem sem legenda, sistema, apagada)
+  lastMessageType: z.enum(['text','image','system','deleted']),
+  lastSenderUid: Uid,
+  updatedAt: ServerTime,                 // = createdAt da mensagem referenciada
+  unreadCount: z.number().int().nonnegative(),
+  name: z.string().min(1).max(60).optional(),   // 1:1: nome do outro (= users/{outro}/name = publicProfiles); grupo: nome do grupo (= chats/name)
+  email: Email.optional(),               // só 1:1: e-mail do outro (= users/{outro}/email), atalho "Enviar pedido" (BR-CON-006)
+  archivedAt: ServerTime.optional(),     // só o dono; arquivada se archivedAt >= updatedAt
+  clearedAt: ServerTime.optional(),      // só o dono; some da lista se clearedAt >= updatedAt; mensagens com createdAt <= clearedAt ocultas
+});
+```
+
+Exemplo (1:1):
+
+```json
+{ "lastMessageId": "-OH3k…", "lastMessage": "", "lastMessageType": "image",
+  "lastSenderUid": "Kq3…", "updatedAt": 1765400000000, "unreadCount": 2,
+  "name": "Ana Souza", "email": "ana@x.com", "archivedAt": 1765300000000 }
+```
+
+**Invariante do resumo (garantido pela regra):** quando qualquer campo de prévia muda, `lastMessageId` aponta para uma mensagem que existe no estado final, e `lastMessage`, `lastMessageType`, `lastSenderUid` e `updatedAt` são exatamente os dessa mensagem. Quem não é o dono só pode apontar para mensagem **própria** e nunca para uma mais antiga que a atual. Isso cobre BR-SEC-001, BR-SEC-001a e BR-CON-003.
+
+### 3.3 Chaves
+
+- **1:1:** `chatId = chatIdFor(a, b)` (uids em ordem, `_`), igual a hoje. Uids do Firebase Auth têm 28 caracteres alfanuméricos, sem `_`.
+- **Grupo:** `push(ref(db, 'chats')).key` com `_` trocado por `-` (os ids de `push` podem conter `_`). A regra exige `!$chatId.contains('_')` para grupos. Assim `isDirectChatId(id) = id.includes('_')` em `src/lib/keys.ts`, com a mesma lógica nas regras.
+- Novos ids de mensagem: `push(ref(db, 'messages/' + chatId)).key`, gerado no aparelho e reaproveitado no reenvio (BR-DLV-001).
+
+```mermaid
+erDiagram
+  users ||--|| publicProfiles : "mesmo uid"
+  users ||--o{ contacts : "contacts/{uid}"
+  users ||--o{ conversations : "conversations/{uid}"
+  chats ||--|{ chatMembers : "só grupos"
+  conversations }o--|| messages : "lastMessageId"
+  messages ||--o| attachments : "mesmo messageId"
+  chatReads }o--|| messages : "lastReadAt x createdAt"
+```
+
+---
+
+## 4. Classificação dos dados
+
+| Dado | Onde | Classe | Proteção |
+|---|---|---|---|
+| E-mail | `users`, chave de `userEmails`, `contacts`, `contactRequests`, `sentRequests`, `blocks`, `conversations` (1:1) | Pessoal | Leitura só pelo dono da lista; `userEmails` revela que o e-mail existe (risco aceito, Q4 = B). Apagado/anonimizado na exclusão (§5). |
+| Nome | `users`, `publicProfiles`, cópias em `contacts`, pedidos, `blocks`, `conversations`, `chatMembers` | Pessoal | Idem. Fonte: `publicProfiles`. |
+| Foto de perfil (rosto) | `publicProfiles/photo` | Pessoal (não usada para biometria) | Leitura só por contatos e contrapartes de pedido. |
+| Conteúdo de mensagens e imagens | `messages`, `attachments` | Pessoal, pode conter dado sensível | Só participantes; no grupo, só do período de participação. Mantido após exclusão de conta (Q8). |
+| Presença, visto por último, lido, digitando | `presence`, `chatReads`, `typing` | Comportamental | Só contatos/participantes, com a privacidade recíproca nas regras. |
+| Bloqueios e recusas | `blocks`, `declinedRequests` | Pessoal, sensível socialmente | Só o dono lê. Nunca revelados ao outro (mesma mensagem do intervalo após recusa). |
+| Senha | — | — | Nunca no banco (Firebase Auth). |
+
+- Criptografia: TLS do SDK em trânsito; criptografia em repouso do Google. Sem criptografia por campo (não há servidor para guardar chaves; ponta a ponta está fora do escopo).
+- Dados de teste: só contas falsas no emulador (`demo-teams`); nunca dados reais em seeds.
+
+---
+
+## 5. Retenção, exclusão e anonimização
+
+| Dado | Exclusão | Retenção |
+|---|---|---|
+| Mensagens e anexos | Nunca apagados fisicamente. "Apagar para todos" = exclusão lógica (`deletedAt`) que remove o conteúdo (S-MSG-2). "Apagar para mim" = `hiddenMessages`. | Enquanto o projeto de portfólio existir; apagadas com o banco quando o projeto for encerrado (BR-DEL-010). |
+| `contactRequests` / `sentRequests` | Física (cancelar, aceitar, recusar, vencer). Vencidos (> 30 dias) são apagados pelo app do dono ao carregar a lista. | 30 dias |
+| `declinedRequests` | Física, pelo app do dono quando > 7 dias. | 7 dias |
+| `contacts` | Física, dos dois lados. O histórico continua em `messages`. | Até a remoção |
+| `blocks` | Física ao desbloquear; entradas de contas excluídas são apagadas pelo dono ao abrir a lista (BR-DEL-007). | Até desbloquear |
+| `typing` | `onDisconnect().remove()` e remoção ao enviar. | Segundos |
+| `presence` | Apagada na exclusão de conta. | Enquanto houver conta |
+| Conta | Exclusão imediata (BR-DEL-008): apaga perfil, índice de e-mail, todas as listas próprias e as próprias entradas nas listas dos outros; **anonimiza** as cópias que o usuário consegue alcançar (`name`/`email` nos resumos 1:1 dos outros, `name` em `chatMembers`); grava `deletedUsers/{uid}`. | Marcador `deletedUsers`: permanente (só o uid, pseudônimo, necessário para exibir "Usuário excluído" nas mensagens mantidas). |
+
+**Cópias que a exclusão não alcança (risco aceito em BR-DEL-007):** `blocks/{outro}/{eu}` (nome e e-mail do excluído na lista privada de quem o bloqueou), até o dono abrir a lista; e o texto das mensagens enviadas (Q8).
+
+- **Sem TTL**: o RTDB não tem TTL; toda limpeza é "tardia", feita pelo app do dono.
+- **Sem auditoria/histórico de alterações**: sem servidor, não há trilha confiável; a edição guarda só `editedAt` (BR-MSG-002, sem histórico visível).
+- **Backup**: o plano Spark **não tem backup automático**. Para o portfólio, o usuário pode exportar o JSON pelo console antes de mudanças grandes. Risco de perda aceito.
+
+---
+
+## 6. Índices
+
+| Caminho | `.indexOn` | Motivo |
+|---|---|---|
+| `messages/$chatId` | `["createdAt"]` | A12/A13/A28. **Obrigatório**: sem ele o SDK baixa o chat inteiro e filtra no aparelho, e a regra de leitura do grupo depende de `orderByChild('createdAt')`. |
+
+Nenhum outro: as demais listas são lidas inteiras (pequenas, sob o uid do dono) e ordenadas no app.
+
+---
+
+## 7. Dados desnormalizados
+
+| Cópia | Fonte da verdade | Sincronização |
+|---|---|---|
+| `users/{uid}/name` | `publicProfiles/{uid}/name` | Mesma operação (A5); a regra exige igualdade. |
+| `contacts/*/name,email`, `contactRequests/*`, `sentRequests/*`, `blocks/*` | `publicProfiles` / `users` | Copiados no momento da criação; **não** são sincronizados. O app mostra `publicProfiles` quando pode ler; a cópia é só reserva (BR-PRF-003). |
+| `conversations/{u}/{c}` campos de prévia | `messages/{c}/{lastMessageId}` | Mesma operação do envio/edição/exclusão; a regra exige espelho exato. Pode ficar defasado só se o app falhar em incluir um membro (fica com a prévia anterior, nunca com dado falso). |
+| `conversations/{u}/{c}/unreadCount` | Mensagens de outros após `chatReads/{c}/{u}` | +1 atômico (`increment(1)`) por mensagem nova; o dono zera. Aproximado por desenho (BR-UNR-002 limita a 99+). |
+| `conversations/{u}/{1:1}/name,email` | `users/{outro}/name` (= `publicProfiles/{outro}/name`), `users/{outro}/email` | Gravados pelo remetente a cada mensagem; a regra prende ao valor atual de `users` (funciona antes de existir `publicProfiles`, fase 1). Ficam com o último valor quando deixam de ser contatos (BR-PRF-005). Apagados pelo próprio na exclusão de conta. |
+| `conversations/{u}/{grupo}/name` | `chats/{grupo}/name` | Gravado na criação, na entrada do membro e na renomeação, para todos os membros, na mesma operação (BR-GRP-008); a regra prende ao valor da fonte. |
+| `chatMembers/{g}/{u}/name` | `users/{u}/name` (= `publicProfiles/{u}/name`) | Gravado ao adicionar (W20/W21) e pelo próprio membro na edição de perfil (W2, BR-PRF-006); apagado na exclusão (W30). |
+
+---
+
+## 8. Cotas do plano Spark
+
+Hipótese de uso de portfólio: 20 usuários, 10 contatos cada, 50 mensagens/dia/usuário, 2 imagens/dia/usuário, 5 aberturas do app/dia.
+
+| Item | Tamanho unitário | Estimativa |
+|---|---|---|
+| Mensagem de texto | ~250 B | 365 mil/ano ≈ **90 MB/ano** |
+| Imagem (anexo + miniatura) | ≤ 200.000 caracteres (~150 KB de JPEG, ~200 KB armazenados) + 6 KB | **1 GB ≈ 4.900 imagens.** Com 40 imagens/dia, o 1 GB acaba em **~4 meses** (BA-9 = B). |
+| Foto de perfil | ≤ 20 KB | 20 × 20 KB = desprezível em armazenamento |
+| Download: fotos de perfil | 20 KB × 10 contatos por abertura | ~600 MB/mês **sem cache**; com cache por `updatedAt` (ler `name`/`updatedAt` e baixar `photo` só quando muda, guardando no aparelho) cai para poucos MB. **Recomendado.** |
+| Download: imagens completas | ~200 KB por toque | 5 toques/dia/usuário ≈ **0,6 GB/mês** |
+| Download: mensagens + resumos | ~600 B por destinatário por mensagem | ~50 MB/mês |
+| Download: abrir chat | 50 × 250 B + até 50 × 6 KB de miniaturas | ≤ 300 KB por abertura |
+| Conexões simultâneas | 1 por app aberto | 100 → folga ampla |
+
+- **Total estimado: 1,5–2 GB/mês de 10 GB** (com cache de fotos). O SDK JS no React Native **não tem persistência offline**: cada abertura do app baixa de novo todos os listeners. Por isso o cache das fotos importa.
+- No Spark, ao atingir a cota o banco recusa operações; **não há cobrança**. Um contato ou membro mal-intencionado pode encher o armazenamento enviando imagens (as regras não limitam volume total). Risco aceito; o dono acompanha o uso no console.
+- Tamanho máximo de uma escrita (16 MB pelo SDK) e de um valor (10 MB) não são atingidos: a maior operação é a exclusão de conta (~3 caminhos por contato).
+
+---
+
+## 9. Migração
+
+**Decisão: sem script e sem migração no app.** O modelo novo convive com os dados antigos:
+
+| Dado antigo | Tratamento |
+|---|---|
+| `messages/{chatId}` | Mesmo lugar e mesmo `chatId`. Mensagens sem `type` são lidas como `text` pelo Zod (`type` com default). Como têm mais de 60 min na data da implantação, nunca podem ser editadas ou apagadas para todos, então as regras não precisam tratá-las. |
+| `conversations/{uid}/{otherUid}` (formato antigo) | Não passam no novo Zod (sem `lastMessageId`) e são **ignoradas**; o app do dono apaga essas entradas quando as encontra (o dono pode apagar o próprio resumo). A conversa reaparece na próxima mensagem, com todo o histórico, e pode ser aberta pela aba Contatos (BA-13 = A). |
+| `chats` / `chatMembers` para 1:1 | Não existem (D1). Nada a criar. |
+| `publicProfiles/{uid}` | Criado pelo app do dono na primeira abertura, se faltar (cópia de `users/{uid}/name`). Enquanto não existe, o app usa a cópia do nome em `contacts`. |
+| Pedidos pendentes sem `sentRequests` | Continuam aceitáveis; só não aparecem em "Enviados" do remetente. Vencem em 30 dias. |
+| Dados de teste | Opcional: o usuário pode limpar o banco do projeto de desenvolvimento **pelo console**, por decisão própria. Nenhum script roda contra o projeto real. |
+
+Deploy das regras: `npx firebase deploy --only database`, só depois de `npm run test:rules` passar. Implantar regras e app juntos: as regras novas rejeitam o formato antigo de envio (resumo sem `lastMessageId`, chave `{otherUid}`), então versões antigas do app param de enviar. Aceitável em portfólio (não publicado nas lojas).
+
+---
+
+## 10. Limitações das Security Rules do RTDB que moldaram o desenho
+
+| Tema | Conclusão |
+|---|---|
+| Regras não são filtros | Cada leitura de lista precisa ser permitida no nó lido. Por isso todas as listas ficam sob o uid do leitor, `attachments` e leituras de mensagem avulsa usam regra **por id**, e `chatReads`/`presence`/`publicProfiles` são lidos **um por pessoa**. |
+| Regra baseada na consulta (`joinedAt`) | **Funciona**: `.read` em `messages/$chatId` pode exigir `query.orderByChild === 'createdAt'`, `query.startAt >= joinedAt` e, para quem saiu, `query.endAt <= leftAt`. O app precisa sempre mandar essa forma de consulta. Exigimos também `limitToLast <= 100` para proteger a cota. **[V6]** |
+| Paginação | Usar `endAt(createdAt, key)` (e descartar o item repetido), não `endBefore`, para que a regra veja `query.endAt`. **[V6]** |
+| Edições em mensagens antigas | Um listener na consulta inteira baixaria tudo desde `joinedAt`. Como nada muda após 60 min, basta escutar por id só as mensagens carregadas mais novas que 60 min (A14). |
+| Validação entre caminhos de uma mesma escrita | **Funciona**: a regra navega o estado novo com `newData.parent()…child(...)` até a raiz da operação e compara com `root` (estado antigo). Todos os `serverTimestamp()` de uma operação valem o mesmo `now`. **[V4]** |
+| `unreadCount` +1 atômico | `increment(1)` é resolvido no servidor; a regra valida `newData.val() === data.val() + 1`. Duas mensagens simultâneas são aplicadas em sequência e chegam a 2. **[V1]** Se o emulador mostrar que a regra vê o marcador e não o valor, alternativa: gravar `data + 1` literal com nova tentativa no app. |
+| Contar filhos | **Impossível** (não há `numChildren()` nas regras). Os limites "até 20 membros" e "pelo menos 3" ficam só no app (BR-GRP-010). |
+| "Último administrador" | As regras não conseguem verificar se resta outro admin. O app promove o membro mais antigo na mesma operação de saída (BR-GRP-010). |
+| Concorrência | As escritas são aplicadas em série e cada uma é validada contra o estado atual. Pedidos cruzados simultâneos: só o primeiro passa (FR-SEC-002). Dois admins removendo um ao outro: só o primeiro passa (BA-3 = A). |
+| Sem funções nas regras | As expressões se repetem (macros em [`rules-design.md`](rules-design.md)). Tamanho estimado do JSON: 35–50 KB, abaixo do limite de 256 KB. |
+| Tempo do `onDisconnect` | A gravação do `onDisconnect` é validada quando registrada; por isso `lastSeenAt` usa `<= now`, e não `=== now`. **[V5]** |
+| Comparação de strings | A forma canônica do `chatId` 1:1 usa `auth.uid < outro`. **[V2]** Alternativa: só aceitar o par se o inverso não existir em `messages`. |
+| `null === null` | Usado para dizer "o campo não mudou" (`archivedAt`, `clearedAt`). **[V3]** Alternativa: comparar `exists()` antes de `val()`. |
+| Excluir com `newData.parent()` | A regra de exclusão do anexo navega o estado novo a partir de um nó apagado. **[V7]** |
+
+As premissas [V1]–[V7] viram os primeiros testes de regras (fase 1, passo 0). Se alguma falhar, as alternativas acima já estão definidas.
+
+---
+
+## 11. Ordem de implementação (alinhada às fases de `docs/requirements/README.md`)
+
+Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.md)) + schema Zod + atualização deste documento. Regras e app do mesmo passo são implantados juntos (§9).
+
+### Fase 1 — parte B (regras e dados)
+
+0. **Premissas no emulador:** V1, V2, V3, V4 e V6 de [`rules-tests.md`](rules-tests.md) §0 (V5 e V7 ficam para a fase 3). Se alguma falhar, aplicar a alternativa do §10 antes de seguir.
+1. **Chaves** (`src/lib/keys.ts`): `isDirectChatId(id)` (= contém `_`), `peerUid(chatId, uid)`; testes unitários. `newGroupId()` só na fase 3. Macro `«ALIVE»` já em toda regra de escrita (não é preciso `deletedUsers` existir; sem o marcador a condição é sempre verdadeira), para não reabrir as regras na fase 4.
+2. **SEC — pedidos e contatos** (FR-SEC-002/003/004):
+   - `contactRequests`: `«REQ_CREATE_OK»` **sem** as partes de `sentRequests`, `declinedRequests` e `blocks`, que entram na fase 2. Ficam: `createdAt === now`, pedido cruzado válido, já contatos, destinatário existe, só sobrescreve vencido.
+   - `contacts`: `createdAt === now`, pedido não vencido e consumido na mesma operação (`«CONTACT_CREATE_OK»`); exclusão por qualquer um dos dois (já prepara FR-CON-001).
+   - "Complete seu cadastro": W1 **sem** `publicProfiles` (entra no passo 5).
+3. **Mensagens 1:1** (FR-SEC-001, FR-HIS-001, FR-DLV):
+   - `messages/$chatId`: `.indexOn ["createdAt"]`; `.read` por consulta (`orderByChild('createdAt')` + `limitToLast <= 100`), ramo 1:1; `$messageId/.read` (reenvio, A16); criação com `type: 'text'` e `«CAN_SEND»` (sem a parte de `blocks` até a fase 2). Sem edição/exclusão ainda.
+   - O app troca `limitToLast(100)` por `orderByChild('createdAt').limitToLast(50)` e paginação com `endAt(createdAt, key)` (A12/A13). Zod: `type` com default `'text'` para mensagens antigas.
+4. **Resumos chaveados por `chatId`** (FR-SEC-001, FR-UNR-001/004):
+   - Regra completa de `conversations/$uid/$chatId` (§8 de [`rules-design.md`](rules-design.md)), já com `archivedAt`, `clearedAt`, `name` e `email`, para não reabrir na fase 3. O ramo de grupo fica inerte até existir `chatMembers`.
+   - `name`/`email` do 1:1 são validados contra `users/{outro}` (funciona sem `publicProfiles`).
+   - Envio W11 (com `increment(1)`), marcar como lida W17 **sem** `chatReads`; limpeza tardia dos resumos antigos (W7, última linha). Zod do resumo novo; ordenação por `updatedAt` no app.
+5. Busca, horários, badges, status de envio: nada no banco além do acima.
+
+### Fase 2
+6. `publicProfiles` (regra de leitura completa, W1 com perfil público, W1b, W2) e sincronização do nome com `users`.
+7. Pedidos: `sentRequests` (acoplado a `contactRequests`), `declinedRequests`, as partes restantes de `«REQ_CREATE_OK»`, cancelar/recusar/aceitar (W3–W7).
+8. Contatos: `blocks` e as condições de bloqueio em `«REQ_CREATE_OK»` e `«CAN_SEND»` (W8–W10, BR-CON-007).
+
+### Fase 3
+9. Grupos: `chats`, `chatMembers` (com `name`, BR-PRF-006), ramo de grupo em `messages`/`conversations`, mensagens de sistema (W20–W25), `newGroupId()`.
+10. Presença, digitando, `chatReads`, `privacySettings` (W26–W28, W17 completo). Premissa V5.
+11. Editar (só texto, BR-MSG-007), apagar para todos, apagar para mim, arquivar, apagar conversa (W14–W19).
+12. Imagens: `attachments` + `image` (W13, 1024 px / 150 KB). Premissa V7.
+13. Avisos no app: nada no banco.
+
+### Fase 4
+14. `deletedUsers` + operação de exclusão (W30) + limpeza tardia de `blocks`.
+
+---
+
+## 12. Decisões do analista sobre a revisão (resolvidas em 2026-12-10)
+
+Todas resolvidas pelo `business-analyst-senior` (registro em `docs/requirements/README.md` §9). Não há itens em aberto.
+
+| ID | Tema | Decisão | Referência |
+|---|---|---|---|
+| BA-1 | Leitura de `publicProfiles` por membros de grupos em comum | **A**: nome copiado em `chatMembers/{g}/{uid}/name`; foto só para contatos | BR-PRF-006 |
+| BA-2 | Limites de 3–20 membros | **A**: só no app | BR-GRP-010 |
+| BA-3 | Remoção simultânea entre admins; último admin | **A**: a segunda remoção falha ("Você não é mais administrador."); promoção do mais antigo pelo app | BR-GRP-010, GRP §9 |
+| BA-4 | Exclusão apaga `name`/`email` dos resumos 1:1 dos outros | Confirmado | BR-DEL-002 |
+| BA-5 | Rótulos ("Foto", "Mensagem apagada", sistema) no app | Confirmado | D6 |
+| BA-6 | `archivedAt` / `clearedAt` | Confirmado | D3, D4 |
+| BA-7 | Bloqueio não mexe nos "Enviados" do bloqueado | **A** | BR-CON-007 |
+| BA-8 | Retenção de mensagens e imagens | **A**: enquanto o projeto existir | BR-DEL-010 |
+| BA-9 | Tamanho das imagens | **B**: 1024 px / 150 KB (≤ 200.000 caracteres); S-ATT-1 alterada | BR-ATT-002, BR-ATT-006 |
+| BA-10 | O que é editável | **A**: só texto | BR-MSG-007 |
+| BA-11 | `lastReadAt` só em `chatReads` | Confirmado | D5 |
+| BA-12 | `chats`/`chatMembers` só para grupos | Confirmado | D1 |
+| BA-13 | Migração | **A**: sem migração | §9 |
+| BA-14 | Ex-contato não lê o perfil público | Confirmado | BR-PRF-005 |
+| BA-15 | Quem saiu continua lendo `chats`/`chatMembers` | Confirmado | BR-GRP-011 |
+| BA-16 | Exclusão de conta sem mensagem de sistema nos grupos | Confirmado | BR-DEL-002 |
+| BA-17 | ✓✓ em grupo com confirmação desligada | Confirmado | BR-PRS-006 |
+| BA-18 | `sentRequests.name` opcional | Confirmado | REQ §8 |
