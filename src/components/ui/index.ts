@@ -12,4 +12,4 @@ export { LoadingView } from './LoadingView';
 export { PasswordField } from './PasswordField';
 export { SmallButton } from './SmallButton';
 export { SubscriptionList } from './SubscriptionList';
-export { TextField } from './TextField';
+export { TextField, type TextFieldRef } from './TextField';

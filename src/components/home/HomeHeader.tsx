@@ -16,7 +16,7 @@ export function HomeHeader({ onAddContact, onSignOut }: HomeHeaderProps) {
 
   return (
     <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-      <Text style={styles.title}>Teams</Text>
+      <Text style={styles.title}>Prosa</Text>
       <View style={styles.actions}>
         <IconButton
           icon="person-add-outline"

@@ -24,6 +24,9 @@ import {
 } from '../theme';
 import type { IconName } from './icons';
 
+/** Instância do campo, para `ref` (ex.: `ref.current?.focus()`). */
+export type TextFieldRef = ComponentRef<typeof TextInput>;
+
 export type TextFieldProps = Omit<TextInputProps, 'style'> & {
   /** Rótulo visível acima do campo (também lido pelo leitor de tela). */
   label: string;
@@ -33,7 +36,7 @@ export type TextFieldProps = Omit<TextInputProps, 'style'> & {
   leadingIcon?: IconName;
   /** Elemento à direita, dentro do campo (ex.: mostrar senha). */
   trailing?: ReactNode;
-  ref?: Ref<ComponentRef<typeof TextInput>>;
+  ref?: Ref<TextFieldRef>;
 };
 
 type FocusHandler = NonNullable<TextInputProps['onFocus']>;

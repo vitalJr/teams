@@ -1,7 +1,6 @@
 import type { ImageSourcePropType } from 'react-native';
 
 type ImageName =
-  | 'logo'
   | 'emptyConversations'
   | 'avatar'
   | 'addContact'
@@ -11,7 +10,6 @@ type ImageName =
 
 /** Todas as imagens locais do app, em um só lugar. */
 export const images: Record<ImageName, ImageSourcePropType> = {
-  logo: require('../../img/teams.png'),
   emptyConversations: require('../../img/teamsBV.png'),
   avatar: require('../../img/usuario.png'),
   addContact: require('../../img/add.png'),

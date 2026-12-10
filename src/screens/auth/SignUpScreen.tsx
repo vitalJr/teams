@@ -1,51 +1,98 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { spacing } from '../../components/theme';
-import type { ColorTokens } from '../../components/theme';
+import React, { useRef } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { spacing, typography, type ColorTokens } from '../../components/theme';
 import {
   Button,
   EmailField,
-  ErrorText,
   FormScreen,
+  InlineMessage,
   PasswordField,
   TextField,
+  type TextFieldRef,
 } from '../../components/ui';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
+import { useField } from '../../hooks/useField';
+import { useThemedStyles } from '../../hooks/useTheme';
+import {
+  EmailSchema,
+  NameSchema,
+  NewPasswordSchema,
+  PASSWORD_MIN_LENGTH,
+} from '../../modules/auth/auth.schema';
 import { signUp } from '../../modules/auth/auth.service';
 import type { RootScreenProps } from '../../navigation/types';
-import { useThemedStyles } from '../../hooks/useTheme';
 
 // Após o cadastro o usuário já fica logado e o RootNavigator vai para a Home.
 export function SignUpScreen(_props: RootScreenProps<'SignUp'>) {
   const styles = useThemedStyles(createStyles);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const name = useField(NameSchema);
+  const email = useField(EmailSchema);
+  const password = useField(NewPasswordSchema);
+  const emailRef = useRef<TextFieldRef>(null);
+  const passwordRef = useRef<TextFieldRef>(null);
   const { run, isRunning, error } = useAsyncAction(signUp);
+
+  const handleSubmit = async () => {
+    const results = [name.validate(), email.validate(), password.validate()];
+    if (results.every(Boolean)) {
+      await run({
+        name: name.value,
+        email: email.value,
+        password: password.value,
+      });
+    }
+  };
 
   return (
     <FormScreen>
-      <Text style={styles.title}>Tenha conversas incríveis!</Text>
+      <View style={styles.intro}>
+        <Text accessibilityRole="header" style={styles.title}>
+          Crie sua conta
+        </Text>
+        <Text style={styles.subtitle}>Leva menos de um minuto.</Text>
+      </View>
       <TextField
         label="Nome"
+        helperText="Como seus contatos vão te ver."
         autoComplete="name"
         textContentType="name"
-        value={name}
-        onChangeText={setName}
+        autoCapitalize="words"
+        returnKeyType="next"
+        submitBehavior="submit"
+        value={name.value}
+        onChangeText={name.setValue}
+        onBlur={name.onBlur}
+        errorText={name.error}
+        onSubmitEditing={() => emailRef.current?.focus()}
       />
-      <EmailField value={email} onChangeText={setEmail} />
+      <EmailField
+        ref={emailRef}
+        returnKeyType="next"
+        submitBehavior="submit"
+        value={email.value}
+        onChangeText={email.setValue}
+        onBlur={email.onBlur}
+        errorText={email.error}
+        onSubmitEditing={() => passwordRef.current?.focus()}
+      />
       <PasswordField
-        helperText="Mínimo de 6 caracteres."
+        ref={passwordRef}
+        helperText={`Mínimo de ${PASSWORD_MIN_LENGTH} caracteres.`}
         autoComplete="new-password"
         textContentType="newPassword"
-        value={password}
-        onChangeText={setPassword}
+        returnKeyType="go"
+        value={password.value}
+        onChangeText={password.setValue}
+        onBlur={password.onBlur}
+        errorText={password.error}
+        onSubmitEditing={handleSubmit}
       />
-      <ErrorText message={error} />
+      <InlineMessage tone="error" message={error} />
       <Button
-        title="Cadastrar"
+        title="Criar conta"
+        loadingTitle="Criando conta…"
         isLoading={isRunning}
-        onPress={() => run({ name, email, password })}
+        onPress={handleSubmit}
       />
     </FormScreen>
   );
@@ -53,11 +100,7 @@ export function SignUpScreen(_props: RootScreenProps<'SignUp'>) {
 
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
-    title: {
-      color: c.onSurface,
-      fontSize: 28,
-      fontWeight: 'bold',
-      textAlign: 'center',
-      marginBottom: spacing.sm,
-    },
+    intro: { gap: spacing.xs, marginBottom: spacing.sm },
+    title: { ...typography.display, color: c.onSurface },
+    subtitle: { ...typography.bodySmall, color: c.onSurfaceVariant },
   });

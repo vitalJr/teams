@@ -1,85 +1,107 @@
-import React, { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { images } from '../../components/images';
-import { radius, spacing } from '../../components/theme';
-import type { ColorTokens } from '../../components/theme';
+import React, { useRef } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { AuthBrand } from '../../components/auth/AuthBrand';
+import { spacing, typography, type ColorTokens } from '../../components/theme';
 import {
   Button,
   EmailField,
-  ErrorText,
   FormScreen,
+  InlineMessage,
   PasswordField,
+  type TextFieldRef,
 } from '../../components/ui';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
+import { useField } from '../../hooks/useField';
+import { useThemedStyles } from '../../hooks/useTheme';
+import { EmailSchema, PasswordSchema } from '../../modules/auth/auth.schema';
 import { signIn } from '../../modules/auth/auth.service';
 import type { RootScreenProps } from '../../navigation/types';
-import { useThemedStyles } from '../../hooks/useTheme';
 
 // Ao autenticar, o RootNavigator troca para a pilha logada sozinho.
 export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
   const styles = useThemedStyles(createStyles);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const email = useField(EmailSchema);
+  const password = useField(PasswordSchema);
+  const passwordRef = useRef<TextFieldRef>(null);
   const { run, isRunning, error } = useAsyncAction(signIn);
 
   const handleSubmit = async () => {
-    if (!(await run({ email, password }))) {
-      setPassword('');
+    const isEmailValid = email.validate();
+    const isPasswordValid = password.validate();
+    if (!isEmailValid || !isPasswordValid) {
+      return;
+    }
+    const isSignedIn = await run({
+      email: email.value,
+      password: password.value,
+    });
+    if (!isSignedIn) {
+      // CUR-02: limpa a senha e devolve o foco para ela.
+      password.reset();
+      passwordRef.current?.focus();
     }
   };
 
   return (
     <FormScreen isCentered>
-      <View style={styles.card}>
-        <Image source={images.logo} style={styles.logo} />
-        <EmailField value={email} onChangeText={setEmail} />
-        <PasswordField
-          autoComplete="current-password"
-          textContentType="password"
-          value={password}
-          onChangeText={setPassword}
-          onSubmitEditing={handleSubmit}
+      <AuthBrand />
+      <InlineMessage tone="error" message={error} />
+      <EmailField
+        value={email.value}
+        onChangeText={email.setValue}
+        onBlur={email.onBlur}
+        errorText={email.error}
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+      />
+      <PasswordField
+        ref={passwordRef}
+        autoComplete="current-password"
+        textContentType="password"
+        returnKeyType="go"
+        value={password.value}
+        onChangeText={password.setValue}
+        onBlur={password.onBlur}
+        errorText={password.error}
+        onSubmitEditing={handleSubmit}
+      />
+      <View style={styles.forgot}>
+        <Button
+          title="Esqueceu a senha?"
+          variant="text"
+          size="sm"
+          onPress={() => navigation.navigate('ForgotPassword')}
         />
-        <ErrorText message={error} />
-        <Button title="Entrar" onPress={handleSubmit} isLoading={isRunning} />
       </View>
-
-      <TextLink
-        label="Ainda não tem uma conta? Registre-se"
-        onPress={() => navigation.navigate('SignUp')}
+      <Button
+        title="Entrar"
+        loadingTitle="Entrando…"
+        isLoading={isRunning}
+        onPress={handleSubmit}
       />
-      <TextLink
-        label="Esqueceu a senha?"
-        onPress={() => navigation.navigate('ForgotPassword')}
-      />
+      <View style={styles.footer}>
+        <Text style={styles.footerText}>Ainda não tem conta?</Text>
+        <Button
+          title="Criar conta"
+          variant="text"
+          size="sm"
+          onPress={() => navigation.navigate('SignUp')}
+        />
+      </View>
     </FormScreen>
-  );
-}
-
-function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.link, pressed && styles.pressed]}
-    >
-      <Text style={styles.linkText}>{label}</Text>
-    </Pressable>
   );
 }
 
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
-    card: {
-      backgroundColor: c.background,
-      borderRadius: radius.md * 2,
-      padding: spacing.lg,
-      gap: spacing.md,
-      elevation: 5,
+    forgot: { alignItems: 'flex-end', marginTop: -spacing.sm },
+    footer: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: spacing.sm,
     },
-    logo: { width: 56, height: 56, alignSelf: 'center' },
-    link: { alignSelf: 'center' },
-    linkText: { color: c.primary, fontWeight: '800' },
-    pressed: { opacity: 0.6 },
+    footerText: { ...typography.bodySmall, color: c.onSurfaceVariant },
   });

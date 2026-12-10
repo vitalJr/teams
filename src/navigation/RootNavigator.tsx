@@ -43,12 +43,12 @@ export function RootNavigator() {
             <Stack.Screen
               name="SignUp"
               component={SignUpScreen}
-              options={{ title: 'Cadastro' }}
+              options={{ title: 'Criar conta' }}
             />
             <Stack.Screen
               name="ForgotPassword"
               component={ForgotPasswordScreen}
-              options={{ title: 'Esqueceu a senha' }}
+              options={{ title: 'Recuperar senha' }}
             />
           </>
         ) : (
