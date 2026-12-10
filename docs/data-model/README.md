@@ -351,6 +351,13 @@ Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.
 2. **SEC — pedidos e contatos** (FR-SEC-002/003/004):
    - `contactRequests`: `«REQ_CREATE_OK»` **sem** as partes de `sentRequests`, `declinedRequests` e `blocks`, que entram na fase 2. Ficam: `createdAt === now`, pedido cruzado válido, já contatos, destinatário existe, só sobrescreve vencido.
    - `contacts`: `createdAt === now`, pedido não vencido e consumido na mesma operação (`«CONTACT_CREATE_OK»`); exclusão por qualquer um dos dois (já prepara FR-CON-001).
+   - **Feito em 2026-12-10 (STEP-SEC-01), com estes ajustes:**
+     - A **expiração de 30 dias** (BR-REQ-007: "só sobrescreve vencido", "cruzado vencido passa", "aceitar vencido nega") **não** entrou: pertence a `contact-requests` (fase 2, passo 7), e o app ainda mostra e aceita pedidos antigos. Aplicá-la agora deixaria pedidos antigos visíveis e impossíveis de aceitar. Por isso o pedido cruzado é negado **com qualquer idade**, e o remetente pode reenviar (sobrescrever) o próprio pedido pendente, que ganha `createdAt = now`.
+     - Pedido também é negado com contato de um lado só e para conta com marcador em `deletedUsers` (sem efeito até a fase 4).
+     - Aceite exige os **dois lados** de `contacts` na mesma operação (`newData` do lado oposto), além de apagar o pedido; não há mais `!data.exists()` (consumir o pedido já autoriza; evita travar um pedido antigo que coexista com o contato).
+     - Cancelar: o remetente pode apagar o próprio pedido (antes só o destinatário).
+     - Excluir contato é simétrico como a criação: qualquer um dos dois pode apagar, mas só se o lado oposto também ficar `null` na mesma operação (W8). Apagar um lado só é negado, para nenhum dos dois ficar sem acesso ao chat e sem poder pedir de novo. Contato antigo de um lado só pode ser apagado pelo dono.
+     - Dados antigos: a regra vale só para gravações novas; pedidos e contatos com `createdAt` antigo continuam legíveis, e pedidos antigos continuam aceitáveis e recusáveis (testado).
    - "Complete seu cadastro": W1 **sem** `publicProfiles` (entra no passo 5).
 3. **Mensagens 1:1** (FR-SEC-001, FR-HIS-001, FR-DLV):
    - Substituir o cálculo do outro uid hoje em `database.rules.json` (`$chatId.replace(auth.uid, '').replace('_', '')`, sem ordem canônica: hoje `messages/bob_alice` é gravável por Alice e Bob) por `«IN_DIRECT(auth.uid)»` + `«PEER»` + `«CANONICAL»` (com o guarda de `_` extra) no `.read` e no `.write`. Testes: id invertido, id com dois `_` e chat consigo mesmo negados.

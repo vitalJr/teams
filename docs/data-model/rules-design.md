@@ -83,6 +83,8 @@ Notas: a leitura usa `sentRequests` (e não `contactRequests/{outro}/{eu}`) para
 }},
 ```
 
+> **Fase 1 (STEP-SEC-01, implementado em `database.rules.json`):** só as linhas de remetente, `«ALIVE»`, destinatário existe, `deletedUsers` do destinatário e contatos (nos dois sentidos), mais `!root.child('contactRequests').child($fromUid).child($toUid).exists()` **sem prazo**. Sem `sentRequests` no `.validate`. As condições de prazo, `blocks` e `declinedRequests` entram na fase 2 (README §11, passo 2).
+
 `«REQ_CREATE_OK»` (BR-SEC-002, BR-REQ-001/005/007, BR-CON-003, BR-DEL-003):
 
 ```
@@ -142,6 +144,8 @@ Os dois lados (`contactRequests` ⇄ `sentRequests`) exigem o outro no estado no
   }
 }},
 ```
+
+> **Fase 1 (STEP-SEC-01, implementado):** sem a condição de prazo (`> now - 2592000000`, entra na fase 2) e sem `!data.exists()`; em troca, a criação exige o lado oposto no estado novo: `«NR(3)».child('contacts').child($contactUid).child($uid).exists()`. A exclusão também é simétrica: `(auth.uid === $uid || auth.uid === $contactUid) && !«NR(3)».child('contacts').child($contactUid).child($uid).exists()` (W8 apaga os dois lados; um lado só é negado).
 
 `«CONTACT_CREATE_OK»` (aceite; vencido rejeitado; o pedido precisa ser consumido na mesma operação):
 
