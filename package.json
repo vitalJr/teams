@@ -3,41 +3,45 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "android": "react-native run-android",
-    "ios": "react-native run-ios",
-    "start": "react-native start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "lint": "eslint .",
+    "start": "expo start",
     "test": "jest",
-    "lint": "eslint ."
+    "typecheck": "tsc --noEmit",
+    "test:rules": "firebase emulators:exec --only database --project demo-teams \"node --test 'rules-tests/*.test.mts'\""
   },
   "dependencies": {
-    "base-64": "^0.1.0",
-    "firebase": "^7.14.6",
-    "lodash": "^4.17.15",
-    "native-base": "^2.13.12",
-    "react": "16.11.0",
-    "react-native": "0.62.2",
-    "react-native-deprecated-custom-components": "^0.1.2",
-    "react-native-elements": "^2.0.2",
-    "react-native-gesture-handler": "^1.6.1",
-    "react-native-reanimated": "^1.9.0",
-    "react-native-router-flux": "^4.2.0",
-    "react-native-screens": "^2.8.0",
-    "react-native-tab-view": "^2.14.2",
-    "react-redux": "^7.2.0",
-    "redux": "^4.0.5",
-    "redux-thunk": "^2.3.0"
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-navigation/material-top-tabs": "^7.8.3",
+    "@react-navigation/native": "^7.5.3",
+    "@react-navigation/native-stack": "^7.21.2",
+    "expo": "^58.1.2",
+    "firebase": "^13.5.0",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-pager-view": "9.0.7",
+    "react-native-safe-area-context": "^5.5.2",
+    "react-native-screens": "^4.31.0",
+    "react-native-tab-view": "^4.3.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@babel/core": "7.10.0",
-    "@babel/runtime": "7.10.0",
-    "@react-native-community/eslint-config": "0.0.5",
-    "babel-jest": "24.9.0",
-    "eslint": "6.8.0",
-    "jest": "24.9.0",
-    "metro-react-native-babel-preset": "0.58.0",
-    "react-test-renderer": "16.11.0"
+    "@babel/core": "^7.25.2",
+    "@babel/runtime": "^7.25.0",
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@react-native/eslint-config": "0.89.0",
+    "@types/jest": "30.0.0",
+    "@types/react": "^19.2.0",
+    "eslint": "^8.19.0",
+    "firebase-tools": "^15.39.0",
+    "jest": "~30.5.2",
+    "jest-expo": "^58.0.16",
+    "prettier": "2.8.8",
+    "typescript": "^6.0.3"
   },
-  "jest": {
-    "preset": "react-native"
-  }
+  "engines": {
+    "node": ">= 22.11.0"
+  },
+  "main": "index.ts"
 }
