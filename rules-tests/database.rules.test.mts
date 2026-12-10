@@ -1,0 +1,416 @@
+// Testes das Security Rules do Realtime Database.
+// Rodam SOMENTE no Firebase Emulator (projeto "demo-*", que nunca toca produção):
+//   npm run test:rules
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestContext,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import { readFileSync } from 'node:fs';
+import { after, before, beforeEach, describe, it } from 'node:test';
+
+const NOW = { '.sv': 'timestamp' };
+
+const ALICE = { uid: 'alice', email: 'alice@example.com', name: 'Alice' };
+const BOB = { uid: 'bob', email: 'bob@example.com', name: 'Bob' };
+const EVE = { uid: 'eve', email: 'eve@example.com', name: 'Eve' };
+type TestUser = typeof ALICE;
+
+const emailKey = (email: string) => email.toLowerCase().replace(/\./g, ',');
+const chatId = (a: string, b: string) => (a < b ? `${a}_${b}` : `${b}_${a}`);
+
+let env: RulesTestEnvironment;
+
+const as = (user: TestUser): RulesTestContext =>
+  env.authenticatedContext(user.uid, { email: user.email });
+const db = (user: TestUser) => as(user).database();
+const anonDb = () => env.unauthenticatedContext().database();
+
+/** Dados iniciais gravados sem regras (simula estado já existente). */
+async function seed(data: Record<string, unknown>) {
+  await env.withSecurityRulesDisabled(async ctx => {
+    await ctx.database().ref().update(data);
+  });
+}
+
+const profile = (user: TestUser) => ({
+  name: user.name,
+  email: user.email,
+  createdAt: 1,
+});
+
+async function seedUsers() {
+  await seed({
+    [`users/${ALICE.uid}`]: profile(ALICE),
+    [`users/${BOB.uid}`]: profile(BOB),
+    [`users/${EVE.uid}`]: profile(EVE),
+    [`userEmails/${emailKey(ALICE.email)}`]: ALICE.uid,
+    [`userEmails/${emailKey(BOB.email)}`]: BOB.uid,
+    [`userEmails/${emailKey(EVE.email)}`]: EVE.uid,
+  });
+}
+
+/** Alice e Bob já são contatos. */
+async function seedContacts() {
+  await seed({
+    [`contacts/${ALICE.uid}/${BOB.uid}`]: {
+      name: BOB.name,
+      email: BOB.email,
+      createdAt: 1,
+    },
+    [`contacts/${BOB.uid}/${ALICE.uid}`]: {
+      name: ALICE.name,
+      email: ALICE.email,
+      createdAt: 1,
+    },
+  });
+}
+
+before(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-teams',
+    database: {
+      rules: readFileSync(
+        new URL('../database.rules.json', import.meta.url),
+        'utf8',
+      ),
+    },
+  });
+});
+
+after(async () => {
+  await env.cleanup();
+});
+
+beforeEach(async () => {
+  await env.clearDatabase();
+});
+
+describe('acesso anônimo', () => {
+  it('should deny reading any path without authentication', async () => {
+    await seedUsers();
+    await assertFails(anonDb().ref().get());
+    await assertFails(anonDb().ref(`users/${ALICE.uid}`).get());
+    await assertFails(
+      anonDb()
+        .ref(`userEmails/${emailKey(ALICE.email)}`)
+        .get(),
+    );
+  });
+
+  it('should deny writing without authentication', async () => {
+    await assertFails(
+      anonDb()
+        .ref('users/x')
+        .set({ name: 'x', email: 'x@x.com', createdAt: NOW }),
+    );
+  });
+});
+
+describe('cadastro (users + userEmails)', () => {
+  it('should allow a user to create their own profile and email index atomically', async () => {
+    await assertSucceeds(
+      db(ALICE)
+        .ref()
+        .update({
+          [`users/${ALICE.uid}`]: {
+            name: ALICE.name,
+            email: ALICE.email,
+            createdAt: NOW,
+          },
+          [`userEmails/${emailKey(ALICE.email)}`]: ALICE.uid,
+        }),
+    );
+  });
+
+  it('should reject a profile whose email differs from the auth token', async () => {
+    await assertFails(
+      db(ALICE)
+        .ref(`users/${ALICE.uid}`)
+        .set({ name: 'Alice', email: 'other@example.com', createdAt: NOW }),
+    );
+  });
+
+  it('should reject writing another user profile', async () => {
+    await assertFails(db(EVE).ref(`users/${ALICE.uid}`).set(profile(EVE)));
+  });
+
+  it('should reject claiming someone else email in the index', async () => {
+    await assertFails(
+      db(EVE)
+        .ref(`userEmails/${emailKey(ALICE.email)}`)
+        .set(EVE.uid),
+    );
+  });
+
+  it('should reject unknown fields in the profile', async () => {
+    await assertFails(
+      db(ALICE)
+        .ref(`users/${ALICE.uid}`)
+        .set({ ...profile(ALICE), isAdmin: true }),
+    );
+  });
+
+  it('should hide profiles from other users', async () => {
+    await seedUsers();
+    await assertSucceeds(db(ALICE).ref(`users/${ALICE.uid}`).get());
+    await assertFails(db(EVE).ref(`users/${ALICE.uid}`).get());
+    await assertFails(db(EVE).ref('users').get());
+  });
+
+  it('should allow looking up one email but not listing all emails', async () => {
+    await seedUsers();
+    await assertSucceeds(
+      db(ALICE)
+        .ref(`userEmails/${emailKey(BOB.email)}`)
+        .get(),
+    );
+    await assertFails(db(ALICE).ref('userEmails').get());
+  });
+});
+
+describe('pedidos de contato', () => {
+  const request = (from: TestUser) => ({
+    name: from.name,
+    email: from.email,
+    createdAt: NOW,
+  });
+
+  it('should allow sending a request with your real name and email', async () => {
+    await seedUsers();
+    await assertSucceeds(
+      db(ALICE)
+        .ref(`contactRequests/${BOB.uid}/${ALICE.uid}`)
+        .set(request(ALICE)),
+    );
+  });
+
+  it('should reject a request impersonating another user', async () => {
+    await seedUsers();
+    await assertFails(
+      db(EVE)
+        .ref(`contactRequests/${BOB.uid}/${ALICE.uid}`)
+        .set(request(ALICE)),
+    );
+    await assertFails(
+      db(EVE)
+        .ref(`contactRequests/${BOB.uid}/${EVE.uid}`)
+        .set({ ...request(EVE), name: 'Alice' }),
+    );
+    await assertFails(
+      db(EVE)
+        .ref(`contactRequests/${BOB.uid}/${EVE.uid}`)
+        .set({ ...request(EVE), email: ALICE.email }),
+    );
+  });
+
+  it('should reject a request to yourself or to a non-existent user', async () => {
+    await seedUsers();
+    await assertFails(
+      db(ALICE)
+        .ref(`contactRequests/${ALICE.uid}/${ALICE.uid}`)
+        .set(request(ALICE)),
+    );
+    await assertFails(
+      db(ALICE).ref(`contactRequests/ghost/${ALICE.uid}`).set(request(ALICE)),
+    );
+  });
+
+  it('should only let the recipient read their requests', async () => {
+    await seedUsers();
+    await seed({
+      [`contactRequests/${BOB.uid}/${ALICE.uid}`]: { ...profile(ALICE) },
+    });
+    await assertSucceeds(db(BOB).ref(`contactRequests/${BOB.uid}`).get());
+    await assertFails(db(EVE).ref(`contactRequests/${BOB.uid}`).get());
+    await assertFails(db(ALICE).ref(`contactRequests/${BOB.uid}`).get());
+  });
+
+  it('should let the recipient decline (delete) a request', async () => {
+    await seedUsers();
+    await seed({
+      [`contactRequests/${BOB.uid}/${ALICE.uid}`]: { ...profile(ALICE) },
+    });
+    await assertFails(
+      db(EVE).ref(`contactRequests/${BOB.uid}/${ALICE.uid}`).remove(),
+    );
+    await assertSucceeds(
+      db(BOB).ref(`contactRequests/${BOB.uid}/${ALICE.uid}`).remove(),
+    );
+  });
+});
+
+describe('aceitar pedido (contacts)', () => {
+  const acceptUpdate = () => ({
+    [`contacts/${BOB.uid}/${ALICE.uid}`]: {
+      name: ALICE.name,
+      email: ALICE.email,
+      createdAt: NOW,
+    },
+    [`contacts/${ALICE.uid}/${BOB.uid}`]: {
+      name: BOB.name,
+      email: BOB.email,
+      createdAt: NOW,
+    },
+    [`contactRequests/${BOB.uid}/${ALICE.uid}`]: null,
+  });
+
+  it('should allow the recipient to accept a pending request atomically', async () => {
+    await seedUsers();
+    await seed({
+      [`contactRequests/${BOB.uid}/${ALICE.uid}`]: { ...profile(ALICE) },
+    });
+    await assertSucceeds(db(BOB).ref().update(acceptUpdate()));
+  });
+
+  it('should reject accepting when there is no pending request', async () => {
+    await seedUsers();
+    await assertFails(db(BOB).ref().update(acceptUpdate()));
+  });
+
+  it('should reject a third party adding themselves as a contact', async () => {
+    await seedUsers();
+    await assertFails(
+      db(EVE)
+        .ref(`contacts/${BOB.uid}/${EVE.uid}`)
+        .set({ name: EVE.name, email: EVE.email, createdAt: NOW }),
+    );
+  });
+
+  it('should reject accepting with a name different from the request', async () => {
+    await seedUsers();
+    await seed({
+      [`contactRequests/${BOB.uid}/${ALICE.uid}`]: { ...profile(ALICE) },
+    });
+    await assertFails(
+      db(BOB)
+        .ref()
+        .update({
+          ...acceptUpdate(),
+          [`contacts/${BOB.uid}/${ALICE.uid}`]: {
+            name: 'Outro nome',
+            email: ALICE.email,
+            createdAt: NOW,
+          },
+        }),
+    );
+  });
+
+  it('should only let the owner read their contact list', async () => {
+    await seedUsers();
+    await seedContacts();
+    await assertSucceeds(db(ALICE).ref(`contacts/${ALICE.uid}`).get());
+    await assertFails(db(EVE).ref(`contacts/${ALICE.uid}`).get());
+  });
+});
+
+describe('mensagens e conversas', () => {
+  const id = chatId(ALICE.uid, BOB.uid);
+  const message = (sender: TestUser) => ({
+    senderUid: sender.uid,
+    text: 'Oi!',
+    createdAt: NOW,
+  });
+
+  it('should allow contacts to send and read messages', async () => {
+    await seedUsers();
+    await seedContacts();
+    await assertSucceeds(db(ALICE).ref(`messages/${id}`).push(message(ALICE)));
+    await assertSucceeds(db(BOB).ref(`messages/${id}`).get());
+  });
+
+  it('should deny reading or writing a chat you are not part of', async () => {
+    await seedUsers();
+    await seedContacts();
+    await assertFails(db(EVE).ref(`messages/${id}`).get());
+    await assertFails(db(EVE).ref(`messages/${id}`).push(message(EVE)));
+    await assertFails(db(EVE).ref('messages').get());
+  });
+
+  it('should deny messaging a user who is not your contact', async () => {
+    await seedUsers();
+    const eveChat = chatId(ALICE.uid, EVE.uid);
+    await assertFails(
+      db(ALICE).ref(`messages/${eveChat}`).push(message(ALICE)),
+    );
+  });
+
+  it('should reject a message with a spoofed sender', async () => {
+    await seedUsers();
+    await seedContacts();
+    await assertFails(db(ALICE).ref(`messages/${id}`).push(message(BOB)));
+  });
+
+  it('should reject editing or deleting an existing message', async () => {
+    await seedUsers();
+    await seedContacts();
+    await seed({
+      [`messages/${id}/m1`]: { senderUid: BOB.uid, text: 'Oi', createdAt: 1 },
+    });
+    await assertFails(db(ALICE).ref(`messages/${id}/m1`).set(message(ALICE)));
+    await assertFails(db(ALICE).ref(`messages/${id}/m1`).remove());
+  });
+
+  it('should reject empty or too long messages', async () => {
+    await seedUsers();
+    await seedContacts();
+    await assertFails(
+      db(ALICE)
+        .ref(`messages/${id}`)
+        .push({ ...message(ALICE), text: '' }),
+    );
+    await assertFails(
+      db(ALICE)
+        .ref(`messages/${id}`)
+        .push({ ...message(ALICE), text: 'x'.repeat(1001) }),
+    );
+  });
+
+  it('should allow sending a message and updating both conversation headers atomically', async () => {
+    await seedUsers();
+    await seedContacts();
+    await assertSucceeds(
+      db(ALICE)
+        .ref()
+        .update({
+          [`messages/${id}/m1`]: message(ALICE),
+          [`conversations/${ALICE.uid}/${BOB.uid}`]: {
+            name: BOB.name,
+            email: BOB.email,
+            lastMessage: 'Oi!',
+            updatedAt: NOW,
+          },
+          [`conversations/${BOB.uid}/${ALICE.uid}`]: {
+            name: ALICE.name,
+            email: ALICE.email,
+            lastMessage: 'Oi!',
+            updatedAt: NOW,
+          },
+        }),
+    );
+  });
+
+  it('should deny writing conversation headers for non-contacts', async () => {
+    await seedUsers();
+    await seedContacts();
+    await assertFails(
+      db(EVE)
+        .ref(`conversations/${ALICE.uid}/${EVE.uid}`)
+        .set({
+          name: EVE.name,
+          email: EVE.email,
+          lastMessage: 'spam',
+          updatedAt: NOW,
+        }),
+    );
+  });
+
+  it('should only let the owner read their conversations', async () => {
+    await seedUsers();
+    await seedContacts();
+    await assertFails(db(EVE).ref(`conversations/${ALICE.uid}`).get());
+    await assertSucceeds(db(ALICE).ref(`conversations/${ALICE.uid}`).get());
+  });
+});

@@ -1,4 +1,16 @@
 {
-  "name": "teams",
-  "displayName": "teams"
+  "expo": {
+    "name": "Teams",
+    "slug": "teams",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.teams"
+    },
+    "ios": {
+      "bundleIdentifier": "com.teams",
+      "supportsTablet": false
+    }
+  }
 }

@@ -1,0 +1,87 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['name', 'email', 'createdAt'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
+        "email": { ".validate": "newData.val() === auth.token.email" },
+        "createdAt": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "userEmails": {
+      "$emailKey": {
+        ".read": "auth != null",
+        ".write": "auth != null && $emailKey === auth.token.email.toLowerCase().replace('.', ',') && (!data.exists() || data.val() === auth.uid)",
+        ".validate": "newData.val() === auth.uid"
+      }
+    },
+
+    "contactRequests": {
+      "$toUid": {
+        ".read": "auth != null && auth.uid === $toUid",
+        "$fromUid": {
+          ".write": "auth != null && ((auth.uid === $fromUid && $fromUid !== $toUid && newData.exists() && root.child('users').child($toUid).exists() && !root.child('contacts').child($toUid).child($fromUid).exists()) || (auth.uid === $toUid && !newData.exists()))",
+          ".validate": "newData.hasChildren(['name', 'email', 'createdAt'])",
+          "name": { ".validate": "newData.val() === root.child('users').child(auth.uid).child('name').val()" },
+          "email": { ".validate": "newData.val() === auth.token.email" },
+          "createdAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+
+    "contacts": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$contactUid": {
+          ".write": "auth != null && ((!newData.exists() && auth.uid === $uid) || (newData.exists() && ((auth.uid === $uid && root.child('contactRequests').child($uid).child($contactUid).exists()) || (auth.uid === $contactUid && root.child('contactRequests').child($contactUid).child($uid).exists()))))",
+          ".validate": "newData.hasChildren(['name', 'email', 'createdAt'])",
+          "name": {
+            ".validate": "(auth.uid === $uid && newData.val() === root.child('contactRequests').child($uid).child($contactUid).child('name').val()) || (auth.uid === $contactUid && newData.val() === root.child('users').child(auth.uid).child('name').val())"
+          },
+          "email": {
+            ".validate": "(auth.uid === $uid && newData.val() === root.child('contactRequests').child($uid).child($contactUid).child('email').val()) || (auth.uid === $contactUid && newData.val() === auth.token.email)"
+          },
+          "createdAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+
+    "conversations": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$otherUid": {
+          ".write": "auth != null && (auth.uid === $uid || auth.uid === $otherUid) && root.child('contacts').child($uid).child($otherUid).exists()",
+          ".validate": "newData.hasChildren(['name', 'email', 'lastMessage', 'updatedAt'])",
+          "name": { ".validate": "newData.val() === root.child('contacts').child($uid).child($otherUid).child('name').val()" },
+          "email": { ".validate": "newData.val() === root.child('contacts').child($uid).child($otherUid).child('email').val()" },
+          "lastMessage": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1000" },
+          "updatedAt": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+
+    "messages": {
+      "$chatId": {
+        ".read": "auth != null && ($chatId.beginsWith(auth.uid + '_') || $chatId.endsWith('_' + auth.uid)) && root.child('contacts').child(auth.uid).child($chatId.replace(auth.uid, '').replace('_', '')).exists()",
+        "$messageId": {
+          ".write": "auth != null && !data.exists() && newData.exists() && ($chatId.beginsWith(auth.uid + '_') || $chatId.endsWith('_' + auth.uid)) && root.child('contacts').child(auth.uid).child($chatId.replace(auth.uid, '').replace('_', '')).exists()",
+          ".validate": "newData.hasChildren(['senderUid', 'text', 'createdAt'])",
+          "senderUid": { ".validate": "newData.val() === auth.uid" },
+          "text": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1000" },
+          "createdAt": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}
