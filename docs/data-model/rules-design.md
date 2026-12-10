@@ -14,7 +14,7 @@ Constantes: 30 dias = `2592000000`, 7 dias = `604800000`, 60 min = `3600000`, 15
 | `«IN_DIRECT(u)»` | `($chatId.beginsWith(u + '_') \|\| $chatId.endsWith('_' + u))` | `u` participa do chat 1:1. |
 | `«PEER»` | `$chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '')` | O outro participante, visto por `auth`. |
 | `«PEER_OF($uid)»` | `$chatId.replace($uid + '_', '').replace('_' + $uid, '')` | O outro participante, visto pelo dono do resumo. |
-| `«CANONICAL»` | `(!«PEER».contains('_') && (auth.uid < «PEER» ? $chatId === auth.uid + '_' + «PEER» : $chatId === «PEER» + '_' + auth.uid))` | Ordem canônica do `chatId` 1:1. [V2, confirmada] O guarda rejeita ids com mais de um `_` (`alice_bob_carol`), como `peerUid()`. Sempre junto de `«IN_DIRECT(auth.uid)»`. |
+| `«CANONICAL»` | `(«PEER».length > 0 && !«PEER».contains('_') && (auth.uid < «PEER» ? $chatId === auth.uid + '_' + «PEER» : $chatId === «PEER» + '_' + auth.uid))` | Ordem canônica do `chatId` 1:1. [V2, confirmada] O guarda rejeita ids com mais de um `_` (`alice_bob_carol`), como `peerUid()`. Sempre junto de `«IN_DIRECT(auth.uid)»`. |
 | `«ME»` | `root.child('chatMembers').child($chatId).child(auth.uid)` | Minha entrada no grupo (estado antigo). |
 | `«PARTICIPANT»` | `(«DIRECT» ? «IN_DIRECT(auth.uid)» : «ME».exists())` | Participa ou participou (leitura de histórico). |
 | `«ACTIVE»` | `(«DIRECT» ? «IN_DIRECT(auth.uid)» : («ME».exists() && !«ME».child('leftAt').exists()))` | Participante atual. |
@@ -250,6 +250,8 @@ O que isso impede: membro comum se promover ou readmitir; mexer no `joinedAt` (v
   }
 }},
 ```
+
+> **Fase 1 (STEP-SEC-03, implementado em `database.rules.json`):** só o ramo `«DIRECT»`; ids sem `_` negados. `«CANONICAL»` também exige `«PEER».length > 0` (sem isso `_alice` passaria). Criação = `!data.exists() && «CAN_SEND»` sem `blocks`; `«MSG_SHAPE»` reduzido a `type === 'text'` com `text`; sem `«MSG_EDIT»`/`«MSG_DELETE_ALL»`, `image`, `event`, `targetUid`, `editedAt`, `deletedAt`.
 
 - `«START»` (início obrigatório da consulta de grupo, W19) = `(«CLEARED».exists() && «CLEARED».val() + 1 > «ME».child('joinedAt').val() ? «CLEARED».val() + 1 : «ME».child('joinedAt').val())`, com `«CLEARED»` = `root.child('conversations').child(auth.uid).child($chatId).child('clearedAt')`. É o `max(joinedAt, clearedAt + 1)` do app, comparado com `===` porque `query.startAt` não aceita `>=` [V6]. No 1:1 a regra não restringe `startAt`; o app usa `startAt(clearedAt + 1)` só para esconder o que foi apagado.
 - `«MSG_CREATE»` = `!data.exists() && («CAN_SEND» || (!«DIRECT» && «ALIVE» && «CREATING_GROUP(3)»))`

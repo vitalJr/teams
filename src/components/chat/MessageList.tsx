@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { FlatList, StyleSheet } from 'react-native';
 import { formatDayLabel, formatTime } from '../../lib/dates';
+import { messageBodyText } from '../../lib/format';
 import { groupMessages, type ChatRow } from '../../lib/message-groups';
 import { spacing } from '../theme';
 import { DateSeparator } from './DateSeparator';
@@ -8,6 +9,7 @@ import { MessageBubble } from './MessageBubble';
 
 type ListMessage = {
   id: string;
+  type: string;
   senderUid: string;
   text: string;
   createdAt: number;
@@ -36,7 +38,7 @@ export function MessageList({
     }
     return (
       <MessageBubble
-        text={item.message.text}
+        text={messageBodyText(item.message)}
         time={formatTime(item.message.createdAt)}
         isMine={item.message.senderUid === myUid}
         authorName={partnerName}

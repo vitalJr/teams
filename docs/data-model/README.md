@@ -59,7 +59,7 @@ Legenda: L = leitura, E = escrita. "Atômica" = um único `update()` multi-camin
 | A9 | Remover contato (E) | Atômica: os dois lados de `contacts` | FR-CON-001 |
 | A10 | Bloquear / desbloquear / listar bloqueados (E/L) | `blocks/{me}/{x}` + remoções atômicas | FR-CON-002/003 |
 | A11 | Lista de conversas com não lidas e prévia (L) | `conversations/{me}` (lista inteira, ordenada por `updatedAt` no app) | FR-UNR-001/002/004, FR-SRC-002 |
-| A12 | Abrir chat: 50 últimas mensagens em tempo real (L) | `messages/{chatId}` `orderByChild('createdAt')` `[startAt(joinedAt)]` `limitToLast(50)` | FR-HIS-001, BR-GRP-003 |
+| A12 | Abrir chat: últimas mensagens em tempo real (L): 100 até o STEP-HIS-01, depois 50 (BR-HIS-001) | `messages/{chatId}` `orderByChild('createdAt')` `[startAt(joinedAt)]` `limitToLast(100)` → `limitToLast(50)` no STEP-HIS-01 | FR-HIS-001, BR-GRP-003 |
 | A13 | Paginar para trás (L) | mesma consulta + `endAt(cursorCreatedAt, cursorKey)` `limitToLast(51)`, descartando a repetida | FR-HIS-001 |
 | A14 | Edição/exclusão de mensagens antigas já carregadas (L) | listener **por mensagem** (`messages/{chatId}/{id}`) só para as carregadas com `createdAt > agora − 60 min` (depois disso nada muda) | BR-HIS-002 |
 | A15 | Enviar texto / imagem / sistema (E) | Atômica: mensagem + (anexo) + resumo de cada participante ativo (≤ 20) | FR-SEC-001, FR-UNR-001, FR-ATT-001 |
@@ -362,7 +362,11 @@ Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.
 3. **Mensagens 1:1** (FR-SEC-001, FR-HIS-001, FR-DLV):
    - Substituir o cálculo do outro uid hoje em `database.rules.json` (`$chatId.replace(auth.uid, '').replace('_', '')`, sem ordem canônica: hoje `messages/bob_alice` é gravável por Alice e Bob) por `«IN_DIRECT(auth.uid)»` + `«PEER»` + `«CANONICAL»` (com o guarda de `_` extra) no `.read` e no `.write`. Testes: id invertido, id com dois `_` e chat consigo mesmo negados.
    - `messages/$chatId`: `.indexOn ["createdAt"]`; `.read` por consulta (`orderByChild('createdAt')` + `limitToLast <= 100`), ramo 1:1; `$messageId/.read` (reenvio, A16); criação com `type: 'text'` e `«CAN_SEND»` (sem a parte de `blocks` até a fase 2). Sem edição/exclusão ainda.
-   - O app troca `limitToLast(100)` por `orderByChild('createdAt').limitToLast(50)` e paginação com `endAt(createdAt, key)` (A12/A13). Zod: `type` com default `'text'` para mensagens antigas.
+   - O app passa a consultar `orderByChild('createdAt').limitToLast(100)` (decisão do usuário: a primeira página continua com 100). A troca para `limitToLast(50)` (BR-HIS-001) e a paginação com `endAt(createdAt, key)` (A12/A13, "carregar anteriores") ficam para o STEP-HIS-01; a regra já aceita qualquer limite até 100. Zod: `type` com default `'text'` para mensagens antigas.
+   - **Feito em 2026-12-10 (STEP-SEC-03):** só o ramo 1:1; ids sem `_` (grupos) são negados até a fase 3.
+     - `.read` (lista) e `$messageId/.read`: `«DIRECT»` + `«IN_DIRECT(auth.uid)»` + `«CANONICAL»` (com `«PEER»` não vazio, sem `_` e diferente de `auth.uid`). A leitura **não exige mais ser contato** (ex-contato lê o histórico, Q7 = A). A lista exige `orderByChild('createdAt')` e `limitToLast <= 100`; leitura simples, sem limite, por chave ou da raiz é negada.
+     - Criação: `«CAN_SEND»` sem `blocks` (contato **nos dois lados**, destinatário sem marcador em `deletedUsers`, `«ALIVE»`), só se a mensagem não existe; formato `{ senderUid: auth.uid, type: 'text', text: 1–1000, createdAt: now }`, `$other` falso. Sem edição nem exclusão.
+     - Mensagens antigas sem `type` continuam legíveis (a regra de leitura não valida dados); o Zod do app aplica o padrão `'text'`.
 4. **Resumos chaveados por `chatId`** (FR-SEC-001, FR-UNR-001/004):
    - Regra completa de `conversations/$uid/$chatId` (§8 de [`rules-design.md`](rules-design.md)), já com `archivedAt`, `clearedAt`, `name` e `email`, para não reabrir na fase 3. O ramo de grupo fica inerte até existir `chatMembers`.
    - `name`/`email` do 1:1 são validados contra `users/{outro}` (funciona sem `publicProfiles`).

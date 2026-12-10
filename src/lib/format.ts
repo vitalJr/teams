@@ -8,3 +8,14 @@ export function badgeLabel(count: number): string | null {
   }
   return count > BADGE_MAX ? `${BADGE_MAX}+` : String(count);
 }
+
+/** Texto mostrado no lugar de mensagens de um tipo que esta versão não exibe. */
+export const UNSUPPORTED_MESSAGE_TEXT = 'Mensagem não suportada nesta versão.';
+
+/** Texto do balão: o da mensagem, se for de texto; senão, um aviso neutro. */
+export function messageBodyText(message: {
+  type: string;
+  text: string;
+}): string {
+  return message.type === 'text' ? message.text : UNSUPPORTED_MESSAGE_TEXT;
+}
