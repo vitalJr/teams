@@ -11,7 +11,7 @@ import { AppError } from '../../lib/errors';
 import { chatIdFor } from '../../lib/keys';
 import { subscribeList, type Unsubscribe } from '../../lib/realtime';
 import { parseInput } from '../../lib/validation';
-import { getProfile, requireUser } from '../auth/auth.service';
+import { getMyProfile, requireUser } from '../auth/auth.service';
 import type { Contact } from '../contacts/contacts.schema';
 import {
   ConversationSchema,
@@ -32,7 +32,7 @@ export async function sendMessage(
 ): Promise<void> {
   const text = parseInput(MessageTextSchema, textInput);
   const user = requireUser();
-  const profile = await getProfile(user.uid);
+  const profile = await getMyProfile();
 
   const chatId = chatIdFor(user.uid, partner.id);
   const messageId = push(ref(db, `messages/${chatId}`)).key;

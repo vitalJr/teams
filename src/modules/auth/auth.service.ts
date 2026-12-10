@@ -59,6 +59,7 @@ export async function signIn(input: unknown): Promise<void> {
 
 export async function signOut(): Promise<void> {
   await firebaseSignOut(auth);
+  profileCache = null;
 }
 
 export async function requestPasswordReset(email: unknown): Promise<void> {
@@ -78,7 +79,22 @@ export function requireUser(): User {
   return user;
 }
 
-export async function getProfile(uid: string): Promise<UserProfile> {
+// Perfil do usuário logado guardado em memória: nome e e-mail quase nunca mudam,
+// e assim enviar uma mensagem não precisa ler o banco toda vez (e funciona offline).
+let profileCache: { uid: string; profile: UserProfile } | null = null;
+
+/** Perfil do usuário logado. Lê o banco só na primeira vez por sessão. */
+export async function getMyProfile(): Promise<UserProfile> {
+  const { uid } = requireUser();
+  if (profileCache?.uid === uid) {
+    return profileCache.profile;
+  }
+  const profile = await getProfile(uid);
+  profileCache = { uid, profile };
+  return profile;
+}
+
+async function getProfile(uid: string): Promise<UserProfile> {
   const snapshot = await get(ref(db, `users/${uid}`));
   const parsed = UserProfileSchema.safeParse(snapshot.val());
   if (!parsed.success) {

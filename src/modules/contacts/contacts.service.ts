@@ -13,7 +13,7 @@ import { emailKey } from '../../lib/keys';
 import { subscribeList, type Unsubscribe } from '../../lib/realtime';
 import { parseInput } from '../../lib/validation';
 import { EmailSchema } from '../auth/auth.schema';
-import { getProfile, requireUser } from '../auth/auth.service';
+import { getMyProfile, requireUser } from '../auth/auth.service';
 import {
   ContactRequestSchema,
   ContactSchema,
@@ -47,7 +47,7 @@ export async function sendContactRequest(
   }
 
   const [profile, existingContact] = await Promise.all([
-    getProfile(user.uid),
+    getMyProfile(),
     get(ref(db, `contacts/${user.uid}/${targetUid.data}`)),
   ]);
   if (existingContact.exists()) {
@@ -69,7 +69,7 @@ export async function acceptContactRequest(
   request: ContactRequest,
 ): Promise<void> {
   const user = requireUser();
-  const profile = await getProfile(user.uid);
+  const profile = await getMyProfile();
 
   await update(ref(db), {
     [`contacts/${user.uid}/${request.id}`]: {
