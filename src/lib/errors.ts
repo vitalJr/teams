@@ -7,6 +7,7 @@ export type AppErrorCode =
   | 'already-contact'
   | 'request-already-received'
   | 'request-not-allowed'
+  | 'message-not-allowed'
   | 'profile-missing'
   | 'validation'
   | 'unexpected';

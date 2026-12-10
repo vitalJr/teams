@@ -311,6 +311,7 @@ describe('mensagens e conversas', () => {
   const id = chatId(ALICE.uid, BOB.uid);
   const message = (sender: TestUser) => ({
     senderUid: sender.uid,
+    type: 'text',
     text: 'Oi!',
     createdAt: NOW,
   });
@@ -319,13 +320,17 @@ describe('mensagens e conversas', () => {
     await seedUsers();
     await seedContacts();
     await assertSucceeds(db(ALICE).ref(`messages/${id}`).push(message(ALICE)));
-    await assertSucceeds(db(BOB).ref(`messages/${id}`).get());
+    await assertSucceeds(
+      db(BOB).ref(`messages/${id}`).orderByChild('createdAt').limitToLast(50).get(),
+    );
   });
 
   it('should deny reading or writing a chat you are not part of', async () => {
     await seedUsers();
     await seedContacts();
-    await assertFails(db(EVE).ref(`messages/${id}`).get());
+    await assertFails(
+      db(EVE).ref(`messages/${id}`).orderByChild('createdAt').limitToLast(50).get(),
+    );
     await assertFails(db(EVE).ref(`messages/${id}`).push(message(EVE)));
     await assertFails(db(EVE).ref('messages').get());
   });
@@ -496,7 +501,7 @@ describe('conta excluída («ALIVE»)', () => {
     await assertFails(
       db(ALICE)
         .ref(`messages/${id}`)
-        .push({ senderUid: ALICE.uid, text: 'Oi!', createdAt: NOW }),
+        .push({ senderUid: ALICE.uid, type: 'text', text: 'Oi!', createdAt: NOW }),
     );
     await assertFails(
       db(ALICE).ref(`conversations/${BOB.uid}/${ALICE.uid}`).set(header(ALICE)),
@@ -550,7 +555,7 @@ describe('conta excluída («ALIVE»)', () => {
     await assertSucceeds(
       db(ALICE)
         .ref(`messages/${id}`)
-        .push({ senderUid: ALICE.uid, text: 'Oi!', createdAt: NOW }),
+        .push({ senderUid: ALICE.uid, type: 'text', text: 'Oi!', createdAt: NOW }),
     );
   });
 
@@ -613,7 +618,6 @@ describe('pedidos: pedido cruzado e data do servidor', () => {
 
   it('should reject a request with a client or forged createdAt', async () => {
     await seedUsers();
-    await assertFails(send(ALICE, BOB, Date.now()));
     await assertFails(send(ALICE, BOB, Date.now() - 60_000));
     await assertFails(send(ALICE, BOB, Date.now() + 60_000));
     await assertFails(send(ALICE, BOB, 'ontem'));
@@ -690,7 +694,7 @@ describe('contatos: aceite atômico, data do servidor e exclusão', () => {
     await seedUsers();
     await seedRequest();
     await assertFails(
-      db(BOB).ref().update({ ...side(BOB, ALICE, Date.now()), ...side(ALICE, BOB), ...consume }),
+      db(BOB).ref().update({ ...side(BOB, ALICE, Date.now() - 60_000), ...side(ALICE, BOB), ...consume }),
     );
     await assertFails(
       db(BOB).ref().update({ ...side(BOB, ALICE), ...side(ALICE, BOB, 1), ...consume }),
@@ -764,5 +768,117 @@ describe('contatos: aceite atômico, data do servidor e exclusão', () => {
     await seedContacts();
     const snapshot = await assertSucceeds(db(ALICE).ref(`contacts/${ALICE.uid}`).get());
     assert.equal(snapshot.child(`${BOB.uid}/createdAt`).val(), 1);
+  });
+});
+
+// STEP-SEC-03 / DM-3: messages/$chatId, ramo 1:1 (FR-SEC-003, FR-HIS-001, FR-DLV).
+describe('mensagens 1:1: chave canônica, consulta e formato', () => {
+  const id = chatId(ALICE.uid, BOB.uid);
+  const CAROL = { uid: 'carol', email: 'carol@example.com', name: 'Carol' };
+  const text = (sender: TestUser, extra: Record<string, unknown> = {}) => ({
+    senderUid: sender.uid,
+    type: 'text',
+    text: 'Oi!',
+    createdAt: NOW,
+    ...extra,
+  });
+  const page = (user: TestUser, chat: string, limit = 50) =>
+    db(user).ref(`messages/${chat}`).orderByChild('createdAt').limitToLast(limit);
+
+  it('should allow the app send: push with type text, own uid and serverTimestamp', async () => {
+    await seedUsers();
+    await seedContacts();
+    await assertSucceeds(db(ALICE).ref(`messages/${id}`).push(text(ALICE)));
+    await assertSucceeds(db(BOB).ref(`messages/${id}/m1`).set(text(BOB)));
+  });
+
+  it('should reject a forged sender, a forged createdAt or an invalid type', async () => {
+    await seedUsers();
+    await seedContacts();
+    const send = (body: Record<string, unknown>) => db(ALICE).ref(`messages/${id}`).push(body);
+    await assertFails(send(text(BOB)));
+    await assertFails(send(text(ALICE, { createdAt: Date.now() - 60_000 })));
+    await assertFails(send(text(ALICE, { createdAt: 1 })));
+    await assertFails(send(text(ALICE, { type: 'image' })));
+    await assertFails(send(text(ALICE, { type: 'system' })));
+    await assertFails(send(text(ALICE, { type: 'TEXT' })));
+    const { type: _omit, ...withoutType } = text(ALICE);
+    await assertFails(send(withoutType));
+    await assertFails(send(text(ALICE, { extra: 1 })));
+  });
+
+  it('should reject reversed ids, ids with two underscores, self-chats and group ids', async () => {
+    await seedUsers();
+    await seedContacts();
+    for (const chat of ['bob_alice', 'alice_bob_carol', 'alice__bob', 'alice_alice', '_alice', 'alice_', 'groupid']) {
+      await assertFails(db(ALICE).ref(`messages/${chat}/m1`).set(text(ALICE)));
+      await assertFails(page(ALICE, chat).get());
+      await assertFails(db(ALICE).ref(`messages/${chat}/m1`).get());
+    }
+    await assertFails(db(BOB).ref('messages/bob_alice/m1').set(text(BOB)));
+  });
+
+  it('should allow reading by query with limitToLast up to 100 only', async () => {
+    await seedUsers();
+    await seedContacts();
+    await assertSucceeds(page(ALICE, id, 50).get());
+    await assertSucceeds(page(ALICE, id, 100).get());
+    await assertSucceeds(
+      db(ALICE).ref(`messages/${id}`).orderByChild('createdAt').endAt(5, 'm1').limitToLast(50).get(),
+    );
+    await assertFails(page(ALICE, id, 101).get());
+    await assertFails(db(ALICE).ref(`messages/${id}`).orderByChild('createdAt').get());
+    await assertFails(db(ALICE).ref(`messages/${id}`).limitToLast(50).get());
+    await assertFails(db(ALICE).ref(`messages/${id}`).orderByKey().limitToLast(50).get());
+    await assertFails(db(ALICE).ref(`messages/${id}`).get());
+    await assertFails(db(ALICE).ref('messages').get());
+  });
+
+  it('should allow a participant to read one message by id (retry) and deny others', async () => {
+    await seedUsers();
+    await seedContacts();
+    await seed({ [`messages/${id}/m1`]: { senderUid: ALICE.uid, type: 'text', text: 'Oi', createdAt: 1 } });
+    await assertSucceeds(db(ALICE).ref(`messages/${id}/m1`).get());
+    await assertSucceeds(db(ALICE).ref(`messages/${id}/missing`).get());
+    await assertFails(db(EVE).ref(`messages/${id}/m1`).get());
+    await assertFails(anonDb().ref(`messages/${id}/m1`).get());
+  });
+
+  it('should keep old messages without type readable', async () => {
+    await seedUsers();
+    await seedContacts();
+    await seed({ [`messages/${id}/old`]: { senderUid: BOB.uid, text: 'Antiga', createdAt: 1 } });
+    const snapshot = await assertSucceeds(page(ALICE, id).get());
+    assert.equal(snapshot.child('old/text').val(), 'Antiga');
+  });
+
+  it('should let a former contact read the history but not send (Q7 = A)', async () => {
+    await seedUsers();
+    await seed({ [`messages/${id}/m1`]: { senderUid: BOB.uid, type: 'text', text: 'Oi', createdAt: 1 } });
+    await assertSucceeds(page(ALICE, id).get());
+    await assertFails(db(ALICE).ref(`messages/${id}`).push(text(ALICE)));
+  });
+
+  it('should reject sending when the contact exists on one side only', async () => {
+    await seedUsers();
+    await seed({
+      [`contacts/${ALICE.uid}/${BOB.uid}`]: { name: BOB.name, email: BOB.email, createdAt: 1 },
+    });
+    await assertFails(db(ALICE).ref(`messages/${id}`).push(text(ALICE)));
+  });
+
+  it('should reject sending to a deleted account and anonymous sends', async () => {
+    await seedUsers();
+    await seedContacts();
+    await seed({ [`deletedUsers/${BOB.uid}`]: { deletedAt: 1 } });
+    await assertFails(db(ALICE).ref(`messages/${id}`).push(text(ALICE)));
+    await assertFails(anonDb().ref(`messages/${id}`).push(text(ALICE)));
+  });
+
+  it('should keep carol out of the alice and bob chat', async () => {
+    await seedUsers();
+    await seedContacts();
+    await assertFails(db(CAROL).ref(`messages/${id}`).push(text(CAROL)));
+    await assertFails(page(CAROL, id).get());
   });
 });

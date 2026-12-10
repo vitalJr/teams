@@ -89,6 +89,8 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 
 ## 5. Mensagens 1:1
 
+> Fase 1 (STEP-SEC-03): implementados em `database.rules.test.mts` ("mensagens 1:1: chave canônica, consulta e formato"), exceto W11 com resumos/`INC` (STEP-GRP-02) e bloqueio (fase 2). Também: `type` ausente, `image`, `system` ou `TEXT` negados; ids `_alice`, `alice_`, `alice__bob` e sem `_` negados; leitura por id permitida ao participante; mensagem antiga sem `type` legível; contato de um lado só não envia.
+
 | Caso | Esperado |
 |---|---|
 | Alice envia W11 (mensagem + 2 resumos + `INC`) | ✅ |
@@ -100,7 +102,7 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 | `senderUid` falso; `createdAt` ≠ `now`; texto vazio ou com 1.001 caracteres | ❌ |
 | Sobrescrever mensagem existente (reenvio duplicado) | ❌ (o app trata como sucesso se `senderUid` = eu) |
 | Apagar mensagem fisicamente (`null`) | ❌ |
-| Alice lê com `orderByChild('createdAt').limitToLast(50)` | ✅ |
+| Alice lê com `orderByChild('createdAt').limitToLast(100)` (STEP-SEC-03) e `limitToLast(50)` (STEP-HIS-01) | ✅ |
 | Leitura sem `orderByChild('createdAt')`, sem limite ou com `limitToLast(101)` | ❌ |
 | Eve lê `messages/alice_bob` | ❌ |
 | Ex-contato (após W8) lê o histórico | ✅ (Q7 = A) |

@@ -78,7 +78,7 @@ Apenas o Realtime Database.
 > **RG** = fluxos essenciais que todo passo precisa manter funcionando, no Android e no iOS: entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair (aba Conta). **DM-n** = passo n da ordem do modelo de dados ([`data-model` §11](../../data-model/README.md)). Ordem entre funcionalidades: [índice §4.1](../README.md#41-ordem-de-implementação-da-fase-1).
 > Regras do banco e app do mesmo passo são publicados juntos (data-model §9). Rollback padrão: reverter o commit do passo e, se o passo mudou `database.rules.json`, publicar a versão anterior das regras.
 
-A primeira página de 50 mensagens (BR-HIS-001 na abertura) é entregue no STEP-SEC-03, porque a consulta nova e a regra de leitura têm de ser publicadas juntas.
+O STEP-SEC-03 entrega a consulta nova por `createdAt` (publicada junto com a regra de leitura), mas mantém a primeira página em 100 mensagens. A primeira página de 50 (BR-HIS-001 na abertura) é entregue no STEP-HIS-01, junto com "carregar mais antigas", para nenhuma mensagem ficar inacessível no meio do caminho.
 
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
@@ -87,12 +87,12 @@ A primeira página de 50 mensagens (BR-HIS-001 na abertura) é entregue no STEP-
 
 ### STEP-HIS-01 — Carregar mensagens antigas
 
-- **Escopo:** ao chegar ao topo, carregar as 50 anteriores (paginação por `createdAt` e chave, DM-3) sem a tela pular; `HistoryEdge` com carregando, erro "Não foi possível carregar mensagens antigas. Tocar para tentar de novo." e "Início da conversa"; só a página mais recente fica em tempo real; conversa com menos de 50 já mostra "Início da conversa".
+- **Escopo:** a primeira página passa de 100 para 50 mensagens (`orderByChild('createdAt').limitToLast(50)`, BR-HIS-001 na abertura); ao chegar ao topo, carregar as 50 anteriores (paginação por `createdAt` e chave, DM-3) sem a tela pular; `HistoryEdge` com carregando, erro "Não foi possível carregar mensagens antigas. Tocar para tentar de novo." e "Início da conversa"; só a página mais recente fica em tempo real; conversa com menos de 50 já mostra "Início da conversa".
 - **Depende de:** STEP-SEC-03 (consulta por `createdAt` permitida pelas regras).
 - **Agentes:** UI (`HistoryEdge`), MOB.
 - **O que deve continuar funcionando:** RG; separadores de data também entre páginas; mensagens novas chegam em tempo real.
-- **Pronto quando:** numa conversa de teste com 230 mensagens, rolar até o topo 4 vezes alcança a primeira, sem duplicar nem pular mensagens com o mesmo `createdAt`; sem internet aparece o erro com nova tentativa.
-- **Riscos e rollback:** só app. Rollback: reverter o commit (volta a mostrar só as 50 mais recentes).
+- **Pronto quando:** numa conversa de teste com 230 mensagens, o chat abre com as 50 mais recentes e rolar até o topo 4 vezes alcança a primeira, sem duplicar nem pular mensagens com o mesmo `createdAt`; sem internet aparece o erro com nova tentativa.
+- **Riscos e rollback:** só app. Rollback: reverter o commit (volta a mostrar só as 100 mais recentes, como no STEP-SEC-03).
 
 ### STEP-HIS-02 — "Novas mensagens ↓" enquanto leio as antigas
 
@@ -110,6 +110,7 @@ A primeira página de 50 mensagens (BR-HIS-001 na abertura) é entregue no STEP-
 | 2026-12-10 | Proposta #8 aprovada. |
 | 2026-12-10 | Respostas finais ("confirmo tudo"): Q16 = A: S-HIS-1 confirmada. Documento pronto. |
 | 2026-12-10 | Adicionada a §13 "Ordem de implementação" (fase 1), alinhada ao data-model §11 e ao design. As seções seguintes foram renumeradas (14 e 15). Nenhuma regra de negócio foi alterada. |
+| 2026-12-10 | Decisão do usuário: a primeira página de 50 (BR-HIS-001) passa do STEP-SEC-03 para o STEP-HIS-01, junto com "carregar mais antigas" (FR-HIS-001). Até lá o chat mantém 100 mensagens, para as mensagens 51–100 não ficarem inacessíveis. Nenhuma regra de negócio alterada. |
 
 ## 15. Perguntas em aberto
 

@@ -141,11 +141,11 @@ FR-SEC-001 é entregue no STEP-GRP-02 porque a regra do resumo é escrita uma ú
 
 ### STEP-SEC-03 — Regras novas de mensagens 1:1
 
-- **Escopo:** DM-3 em `messages/$chatId`: `.indexOn ["createdAt"]`; leitura por consulta (`orderByChild('createdAt')` + `limitToLast` até 100) no ramo 1:1; leitura de uma mensagem por id (necessária à nova tentativa do STEP-DLV-02); criação com `type: 'text'`, `createdAt` do servidor e autor = quem grava (sem a parte de `blocks`, que entra na fase 2). O app passa a consultar `orderByChild('createdAt').limitToLast(50)` (primeira página da BR-HIS-001) e o Zod aceita mensagens antigas sem `type` (padrão `'text'`).
+- **Escopo:** DM-3 em `messages/$chatId`: `.indexOn ["createdAt"]`; leitura por consulta (`orderByChild('createdAt')` + `limitToLast` até 100) no ramo 1:1; leitura de uma mensagem por id (necessária à nova tentativa do STEP-DLV-02); criação com `type: 'text'`, `createdAt` do servidor e autor = quem grava (sem a parte de `blocks`, que entra na fase 2). O app passa a consultar `orderByChild('createdAt').limitToLast(100)` (mantém as 100 mensagens de hoje; a primeira página de 50 da BR-HIS-001 só entra no STEP-HIS-01, junto com "carregar mais antigas") e o Zod aceita mensagens antigas sem `type` (padrão `'text'`).
 - **Depende de:** STEP-GRP-01.
 - **Agentes:** DADOS (regras e testes), MOB (consulta e schema).
 - **O que deve continuar funcionando:** RG; mensagens antigas aparecem na ordem certa; o visual do chat do STEP-DSG-06 (agrupamento, hora, separadores).
-- **Pronto quando:** testes de regra rejeitam remetente falso, `createdAt` falso, `type` inválido, leitura por quem não é participante e consulta sem limite; o chat abre com as 50 mensagens mais recentes.
+- **Pronto quando:** testes de regra rejeitam remetente falso, `createdAt` falso, `type` inválido, leitura por quem não é participante e consulta sem limite; o chat abre com as 100 mensagens mais recentes (como hoje).
 - **Riscos e rollback:** a regra de leitura por consulta exige a consulta nova; regras e app têm de ser publicados juntos. Rollback padrão.
 
 ## 14. Registro de decisões
@@ -156,6 +156,7 @@ FR-SEC-001 é entregue no STEP-GRP-02 porque a regra do resumo é escrita uma ú
 | 2026-12-10 | Respostas finais ("confirmo tudo"): Q16 = A: S-SEC-1 confirmada. Documento pronto. |
 | 2026-12-10 | Revisão do modelo de dados: BA-5 confirmado: rótulos de interface não ficam no banco (BR-SEC-001a ajustada). |
 | 2026-12-10 | Adicionada a §13 "Ordem de implementação" (fase 1), alinhada ao data-model §11 e ao design. As seções seguintes foram renumeradas (14 e 15). Nenhuma regra de negócio foi alterada. |
+| 2026-12-10 | Decisão do usuário: no STEP-SEC-03 a primeira página do chat continua com 100 mensagens (`orderByChild('createdAt').limitToLast(100)`), não 50. Motivo: "carregar mais antigas" (FR-HIS-001) só chega no STEP-HIS-01; com 50, as mensagens 51–100 ficariam inacessíveis até lá. As regras já permitem até 100. A redução para 50 (BR-HIS-001) passa para o STEP-HIS-01. Nenhuma regra de negócio alterada. |
 
 ## 15. Perguntas em aberto
 

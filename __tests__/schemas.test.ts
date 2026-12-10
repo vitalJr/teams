@@ -66,4 +66,40 @@ describe('MessageSchema', () => {
         .success,
     ).toBe(true);
   });
+
+  it('should treat an old message without type as text', () => {
+    const parsed = MessageSchema.safeParse({
+      senderUid: 'a',
+      text: 'oi',
+      createdAt: 1,
+    });
+
+    expect(parsed.success && parsed.data.type).toBe('text');
+  });
+
+  it('should accept a message with type text', () => {
+    const parsed = MessageSchema.safeParse({
+      type: 'text',
+      senderUid: 'a',
+      text: 'oi',
+      createdAt: 1,
+    });
+
+    expect(parsed.success && parsed.data.type).toBe('text');
+  });
+
+  it('should keep a message of a type this version does not know', () => {
+    const parsed = MessageSchema.safeParse({
+      type: 'image',
+      senderUid: 'a',
+      createdAt: 1,
+    });
+
+    expect(parsed.success && parsed.data).toEqual({
+      type: 'image',
+      senderUid: 'a',
+      text: '',
+      createdAt: 1,
+    });
+  });
 });

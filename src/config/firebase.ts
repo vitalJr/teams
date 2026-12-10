@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
   connectAuthEmulator,
@@ -9,6 +10,7 @@ import {
 } from 'firebase/auth'; // tipos do build RN: ver "paths" em tsconfig.json
 import { connectDatabaseEmulator, getDatabase } from 'firebase/database';
 import { Platform } from 'react-native';
+import { emulatorHost } from './emulator-host';
 import { FIREBASE_CONFIG, USE_FIREBASE_EMULATOR } from './firebase.config';
 
 // Inicialização única do Firebase. Importe `auth` e `db` daqui; nunca chame
@@ -27,8 +29,8 @@ export const auth: Auth = isFirstInit
 export const db = getDatabase(app);
 
 if (__DEV__ && USE_FIREBASE_EMULATOR && isFirstInit) {
-  // O emulador Android enxerga a máquina host como 10.0.2.2.
-  const host = Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1';
+  // Mesmo host do servidor do Expo: funciona em simuladores e aparelhos físicos.
+  const host = emulatorHost(Constants.expoConfig?.hostUri, Platform.OS);
   connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
   connectDatabaseEmulator(db, host, 9000);
 }
