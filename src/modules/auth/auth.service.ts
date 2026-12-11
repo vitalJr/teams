@@ -9,7 +9,11 @@ import {
 } from 'firebase/auth';
 import { get, ref, serverTimestamp, update } from 'firebase/database';
 import { auth, db } from '../../config/firebase';
-import { AppError, isPermissionDenied } from '../../lib/errors';
+import {
+  AppError,
+  firebaseErrorCode,
+  isPermissionDenied,
+} from '../../lib/errors';
 import { emailKey } from '../../lib/keys';
 import type { Unsubscribe } from '../../lib/realtime';
 import { withTimeout } from '../../lib/timeout';
@@ -127,7 +131,15 @@ export async function signOut(): Promise<void> {
 
 export async function requestPasswordReset(email: unknown): Promise<void> {
   const parsedEmail = parseInput(EmailSchema, email);
-  await sendPasswordResetEmail(auth, parsedEmail);
+  try {
+    await sendPasswordResetEmail(auth, parsedEmail);
+  } catch (error) {
+    // CUR-03: e-mail sem conta conta como sucesso, para a tela mostrar a mesma
+    // mensagem neutra e não revelar se o e-mail está cadastrado.
+    if (firebaseErrorCode(error) !== 'auth/user-not-found') {
+      throw error;
+    }
+  }
 }
 
 /** Usuário autenticado ou erro — para serviços que exigem login. */
