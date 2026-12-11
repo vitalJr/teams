@@ -2,6 +2,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import React from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { ChatSkeleton } from '../../components/chat/ChatSkeleton';
+import { FailedMessageSheet } from '../../components/chat/FailedMessageSheet';
 import { MessageComposer } from '../../components/chat/MessageComposer';
 import { MessageList } from '../../components/chat/MessageList';
 import { spacing, type ColorTokens } from '../../components/theme';
@@ -16,7 +17,7 @@ import { useComposerDraft } from '../../hooks/useComposerDraft';
 import { useChatMessages } from '../../hooks/useChatMessages';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
-import { useSendMessage } from '../../hooks/useOutbox';
+import { useFailedMessageMenu, useSendMessage } from '../../hooks/useOutbox';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
 import type { RootScreenProps } from '../../navigation/types';
@@ -30,6 +31,7 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
   const { live, messages, edge, loadOlder } = useChatMessages(contactId);
   const send = useSendMessage(contactId);
   const draft = useComposerDraft();
+  const failedMenu = useFailedMessageMenu();
   const isNewChat = live.status === 'ready' && messages.length === 0;
   // Sem a página do servidor (ex.: abriu o chat sem internet), as minhas
   // mensagens "enviando" já aparecem; o topo mostra que o resto está carregando.
@@ -66,6 +68,7 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
             partnerName={name}
             historyEdge={isPendingOnly ? 'loading' : edge}
             onLoadOlder={loadOlder}
+            onPressFailed={failedMenu.open}
           />
         )}
       </View>
@@ -81,6 +84,14 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
         onSend={handleSend}
         maxLength={MESSAGE_MAX_LENGTH}
         autoFocus={isNewChat}
+      />
+      <FailedMessageSheet
+        isVisible={failedMenu.selected !== null}
+        canRetry={failedMenu.selected?.canRetry ?? false}
+        canDelete={failedMenu.selected?.canDelete ?? false}
+        onRetry={failedMenu.retry}
+        onDelete={failedMenu.discard}
+        onClose={failedMenu.close}
       />
     </KeyboardAvoidingView>
   );

@@ -1,4 +1,5 @@
 // Componentes visuais compartilhados. Importe sempre daqui: '../components/ui'.
+export { ActionSheet, type ActionSheetItem } from './ActionSheet';
 export { Avatar } from './Avatar';
 export { Badge } from './Badge';
 export { Button } from './Button';
