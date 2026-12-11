@@ -84,7 +84,7 @@ Nenhuma.
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
 | STEP-SRC-01 | Busca na aba Contatos | FR-SRC-001, FR-SRC-003, BR-SRC-001 a BR-SRC-004 | — (STEP-DSG-05 já concluído) | UI, MOB | Pronto |
-| STEP-SRC-02 | Busca na aba Conversas | FR-SRC-002, FR-SRC-003, BR-SRC-001 a BR-SRC-004 | STEP-SRC-01, STEP-GRP-02 | UI, MOB | A fazer |
+| STEP-SRC-02 | Busca na aba Conversas | FR-SRC-002, FR-SRC-003, BR-SRC-001 a BR-SRC-004 | STEP-SRC-01, STEP-GRP-02 | UI, MOB | Pronto |
 
 Sem mudança no banco (§8).
 

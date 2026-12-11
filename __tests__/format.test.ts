@@ -2,12 +2,14 @@ import {
   badgeLabel,
   conversationAccessibilityLabel,
   conversationPreview,
+  conversationSearchFields,
   messageBodyText,
   UNSUPPORTED_MESSAGE_TEXT,
   unreadMessagesLabel,
   pendingTabLabel,
   unreadTabLabel,
 } from '../src/lib/format';
+import { filterBySearch } from '../src/lib/search';
 
 describe('badgeLabel', () => {
   it('should hide the badge when the count is zero', () => {
@@ -60,6 +62,43 @@ describe('conversationPreview', () => {
     expect(conversationPreview(message, 'ana')).toBe(
       `Você: ${UNSUPPORTED_MESSAGE_TEXT}`,
     );
+  });
+});
+
+describe('conversationSearchFields', () => {
+  const conversation = (
+    id: string,
+    name: string,
+    lastMessage: string,
+    lastMessageType = 'text',
+  ) => ({ id, name, lastMessage, lastMessageType });
+
+  const meeting = conversation('1', 'Ana', 'Reunião às 10h');
+  const lunch = conversation('2', 'Bruno', 'Almoço?');
+  const photo = conversation('3', 'Carla', '', 'image');
+  const list = [meeting, lunch, photo];
+
+  const search = (term: string) =>
+    filterBySearch(list, term, conversationSearchFields).map(c => c.id);
+
+  it('should find "reunião" in the preview when typing "reuniao"', () => {
+    expect(search('reuniao')).toEqual(['1']);
+  });
+
+  it('should find a conversation by the name', () => {
+    expect(search('BRU')).toEqual(['2']);
+  });
+
+  it('should search the app label shown for unsupported messages', () => {
+    expect(search('não suportada')).toEqual(['3']);
+  });
+
+  it('should not match the "Você:" prefix', () => {
+    expect(search('voce')).toEqual([]);
+  });
+
+  it('should keep the original order when several conversations match', () => {
+    expect(search('a')).toEqual(['1', '2', '3']);
   });
 });
 

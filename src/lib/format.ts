@@ -20,6 +20,24 @@ export function messageBodyText(message: {
   return message.type === 'text' ? message.text : UNSUPPORTED_MESSAGE_TEXT;
 }
 
+/**
+ * Textos pesquisados de uma conversa (BR-SRC-001): o nome e a prévia exibida da
+ * última mensagem (o texto ou o rótulo do app), sem o prefixo "Você: ".
+ */
+export function conversationSearchFields(conversation: {
+  name: string;
+  lastMessageType: string;
+  lastMessage: string;
+}): string[] {
+  return [
+    conversation.name,
+    messageBodyText({
+      type: conversation.lastMessageType,
+      text: conversation.lastMessage,
+    }),
+  ];
+}
+
 /** Nome mostrado quando não se sabe o nome do outro participante. */
 export const UNKNOWN_CONTACT_NAME = 'Contato';
 
