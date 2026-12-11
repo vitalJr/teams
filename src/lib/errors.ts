@@ -25,12 +25,17 @@ export class AppError extends Error {
 
 export const OFFLINE_MESSAGE = 'Sem conexão com a internet.';
 
+const INVALID_CREDENTIALS_MESSAGE = 'E-mail ou senha incorretos.';
+
 const FIREBASE_MESSAGES: Record<string, string> = {
   'auth/invalid-email': 'E-mail inválido.',
   'auth/missing-password': 'Informe a senha.',
   'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.',
   'auth/email-already-in-use': 'Este e-mail já está cadastrado.',
-  'auth/invalid-credential': 'E-mail ou senha incorretos.',
+  // Mesmo texto para os três: o login não pode revelar se o e-mail existe.
+  'auth/invalid-credential': INVALID_CREDENTIALS_MESSAGE,
+  'auth/user-not-found': INVALID_CREDENTIALS_MESSAGE,
+  'auth/wrong-password': INVALID_CREDENTIALS_MESSAGE,
   'auth/user-disabled': 'Esta conta foi desativada.',
   'auth/too-many-requests':
     'Muitas tentativas. Tente novamente em alguns minutos.',

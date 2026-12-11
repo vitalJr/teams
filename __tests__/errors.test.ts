@@ -78,6 +78,19 @@ describe('toUserMessage', () => {
     ).toBe('E-mail ou senha incorretos.');
   });
 
+  it.each(['auth/user-not-found', 'auth/wrong-password'])(
+    'should not reveal whether the email exists on %s',
+    code => {
+      const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      expect(toUserMessage(new FirebaseError(code, 'x'))).toBe(
+        'E-mail ou senha incorretos.',
+      );
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    },
+  );
+
   it('should show a generic message for unknown errors', () => {
     const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
 

@@ -11,6 +11,7 @@ import {
   getMyProfile,
   PROFILE_READ_TIMEOUT_MS,
   PROFILE_WRITE_TIMEOUT_MS,
+  requestPasswordReset,
   signOut,
   signUp,
 } from '../src/modules/auth/auth.service';
@@ -22,10 +23,12 @@ jest.mock(
 // Simula o Auth avisando a sessão nova durante a criação da conta.
 let mockOnAccountCreated: (() => void) | undefined;
 const mockDeleteUser = jest.fn(async () => undefined);
+const mockSendPasswordResetEmail = jest.fn(async () => undefined);
 
 jest.mock('firebase/auth', () => ({
   signOut: jest.fn(async () => undefined),
   deleteUser: () => mockDeleteUser(),
+  sendPasswordResetEmail: () => mockSendPasswordResetEmail(),
   createUserWithEmailAndPassword: jest.fn(
     async (_auth: unknown, email: string) => {
       const user = { uid: 'nova', email };
@@ -203,6 +206,44 @@ describe('signUp', () => {
         'Não foi possível concluir o cadastro. Tente criar a conta de novo.',
     });
     expect(mockDeleteUser).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('requestPasswordReset', () => {
+  const authError = (code: string) => Object.assign(new Error(code), { code });
+
+  beforeEach(() => mockSendPasswordResetEmail.mockReset());
+
+  it('should succeed when the email has an account', async () => {
+    await expect(
+      requestPasswordReset('ana@example.com'),
+    ).resolves.toBeUndefined();
+    expect(mockSendPasswordResetEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('should succeed when the email has no account, so it is not revealed', async () => {
+    mockSendPasswordResetEmail.mockRejectedValueOnce(
+      authError('auth/user-not-found'),
+    );
+
+    await expect(
+      requestPasswordReset('naoexiste@example.com'),
+    ).resolves.toBeUndefined();
+  });
+
+  it('should keep reporting other errors', async () => {
+    mockSendPasswordResetEmail.mockRejectedValueOnce(
+      authError('auth/too-many-requests'),
+    );
+
+    await expect(requestPasswordReset('ana@example.com')).rejects.toMatchObject(
+      { code: 'auth/too-many-requests' },
+    );
+  });
+
+  it('should reject an invalid email without calling Firebase', async () => {
+    await expect(requestPasswordReset('nao-e-email')).rejects.toThrow();
+    expect(mockSendPasswordResetEmail).not.toHaveBeenCalled();
   });
 });
 
