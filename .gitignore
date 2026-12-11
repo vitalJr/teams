@@ -88,3 +88,9 @@ GoogleService-Info.plist
 .expo/
 /android
 /ios
+
+# Claude Code local skills and agent files
+#
+.agents/
+.claude/
+skills-lock.json
