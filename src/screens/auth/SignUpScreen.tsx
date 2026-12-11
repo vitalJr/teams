@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { spacing, typography, type ColorTokens } from '../../components/theme';
 import {
@@ -12,6 +12,7 @@ import {
 } from '../../components/ui';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { useField } from '../../hooks/useField';
+import { useSnackbar } from '../../hooks/useSnackbar';
 import { useThemedStyles } from '../../hooks/useTheme';
 import {
   EmailSchema,
@@ -19,6 +20,7 @@ import {
   NewPasswordSchema,
   PASSWORD_MIN_LENGTH,
 } from '../../modules/auth/auth.schema';
+import { AppError } from '../../lib/errors';
 import { signUp } from '../../modules/auth/auth.service';
 import type { RootScreenProps } from '../../navigation/types';
 
@@ -30,7 +32,23 @@ export function SignUpScreen(_props: RootScreenProps<'SignUp'>) {
   const password = useField(NewPasswordSchema);
   const emailRef = useRef<TextFieldRef>(null);
   const passwordRef = useRef<TextFieldRef>(null);
-  const { run, isRunning, error } = useAsyncAction(signUp);
+  const showSnackbar = useSnackbar();
+  // Se a gravação do perfil falha, a conta já abriu (esta tela saiu) e foi
+  // desfeita: o aviso vai num Snackbar, que aparece sobre o Login.
+  const signUpAndReport = useCallback(
+    async (input: unknown) => {
+      try {
+        await signUp(input);
+      } catch (caught) {
+        if (caught instanceof AppError && caught.code === 'sign-up-failed') {
+          showSnackbar({ message: caught.message });
+        }
+        throw caught;
+      }
+    },
+    [showSnackbar],
+  );
+  const { run, isRunning, error } = useAsyncAction(signUpAndReport);
 
   const handleSubmit = async () => {
     const results = [name.validate(), email.validate(), password.validate()];

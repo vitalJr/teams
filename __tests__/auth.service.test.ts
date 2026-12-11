@@ -4,13 +4,37 @@ import {
   mockData,
   resetMocks,
 } from '../test-utils/firebaseMocks';
-import { getMyProfile, signOut } from '../src/modules/auth/auth.service';
+import { toUserMessage } from '../src/lib/errors';
+import {
+  checkProfile,
+  completeProfile,
+  getMyProfile,
+  PROFILE_READ_TIMEOUT_MS,
+  PROFILE_WRITE_TIMEOUT_MS,
+  signOut,
+  signUp,
+} from '../src/modules/auth/auth.service';
 
 jest.mock(
   'firebase/database',
   () => require('../test-utils/firebaseMocks').databaseMock,
 );
-jest.mock('firebase/auth', () => ({ signOut: jest.fn(async () => undefined) }));
+// Simula o Auth avisando a sessão nova durante a criação da conta.
+let mockOnAccountCreated: (() => void) | undefined;
+const mockDeleteUser = jest.fn(async () => undefined);
+
+jest.mock('firebase/auth', () => ({
+  signOut: jest.fn(async () => undefined),
+  deleteUser: () => mockDeleteUser(),
+  createUserWithEmailAndPassword: jest.fn(
+    async (_auth: unknown, email: string) => {
+      const user = { uid: 'nova', email };
+      require('../test-utils/firebaseMocks').mockAuth.currentUser = user;
+      mockOnAccountCreated?.();
+      return { user };
+    },
+  ),
+}));
 jest.mock('../src/config/firebase', () => ({
   auth: require('../test-utils/firebaseMocks').mockAuth,
   db: {},
@@ -61,5 +85,201 @@ describe('getMyProfile', () => {
 
     mockData['users/carla'] = { ...ANA, name: 'Carla' };
     expect((await getMyProfile()).name).toBe('Carla');
+  });
+});
+
+describe('checkProfile', () => {
+  beforeEach(async () => {
+    await signOut();
+    resetMocks();
+  });
+
+  it('should report a valid profile', async () => {
+    mockData['users/ana'] = ANA;
+    expect(await checkProfile('ana')).toEqual({
+      status: 'valid',
+      profile: ANA,
+    });
+  });
+
+  it('should accept an old name with spaces at the ends', async () => {
+    mockData['users/ana'] = { ...ANA, name: ' Ana ' };
+    expect((await checkProfile('ana')).status).toBe('valid');
+  });
+
+  it('should accept an old name longer than 60 characters', async () => {
+    mockData['users/ana'] = { ...ANA, name: 'A'.repeat(61) };
+    expect((await checkProfile('ana')).status).toBe('valid');
+  });
+
+  it('should report a missing profile', async () => {
+    expect(await checkProfile('ana')).toEqual({ status: 'missing' });
+  });
+
+  it('should report a profile without createdAt as invalid', async () => {
+    mockData['users/ana'] = { name: 'Ana', email: 'ana@example.com' };
+    expect(await checkProfile('ana')).toEqual({ status: 'invalid' });
+  });
+
+  it('should report a profile with a non-text name as invalid', async () => {
+    mockData['users/ana'] = {
+      name: 123,
+      email: 'ana@example.com',
+      createdAt: 1,
+    };
+    expect(await checkProfile('ana')).toEqual({ status: 'invalid' });
+  });
+
+  it('should fail, not report missing, when the read fails', async () => {
+    databaseMock.get.mockRejectedValueOnce(new Error('permission_denied'));
+    await expect(checkProfile('ana')).rejects.toThrow('permission_denied');
+  });
+
+  it('should fail when the read never finishes (offline)', async () => {
+    jest.useFakeTimers();
+    try {
+      databaseMock.get.mockReturnValueOnce(new Promise(() => undefined));
+      const check = checkProfile('ana');
+      jest.advanceTimersByTime(PROFILE_READ_TIMEOUT_MS);
+      await expect(check).rejects.toThrow('tempo limite');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('should wait for a sign up when the session opens before the profile is written', async () => {
+    let finishWrite = () => {};
+    databaseMock.update.mockImplementationOnce(
+      () =>
+        new Promise<undefined>(
+          resolve => (finishWrite = () => resolve(undefined)),
+        ),
+    );
+    let check: Promise<unknown> | undefined;
+    // A verificação começa dentro da criação da conta, como o onAuthStateChanged.
+    mockOnAccountCreated = () => {
+      check = checkProfile('nova');
+    };
+
+    const signingUp = signUp({
+      name: 'Nova',
+      email: 'nova@example.com',
+      password: '123456',
+    });
+    await new Promise<void>(resolve => setImmediate(resolve));
+    mockData['users/nova'] = {
+      name: 'Nova',
+      email: 'nova@example.com',
+      createdAt: 3,
+    };
+    finishWrite();
+
+    await signingUp;
+    expect(await check).toMatchObject({ status: 'valid' });
+    mockOnAccountCreated = undefined;
+  });
+});
+
+describe('signUp', () => {
+  beforeEach(async () => {
+    await signOut();
+    resetMocks();
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('should undo the account and report a friendly error when the profile write fails', async () => {
+    databaseMock.update.mockRejectedValueOnce(new Error('falhou'));
+
+    const signingUp = signUp({
+      name: 'Nova',
+      email: 'nova@example.com',
+      password: '123456',
+    });
+
+    await expect(signingUp).rejects.toMatchObject({
+      code: 'sign-up-failed',
+      message:
+        'Não foi possível concluir o cadastro. Tente criar a conta de novo.',
+    });
+    expect(mockDeleteUser).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('completeProfile', () => {
+  beforeEach(async () => {
+    await signOut();
+    resetMocks();
+    mockAuth.currentUser = { uid: 'ana', email: 'Ana.Souza@Example.com' };
+  });
+
+  it('should write the profile and the email index in one update', async () => {
+    await completeProfile({ name: '  Ana  ' });
+
+    expect(databaseMock.update).toHaveBeenCalledTimes(1);
+    expect(databaseMock.update).toHaveBeenCalledWith('', {
+      'users/ana': {
+        name: 'Ana',
+        email: 'Ana.Souza@Example.com',
+        createdAt: 0,
+      },
+      'userEmails/ana,souza@example,com': 'ana',
+    });
+  });
+
+  it('should reject an empty name without writing', async () => {
+    await expect(completeProfile({ name: '   ' })).rejects.toThrow(
+      'Informe seu nome.',
+    );
+    expect(databaseMock.update).not.toHaveBeenCalled();
+  });
+
+  it('should reject a name longer than 60 characters without writing', async () => {
+    await expect(completeProfile({ name: 'A'.repeat(61) })).rejects.toThrow(
+      'O nome pode ter no máximo 60 caracteres.',
+    );
+    expect(databaseMock.update).not.toHaveBeenCalled();
+  });
+
+  it('should not write when the account has no email', async () => {
+    mockAuth.currentUser = { uid: 'ana', email: null };
+    await expect(completeProfile({ name: 'Ana' })).rejects.toThrow(
+      'Fale com o suporte',
+    );
+    expect(databaseMock.update).not.toHaveBeenCalled();
+  });
+
+  it('should fill the profile cache so the next read is not needed', async () => {
+    await completeProfile({ name: 'Ana' });
+
+    expect((await getMyProfile()).name).toBe('Ana');
+    expect(databaseMock.get).not.toHaveBeenCalled();
+  });
+
+  it('should fail with the offline message when the write never finishes', async () => {
+    jest.useFakeTimers();
+    try {
+      databaseMock.update.mockReturnValueOnce(new Promise(() => undefined));
+      const saving = completeProfile({ name: 'Ana' }).catch(
+        (error: unknown) => error,
+      );
+      await Promise.resolve();
+      jest.advanceTimersByTime(PROFILE_WRITE_TIMEOUT_MS);
+
+      expect(toUserMessage(await saving)).toBe('Sem conexão com a internet.');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('should show a support message when the email index belongs to another account', async () => {
+    databaseMock.update.mockRejectedValueOnce(
+      Object.assign(new Error('permission_denied'), {
+        code: 'PERMISSION_DENIED',
+      }),
+    );
+    await expect(completeProfile({ name: 'Ana' })).rejects.toThrow(
+      'Não foi possível concluir o cadastro. Fale com o suporte.',
+    );
   });
 });

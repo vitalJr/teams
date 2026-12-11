@@ -2,8 +2,9 @@
 // Use com: jest.mock('firebase/database', () => require('../test-utils/firebaseMocks').databaseMock);
 
 export const mockData: Record<string, unknown> = {};
-export const mockAuth: { currentUser: { uid: string; email: string } | null } =
-  { currentUser: null };
+export const mockAuth: {
+  currentUser: { uid: string; email: string | null } | null;
+} = { currentUser: null };
 
 export const databaseMock = {
   ref: (_db: unknown, path = '') => path,

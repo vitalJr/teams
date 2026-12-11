@@ -1,6 +1,6 @@
 # Prosa: renovação de design (design-refresh)
 
-> Responsável: `ui-designer-senior`. Atualizado em 2026-12-10 (rodada 2: REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados).
+> Responsável: `ui-designer-senior`. Atualizado em 2026-12-11 (rodada 3: tela "Complete seu cadastro", STEP-SEC-02). Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
 > Requisitos: [`docs/requirements/design-refresh`](../../requirements/design-refresh/README.md) (DSG), mais as telas de UNR, DLV, HIS, SRC, REQ e ACS.
 > Detalhes: [decisões](decisions.md) · [componentes](components.md) · [telas](screens.md) · [tokens (`theme.ts`)](tokens/theme.ts) · [protótipo HTML](prototype/index.html)
 
@@ -15,6 +15,7 @@
 
 ```
 Login ─► Criar conta ─► (Home)
+  └──► (conta sem perfil) Complete seu cadastro ─► (Home) | Sair ─► Login
   └──► Recuperar senha ─► Login
 Home (abas inferiores)
   ├─ Conversas ─► Chat ─► Perfil do contato | Dados do grupo
@@ -152,6 +153,17 @@ A especificação completa de cada tela (layout, componentes, estados e textos) 
 <img src="images/in-app-notice-light.png" alt="Aviso no topo" width="200"> <img src="images/in-app-notice-dark.png" alt="Aviso, escuro" width="200">
 
 - Cartão no topo por 4 s para nova mensagem, novo pedido ou pedido aceito. Tocar abre o destino.
+
+### 3.14 Complete seu cadastro (STEP-SEC-02)
+
+<img src="images/complete-profile-light-mobile.png" alt="Complete seu cadastro" width="200"> <img src="images/complete-profile-dark-mobile.png" alt="Complete seu cadastro, escuro" width="200"> <img src="images/complete-profile-light-error.png" alt="Nome inválido" width="200"> <img src="images/complete-profile-light-saving.png" alt="Salvando" width="200">
+
+<img src="images/complete-profile-light-taken.png" alt="E-mail vinculado a outra conta" width="200"> <img src="images/complete-profile-dark-taken.png" alt="E-mail vinculado a outra conta, escuro" width="200"> <img src="images/complete-profile-light-offline.png" alt="Sem internet" width="200"> <img src="images/complete-profile-light-loadfail.png" alt="Falha ao ler o perfil (proposta)" width="200">
+
+- Aparece só para uma conta que entrou sem perfil (BR-SEC-004), no lugar da Home. Segue o padrão do Criar conta: título grande, e-mail da conta só para leitura, campo Nome e "Continuar".
+- "Sair", no rodapé (como "Criar conta" no Login), volta ao login sem confirmação.
+- Estados: nome inválido (no campo), salvando, e-mail já vinculado a outra conta, sem internet (banner de erro). Só componentes e tokens existentes.
+- Especificação completa: [screens.md §20](screens.md#20-complete-seu-cadastro-sec-step-sec-02).
 
 ## 4. Paleta de cores
 
@@ -410,3 +422,4 @@ Perguntas em aberto para o `business-analyst-senior`:
 3. **Renomear grupo (GRP).** A BR-GRP-004 cita mudança de nome. Quem pode renomear (só administradores?) e onde (em "Dados do grupo")? Desenhei só a exibição do nome.
 4. **Foto de grupo.** Não está nos requisitos. O grupo usa o avatar de iniciais do nome; confirmar que não terá foto.
 5. **Contagem em Enviados.** "Enviados (n)" conta só os pendentes não vencidos (até 30 dias)? Foi o que assumi.
+6. ~~**Falha ao ler o perfil no login (SEC).** Se a leitura de `users/{uid}` falhar (sem internet, erro do servidor), o app não sabe se o perfil existe. Propus uma tela de erro com "Tentar de novo" e "Sair" ([screens.md §20](screens.md#20-complete-seu-cadastro-sec-step-sec-02)), em vez de mostrar "Complete seu cadastro". Confirmar.~~ **Respondida (BA, 2026-12-11):** confirmada como proposta, nova BR-SEC-004a em [security-hardening](../../requirements/security-hardening/README.md). "Perfil inválido" na leitura = falta `name`/`email`/`createdAt` ou tipos errados; `NameSchema` só na gravação (BR-SEC-004).

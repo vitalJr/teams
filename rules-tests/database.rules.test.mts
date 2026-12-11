@@ -206,6 +206,138 @@ describe('cadastro (users + userEmails)', () => {
   });
 });
 
+describe('completar cadastro (W1 sem publicProfiles, STEP-SEC-02)', () => {
+  // Exatamente o que o app grava: um único update na raiz.
+  const w1 = (
+    user: TestUser,
+    overrides: { name?: unknown; email?: unknown; createdAt?: unknown } = {},
+    indexUid: string = user.uid,
+    key: string = emailKey(user.email),
+  ) => ({
+    [`users/${user.uid}`]: {
+      name: user.name,
+      email: user.email,
+      createdAt: NOW,
+      ...overrides,
+    },
+    [`userEmails/${key}`]: indexUid,
+  });
+
+  it('should allow completing the profile with profile and index in one update', async () => {
+    await assertSucceeds(db(ALICE).ref().update(w1(ALICE)));
+    const snap = await db(ALICE).ref(`users/${ALICE.uid}`).get();
+    assert.equal(snap.child('name').val(), ALICE.name);
+  });
+
+  it('should allow completing when the own index already exists (signup failed after the index)', async () => {
+    await seed({ [`userEmails/${emailKey(ALICE.email)}`]: ALICE.uid });
+    await assertSucceeds(db(ALICE).ref().update(w1(ALICE)));
+  });
+
+  it('should allow replacing an invalid old profile (BR-SEC-004)', async () => {
+    await seed({ [`users/${ALICE.uid}`]: { name: ' ', email: ALICE.email } });
+    await assertSucceeds(db(ALICE).ref().update(w1(ALICE)));
+  });
+
+  it('should reject the profile without the index, and the index without the profile', async () => {
+    await assertFails(
+      db(ALICE)
+        .ref(`users/${ALICE.uid}`)
+        .set({ ...profile(ALICE), createdAt: NOW }),
+    );
+    await assertFails(
+      db(ALICE).ref(`userEmails/${emailKey(ALICE.email)}`).set(ALICE.uid),
+    );
+  });
+
+  it('should reject when the email index is already owned by another uid', async () => {
+    await seed({ [`userEmails/${emailKey(ALICE.email)}`]: EVE.uid });
+    await assertFails(db(ALICE).ref().update(w1(ALICE)));
+    // Nada foi gravado.
+    await env.withSecurityRulesDisabled(async ctx => {
+      const snap = await ctx.database().ref(`users/${ALICE.uid}`).get();
+      assert.equal(snap.exists(), false);
+    });
+  });
+
+  it('should reject an index pointing to another uid or under another email key', async () => {
+    await assertFails(db(ALICE).ref().update(w1(ALICE, {}, EVE.uid)));
+    await assertFails(
+      db(ALICE).ref().update(w1(ALICE, {}, ALICE.uid, emailKey(EVE.email))),
+    );
+  });
+
+  it('should reject a profile email different from the auth token', async () => {
+    await assertFails(
+      db(ALICE).ref().update(w1(ALICE, { email: 'other@example.com' })),
+    );
+    await assertFails(
+      db(ALICE).ref().update(w1(ALICE, { email: ALICE.email.toUpperCase() })),
+    );
+  });
+
+  it('should reject writing the profile and index of another user', async () => {
+    await assertFails(
+      db(EVE)
+        .ref()
+        .update({
+          [`users/${ALICE.uid}`]: { ...profile(ALICE), createdAt: NOW },
+          [`userEmails/${emailKey(EVE.email)}`]: EVE.uid,
+        }),
+    );
+    await assertFails(db(EVE).ref().update(w1(ALICE)));
+  });
+
+  it('should reject anonymous users', async () => {
+    await assertFails(anonDb().ref().update(w1(ALICE)));
+  });
+
+  it('should reject an invalid name (empty, too long, spaces at the ends, not a string)', async () => {
+    // Tabs e quebras de linha nas pontas só são barrados pelo Zod (.trim()) no app:
+    // o regex das regras não aceita \s nem escapes de controle.
+    for (const name of ['', ' ', 'a'.repeat(61), ' Alice', 'Alice ', 42, null]) {
+      await assertFails(db(ALICE).ref().update(w1(ALICE, { name })));
+    }
+    for (const name of ['a'.repeat(60), 'Ana Maria', 'r']) {
+      await assertSucceeds(db(ALICE).ref().update(w1(ALICE, { name })));
+    }
+  });
+
+  it('should reject a client createdAt and missing or extra fields', async () => {
+    await assertFails(db(ALICE).ref().update(w1(ALICE, { createdAt: 1 })));
+    await assertFails(
+      db(ALICE).ref().update(w1(ALICE, { createdAt: Date.now() + 60_000 })),
+    );
+    await assertFails(db(ALICE).ref().update(w1(ALICE, { createdAt: '1' })));
+    await assertFails(
+      db(ALICE)
+        .ref()
+        .update({
+          [`users/${ALICE.uid}`]: { name: ALICE.name, email: ALICE.email },
+          [`userEmails/${emailKey(ALICE.email)}`]: ALICE.uid,
+        }),
+    );
+    await assertFails(
+      db(ALICE)
+        .ref()
+        .update({
+          ...w1(ALICE),
+          [`users/${ALICE.uid}`]: { ...profile(ALICE), createdAt: NOW, isAdmin: true },
+        }),
+    );
+  });
+
+  it('should keep createdAt immutable on later profile updates', async () => {
+    await seedUsers();
+    await assertSucceeds(
+      db(ALICE).ref(`users/${ALICE.uid}`).update({ name: 'Alice B' }),
+    );
+    await assertFails(
+      db(ALICE).ref(`users/${ALICE.uid}`).update({ createdAt: 2 }),
+    );
+  });
+});
+
 describe('pedidos de contato', () => {
   const request = (from: TestUser) => ({
     name: from.name,
@@ -444,13 +576,26 @@ describe('conta excluída («ALIVE»)', () => {
   });
 
   it('should allow the same profile and email index writes when there is no marker', async () => {
+    // Perfil e índice andam juntos (W1): cada um sozinho é negado; ver "completar cadastro".
     await assertSucceeds(
       db(ALICE)
-        .ref(`users/${ALICE.uid}`)
-        .set({ ...profile(ALICE), createdAt: NOW }),
+        .ref()
+        .update({
+          [`users/${ALICE.uid}`]: { ...profile(ALICE), createdAt: NOW },
+          [`userEmails/${emailKey(ALICE.email)}`]: ALICE.uid,
+        }),
     );
-    await assertSucceeds(
-      db(ALICE).ref(`userEmails/${emailKey(ALICE.email)}`).set(ALICE.uid),
+  });
+
+  it('should reject the atomic profile and index write (W1) from a deleted account', async () => {
+    await markDeleted(ALICE);
+    await assertFails(
+      db(ALICE)
+        .ref()
+        .update({
+          [`users/${ALICE.uid}`]: { ...profile(ALICE), createdAt: NOW },
+          [`userEmails/${emailKey(ALICE.email)}`]: ALICE.uid,
+        }),
     );
   });
 

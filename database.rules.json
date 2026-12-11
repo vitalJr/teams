@@ -7,10 +7,10 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid && (!newData.exists() || !root.child('deletedUsers').child(auth.uid).exists())",
-        ".validate": "newData.hasChildren(['name', 'email', 'createdAt'])",
-        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
-        "email": { ".validate": "newData.val() === auth.token.email" },
-        "createdAt": { ".validate": "newData.isNumber()" },
+        ".validate": "newData.hasChildren(['name', 'email', 'createdAt']) && newData.parent().parent().child('userEmails').child(auth.token.email.toLowerCase().replace('.', ',')).val() === auth.uid",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60 && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ')" },
+        "email": { ".validate": "newData.isString() && newData.val() === auth.token.email" },
+        "createdAt": { ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())" },
         "$other": { ".validate": false }
       }
     },
@@ -19,7 +19,7 @@
       "$emailKey": {
         ".read": "auth != null",
         ".write": "auth != null && $emailKey === auth.token.email.toLowerCase().replace('.', ',') && (!data.exists() || data.val() === auth.uid) && (!newData.exists() || !root.child('deletedUsers').child(auth.uid).exists())",
-        ".validate": "newData.val() === auth.uid"
+        ".validate": "newData.val() === auth.uid && newData.parent().parent().child('users').child(auth.uid).exists()"
       }
     },
 

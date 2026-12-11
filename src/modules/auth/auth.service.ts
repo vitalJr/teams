@@ -9,19 +9,24 @@ import {
 } from 'firebase/auth';
 import { get, ref, serverTimestamp, update } from 'firebase/database';
 import { auth, db } from '../../config/firebase';
-import { AppError } from '../../lib/errors';
+import { AppError, isPermissionDenied } from '../../lib/errors';
 import { emailKey } from '../../lib/keys';
 import type { Unsubscribe } from '../../lib/realtime';
+import { withTimeout } from '../../lib/timeout';
 import { parseInput } from '../../lib/validation';
 import {
+  CompleteProfileInputSchema,
   EmailSchema,
   SignInInputSchema,
   SignUpInputSchema,
   UserProfileSchema,
+  type SignUpInput,
   type UserProfile,
 } from './auth.schema';
 
 export type AuthUser = User;
+
+const noop = () => undefined;
 
 /** Escuta login/logout. `null` = deslogado. Retorna a função que cancela o listener. */
 export function subscribeAuthState(
@@ -30,26 +35,84 @@ export function subscribeAuthState(
   return onAuthStateChanged(auth, onChange);
 }
 
-export async function signUp(input: unknown): Promise<void> {
-  const { name, email, password } = parseInput(SignUpInputSchema, input);
-  const { user } = await createUserWithEmailAndPassword(auth, email, password);
-  const registeredEmail = user.email ?? email;
+// Cadastro em andamento. Fica registrado ANTES de criar a conta: o Auth avisa
+// a sessão nova durante `createUserWithEmailAndPassword`, antes de o perfil ser
+// gravado. A falha é tratada no próprio `signUp`; quem espera só precisa saber
+// que acabou.
+let pendingSignUp: Promise<void> | null = null;
 
+export async function signUp(input: unknown): Promise<void> {
+  const parsed = parseInput(SignUpInputSchema, input);
+  // `then` adia a criação da conta para depois do registro abaixo.
+  const signingUp = Promise.resolve().then(() => createAccount(parsed));
+  const pending = signingUp.then(noop, noop);
+  pendingSignUp = pending;
   try {
-    // Perfil + índice de e-mail gravados de forma atômica.
-    await update(ref(db), {
-      [`users/${user.uid}`]: {
-        name,
-        email: registeredEmail,
-        createdAt: serverTimestamp(),
-      },
-      [`userEmails/${emailKey(registeredEmail)}`]: user.uid,
-    });
+    await signingUp;
+  } finally {
+    if (pendingSignUp === pending) {
+      pendingSignUp = null;
+    }
+  }
+}
+
+async function createAccount({ name, email, password }: SignUpInput) {
+  const { user } = await createUserWithEmailAndPassword(auth, email, password);
+  try {
+    await writeProfile(user.uid, name, user.email ?? email);
   } catch (error) {
     // Sem perfil a conta fica inutilizável: desfaz o cadastro para permitir tentar de novo.
     await deleteUser(user).catch(deleteError => console.error(deleteError));
+    console.error(error);
+    throw new AppError(
+      'sign-up-failed',
+      'Não foi possível concluir o cadastro. Tente criar a conta de novo.',
+    );
+  }
+}
+
+/**
+ * Grava perfil + índice de e-mail numa única operação (W1). `email` deve ser
+ * exatamente o do Auth: as regras o comparam com `auth.token.email`.
+ */
+function writeProfile(uid: string, name: string, email: string): Promise<void> {
+  return update(ref(db), {
+    [`users/${uid}`]: { name, email, createdAt: serverTimestamp() },
+    [`userEmails/${emailKey(email)}`]: uid,
+  });
+}
+
+/** Tempo máximo da gravação do "Complete seu cadastro". */
+export const PROFILE_WRITE_TIMEOUT_MS = 10000;
+
+const PROFILE_NOT_ALLOWED_MESSAGE =
+  'Não foi possível concluir o cadastro. Fale com o suporte.';
+
+/** "Complete seu cadastro" (FR-SEC-004): grava o perfil da conta logada. */
+export async function completeProfile(input: unknown): Promise<void> {
+  const { name } = parseInput(CompleteProfileInputSchema, input);
+  const user = requireUser();
+  if (user.email === null) {
+    throw new AppError('profile-not-allowed', PROFILE_NOT_ALLOWED_MESSAGE);
+  }
+  try {
+    // Offline o update() fica na fila e não termina: desiste depois de um tempo.
+    await withTimeout(
+      writeProfile(user.uid, name, user.email),
+      PROFILE_WRITE_TIMEOUT_MS,
+    );
+  } catch (error) {
+    // Ex.: o índice de e-mail já aponta para outra conta (§9). Não revela o motivo.
+    if (isPermissionDenied(error)) {
+      throw new AppError('profile-not-allowed', PROFILE_NOT_ALLOWED_MESSAGE);
+    }
     throw error;
   }
+  // `createdAt` real é o do servidor; o cache só é usado por nome e e-mail.
+  profileCache = {
+    uid: user.uid,
+    profile: { name, email: user.email, createdAt: Date.now() },
+  };
 }
 
 export async function signIn(input: unknown): Promise<void> {
@@ -89,19 +152,51 @@ export async function getMyProfile(): Promise<UserProfile> {
   if (profileCache?.uid === uid) {
     return profileCache.profile;
   }
-  const profile = await getProfile(uid);
-  profileCache = { uid, profile };
-  return profile;
-}
-
-async function getProfile(uid: string): Promise<UserProfile> {
-  const snapshot = await get(ref(db, `users/${uid}`));
-  const parsed = UserProfileSchema.safeParse(snapshot.val());
-  if (!parsed.success) {
+  const check = await checkProfile(uid);
+  if (check.status !== 'valid') {
     throw new AppError(
       'profile-missing',
       'Seu perfil não foi encontrado. Cadastre-se novamente.',
     );
   }
-  return parsed.data;
+  return check.profile;
+}
+
+/** Resultado de uma leitura bem-sucedida de `users/{uid}` (BR-SEC-004). */
+export type ProfileCheck =
+  | { status: 'valid'; profile: UserProfile }
+  | { status: 'missing' }
+  | { status: 'invalid' };
+
+/** Classifica o valor lido: só a verificação mínima, sem as regras do nome. */
+export function classifyProfile(value: unknown): ProfileCheck {
+  if (value === null || value === undefined) {
+    return { status: 'missing' };
+  }
+  const parsed = UserProfileSchema.safeParse(value);
+  return parsed.success
+    ? { status: 'valid', profile: parsed.data }
+    : { status: 'invalid' };
+}
+
+/** Sem conexão o `get()` não falha sozinho: desiste depois deste tempo. */
+export const PROFILE_READ_TIMEOUT_MS = 10000;
+
+/**
+ * Lê e classifica o perfil. Se a leitura falhar (sem internet, erro do servidor
+ * ou permissão), rejeita: o perfil pode existir (BR-SEC-004a).
+ */
+export async function checkProfile(uid: string): Promise<ProfileCheck> {
+  if (pendingSignUp !== null) {
+    await pendingSignUp;
+  }
+  const snapshot = await withTimeout(
+    get(ref(db, `users/${uid}`)),
+    PROFILE_READ_TIMEOUT_MS,
+  );
+  const check = classifyProfile(snapshot.val());
+  if (check.status === 'valid') {
+    profileCache = { uid, profile: check.profile };
+  }
+  return check;
 }

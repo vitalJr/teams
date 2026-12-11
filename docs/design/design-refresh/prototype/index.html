@@ -304,6 +304,20 @@ forgot:(v)=>`${status()}${navh('Recuperar senha')}<div class="auth" style="paddi
  ${field('E-mail','ana.souza@email.com')}
  ${v==='success'?`<div class="banner success" role="status">${ic('checkCircle','s20')}<span>Se este e-mail estiver cadastrado, você receberá o link em instantes.</span></div><div class="btn outline">Voltar para o login</div>`:`<div class="btn filled">Enviar link</div>`}
  </div>${home()}`,
+completeProfile:(v)=>{
+ if(v==='loadfail') return `${status()}<div class="state" style="background:var(--background)"><div class="ic err">${ic('alert','s56')}</div><div class="title">Não foi possível carregar seu perfil</div><div class="bodySmall muted">Verifique sua conexão e tente de novo.</div><div class="btn tonal">${ic('refresh','s20')}Tentar de novo</div><span class="btn text labelSmall" style="height:48px;margin-top:4px">Sair</span></div>${home()}`;
+ const saving=v==='saving';
+ const msg={taken:'Não foi possível concluir o cadastro. Fale com o suporte.',offline:'Sem conexão com a internet.'}[v];
+ const nameF=v==='error'?field('Nome','Seu nome',{ph:true,state:'err',help:'Informe seu nome.'}):field('Nome','Ana Souza',{state:v===undefined?'focus':'',help:'Como seus contatos vão te ver.'});
+ return `${status()}<div class="auth" style="padding-top:24px">
+ <div><div class="display">Complete seu cadastro</div><div class="bodySmall muted" style="margin-top:4px">Falta só o seu nome para começar a conversar.</div></div>
+ <div class="field"><span class="lab">E-mail</span><span class="body">ana.souza@email.com</span><span class="bodySmall muted">É o e-mail da sua conta e não pode ser alterado.</span></div>
+ ${nameF}
+ ${msg?`<div class="banner error" role="alert">${ic('alert','s20')}<span>${msg}</span></div>`:''}
+ ${saving?`<div class="btn filled" style="opacity:.85"><svg width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="40 20" stroke-linecap="round"/></svg>Salvando…</div>`:`<div class="btn filled">Continuar</div>`}
+ <div style="flex:1"></div>
+ <div class="center bodySmall muted" style="display:flex;justify-content:center;align-items:center">Quer usar outra conta?<span class="btn text labelSmall ${saving?'disabled':''}" style="height:48px;padding:0 8px">Sair</span></div>
+ </div>${home()}`;},
 conversations:(v)=>{
  let body;
  if(v==='loading') body=`<div class="list" aria-busy="true">${skel()}</div>`;
@@ -383,7 +397,7 @@ addContact:(v)=>`${status()}${navh('Adicionar contato')}<div class="auth" style=
 
 /* ---------- roteamento ---------- */
 const q=new URLSearchParams(location.search);
-const LIST=[['login'],['login','error'],['loginLoading'],['signup'],['signup','error'],['forgot'],['forgot','success'],['conversations'],['conversations','loading'],['conversations','empty'],['conversations','error'],['conversations','search'],['contacts'],['contactsEmpty'],['requests'],['requests','sent'],['account'],['account','confirm'],['chat'],['chat','empty'],['chat','failed'],['chatFailedSheet'],['chat','scroll'],['chat','long'],['addContact'],['addContact','error'],['addContact','success'],['conversations','unverified'],['account','unverified'],['chatMenu'],['chat','readonly'],['chat','blocked'],['chat','deleted'],['contactProfile'],['editProfile'],['editProfile','sheet'],['changePassword'],['blockedUsers'],['deleteAccount'],['deleteAccount','confirm'],['login','deleted'],['chat','images'],['imagePreview'],['imageViewer'],['newGroupSelect'],['newGroupName'],['chat','group'],['groupInfo'],['inAppNotice']];
+const LIST=[['login'],['login','error'],['loginLoading'],['signup'],['signup','error'],['forgot'],['forgot','success'],['completeProfile'],['completeProfile','error'],['completeProfile','saving'],['completeProfile','taken'],['completeProfile','offline'],['completeProfile','loadfail'],['conversations'],['conversations','loading'],['conversations','empty'],['conversations','error'],['conversations','search'],['contacts'],['contactsEmpty'],['requests'],['requests','sent'],['account'],['account','confirm'],['chat'],['chat','empty'],['chat','failed'],['chatFailedSheet'],['chat','scroll'],['chat','long'],['addContact'],['addContact','error'],['addContact','success'],['conversations','unverified'],['account','unverified'],['chatMenu'],['chat','readonly'],['chat','blocked'],['chat','deleted'],['contactProfile'],['editProfile'],['editProfile','sheet'],['changePassword'],['blockedUsers'],['deleteAccount'],['deleteAccount','confirm'],['login','deleted'],['chat','images'],['imagePreview'],['imageViewer'],['newGroupSelect'],['newGroupName'],['chat','group'],['groupInfo'],['inAppNotice']];
 const render=(s,v,t)=>`<div class="phone" data-theme="${t}" id="${s}${v?'-'+v:''}-${t}">${S[s](v)}</div>`;
 const root=document.getElementById('root');
 if(q.get('s')){document.body.style.background='transparent';root.innerHTML=render(q.get('s'),q.get('v')||undefined,q.get('t')||'light');}

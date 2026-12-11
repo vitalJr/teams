@@ -358,7 +358,19 @@ Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.
      - Cancelar: o remetente pode apagar o próprio pedido (antes só o destinatário).
      - Excluir contato é simétrico como a criação: qualquer um dos dois pode apagar, mas só se o lado oposto também ficar `null` na mesma operação (W8). Apagar um lado só é negado, para nenhum dos dois ficar sem acesso ao chat e sem poder pedir de novo. Contato antigo de um lado só pode ser apagado pelo dono.
      - Dados antigos: a regra vale só para gravações novas; pedidos e contatos com `createdAt` antigo continuam legíveis, e pedidos antigos continuam aceitáveis e recusáveis (testado).
-   - "Complete seu cadastro": W1 **sem** `publicProfiles` (entra no passo 5).
+   - "Complete seu cadastro": W1 **sem** `publicProfiles` (entra no passo 6).
+   - **Feito em 2026-12-11 (STEP-SEC-02, parte de dados):**
+     - Gravação que o app envia (um único `update(ref(db), …)` na raiz; `user` = `auth.currentUser`):
+       - `users/{user.uid}` = `{ name, email: user.email, createdAt: serverTimestamp() }`: `name` já passado por `NameSchema` (trim, 1–60); `email` **exatamente** `user.email` (sem trim nem minúsculas, a regra compara com `auth.token.email`).
+       - `userEmails/{emailKey(user.email)}` = `user.uid`.
+       - Nenhum outro caminho ou campo. Sem `user.email` (não deve ocorrer com login por e-mail) o app não grava.
+     - Perfil e índice **andam juntos** (invariante de estado, não só da criação): `users/$uid` só é válido se, depois da operação, `userEmails/{chave do e-mail do token}` = `auth.uid`; `userEmails/$emailKey` só é válido se, depois da operação, `users/{auth.uid}` existe. Gravar um sem o outro (quando o outro ainda não existe) é negado. Exclusões não são afetadas (`.validate` não roda em `null`).
+     - Índice: só a chave do e-mail do próprio token, só com o próprio uid, e só se estiver vazio ou já for do próprio uid. Índice de outro uid → a operação inteira é negada e nada é gravado (§9 dos requisitos: o app mostra "Não foi possível concluir o cadastro. Fale com o suporte.").
+     - `name`: texto, 1–60, sem espaço no início nem no fim (`beginsWith(' ')`/`endsWith(' ')`). O regex das regras do RTDB não aceita `\s`/`\S` nem escapes de controle, então tab e quebra de linha nas pontas só são barrados pelo Zod (`.trim()`) no app.
+     - `createdAt`: número, `=== now` ou igual ao valor gravado. **Ajuste ao `«CREATED_NOW»`:** a macro (imutável quando o nó existe) impediria a BR-SEC-004 de sobrescrever um perfil antigo **inválido** com `createdAt: serverTimestamp()`. Consequência aceita: o dono pode reiniciar o próprio `createdAt` para o horário do servidor (só ele lê esse campo); nunca pode gravar uma data do cliente.
+     - `email` = `auth.token.email`; `$other` falso; `«ALIVE»` mantido.
+     - Atualização futura do perfil (ex.: troca de nome, fase 2) continua válida sem reenviar o índice, desde que o índice já exista; conta antiga com perfil e **sem** índice terá de gravar os dois juntos.
+     - Testes: `rules-tests/database.rules.test.mts`, bloco "completar cadastro (W1 sem publicProfiles, STEP-SEC-02)" e o teste de `«ALIVE»` ajustado para gravação conjunta.
 3. **Mensagens 1:1** (FR-SEC-001, FR-HIS-001, FR-DLV):
    - Substituir o cálculo do outro uid hoje em `database.rules.json` (`$chatId.replace(auth.uid, '').replace('_', '')`, sem ordem canônica: hoje `messages/bob_alice` é gravável por Alice e Bob) por `«IN_DIRECT(auth.uid)»` + `«PEER»` + `«CANONICAL»` (com o guarda de `_` extra) no `.read` e no `.write`. Testes: id invertido, id com dois `_` e chat consigo mesmo negados.
    - `messages/$chatId`: `.indexOn ["createdAt"]`; `.read` por consulta (`orderByChild('createdAt')` + `limitToLast <= 100`), ramo 1:1; `$messageId/.read` (reenvio, A16); criação com `type: 'text'` e `«CAN_SEND»` (sem a parte de `blocks` até a fase 2). Sem edição/exclusão ainda.

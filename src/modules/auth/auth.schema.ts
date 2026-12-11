@@ -29,7 +29,10 @@ export const NewPasswordSchema = z
 /** Senha digitada no login (só não pode estar vazia). */
 export const PasswordSchema = z.string().min(1, 'Digite sua senha.');
 
-/** Perfil salvo em `/users/{uid}`. */
+/**
+ * Perfil salvo em `/users/{uid}`. Na leitura a verificação é mínima (BR-SEC-004):
+ * perfis antigos com nome fora das regras atuais (ex.: " Ana ") continuam válidos.
+ */
 export const UserProfileSchema = z.object({
   name: z.string(),
   email: z.string(),
@@ -49,3 +52,7 @@ export const SignInInputSchema = z.object({
   password: PasswordSchema,
 });
 export type SignInInput = z.infer<typeof SignInInputSchema>;
+
+/** "Complete seu cadastro": o nome segue as regras do cadastro (BR-SEC-004). */
+export const CompleteProfileInputSchema = z.object({ name: NameSchema });
+export type CompleteProfileInput = z.infer<typeof CompleteProfileInputSchema>;

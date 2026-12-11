@@ -1,12 +1,13 @@
 # Telas: especificação
 
 > Parte do [design-refresh](README.md). Componentes em [components.md](components.md); tokens em [tokens/theme.ts](tokens/theme.ts). Imagens em [images/](images/).
-> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
+> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
 
 ## 0. Navegação
 
 ```
-Deslogado (stack)                Logado (stack)
+Deslogado (stack)                Logado sem perfil (stack): só Complete seu cadastro (seção 20)
+                                 Logado (stack)
   Login ──► Criar conta            Tabs (bottom)
      └───► Recuperar senha           ├─ Conversas ──► Chat
                                      ├─ Contatos  ──► Chat
@@ -373,3 +374,44 @@ Deslogado (stack)                Logado (stack)
   | Pedido aceito | "Pedido aceito" | "{nome} aceitou seu pedido." | Chat |
 
 - **Pedidos:** os avisos de pedido usam o ícone `person-add` em `primaryContainer` no lugar do avatar.
+
+## 20. Complete seu cadastro (SEC, STEP-SEC-02)
+
+<img src="images/complete-profile-light-mobile.png" width="240"> <img src="images/complete-profile-dark-mobile.png" width="240"> <img src="images/complete-profile-light-error.png" width="240"> <img src="images/complete-profile-light-saving.png" width="240">
+
+<img src="images/complete-profile-light-taken.png" width="240"> <img src="images/complete-profile-dark-taken.png" width="240"> <img src="images/complete-profile-light-offline.png" width="240"> <img src="images/complete-profile-light-loadfail.png" width="240">
+
+- **Quando aparece:** logo após o login, se a leitura de `users/{uid}` deu certo e o perfil não existe ou é inválido (BR-SEC-004: falta `name`/`email`/`createdAt` ou tipos errados; o `NameSchema` vale só na gravação). Se a leitura falhar, mostra o estado "Falha ao ler o perfil" (BR-SEC-004a). É a **única** tela da pilha logada nesse caso: sem abas, sem "voltar". O `RootNavigator` troca a pilha sozinho depois de salvar ou de sair (AGENTS.md §6). Enquanto o perfil é verificado, mostrar o `LoadingView` (não piscar esta tela).
+- **Objetivo:** dar um nome à conta para usar o app sem criar outra. **Ação principal:** "Continuar".
+- **Rota sugerida:** `CompleteProfile`, `headerShown: false` (como o Login).
+- **Layout** (`FormScreen`, não centralizado, sem header; o próprio `FormScreen` aplica `insets.top`), de cima para baixo:
+  1. Título "Complete seu cadastro" (`typography.display`, `onSurface`, `accessibilityRole="header"`) e o subtítulo "Falta só o seu nome para começar a conversar." (`bodySmall`, `onSurfaceVariant`). Mesmo bloco `intro` do Criar conta.
+  2. **E-mail da conta, só leitura** (não é um campo, para não parecer editável): rótulo "E-mail" (`labelSmall`, `onSurface`), o e-mail (`body`, `onSurface`) e a ajuda "É o e-mail da sua conta e não pode ser alterado." (`bodySmall`, `onSurfaceVariant`). Gap `spacing.xs`. O e-mail vem do Auth (`currentUser.email`), nunca do formulário.
+  3. `TextField` "Nome": ajuda "Como seus contatos vão te ver.", `autoComplete="name"`, `textContentType="name"`, `autoCapitalize="words"`, `returnKeyType="go"` (envia), `autoFocus`, validação com `useField(NameSchema)` (mesmas mensagens do cadastro).
+  4. `InlineMessage tone="error"` (só quando há erro de gravação), acima do botão, como no Criar conta.
+  5. `Button filled` "Continuar", `loadingTitle="Salvando…"`.
+  6. Espaço flexível e o rodapé do Login: "Quer usar outra conta?" (`bodySmall`, `onSurfaceVariant`) + `Button text sm` "Sair".
+- **Componentes:** todos existentes (`FormScreen`, `TextField`, `InlineMessage`, `Button`, `LoadingView`, `ErrorState`). Nenhum componente novo; nenhum token novo.
+- **Estados:**
+
+  | Estado | Comportamento |
+  |---|---|
+  | Padrão | Nome vazio e com foco; teclado aberto. A imagem mostra o nome já digitado. |
+  | Nome inválido | Erro no campo, igual ao cadastro: "Informe seu nome." (vazio ou só espaços) / "O nome pode ter no máximo 60 caracteres." (número de `NAME_MAX_LENGTH`). Nada é gravado. Valida ao sair do campo e ao enviar. |
+  | Salvando | Spinner + "Salvando…" no botão (`isLoading`). "Sair" **continua habilitado**, para o usuário nunca ficar preso se a gravação travar. O campo continua visível. A gravação desiste após 10 s e mostra "Sem conexão com a internet.". (A imagem `complete-profile-light-saving.png` ainda mostra "Sair" esmaecido: vale este texto.) |
+  | E-mail já vinculado a outra conta | (índice `userEmails` aponta para outro uid, §9) `InlineMessage error`: "Não foi possível concluir o cadastro. Fale com o suporte." Nada é gravado; o usuário continua na tela e pode tocar em "Sair". Não dizer que o e-mail pertence a outra pessoa. |
+  | Sem internet | `InlineMessage error`: "Sem conexão com a internet." (FR-SEC-004), também quando a gravação passa de 10 s sem resposta. Continua na tela, com o nome preservado; tocar de novo em "Continuar" tenta outra vez. |
+  | Outro erro | `InlineMessage error` com `toUserMessage(error)`. |
+  | Sucesso | Sem mensagem: a pilha troca sozinha para a Home (com o aviso "Confirme seu e-mail", se for o caso). |
+  | Falha ao ler o perfil (BR-SEC-004a) | Tela cheia com `ErrorState`: "Não foi possível carregar seu perfil" / "Verifique sua conexão e tente de novo.", `Button tonal` "Tentar de novo" e, abaixo, `Button text` "Sair". Não mostrar "Complete seu cadastro" quando a leitura falhou: o perfil pode existir. |
+
+- **"Sair":** chama `signOut()` direto, **sem confirmação**, inclusive durante a gravação. Fica `disabled` (com spinner) só enquanto a própria saída está em andamento (nada se perde além do nome digitado; a conta continua existindo). Se falhar, `InlineMessage error` com `toUserMessage`. A pilha volta ao Login sozinha.
+- **Sem internet, nota para o dev:** o `update()` do Realtime Database não falha offline (fica na fila e a promise não resolve). Por isso a gravação desiste após 10 s e mostra "Sem conexão com a internet."; o botão nunca fica girando para sempre, e "Sair" continua disponível nesse tempo.
+- **Teclado:** o `FormScreen` rola; "Continuar" fica visível acima do teclado no iPhone SE. O rodapé "Sair" pode ficar abaixo do teclado (rola até ele).
+- **Acessibilidade:**
+  - título com `accessibilityRole="header"`; o bloco do e-mail é `accessible` com o rótulo "E-mail da conta: {e-mail}. Não pode ser alterado.";
+  - campo Nome com rótulo visível e `accessibilityLabel` "Nome"; o erro do campo é anunciado (`TextField` já faz);
+  - `InlineMessage error` com `accessibilityRole="alert"` (já faz);
+  - "Continuar" e "Sair" com `accessibilityRole="button"`; durante o carregamento o leitor lê "Salvando…"; "Sair" só é lido como indisponível enquanto a saída está em andamento;
+  - fonte em 200%: título, ajuda e rodapé quebram linha; o rodapé usa `flexWrap` (como no Login).
+- **Contraste:** só pares já aprovados (seção 4 do README): `onSurface`/`background` 15,87 · 16,00; `onSurfaceVariant`/`background` 5,92 · 10,69; `onErrorContainer`/`errorContainer` 7,74 · 10,23; `onPrimary`/`primary` 6,19 · 7,34; `primary`/`background` (Sair) 5,74 · 8,29; `error`/`background` (erro no campo) 5,37 · 10,94. Todos passam AA.

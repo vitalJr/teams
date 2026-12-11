@@ -5,6 +5,7 @@ import {
   isPermissionDenied,
   toUserMessage,
 } from '../src/lib/errors';
+import { TimeoutError } from '../src/lib/timeout';
 
 // O Realtime Database rejeita gravações com um Error comum que tem `code`.
 const databaseError = (code: string) =>
@@ -84,5 +85,13 @@ describe('toUserMessage', () => {
       'Ocorreu um erro inesperado. Tente novamente.',
     );
     spy.mockRestore();
+  });
+});
+
+describe('toUserMessage with a timeout', () => {
+  it('should show the offline message for an operation that timed out', () => {
+    expect(toUserMessage(new TimeoutError())).toBe(
+      'Sem conexão com a internet.',
+    );
   });
 });

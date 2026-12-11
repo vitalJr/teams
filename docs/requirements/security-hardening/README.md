@@ -31,11 +31,12 @@ Sem mudança de papéis. Este documento restringe o que cada usuário consegue g
 
 **Recuperação de conta sem perfil**
 1. O usuário entra com e-mail e senha.
-2. O app não encontra o perfil.
+2. O app lê o perfil. Se a leitura der certo e o perfil não existir ou for inválido (BR-SEC-004), segue para o passo 3. Se o perfil for válido, vai para a Home.
 3. O app mostra a tela "Complete seu cadastro", com o campo Nome e o e-mail da conta (não editável).
 4. O usuário informa o nome e toca em "Continuar".
 5. O app grava o perfil e o índice de e-mail juntos, e o usuário vai para a Home.
 6. Fluxo alternativo: o usuário toca em "Sair" e volta ao login.
+7. Fluxo alternativo (BR-SEC-004a): se a leitura do perfil falhar (sem internet, erro do servidor ou de permissão), o app não sabe se o perfil existe e mostra a tela de erro "Não foi possível carregar seu perfil", com "Tentar de novo" (lê o perfil outra vez e volta ao passo 2) e "Sair" (volta ao login). Nunca mostra "Complete seu cadastro" nem a Home nesse caso.
 
 ## 6. Requisitos funcionais
 
@@ -59,6 +60,11 @@ Como usuário cujo cadastro falhou no meio, quero completar meu perfil, para con
 - Dado que informo um nome válido, quando toco em "Continuar", então o perfil e o índice de e-mail são criados juntos e vou para a Home.
 - Dado que informo um nome vazio ou com mais de 60 caracteres, então vejo a mesma mensagem de validação do cadastro e nada é gravado.
 - Dado que a gravação falha (por exemplo, sem internet), então vejo "Sem conexão com a internet." e continuo na tela.
+- Dado que meu perfil antigo tem `name` e `email` em texto e `createdAt` numérico, mesmo com nome fora das regras atuais (ex.: " Ana " ou mais de 60 caracteres), quando entro, então vou direto para a Home e não vejo "Complete seu cadastro" (BR-SEC-004).
+- Dado que meu perfil existe mas não tem `createdAt` (ou `name`/`email` não são texto), quando entro, então vejo "Complete seu cadastro"; ao salvar, o perfil é regravado por inteiro.
+- Dado que a leitura do perfil falha após o login (sem internet, erro do servidor ou de permissão), então vejo a tela "Não foi possível carregar seu perfil" com "Tentar de novo" e "Sair", e não vejo "Complete seu cadastro" nem a Home (BR-SEC-004a).
+- Dado que estou na tela de erro de leitura, quando toco em "Tentar de novo" e a leitura dá certo, então vou para a Home (perfil válido) ou para "Complete seu cadastro" (perfil ausente ou inválido); se falhar de novo, continuo na tela de erro.
+- Dado que estou na tela de erro de leitura, quando toco em "Sair", então volto ao login.
 
 ## 7. Regras de negócio
 
@@ -72,7 +78,10 @@ Como usuário cujo cadastro falhou no meio, quero completar meu perfil, para con
   Os textos de interface ("Foto", "Mensagem apagada", avisos de sistema) nunca são gravados no banco: o app os escolhe a partir de `lastMessageType`.
 - **BR-SEC-002.** O pedido A→B é rejeitado pelo banco quando existe o pedido B→A, ou quando A e B já são contatos (esta segunda parte já existe hoje).
 - **BR-SEC-003.** Os campos `createdAt` (pedidos, contatos, mensagens) e `updatedAt` (resumos) devem ser iguais ao horário do servidor no momento da gravação.
-- **BR-SEC-004.** O app considera "conta sem perfil" quando, após o login, `users/{uid}` não existe ou é inválido. Nesse caso só mostra "Complete seu cadastro". O nome segue as regras do cadastro (1–60 caracteres, sem espaços nas pontas) e o e-mail é sempre o da conta de login.
+- **BR-SEC-004.** O app considera "conta sem perfil" quando, após o login, a leitura de `users/{uid}` **dá certo** e o perfil não existe ou é inválido. Nesse caso só mostra "Complete seu cadastro". O nome digitado segue as regras do cadastro (1–60 caracteres, sem espaços nas pontas) e o e-mail é sempre o da conta de login.
+  - **Inválido** = o registro existe, mas falta `name`, `email` ou `createdAt`, ou `name`/`email` não são texto, ou `createdAt` não é número. A leitura usa essa verificação mínima (a mesma de hoje); as regras do nome (1–60, sem espaços nas pontas) valem **só na gravação**, para que perfis antigos reais não caiam nesta tela.
+  - Exemplos: `{ name: "Ana", email: "ana@x.com", createdAt: 1700000000000 }` → válido, Home. `{ name: " Ana ", email: "ana@x.com", createdAt: 1700000000000 }` → válido, Home. `{ name: "Ana", email: "ana@x.com" }` → inválido, "Complete seu cadastro". `null` → sem perfil, "Complete seu cadastro". `{ name: 123, email: "ana@x.com", createdAt: 1 }` → inválido, "Complete seu cadastro".
+- **BR-SEC-004a.** Se a leitura de `users/{uid}` **falhar** (sem internet, erro do servidor ou de permissão), o perfil não é considerado ausente nem inválido: o app mostra a tela cheia "Não foi possível carregar seu perfil" / "Verifique sua conexão e tente de novo.", com "Tentar de novo" (repete a leitura) e "Sair" (volta ao login). Motivo: o perfil pode existir, e um usuário real não deve ser mandado para "Complete seu cadastro" por engano (§13, riscos do STEP-SEC-02). Não há limite de tentativas.
 
 ## 8. Dados
 
@@ -90,7 +99,9 @@ Não há resumos antigos sem `lastMessageId`: os dados de chat do projeto real s
 | Contato grava texto falso no meu resumo | Rejeitado pelo banco (teste de regra obrigatório). |
 | Data falsificada (passado ou futuro) | Rejeitada pelo banco. |
 | Pedido cruzado por fora do app | Rejeitado pelo banco. |
-| Login de conta sem perfil | Tela "Complete seu cadastro". |
+| Login de conta sem perfil ou com perfil inválido (BR-SEC-004) | Tela "Complete seu cadastro". |
+| Perfil antigo com nome fora das regras atuais (espaços nas pontas, mais de 60 caracteres) | Válido para leitura: vai para a Home (BR-SEC-004). |
+| Falha ao ler o perfil após o login (sem internet, erro do servidor ou de permissão) | Tela cheia "Não foi possível carregar seu perfil" / "Verifique sua conexão e tente de novo.", com "Tentar de novo" e "Sair". Nunca "Complete seu cadastro" nem a Home (BR-SEC-004a). |
 | Índice de e-mail já aponta para outro uid | "Não foi possível concluir o cadastro. Fale com o suporte." e nada é gravado. |
 
 ## 10. Integrações
@@ -115,7 +126,7 @@ Apenas o Firebase Auth e o Realtime Database (Security Rules).
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
 | STEP-SEC-01 | Pedido cruzado e datas do servidor em pedidos e contatos | FR-SEC-002, FR-SEC-003 (pedidos, contatos), BR-SEC-002, BR-SEC-003; fecha G4; DM-2 | STEP-GRP-01 | DADOS, MOB | A fazer |
-| STEP-SEC-02 | Tela "Complete seu cadastro" | FR-SEC-004, BR-SEC-004; fecha G6; DM-2 (W1 sem `publicProfiles`) | STEP-GRP-01 | UI, DADOS, MOB | A fazer |
+| STEP-SEC-02 | Tela "Complete seu cadastro" | FR-SEC-004, BR-SEC-004, BR-SEC-004a; fecha G6; DM-2 (W1 sem `publicProfiles`) | STEP-GRP-01 | UI, DADOS, MOB | A fazer |
 | STEP-SEC-03 | Regras novas de mensagens 1:1 | FR-SEC-003 (mensagens), BR-SEC-003; DM-3 | STEP-GRP-01 | DADOS, MOB | A fazer |
 | (STEP-GRP-02) | Resumo ligado à mensagem real | FR-SEC-001, BR-SEC-001, BR-SEC-003 (resumos); fecha G5 | STEP-GRP-01, STEP-SEC-03 | DADOS, MOB | Entregue no [STEP-GRP-02](../group-chats/README.md#13-ordem-de-implementação) |
 
@@ -132,12 +143,17 @@ FR-SEC-001 é entregue no STEP-GRP-02 porque a regra do resumo é escrita uma ú
 
 ### STEP-SEC-02 — Tela "Complete seu cadastro"
 
-- **Escopo:** fluxo da §5; após o login, sem `users/{uid}` válido, o app mostra só esta tela; grava perfil e índice de e-mail na mesma operação (W1 sem `publicProfiles`); casos de erro da §9 (índice de e-mail de outro uid, sem internet, nome inválido). "Sair" volta ao login.
+- **Escopo:** fluxo da §5; após o login, com a leitura bem-sucedida e sem `users/{uid}` válido (BR-SEC-004: verificação mínima na leitura, `NameSchema` só na gravação), o app mostra só esta tela; falha na leitura mostra a tela de erro com "Tentar de novo" e "Sair" (BR-SEC-004a, design screens.md §20); grava perfil e índice de e-mail na mesma operação (W1 sem `publicProfiles`); casos de erro da §9 (índice de e-mail de outro uid, sem internet, nome inválido). "Sair" volta ao login.
 - **Depende de:** STEP-GRP-01. Usa os componentes do STEP-DSG-02 (`FormScreen`, `TextField`).
 - **Agentes:** UI (a tela não está no design entregue: desenhar seguindo o padrão das telas de auth), DADOS (regra da gravação conjunta perfil + índice), MOB.
 - **O que deve continuar funcionando:** RG; cadastro novo; login de conta com perfil vai direto para a Home; recuperar senha.
-- **Pronto quando:** uma conta de teste sem perfil no emulador vê a tela, completa o cadastro e chega à Home; a navegação troca sozinha (sem navegar manualmente, AGENTS.md §6).
-- **Riscos e rollback:** um perfil inválido por erro de schema poderia mandar usuários reais para esta tela; testar com perfis antigos. Rollback padrão.
+- **Pronto quando:**
+  - uma conta de teste sem perfil no emulador vê a tela, completa o cadastro e chega à Home; a navegação troca sozinha (sem navegar manualmente, AGENTS.md §6);
+  - uma conta com perfil sem `createdAt` vê a tela e, ao salvar, o perfil é regravado e chega à Home;
+  - uma conta com perfil antigo válido para leitura mas fora das regras do nome (ex.: `name` = " Ana ") vai direto para a Home;
+  - com o app sem conexão (ou a leitura negada) logo após o login, aparece a tela "Não foi possível carregar seu perfil", nunca "Complete seu cadastro"; "Tentar de novo" com a conexão de volta leva à Home; "Sair" volta ao login;
+  - testes unitários cobrem a classificação do resultado da leitura (válido / ausente / inválido / falha), com os exemplos da BR-SEC-004.
+- **Riscos e rollback:** um perfil inválido por erro de schema, ou uma falha de leitura tratada como perfil ausente, poderia mandar usuários reais para esta tela; mitigado pela BR-SEC-004 (verificação mínima na leitura) e pela BR-SEC-004a (falha de leitura vira tela de erro). Testar com perfis antigos. Rollback padrão.
 
 ### STEP-SEC-03 — Regras novas de mensagens 1:1
 
@@ -157,6 +173,7 @@ FR-SEC-001 é entregue no STEP-GRP-02 porque a regra do resumo é escrita uma ú
 | 2026-12-10 | Revisão do modelo de dados: BA-5 confirmado: rótulos de interface não ficam no banco (BR-SEC-001a ajustada). |
 | 2026-12-10 | Adicionada a §13 "Ordem de implementação" (fase 1), alinhada ao data-model §11 e ao design. As seções seguintes foram renumeradas (14 e 15). Nenhuma regra de negócio foi alterada. |
 | 2026-12-10 | Decisão do usuário: no STEP-SEC-03 a primeira página do chat continua com 100 mensagens (`orderByChild('createdAt').limitToLast(100)`), não 50. Motivo: "carregar mais antigas" (FR-HIS-001) só chega no STEP-HIS-01; com 50, as mensagens 51–100 ficariam inacessíveis até lá. As regras já permitem até 100. A redução para 50 (BR-HIS-001) passa para o STEP-HIS-01. Nenhuma regra de negócio alterada. |
+| 2026-12-11 | Pergunta 6 do design (screens.md §20) e ponto do modelo de dados, decididos pela BA a partir da BR-SEC-004 e do risco do STEP-SEC-02 (sem nova regra de negócio inventada): (1) falha na leitura do perfil mostra a tela de erro "Não foi possível carregar seu perfil" com "Tentar de novo" e "Sair", nunca "Complete seu cadastro" (nova BR-SEC-004a); (2) "perfil inválido" = falta `name`/`email`/`createdAt` ou tipos errados; leitura com a verificação mínima atual, `NameSchema` só na gravação (BR-SEC-004 detalhada com exemplos). FR-SEC-004, §5, §9 e o "Pronto quando" do STEP-SEC-02 atualizados. |
 | 2026-12-10 | D-WIPE (decisão do usuário, ver group-chats §14): dados de chat apagados na publicação do STEP-GRP-02. A nota da §8 sobre exibir resumos antigos sem `lastMessageId` foi substituída: esse caso não existe mais. Nenhuma regra de negócio alterada. |
 
 ## 15. Perguntas em aberto
