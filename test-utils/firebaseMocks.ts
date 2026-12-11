@@ -25,3 +25,21 @@ export function resetMocks() {
   mockAuth.currentUser = null;
   jest.clearAllMocks();
 }
+
+/** O mínimo de um `DataSnapshot` que os serviços leem em `onValue`. */
+export type FakeSnapshot = { val: () => unknown };
+
+export const fakeSnapshot = (value: unknown): FakeSnapshot => ({
+  val: () => value,
+});
+
+/** `onValue` falso e tipado; o padrão não emite nada e devolve o cancelamento. */
+export const onValueMock = jest.fn(
+  (
+      _query: unknown,
+      _onData: (snapshot: FakeSnapshot) => void,
+      _onError?: (error: Error) => void,
+    ): (() => void) =>
+    () =>
+      undefined,
+);

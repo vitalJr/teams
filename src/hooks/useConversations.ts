@@ -1,6 +1,9 @@
 import { useCallback } from 'react';
 import type { DirectConversation } from '../modules/chat/chat.schema';
-import { subscribeConversations } from '../modules/chat/chat.service';
+import {
+  subscribeConversations,
+  subscribeUnreadConversationsCount,
+} from '../modules/chat/chat.service';
 import { useCurrentUser } from './useAuth';
 import { useSubscription, type Subscribe } from './useSubscription';
 
@@ -13,4 +16,17 @@ export function useConversations() {
       [uid],
     ),
   );
+}
+
+/** Quantas conversas têm não lidas, para o badge da aba (0 enquanto carrega ou com erro). */
+export function useUnreadConversationsCount(): number {
+  const { uid } = useCurrentUser();
+  const count = useSubscription(
+    useCallback<Subscribe<number>>(
+      (onData, onError) =>
+        subscribeUnreadConversationsCount(uid, onData, onError),
+      [uid],
+    ),
+  );
+  return count.status === 'ready' ? count.data : 0;
 }

@@ -1,30 +1,40 @@
 import React from 'react';
 import { formatListDate, formatSpokenListDate } from '../../lib/dates';
-import { conversationPreview } from '../../lib/format';
-import { Avatar, ListItem } from '../ui';
+import {
+  conversationAccessibilityLabel,
+  conversationPreview,
+} from '../../lib/format';
+import { Avatar, Badge, ListItem } from '../ui';
 
 type ConversationListItemProps = {
   name: string;
   peerUid: string;
   lastMessage: { type: string; text: string; senderUid: string };
   updatedAt: number;
+  unreadCount: number;
   myUid: string;
   now: number;
   onPress: () => void;
 };
 
-/** Item da aba Conversas: avatar, nome, data da última mensagem e prévia. */
+/** Item da aba Conversas: avatar, nome, data, prévia e contador de não lidas. */
 export function ConversationListItem({
   name,
   peerUid,
   lastMessage,
   updatedAt,
+  unreadCount,
   myUid,
   now,
   onPress,
 }: ConversationListItemProps) {
   const preview = conversationPreview(lastMessage, myUid);
-  const spokenDate = formatSpokenListDate(updatedAt, now);
+  const label = conversationAccessibilityLabel({
+    name,
+    unreadCount,
+    preview,
+    spokenDate: formatSpokenListDate(updatedAt, now),
+  });
 
   return (
     <ListItem
@@ -32,7 +42,9 @@ export function ConversationListItem({
       title={name}
       meta={formatListDate(updatedAt, now)}
       subtitle={preview}
-      accessibilityLabel={`${name}, ${preview}, ${spokenDate}`}
+      trailing={unreadCount > 0 ? <Badge count={unreadCount} /> : undefined}
+      isUnread={unreadCount > 0}
+      accessibilityLabel={label}
       onPress={onPress}
     />
   );

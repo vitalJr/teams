@@ -32,5 +32,46 @@ export function conversationPreview(
   myUid: string,
 ): string {
   const body = messageBodyText(lastMessage);
-  return lastMessage.senderUid === myUid ? `${OWN_MESSAGE_PREFIX}${body}` : body;
+  return lastMessage.senderUid === myUid
+    ? `${OWN_MESSAGE_PREFIX}${body}`
+    : body;
+}
+
+/** Quantidade falada pelo leitor de tela: "3 mensagens não lidas" (`null` com 0). */
+export function unreadMessagesLabel(count: number): string | null {
+  if (count <= 0) {
+    return null;
+  }
+  if (count > BADGE_MAX) {
+    return `mais de ${BADGE_MAX} mensagens não lidas`;
+  }
+  return count === 1 ? '1 mensagem não lida' : `${count} mensagens não lidas`;
+}
+
+/** Rótulo acessível de uma aba com badge: "Conversas, 2 não lidas"; com 0, só o título. */
+export function unreadTabLabel(title: string, count: number): string {
+  if (count <= 0) {
+    return title;
+  }
+  if (count > BADGE_MAX) {
+    return `${title}, mais de ${BADGE_MAX} não lidas`;
+  }
+  return count === 1 ? `${title}, 1 não lida` : `${title}, ${count} não lidas`;
+}
+
+/** Rótulo do item de Conversas: "{nome}, {n} mensagens não lidas, {prévia}, {data falada}". */
+export function conversationAccessibilityLabel(parts: {
+  name: string;
+  unreadCount: number;
+  preview: string;
+  spokenDate: string;
+}): string {
+  return [
+    parts.name,
+    unreadMessagesLabel(parts.unreadCount),
+    parts.preview,
+    parts.spokenDate,
+  ]
+    .filter(part => part !== null)
+    .join(', ');
 }

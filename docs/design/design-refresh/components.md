@@ -133,7 +133,7 @@
   - título `typography.title` em `onSurface`; subtítulo `typography.bodySmall` em `onSurfaceVariant`; ambos em 1 linha com "…".
 - **Variante `isUnread`:** título com peso 700, subtítulo em `onSurface` com peso 600, `meta` em `primary` com peso 600, mais o `Badge`. O badge garante que a cor não é o único sinal.
 - **Estados:** pressionado com `pressedOverlay`; foco com anel `primary` interno.
-- **Acessibilidade:** um único elemento acessível, com rótulo composto, por exemplo "Ana Souza, 2 mensagens não lidas, última: Combinado!…, 14:05". As ações de `actions` ficam fora desse elemento, como botões próprios.
+- **Acessibilidade:** um único elemento acessível, com rótulo composto, por exemplo "Ana Souza, 2 mensagens não lidas, Combinado!, às 14:05" (regra completa em screens.md §4). As ações de `actions` ficam fora desse elemento, como botões próprios.
 - **Fonte ampliada:** a altura cresce; `meta` e `trailing` passam para baixo do título quando não couberem.
 
 ## 8. SearchField [novo]

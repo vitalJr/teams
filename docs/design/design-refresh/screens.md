@@ -34,7 +34,7 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
   | Pedidos | `mail-outline` / `mail` | pedidos recebidos pendentes |
   | Conta | `person-circle-outline` / `person-circle` | — |
 
-- **Rótulo acessível de cada aba:** "Conversas, 2 não lidas" ou "Pedidos, 1 pendente".
+- **Rótulo acessível de cada aba:** "Conversas, 2 não lidas" (singular "1 não lida"; detalhes em §4) ou "Pedidos, 1 pendente".
 - **Cabeçalho das abas:** próprio, com título grande (`typography.headline`) à esquerda e, nas abas de lista, um `IconButton tonal` à direita (D17): "Nova conversa" (`create-outline`, abre `ActionSheet` com "Novo grupo" e "Adicionar contato") em Conversas; "Adicionar contato" (`person-add-outline`) em Contatos e Pedidos. Abaixo dele, quando houver: busca ou segmented. Fundo `surface`, com `insets.top`.
 - **Cabeçalho nativo** (Criar conta, Recuperar senha, Adicionar contato, Chat): fundo `surface`, título em `typography.title` com `onSurface`, voltar em `primary`, borda inferior `outlineVariant`.
 - **Transições:** o padrão da native stack.
@@ -111,6 +111,20 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
   | Leitor de tela | Um único elemento, `accessibilityRole="button"`, rótulo "{nome}, {prévia}, {data falada}". Data falada: hoje "às 14:05"; "ontem"; "na terça"; antiga "em 05/11/2026". Exemplos: "Ana Souza, Você: Combinado!, às 14:05" e "Bruno Lima, Até amanhã, ontem". O STEP-UNR-02 acrescenta "{n} mensagens não lidas" depois do nome. |
 
   Fora deste passo: contador, `isUnread` e badge da aba (STEP-UNR-02), status de entrega, busca e prévia de grupo "{autor}: {texto}" (§18).
+- **Não lidas (STEP-UNR-02).** Reusa `Badge` e a variante `isUnread` do `ListItem` (components.md §6 e §7). Sem componente nem token novo.
+
+  | Parte | Regra |
+  |---|---|
+  | Contador no item | `Badge` no slot `trailing`: canto inferior direito, na linha da prévia, alinhado à direita sob a data. A prévia corta com "…" antes dele; o badge nunca corta. Valor = `unreadCount` do resumo; "99+" acima de 99 (`badgeLabel`); com 0 não aparece e a linha volta ao normal. |
+  | Visual do badge | Pílula `sizes.badgeMinSize` (20) de altura e largura mínimas, padding horizontal 6, `radius.pill`, fundo `badge`, texto `onBadge` em `caption` peso 700. Contraste do texto: 5,80:1 (claro) e 7,66:1 (escuro). Pílula contra `surface`: 5,80:1 e 10,03:1 (mínimo 3:1). |
+  | Negrito | Com `unreadCount > 0`, `isUnread`: nome peso 700; prévia em `onSurface` peso 600 (inclui "Você: ", se houver); data em `primary` peso 600 (6,19:1 claro, 7,60:1 escuro). Cor nunca sozinha: negrito + badge. |
+  | Badge da aba Conversas | Número de **conversas** com `unreadCount > 0` (BR-UNR-003, S-UNR-2), não de mensagens. Mesmo `Badge`, no canto superior direito da pílula do ícone (sobrepõe ~8 do canto do ícone), com borda de 2 px em `surface`. "99+" acima de 99. Com 0 não aparece: nada de ponto ou "0". Aparece com a aba ativa ou inativa. |
+  | Leitor de tela, item | O número entra depois do nome, mantendo a ordem do STEP-UNR-01: "{nome}, {n} mensagens não lidas, {prévia}, {data falada}". Singular "1 mensagem não lida"; acima de 99 "mais de 99 mensagens não lidas". Ex.: "Ana, 3 mensagens não lidas, Combinado!, às 14:05". Sem não lidas, o rótulo é o do STEP-UNR-01. |
+  | Leitor de tela, aba | "Conversas, {n} não lidas"; singular "Conversas, 1 não lida"; acima de 99 "Conversas, mais de 99 não lidas"; com 0 só "Conversas". O badge em si não é lido (`Badge` já se esconde). |
+  | Fonte ampliada (até 200%) | Os badges usam `maxFontScale.fixed` (1,5), então crescem no máximo 1,5×. Nome e prévia seguem em 1 linha com "…"; se a prévia e o badge não cabem juntos, o badge passa para baixo da prévia (comportamento atual do `ListItem`). |
+  | Zerar ao abrir o chat | Sem feedback visual: sem animação, Snackbar ou som. Ao voltar, o item já está no peso normal e sem badge, e o badge da aba diminui ou some. Sem internet, zera na hora, localmente. |
+  | Mensagem nova com a lista aberta | O item sobe para o topo (ordem do STEP-UNR-01), o badge aparece ou soma, sem animação nem vibração. Mensagem recebida com o chat aberto não gera badge. |
+  | Tema | Só tokens; `badge`/`onBadge` já têm as variantes clara e escura. |
 - **Estados:**
 
   | Estado | Comportamento |

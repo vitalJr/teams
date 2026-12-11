@@ -1,7 +1,9 @@
 import {
   databaseMock,
+  fakeSnapshot,
   mockAuth,
   mockData,
+  onValueMock,
   resetMocks,
 } from '../test-utils/firebaseMocks';
 import { onValue } from 'firebase/database';
@@ -9,10 +11,14 @@ import { signOut } from '../src/modules/auth/auth.service';
 import type { Conversation } from '../src/modules/chat/chat.schema';
 import {
   buildSendTextUpdate,
+  countUnreadConversations,
   markChatAsRead,
   MESSAGES_PAGE_SIZE,
   sendMessage,
   subscribeMessages,
+  shouldResetUnread,
+  subscribeUnreadConversationsCount,
+  subscribeUnreadCount,
   toDirectConversations,
 } from '../src/modules/chat/chat.service';
 
@@ -29,7 +35,7 @@ jest.mock('firebase/database', () => {
     orderByChild: (field: string) => ({ orderByChild: field }),
     limitToLast: (limit: number) => ({ limitToLast: limit }),
     increment: (delta: number) => ({ increment: delta }),
-    onValue: jest.fn(() => () => undefined),
+    onValue: require('../test-utils/firebaseMocks').onValueMock,
   };
 });
 jest.mock('firebase/auth', () => ({ signOut: jest.fn(async () => undefined) }));
@@ -182,28 +188,31 @@ describe('markChatAsRead', () => {
     mockAuth.currentUser = { uid: 'ana', email: 'ana@example.com' };
   });
 
-  it('should reset my unread count when it is above zero', async () => {
-    mockData['conversations/ana/ana_bia/unreadCount'] = 3;
-
+  it('should reset my unread count without reading it first', async () => {
     await markChatAsRead('bia');
 
+    expect(databaseMock.get).not.toHaveBeenCalled();
     expect(databaseMock.update).toHaveBeenCalledWith('', {
       'conversations/ana/ana_bia/unreadCount': 0,
     });
   });
+});
 
-  it('should not write when there is nothing unread', async () => {
-    mockData['conversations/ana/ana_bia/unreadCount'] = 0;
-
-    await markChatAsRead('bia');
-
-    expect(databaseMock.update).not.toHaveBeenCalled();
+describe('shouldResetUnread', () => {
+  it('should reset when there are unread messages', () => {
+    expect(shouldResetUnread(3, undefined)).toBe(true);
   });
 
-  it('should not write when the summary does not exist yet', async () => {
-    await markChatAsRead('bia');
+  it('should not reset when nothing is unread', () => {
+    expect(shouldResetUnread(0, undefined)).toBe(false);
+  });
 
-    expect(databaseMock.update).not.toHaveBeenCalled();
+  it('should not retry when the count is back to the value of a failed reset', () => {
+    expect(shouldResetUnread(3, 3)).toBe(false);
+  });
+
+  it('should retry once a new message arrives after a failed reset', () => {
+    expect(shouldResetUnread(4, 3)).toBe(true);
   });
 });
 
@@ -309,5 +318,93 @@ describe('toDirectConversations', () => {
     expect(list).toHaveLength(1);
     expect(list[0]?.name).toBe('Contato');
     expect(list[0]?.peerUid).toBe('bia');
+  });
+});
+
+describe('countUnreadConversations', () => {
+  it('should count conversations with unread messages, not messages', () => {
+    const list = [{ unreadCount: 3 }, { unreadCount: 0 }, { unreadCount: 1 }];
+
+    expect(countUnreadConversations(list)).toBe(2);
+  });
+
+  it('should be zero when nothing is unread', () => {
+    expect(countUnreadConversations([{ unreadCount: 0 }])).toBe(0);
+    expect(countUnreadConversations([])).toBe(0);
+  });
+});
+
+describe('subscribeUnreadCount', () => {
+  const emit = (value: unknown) => {
+    const onData = jest.fn();
+    onValueMock.mockImplementationOnce((_query, onSnapshot) => {
+      onSnapshot(fakeSnapshot(value));
+      return () => undefined;
+    });
+    subscribeUnreadCount('ana', 'bia', onData, jest.fn());
+    return onData;
+  };
+
+  it('should listen to my counter for the conversation', () => {
+    emit(2);
+
+    expect(onValue).toHaveBeenCalledWith(
+      'conversations/ana/ana_bia/unreadCount',
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('should deliver the stored count', () => {
+    expect(emit(4)).toHaveBeenCalledWith(4);
+  });
+
+  it('should deliver zero when the summary does not exist or is invalid', () => {
+    expect(emit(null)).toHaveBeenCalledWith(0);
+    expect(emit('3')).toHaveBeenCalledWith(0);
+  });
+});
+
+describe('subscribeUnreadConversationsCount', () => {
+  const summary = (unreadCount: number) => ({
+    lastMessageId: 'm1',
+    lastMessage: 'oi',
+    lastMessageType: 'text',
+    lastSenderUid: 'bia',
+    updatedAt: 1,
+    unreadCount,
+  });
+  const listSnapshot = (items: Record<string, unknown>) => ({
+    val: () => items,
+    forEach: (
+      visit: (child: {
+        key: string;
+        val: () => unknown;
+        ref: string;
+      }) => boolean,
+    ) => {
+      Object.entries(items).forEach(([key, value]) =>
+        visit({ key, val: () => value, ref: key }),
+      );
+    },
+  });
+
+  it('should count only 1:1 conversations with unread messages', () => {
+    const onData = jest.fn();
+    onValueMock.mockImplementationOnce((_query, onList) => {
+      onList(
+        listSnapshot({
+          ana_bia: summary(2),
+          ana_caio: summary(0),
+          ana_duda: summary(5),
+          '-OH3kGroup': summary(1),
+        }),
+      );
+      return () => undefined;
+    });
+
+    subscribeUnreadConversationsCount('ana', onData, jest.fn());
+
+    expect(onData).toHaveBeenCalledWith(2);
   });
 });

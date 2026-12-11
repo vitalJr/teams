@@ -69,17 +69,3 @@ export function groupMessages<M extends GroupableMessage>(
   });
   return rows;
 }
-
-/** Id da mensagem mais recente enviada pelo outro participante, se houver. */
-export function lastIncomingMessageId(
-  messages: readonly GroupableMessage[],
-  myUid: string,
-): string | undefined {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index];
-    if (message !== undefined && message.senderUid !== myUid) {
-      return message.id;
-    }
-  }
-  return undefined;
-}
