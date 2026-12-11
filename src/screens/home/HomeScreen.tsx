@@ -11,9 +11,10 @@ import {
 } from '../../components/home/TabHeader';
 import { ConnectionBanner, type IconName } from '../../components/ui';
 import { useIsOffline } from '../../hooks/useConnection';
+import { usePendingRequestsCount } from '../../hooks/useContactRequests';
 import { useUnreadConversationsCount } from '../../hooks/useConversations';
 import { useTheme } from '../../hooks/useTheme';
-import { unreadTabLabel } from '../../lib/format';
+import { pendingTabLabel, unreadTabLabel } from '../../lib/format';
 import type { HomeTabParamList, RootScreenProps } from '../../navigation/types';
 import { AccountTab } from './AccountTab';
 import { ContactsTab } from './ContactsTab';
@@ -29,6 +30,8 @@ type TabConfig = {
   action?: TabHeaderAction;
   isOffline: boolean;
   badgeCount?: number;
+  /** Rótulo acessível da aba quando há badge (padrão: "{título}, n não lidas"). */
+  badgeLabel?: (title: string, count: number) => string;
 };
 
 /** Opções de uma aba: cabeçalho próprio, ícone e rótulo (screens.md §0). */
@@ -39,12 +42,13 @@ function tabOptions({
   action,
   isOffline,
   badgeCount = 0,
+  badgeLabel = unreadTabLabel,
 }: TabConfig): BottomTabNavigationOptions {
   return {
     title,
     // Só com badge: sem ele, fica o rótulo padrão (com papel e posição da aba).
     tabBarAccessibilityLabel:
-      badgeCount > 0 ? unreadTabLabel(title, badgeCount) : undefined,
+      badgeCount > 0 ? badgeLabel(title, badgeCount) : undefined,
     header: () => (
       <>
         <TabHeader title={title} action={action} />
@@ -69,6 +73,7 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
   const { colors } = useTheme();
   const isOffline = useIsOffline();
   const unreadConversations = useUnreadConversationsCount();
+  const pendingRequests = usePendingRequestsCount();
 
   const screenOptions = useMemo<BottomTabNavigationOptions>(
     () => ({
@@ -110,6 +115,8 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
         iconFocused: 'mail',
         action: addContact,
         isOffline,
+        badgeCount: pendingRequests,
+        badgeLabel: pendingTabLabel,
       }),
       account: tabOptions({
         title: 'Conta',
@@ -118,7 +125,7 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
         isOffline,
       }),
     };
-  }, [navigation, isOffline, unreadConversations]);
+  }, [navigation, isOffline, unreadConversations, pendingRequests]);
 
   return (
     <Tab.Navigator screenOptions={screenOptions}>

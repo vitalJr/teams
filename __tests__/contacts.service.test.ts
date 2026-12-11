@@ -5,9 +5,13 @@ import {
   resetMocks,
 } from '../test-utils/firebaseMocks';
 import { signOut } from '../src/modules/auth/auth.service';
+import type { ContactRequest } from '../src/modules/contacts/contacts.schema';
 import {
   acceptContactRequest,
+  isRequestExpired,
+  REQUEST_EXPIRY_MS,
   sendContactRequest,
+  visibleReceivedRequests,
 } from '../src/modules/contacts/contacts.service';
 
 jest.mock(
@@ -187,5 +191,89 @@ describe('acceptContactRequest', () => {
     });
     expect(databaseMock.set).not.toHaveBeenCalled();
     expect(databaseMock.remove).not.toHaveBeenCalled();
+  });
+});
+
+const NOW = Date.UTC(2026, 11, 11, 12, 0);
+const DAY = 24 * 60 * 60 * 1000;
+
+function request(id: string, createdAt: number): ContactRequest {
+  return { id, name: id, email: `${id}@example.com`, createdAt };
+}
+
+describe('isRequestExpired', () => {
+  it('should keep a request sent less than 30 days ago', () => {
+    expect(
+      isRequestExpired(request('ana', NOW - REQUEST_EXPIRY_MS + 1), NOW),
+    ).toBe(false);
+  });
+
+  it('should expire a request sent exactly 30 days ago', () => {
+    expect(isRequestExpired(request('ana', NOW - REQUEST_EXPIRY_MS), NOW)).toBe(
+      true,
+    );
+  });
+});
+
+describe('visibleReceivedRequests', () => {
+  it('should list the requests from newest to oldest', () => {
+    const requests = [
+      request('old', NOW - 3 * DAY),
+      request('new', NOW - 1000),
+      request('mid', NOW - DAY),
+    ];
+
+    expect(visibleReceivedRequests(requests, NOW).map(r => r.id)).toEqual([
+      'new',
+      'mid',
+      'old',
+    ]);
+  });
+
+  it('should count 4 pending requests', () => {
+    const requests = ['a', 'b', 'c', 'd'].map((id, i) =>
+      request(id, NOW - i * DAY),
+    );
+
+    expect(visibleReceivedRequests(requests, NOW)).toHaveLength(4);
+  });
+
+  it('should not count an expired request', () => {
+    const requests = [
+      request('fresh', NOW - DAY),
+      request('expired', NOW - 31 * DAY),
+    ];
+
+    expect(visibleReceivedRequests(requests, NOW).map(r => r.id)).toEqual([
+      'fresh',
+    ]);
+  });
+
+  it('should not count an accepted request, which leaves the list', () => {
+    const pending = ['a', 'b', 'c', 'd'].map(id => request(id, NOW - DAY));
+    const afterAccept = pending.filter(r => r.id !== 'b');
+
+    expect(visibleReceivedRequests(afterAccept, NOW)).toHaveLength(3);
+  });
+
+  it('should be empty when there are no requests', () => {
+    expect(visibleReceivedRequests([], NOW)).toEqual([]);
+  });
+
+  it('should order requests with the same date by id', () => {
+    const requests = [request('b', NOW), request('a', NOW)];
+
+    expect(visibleReceivedRequests(requests, NOW).map(r => r.id)).toEqual([
+      'a',
+      'b',
+    ]);
+  });
+
+  it('should not change the original list', () => {
+    const requests = [request('old', NOW - DAY), request('new', NOW)];
+
+    visibleReceivedRequests(requests, NOW);
+
+    expect(requests.map(r => r.id)).toEqual(['old', 'new']);
   });
 });

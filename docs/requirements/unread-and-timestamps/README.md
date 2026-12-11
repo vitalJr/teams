@@ -120,9 +120,9 @@ A hora em cada mensagem e os separadores "Hoje"/"Ontem"/data no chat (parte de F
 
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
-| STEP-UNR-01 | Datas e "Você:" na aba Conversas | FR-UNR-003 (listas), FR-UNR-004, BR-UNR-004 | STEP-GRP-02 | UI, MOB | A fazer |
-| STEP-UNR-02 | Contador por conversa e badge de Conversas | FR-UNR-001, FR-UNR-002 (Conversas), BR-UNR-001, BR-UNR-002, BR-UNR-003 (1ª parte), BR-UNR-005 | STEP-GRP-02 | UI, MOB | A fazer |
-| STEP-UNR-03 | Badge de Pedidos e ordem dos pedidos | FR-UNR-002 (Pedidos), FR-UNR-005, BR-UNR-003 (2ª parte) | — (STEP-DSG-05 já concluído) | UI, MOB | A fazer |
+| STEP-UNR-01 | Datas e "Você:" na aba Conversas | FR-UNR-003 (listas), FR-UNR-004, BR-UNR-004 | STEP-GRP-02 | UI, MOB | Pronto (PR #30) |
+| STEP-UNR-02 | Contador por conversa e badge de Conversas | FR-UNR-001, FR-UNR-002 (Conversas), BR-UNR-001, BR-UNR-002, BR-UNR-003 (1ª parte), BR-UNR-005 | STEP-GRP-02 | UI, MOB | Pronto (PR #31) |
+| STEP-UNR-03 | Badge de Pedidos e ordem dos pedidos | FR-UNR-002 (Pedidos), FR-UNR-005, BR-UNR-003 (2ª parte) | — (STEP-DSG-05 já concluído) | UI, MOB | Pronto |
 
 **Observação sobre `lastReadAt` na fase 1.** Pelo data-model (DM-4), na fase 1 "marcar como lida" zera `unreadCount` no resumo do dono (W17 sem `chatReads`); o registro de `lastReadAt` em `chatReads` entra na fase 3, junto com a confirmação de leitura (DM-10). O comportamento visível de FR-UNR-001 e da BR-UNR-005 (o contador zera ao abrir o chat e não aparece para mensagens recebidas com o chat aberto) é o mesmo; a regra de negócio não muda.
 

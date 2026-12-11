@@ -48,15 +48,29 @@ export function unreadMessagesLabel(count: number): string | null {
   return count === 1 ? '1 mensagem não lida' : `${count} mensagens não lidas`;
 }
 
-/** Rótulo acessível de uma aba com badge: "Conversas, 2 não lidas"; com 0, só o título. */
-export function unreadTabLabel(title: string, count: number): string {
+/** Rótulo acessível de uma aba com badge: "{título}, {n} {nome}"; com 0, só o título. */
+function countTabLabel(
+  title: string,
+  count: number,
+  noun: { one: string; other: string },
+): string {
   if (count <= 0) {
     return title;
   }
   if (count > BADGE_MAX) {
-    return `${title}, mais de ${BADGE_MAX} não lidas`;
+    return `${title}, mais de ${BADGE_MAX} ${noun.other}`;
   }
-  return count === 1 ? `${title}, 1 não lida` : `${title}, ${count} não lidas`;
+  return `${title}, ${count} ${count === 1 ? noun.one : noun.other}`;
+}
+
+/** "Conversas, 2 não lidas"; com 0, só o título. */
+export function unreadTabLabel(title: string, count: number): string {
+  return countTabLabel(title, count, { one: 'não lida', other: 'não lidas' });
+}
+
+/** "Pedidos, 1 pendente"; com 0, só o título (screens.md §0). */
+export function pendingTabLabel(title: string, count: number): string {
+  return countTabLabel(title, count, { one: 'pendente', other: 'pendentes' });
 }
 
 /** Rótulo do item de Conversas: "{nome}, {n} mensagens não lidas, {prévia}, {data falada}". */
