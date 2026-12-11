@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { FlatList, StyleSheet } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { useNewMessagesButton } from '../../hooks/useNewMessagesButton';
 import { formatDayLabel, formatTime } from '../../lib/dates';
 import { deliveryStatusOf } from '../../lib/delivery-status';
 import { messageBodyText } from '../../lib/format';
@@ -9,6 +10,7 @@ import { spacing } from '../theme';
 import { DateSeparator } from './DateSeparator';
 import { HistoryEdge } from './HistoryEdge';
 import { MessageBubble } from './MessageBubble';
+import { NewMessagesButton } from './NewMessagesButton';
 
 type ListMessage = {
   id: string;
@@ -34,6 +36,14 @@ type MessageListProps = {
 /** Distância do topo, em telas, que já dispara a página anterior. */
 const LOAD_OLDER_THRESHOLD = 0.5;
 
+const SCROLL_EVENT_THROTTLE = 100;
+
+/**
+ * Mensagem nova entra no índice 0 (embaixo). Longe do fim, a lista mantém o
+ * item visível no lugar em vez de empurrar a leitura (FR-HIS-002).
+ */
+const KEEP_READING_POSITION = { minIndexForVisible: 0 } as const;
+
 /** Lista invertida do chat: a mais recente fica embaixo, sem rolar na mão. */
 export function MessageList({
   messages,
@@ -45,6 +55,10 @@ export function MessageList({
   // A lista invertida desenha o primeiro item embaixo: a ordem dos dados se inverte.
   const rows = useMemo(() => groupMessages(messages).reverse(), [messages]);
   const now = Date.now();
+  const jump = useNewMessagesButton<ChatRow<ListMessage>>(
+    messages[messages.length - 1],
+    myUid,
+  );
 
   const renderRow = ({ item }: { item: ChatRow<ListMessage> }) => {
     if (item.type === 'date') {
@@ -63,24 +77,49 @@ export function MessageList({
   };
 
   return (
-    <FlatList
-      inverted
-      data={rows}
-      keyExtractor={row => row.id}
-      renderItem={renderRow}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      // Na lista invertida o "fim" é o topo: as anteriores entram por cima,
-      // no fim dos dados, e a posição de leitura não muda.
-      ListFooterComponent={
-        <HistoryEdge status={historyEdge} onRetry={onLoadOlder} />
-      }
-      onEndReached={historyEdge === 'more' ? onLoadOlder : undefined}
-      onEndReachedThreshold={LOAD_OLDER_THRESHOLD}
-    />
+    <View style={styles.container}>
+      <FlatList
+        ref={jump.listRef}
+        inverted
+        data={rows}
+        keyExtractor={row => row.id}
+        renderItem={renderRow}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        // Na lista invertida o "fim" é o topo: as anteriores entram por cima,
+        // no fim dos dados, e a posição de leitura não muda.
+        ListFooterComponent={
+          <HistoryEdge status={historyEdge} onRetry={onLoadOlder} />
+        }
+        onEndReached={historyEdge === 'more' ? onLoadOlder : undefined}
+        onEndReachedThreshold={LOAD_OLDER_THRESHOLD}
+        maintainVisibleContentPosition={KEEP_READING_POSITION}
+        onScroll={jump.onScroll}
+        scrollEventThrottle={SCROLL_EVENT_THROTTLE}
+        onLayout={jump.onLayout}
+      onContentSizeChange={jump.onContentSizeChange}
+      />
+      {jump.isButtonVisible && (
+        <View style={styles.jumpButton}>
+          <NewMessagesButton
+            hasNewMessages={jump.hasNewMessages}
+            onPress={jump.scrollToEnd}
+          />
+        </View>
+      )}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  container: { flex: 1 },
+  jumpButton: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: spacing.md,
+    alignItems: 'center',
+    pointerEvents: 'box-none',
+  },
   content: { paddingHorizontal: spacing.ms, paddingVertical: spacing.sm },
 });
