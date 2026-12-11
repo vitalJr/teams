@@ -316,6 +316,8 @@ Sem `.read` em `attachments/$chatId`: a imagem completa só é lida por id (nunc
 }}
 ```
 
+> **Fase 1 (STEP-GRP-02, implementado em `database.rules.json`):** só o ramo `«DIRECT»` com as guardas de `messages` (`«IN_DIRECT»` + `«CANONICAL»`); `«WRITER_OK»`/`«TARGET_OK»` viram `«PEER» === $uid` para quem não é o dono; o dono apaga sem `«ALIVE»`. `«PREVIEW_OK»` exige também `MSG.child('createdAt').val() === now` (mensagem nova; dispensa a linha "não volta para mensagem antiga") e compara `lastMessage` direto com `MSG.text`, sem o ramo `deletedAt`. `«UNREAD_OK»`: o outro soma 1 quando a prévia muda, senão mantém. `lastMessageId` com `matches(/^[-_A-Za-z0-9]{1,40}$/)`. Sem `«NAME_KEEP_OK»` (só grupo).
+
 Macros do resumo (`MSG = «NR(3)».child('messages').child($chatId).child(newData.child('lastMessageId').val())`):
 
 - `«WRITER_OK»` (quem não é o dono): `(«DIRECT» ? «IN_DIRECT(auth.uid)» : «NR(3)».child('chatMembers').child($chatId).child(auth.uid).exists())`

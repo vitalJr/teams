@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import type { Conversation } from '../modules/chat/chat.schema';
+import type { DirectConversation } from '../modules/chat/chat.schema';
 import { subscribeConversations } from '../modules/chat/chat.service';
 import { useCurrentUser } from './useAuth';
 import { useSubscription, type Subscribe } from './useSubscription';
@@ -8,7 +8,7 @@ import { useSubscription, type Subscribe } from './useSubscription';
 export function useConversations() {
   const { uid } = useCurrentUser();
   return useSubscription(
-    useCallback<Subscribe<Conversation[]>>(
+    useCallback<Subscribe<DirectConversation[]>>(
       (onData, onError) => subscribeConversations(uid, onData, onError),
       [uid],
     ),

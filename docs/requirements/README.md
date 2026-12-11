@@ -46,7 +46,7 @@ A linha de base do comportamento atual está em [`current/`](current/README.md) 
 
 | Fase | Prop. | Funcionalidade | Documento | Status |
 |---|---|---|---|---|
-| 1 | #16 (estrutura) | `conversations` com chave `chatId`; `chats`/`chatMembers` só para grupos; sem migração | [group-chats](group-chats/README.md) §8 e [data-model](../data-model/README.md) | Pronto |
+| 1 | #16 (estrutura) | `conversations` com chave `chatId`; `chats`/`chatMembers` só para grupos; sem migração (dados de chat apagados na publicação, D-WIPE) | [group-chats](group-chats/README.md) §8 e [data-model](../data-model/README.md) | Pronto |
 | 1 | #4 | Reforço de segurança | [security-hardening](security-hardening/README.md) | Pronto |
 | 1 | #11 | Renovação de design (pode começar já) | [design-refresh](design-refresh/README.md) | Pronto |
 | 1 | #5 | Não lidas, horários, badges | [unread-and-timestamps](unread-and-timestamps/README.md) | Pronto |
@@ -104,7 +104,7 @@ Independentes, a qualquer momento: SRC-01, UNR-03
 
 **Regressão em todo passo (RG):** entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair, no Android e no iOS, mais o que cada passo lista em "O que deve continuar funcionando".
 
-**Comportamento aceito na publicação do STEP-GRP-02 (BA-13):** conversas antigas saem da aba Conversas até a próxima mensagem e continuam acessíveis pela aba Contatos.
+**Comportamento aceito na publicação do STEP-GRP-02 (D-WIPE, substitui a abordagem da BA-13):** os dados de chat do projeto Firebase real são apagados e o app recomeça do zero; a aba Conversas começa vazia para todos. Não há limpeza tardia nem tratamento de resumos no formato antigo. O alcance da limpeza (só `conversations` ou também `messages`) será confirmado com o usuário na publicação.
 
 **Passos das fases 2 a 4:** serão definidos quando cada fase for planejada (incluindo STEP-GRP-03 em diante e STEP-DSG-09 a 12).
 
@@ -127,7 +127,7 @@ Pontos do modelo com efeito de negócio, decididos na revisão de 2026-12-10:
 | Tema | Decisão | Regras |
 |---|---|---|
 | Conversas 1:1 | Sem nós em `chats`/`chatMembers`; a participação é implícita no `chatId`. Remover o contato não tira o acesso ao histórico. | BA-12, BR-CON-001 |
-| Migração | Nenhuma. Os resumos antigos são ignorados; a conversa volta à aba Conversas na próxima mensagem e continua acessível pela aba Contatos. | BA-13 |
+| Migração | Nenhuma. Os dados de chat do projeto real são apagados na publicação do STEP-GRP-02 e o app recomeça do zero; sem limpeza tardia. Alcance (só `conversations` ou também `messages`) a confirmar na publicação. | BA-13, D-WIPE |
 | Nomes em grupos | O nome do membro fica copiado em `chatMembers`; a foto só aparece para contatos. | BA-1, BR-PRF-006 |
 | Limites de grupo | 3–20 membros e "sempre um administrador" aplicados pelo app. | BA-2, BA-3, BR-GRP-010 |
 | Bloqueio e pedidos | Bloquear não altera os "Enviados" do bloqueado. | BA-7, BR-CON-007 |
@@ -183,3 +183,4 @@ Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora d
 | 2026-12-10 | Revisão de consistência | Ajustes derivados das respostas: (1) o bloqueado vê a mesma mensagem do intervalo após recusa (CON alinhado a REQ); (2) cancelar após uma recusa não revela a recusa (REQ); (3) `conversations` passa a usar a chave `chatId` em todos os documentos; (4) exceções ao vínculo resumo-mensagem para edição, exclusão, imagem e exclusão de conta (BR-SEC-001a); (5) logout não mexe mais em token de push (ACS); (6) `chatReads` definido para a confirmação de leitura (PRS). |
 | 2026-12-10 | Ordem de implementação da fase 1 | Adicionada a §4.1 (ordem entre funcionalidades) e a §13 nos documentos da fase 1 (DSG, GRP fase 1, SEC, UNR, DLV, HIS, SRC). STEP-DSG-01 a 07 marcados como concluídos. Nenhuma regra de negócio alterada; sem novas perguntas. |
 | 2026-12-10 | Tamanho da primeira página do chat na fase 1 | Decisão do usuário: o STEP-SEC-03 mantém 100 mensagens (`limitToLast(100)`); a redução para 50 (BR-HIS-001) entra no STEP-HIS-01, junto com "carregar mais antigas" (FR-HIS-001), para as mensagens 51–100 não ficarem inacessíveis entre os dois passos. Nenhuma regra de negócio alterada. |
+| 2026-12-10 | **D-WIPE** — dados de chat na publicação do STEP-GRP-02 | Decisão do usuário: "o app não foi lançado e não há conversas importantes"; os dados de chat do projeto Firebase real são apagados e o app recomeça do zero. Substitui a abordagem da BA-13 (sem limpeza tardia, sem tratamento de resumos `conversations/{uid}/{outroUid}`). Alcance (só `conversations` ou também `messages`) pendente de confirmação com o usuário na publicação. Atualizados §4.1 e §6 aqui e o STEP-GRP-02 em group-chats. |

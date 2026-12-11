@@ -288,12 +288,12 @@ Hipótese de uso de portfólio: 20 usuários, 10 contatos cada, 50 mensagens/dia
 
 ## 9. Migração
 
-**Decisão: sem script e sem migração no app.** O modelo novo convive com os dados antigos:
+**Decisão: sem script e sem migração no app.** Atualização de 2026-12-10 (decisão do usuário **D-WIPE**, registrada nos requisitos; substitui a limpeza tardia da BA-13): o app ainda não foi lançado e não há conversas importantes, então **os dados do projeto real são apagados na publicação do STEP-GRP-02** e tudo recomeça do zero. As regras novas tratam **só o formato novo**. A limpeza é feita pelo coordenador, com confirmação do usuário, no momento do deploy (nenhum agente nem script toca o projeto real). As linhas abaixo ficam como registro do plano anterior; as marcadas como obsoletas não se aplicam mais:
 
 | Dado antigo | Tratamento |
 |---|---|
 | `messages/{chatId}` | Mesmo lugar e mesmo `chatId`. Mensagens sem `type` são lidas como `text` pelo Zod (`type` com default). Como têm mais de 60 min na data da implantação, nunca podem ser editadas ou apagadas para todos, então as regras não precisam tratá-las. |
-| `conversations/{uid}/{otherUid}` (formato antigo) | Não passam no novo Zod (sem `lastMessageId`) e são **ignoradas**; o app do dono apaga essas entradas quando as encontra (o dono pode apagar o próprio resumo). A conversa reaparece na próxima mensagem, com todo o histórico, e pode ser aberta pela aba Contatos (BA-13 = A). |
+| `conversations/{uid}/{otherUid}` (formato antigo) | **Obsoleto** (dados apagados no deploy). As regras novas negam qualquer escrita em chave sem `_` ou fora da ordem canônica, inclusive a exclusão pelo dono; por isso a limpeza tardia (W7, última linha) foi retirada. Plano anterior: ignorar no Zod e o app do dono apagar (BA-13 = A). |
 | `chats` / `chatMembers` para 1:1 | Não existem (D1). Nada a criar. |
 | `publicProfiles/{uid}` | Criado pelo app do dono na primeira abertura, se faltar (cópia de `users/{uid}/name`). Enquanto não existe, o app usa a cópia do nome em `contacts`. |
 | Pedidos pendentes sem `sentRequests` | Continuam aceitáveis; só não aparecem em "Enviados" do remetente. Vencem em 30 dias. |
@@ -370,7 +370,12 @@ Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.
 4. **Resumos chaveados por `chatId`** (FR-SEC-001, FR-UNR-001/004):
    - Regra completa de `conversations/$uid/$chatId` (§8 de [`rules-design.md`](rules-design.md)), já com `archivedAt`, `clearedAt`, `name` e `email`, para não reabrir na fase 3. O ramo de grupo fica inerte até existir `chatMembers`.
    - `name`/`email` do 1:1 são validados contra `users/{outro}` (funciona sem `publicProfiles`).
-   - Envio W11 (com `increment(1)`), marcar como lida W17 **sem** `chatReads`; limpeza tardia dos resumos antigos (W7, última linha). Zod do resumo novo; ordenação por `updatedAt` no app.
+   - Envio W11 (com `increment(1)`), marcar como lida W17 **sem** `chatReads`. ~~Limpeza tardia dos resumos antigos (W7, última linha)~~: retirada, os dados antigos são apagados no deploy (§9). Zod do resumo novo; ordenação por `updatedAt` no app.
+   - **Feito em 2026-12-10 (STEP-GRP-02):** só o ramo 1:1 (o ramo de grupo entra na fase 3, junto com `chats`/`chatMembers`; até lá ids sem `_` são negados).
+     - Escrita: `$chatId` canônico e com `auth.uid` (mesmas guardas de `messages`). Dono: altera com `«ALIVE»`, apaga sem exigir. O outro participante: só altera (nunca apaga), com `«ALIVE»`, e só se `$uid` for o outro uid do `chatId`.
+     - `«PREVIEW_OK»` na fase 1: a prévia que muda precisa apontar para uma mensagem **criada nesta operação** (`createdAt === now`), do mesmo autor (`lastSenderUid`), com o mesmo texto e tipo e `updatedAt` igual ao `createdAt` dela. Quem não é o dono só aponta para mensagem própria. A fase 3 relaxa a exigência de mensagem nova para W14/W15 (editar/apagar a última).
+     - `«UNREAD_OK»`: dono grava 0 ou mantém; o outro soma exatamente 1 quando a prévia muda (`(exists ? val : 0) + 1`, V1) e mantém nos demais casos.
+     - `archivedAt`/`clearedAt` só do dono (`=== now` ou inalterado); `name`/`email` iguais a `users/{outro}`; `lastMessageId` só com caracteres de chave de `push()` (1–40); `$other` falso. Sem `.indexOn`: a lista é lida inteira e ordenada no app.
 5. Busca, horários, badges, status de envio: nada no banco além do acima.
 
 ### Fase 2
@@ -408,7 +413,7 @@ Todas resolvidas pelo `business-analyst-senior` (registro em `docs/requirements/
 | BA-10 | O que é editável | **A**: só texto | BR-MSG-007 |
 | BA-11 | `lastReadAt` só em `chatReads` | Confirmado | D5 |
 | BA-12 | `chats`/`chatMembers` só para grupos | Confirmado | D1 |
-| BA-13 | Migração | **A**: sem migração | §9 |
+| BA-13 | Migração | **A**: sem migração. Substituído em 2026-12-10 pela **D-WIPE** (requisitos): dados antigos apagados no deploy do STEP-GRP-02, sem limpeza tardia nem tratamento do formato antigo | §9 |
 | BA-14 | Ex-contato não lê o perfil público | Confirmado | BR-PRF-005 |
 | BA-15 | Quem saiu continua lendo `chats`/`chatMembers` | Confirmado | BR-GRP-011 |
 | BA-16 | Exclusão de conta sem mensagem de sistema nos grupos | Confirmado | BR-DEL-002 |

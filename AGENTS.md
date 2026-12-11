@@ -253,8 +253,8 @@ screens → hooks → modules (services) → lib / config
 | `userEmails/{emailKey}` | `uid` (index for lookup by email) |
 | `contactRequests/{toUid}/{fromUid}` | `name`, `email`, `createdAt` |
 | `contacts/{uid}/{contactUid}` | `name`, `email`, `createdAt` |
-| `conversations/{uid}/{otherUid}` | `name`, `email`, `lastMessage`, `updatedAt` |
-| `messages/{chatId}/{messageId}` | `senderUid`, `text`, `createdAt` |
+| `conversations/{uid}/{chatId}` | `lastMessageId`, `lastMessage`, `lastMessageType`, `lastSenderUid`, `updatedAt`, `unreadCount`; optional `name`, `email` (the other participant, 1:1 only), `archivedAt`, `clearedAt` |
+| `messages/{chatId}/{messageId}` | `type` (`'text'`; old messages without it are text), `senderUid`, `text`, `createdAt` |
 
 - **Keys are Auth `uid`s.** Never use an email (or its base64) as a key, except in the
   `userEmails` index via `emailKey()`.

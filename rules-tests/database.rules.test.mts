@@ -69,6 +69,40 @@ async function seedContacts() {
   });
 }
 
+/**
+ * W11 (envio 1:1), exatamente como o app grava: mensagem + prévia nos dois
+ * resumos (campos separados) + INC no contador do outro + nome/e-mail.
+ * `first` grava também o próprio unreadCount = 0 (primeira mensagem).
+ */
+const INC = { '.sv': { increment: 1 } };
+function w11(
+  sender: TestUser,
+  other: TestUser,
+  messageId: string,
+  text = 'Oi!',
+  first = true,
+): Record<string, unknown> {
+  const c = chatId(sender.uid, other.uid);
+  const preview = (owner: TestUser) => ({
+    [`conversations/${owner.uid}/${c}/lastMessageId`]: messageId,
+    [`conversations/${owner.uid}/${c}/lastMessage`]: text,
+    [`conversations/${owner.uid}/${c}/lastMessageType`]: 'text',
+    [`conversations/${owner.uid}/${c}/lastSenderUid`]: sender.uid,
+    [`conversations/${owner.uid}/${c}/updatedAt`]: NOW,
+  });
+  return {
+    [`messages/${c}/${messageId}`]: { senderUid: sender.uid, type: 'text', text, createdAt: NOW },
+    ...preview(sender),
+    ...preview(other),
+    [`conversations/${other.uid}/${c}/unreadCount`]: INC,
+    [`conversations/${other.uid}/${c}/name`]: sender.name,
+    [`conversations/${other.uid}/${c}/email`]: sender.email,
+    [`conversations/${sender.uid}/${c}/name`]: other.name,
+    [`conversations/${sender.uid}/${c}/email`]: other.email,
+    ...(first ? { [`conversations/${sender.uid}/${c}/unreadCount`]: 0 } : {}),
+  };
+}
+
 before(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-teams',
@@ -374,43 +408,10 @@ describe('mensagens e conversas', () => {
     );
   });
 
-  it('should allow sending a message and updating both conversation headers atomically', async () => {
+  it('should allow sending a message and updating both summaries atomically (W11)', async () => {
     await seedUsers();
     await seedContacts();
-    await assertSucceeds(
-      db(ALICE)
-        .ref()
-        .update({
-          [`messages/${id}/m1`]: message(ALICE),
-          [`conversations/${ALICE.uid}/${BOB.uid}`]: {
-            name: BOB.name,
-            email: BOB.email,
-            lastMessage: 'Oi!',
-            updatedAt: NOW,
-          },
-          [`conversations/${BOB.uid}/${ALICE.uid}`]: {
-            name: ALICE.name,
-            email: ALICE.email,
-            lastMessage: 'Oi!',
-            updatedAt: NOW,
-          },
-        }),
-    );
-  });
-
-  it('should deny writing conversation headers for non-contacts', async () => {
-    await seedUsers();
-    await seedContacts();
-    await assertFails(
-      db(EVE)
-        .ref(`conversations/${ALICE.uid}/${EVE.uid}`)
-        .set({
-          name: EVE.name,
-          email: EVE.email,
-          lastMessage: 'spam',
-          updatedAt: NOW,
-        }),
-    );
+    await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm1')));
   });
 
   it('should only let the owner read their conversations', async () => {
@@ -428,12 +429,6 @@ describe('conta excluída («ALIVE»)', () => {
   const id = chatId(ALICE.uid, BOB.uid);
   const markDeleted = (user: TestUser) =>
     seed({ [`deletedUsers/${user.uid}`]: { deletedAt: 1 } });
-  const header = (other: TestUser) => ({
-    name: other.name,
-    email: other.email,
-    lastMessage: 'Oi!',
-    updatedAt: NOW,
-  });
 
   it('should reject profile and email index writes from a deleted account', async () => {
     await markDeleted(ALICE);
@@ -503,11 +498,9 @@ describe('conta excluída («ALIVE»)', () => {
         .ref(`messages/${id}`)
         .push({ senderUid: ALICE.uid, type: 'text', text: 'Oi!', createdAt: NOW }),
     );
+    await assertFails(db(ALICE).ref().update(w11(ALICE, BOB, 'm1')));
     await assertFails(
-      db(ALICE).ref(`conversations/${BOB.uid}/${ALICE.uid}`).set(header(ALICE)),
-    );
-    await assertFails(
-      db(ALICE).ref(`conversations/${ALICE.uid}/${BOB.uid}`).set(header(BOB)),
+      db(ALICE).ref(`conversations/${ALICE.uid}/${id}/unreadCount`).set(0),
     );
   });
 
@@ -516,11 +509,13 @@ describe('conta excluída («ALIVE»)', () => {
     await seedContacts();
     await seed({
       [`contactRequests/${ALICE.uid}/${EVE.uid}`]: { ...profile(EVE) },
-      [`conversations/${ALICE.uid}/${BOB.uid}`]: {
-        name: BOB.name,
-        email: BOB.email,
+      [`conversations/${ALICE.uid}/${id}`]: {
+        lastMessageId: 'm1',
         lastMessage: 'Oi!',
+        lastMessageType: 'text',
+        lastSenderUid: BOB.uid,
         updatedAt: 1,
+        unreadCount: 0,
       },
     });
     await markDeleted(ALICE);
@@ -528,7 +523,7 @@ describe('conta excluída («ALIVE»)', () => {
       db(ALICE).ref(`contactRequests/${ALICE.uid}/${EVE.uid}`).remove(),
     );
     await assertSucceeds(
-      db(ALICE).ref(`conversations/${ALICE.uid}/${BOB.uid}`).remove(),
+      db(ALICE).ref(`conversations/${ALICE.uid}/${id}`).remove(),
     );
     await assertSucceeds(
       db(ALICE)
@@ -880,5 +875,188 @@ describe('mensagens 1:1: chave canônica, consulta e formato', () => {
     await seedContacts();
     await assertFails(db(CAROL).ref(`messages/${id}`).push(text(CAROL)));
     await assertFails(page(CAROL, id).get());
+  });
+});
+
+// STEP-GRP-02 / DM-4: conversations/{uid}/{chatId} (FR-SEC-001, BR-SEC-001/003,
+// FR-UNR-001/004, W11, W17). Só o ramo 1:1; ids de grupo negados até a fase 3.
+describe('resumos de conversa chaveados por chatId', () => {
+  const id = chatId(ALICE.uid, BOB.uid);
+  const bobSummary = `conversations/${BOB.uid}/${id}`;
+  const aliceSummary = `conversations/${ALICE.uid}/${id}`;
+
+  async function raw(path: string): Promise<unknown> {
+    let value: unknown;
+    await env.withSecurityRulesDisabled(async ctx => {
+      value = (await ctx.database().ref(path).get()).val();
+    });
+    return value;
+  }
+
+  async function ready() {
+    await seedUsers();
+    await seedContacts();
+  }
+
+  it('should allow the app send and add exactly 1 to the other unreadCount', async () => {
+    await ready();
+    await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm1')));
+    assert.equal(await raw(`${bobSummary}/unreadCount`), 1);
+    assert.equal(await raw(`${aliceSummary}/unreadCount`), 0);
+    await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm2', 'Tudo bem?', false)));
+    assert.equal(await raw(`${bobSummary}/unreadCount`), 2);
+    assert.equal(await raw(`${bobSummary}/lastMessage`), 'Tudo bem?');
+    await assertSucceeds(db(BOB).ref().update(w11(BOB, ALICE, 'm3', 'Sim!', false)));
+    assert.equal(await raw(`${aliceSummary}/unreadCount`), 1);
+    assert.equal(await raw(`${bobSummary}/lastSenderUid`), BOB.uid);
+  });
+
+  it('should allow the exact app send on every message (own unreadCount 0 each time)', async () => {
+    await ready();
+    await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm1')));
+    await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm2', 'De novo')));
+    await assertSucceeds(db(BOB).ref().update(w11(BOB, ALICE, 'm3', 'Oi')));
+    await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm4', 'Ok')));
+    // m1, m2 → 2; Bob envia m3 (zera o próprio); m4 → 1
+    assert.equal(await raw(`${bobSummary}/unreadCount`), 1);
+    assert.equal(await raw(`${aliceSummary}/unreadCount`), 0);
+    // W17 como o app faz: lê o próprio contador e zera
+    const own = await assertSucceeds(db(BOB).ref(`${bobSummary}/unreadCount`).get());
+    assert.equal(own.val(), 1);
+    await assertSucceeds(db(BOB).ref().update({ [`${bobSummary}/unreadCount`]: 0 }));
+  });
+
+  it('should reject my-side name or email that differ from users/{other} (stale contact copy)', async () => {
+    await ready();
+    await seed({ [`users/${BOB.uid}/name`]: 'Bob Novo' });
+    await assertFails(db(ALICE).ref().update(w11(ALICE, BOB, 'm1')));
+    const withoutMySideName = { ...w11(ALICE, BOB, 'm1') };
+    delete withoutMySideName[`${aliceSummary}/name`];
+    delete withoutMySideName[`${aliceSummary}/email`];
+    await assertSucceeds(db(ALICE).ref().update(withoutMySideName));
+  });
+
+  it('should let the owner reset their own unreadCount when opening the chat (W17)', async () => {
+    await ready();
+    await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm1')));
+    await assertSucceeds(db(BOB).ref(`${bobSummary}/unreadCount`).set(0));
+    assert.equal(await raw(`${bobSummary}/unreadCount`), 0);
+    await assertFails(db(BOB).ref(`${bobSummary}/unreadCount`).set(5));
+    await assertFails(db(BOB).ref(`${bobSummary}/unreadCount`).set(-1));
+  });
+
+  it('should reject another user resetting or changing my counter', async () => {
+    await ready();
+    await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm1')));
+    await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm2', 'Oi', false)));
+    await assertFails(db(ALICE).ref(`${bobSummary}/unreadCount`).set(0));
+    await assertFails(db(ALICE).ref(`${bobSummary}/unreadCount`).set(INC));
+    await assertFails(db(EVE).ref(`${bobSummary}/unreadCount`).set(0));
+  });
+
+  it('should reject adding more than 1 to unreadCount in a send', async () => {
+    await ready();
+    const twice = {
+      ...w11(ALICE, BOB, 'm1'),
+      [`${bobSummary}/unreadCount`]: { '.sv': { increment: 2 } },
+    };
+    await assertFails(db(ALICE).ref().update(twice));
+    await assertFails(db(ALICE).ref().update({ ...w11(ALICE, BOB, 'm1'), [`${bobSummary}/unreadCount`]: 5 }));
+    await assertFails(db(ALICE).ref().update({ ...w11(ALICE, BOB, 'm1'), [`${bobSummary}/unreadCount`]: 0 }));
+  });
+
+  it('should reject writing only the summary, without the message in the same update', async () => {
+    await ready();
+    const withoutMessage = { ...w11(ALICE, BOB, 'm1') };
+    delete withoutMessage[`messages/${id}/m1`];
+    await assertFails(db(ALICE).ref().update(withoutMessage));
+    // apontar para uma mensagem que já existia também é negado
+    await seed({ [`messages/${id}/old`]: { senderUid: ALICE.uid, type: 'text', text: 'Oi!', createdAt: 1 } });
+    const oldMessage = { ...w11(ALICE, BOB, 'old') };
+    delete oldMessage[`messages/${id}/old`];
+    await assertFails(db(ALICE).ref().update(oldMessage));
+  });
+
+  it('should reject a preview text, type, sender or date different from the message', async () => {
+    await ready();
+    const base = w11(ALICE, BOB, 'm1');
+    await assertFails(db(ALICE).ref().update({ ...base, [`${bobSummary}/lastMessage`]: 'Outro texto' }));
+    await assertFails(db(ALICE).ref().update({ ...base, [`${aliceSummary}/lastMessage`]: 'Outro texto' }));
+    await assertFails(db(ALICE).ref().update({ ...base, [`${bobSummary}/lastMessageType`]: 'image' }));
+    await assertFails(db(ALICE).ref().update({ ...base, [`${bobSummary}/lastSenderUid`]: BOB.uid }));
+    await assertFails(db(ALICE).ref().update({ ...base, [`${bobSummary}/updatedAt`]: Date.now() - 60_000 }));
+    await assertFails(db(ALICE).ref().update({ ...base, [`${aliceSummary}/updatedAt`]: Date.now() + 60_000 }));
+  });
+
+  it('should reject a name or email different from users/{other}, and extra fields', async () => {
+    await ready();
+    const base = w11(ALICE, BOB, 'm1');
+    await assertFails(db(ALICE).ref().update({ ...base, [`${bobSummary}/name`]: 'Outra' }));
+    await assertFails(db(ALICE).ref().update({ ...base, [`${bobSummary}/email`]: EVE.email }));
+    await assertFails(db(ALICE).ref().update({ ...base, [`${aliceSummary}/name`]: 'Outro' }));
+    await assertFails(db(ALICE).ref().update({ ...base, [`${bobSummary}/extra`]: 1 }));
+    await assertFails(db(ALICE).ref().update({ ...base, [`${bobSummary}/lastMessageId`]: 'm1/text' }));
+  });
+
+  it('should keep archivedAt and clearedAt owner-only (W18/W19)', async () => {
+    await ready();
+    const base = w11(ALICE, BOB, 'm1');
+    await assertFails(db(ALICE).ref().update({ ...base, [`${bobSummary}/archivedAt`]: NOW }));
+    await assertFails(db(ALICE).ref().update({ ...base, [`${bobSummary}/clearedAt`]: NOW }));
+    await assertSucceeds(db(ALICE).ref().update(base));
+    await assertSucceeds(db(BOB).ref(`${bobSummary}/archivedAt`).set(NOW));
+    await assertSucceeds(db(BOB).ref().update({ [`${bobSummary}/clearedAt`]: NOW, [`${bobSummary}/unreadCount`]: 0 }));
+    await assertFails(db(BOB).ref(`${bobSummary}/archivedAt`).set(1));
+    await assertSucceeds(db(BOB).ref(`${bobSummary}/archivedAt`).remove());
+    // o envio seguinte não apaga archivedAt/clearedAt do dono
+    await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm2', 'Oi', false)));
+    assert.equal(typeof (await raw(`${bobSummary}/clearedAt`)), 'number');
+  });
+
+  it('should let only the owner delete their summary', async () => {
+    await ready();
+    await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm1')));
+    await assertFails(db(ALICE).ref(bobSummary).remove());
+    await assertFails(db(EVE).ref(bobSummary).remove());
+    await assertSucceeds(db(BOB).ref(bobSummary).remove());
+  });
+
+  it('should reject anonymous users and non-participants', async () => {
+    await ready();
+    await assertFails(anonDb().ref().update(w11(ALICE, BOB, 'm1')));
+    await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm1')));
+    await assertFails(db(EVE).ref(`${bobSummary}/lastMessage`).set('spam'));
+    await assertFails(db(EVE).ref(`conversations/${EVE.uid}/${id}/unreadCount`).set(0));
+    // Alice não grava o resumo de quem não participa do chat
+    await assertFails(
+      db(ALICE).ref().update({
+        ...w11(ALICE, BOB, 'm2', 'Oi', false),
+        [`conversations/${EVE.uid}/${id}/unreadCount`]: INC,
+      }),
+    );
+    await assertFails(db(EVE).ref(`conversations/${ALICE.uid}`).get());
+    await assertFails(db(BOB).ref(`conversations/${ALICE.uid}`).get());
+  });
+
+  it('should reject old-format, reversed and group keys', async () => {
+    await ready();
+    const summary = {
+      lastMessageId: 'm1',
+      lastMessage: 'Oi!',
+      lastMessageType: 'text',
+      lastSenderUid: ALICE.uid,
+      updatedAt: NOW,
+      unreadCount: 0,
+    };
+    await assertFails(db(ALICE).ref(`conversations/${ALICE.uid}/${BOB.uid}`).set(summary));
+    await assertFails(db(ALICE).ref(`conversations/${ALICE.uid}/bob_alice`).set(summary));
+    await assertFails(db(ALICE).ref(`conversations/${ALICE.uid}/groupid`).set(summary));
+  });
+
+  it('should let the owner read their summaries', async () => {
+    await ready();
+    await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm1')));
+    const snapshot = await assertSucceeds(db(BOB).ref(`conversations/${BOB.uid}`).get());
+    assert.equal(snapshot.child(`${id}/lastMessageId`).val(), 'm1');
   });
 });

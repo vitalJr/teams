@@ -14,14 +14,16 @@ import {
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { useCurrentUser } from '../../hooks/useAuth';
 import { useIsOffline } from '../../hooks/useConnection';
+import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
 import { useMessages } from '../../hooks/useMessages';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
 import { sendMessage } from '../../modules/chat/chat.service';
+import { lastIncomingMessageId } from '../../lib/message-groups';
 import type { RootScreenProps } from '../../navigation/types';
 
 export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
-  const { contactId, name, email } = route.params;
+  const { contactId, name } = route.params;
   const styles = useThemedStyles(createStyles);
   const user = useCurrentUser();
   const headerHeight = useHeaderHeight();
@@ -30,11 +32,17 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
   const send = useAsyncAction(sendMessage);
   const [text, setText] = useState('');
   const isNewChat = messages.status === 'ready' && messages.data.length === 0;
+  useMarkChatAsRead(
+    contactId,
+    messages.status === 'ready'
+      ? lastIncomingMessageId(messages.data, user.uid)
+      : undefined,
+  );
 
   const handleSend = async () => {
     const draft = text;
     setText('');
-    if (!(await send.run({ id: contactId, name, email }, draft))) {
+    if (!(await send.run(contactId, draft))) {
       setText(draft); // devolve o texto para o usuário tentar de novo
     }
   };
