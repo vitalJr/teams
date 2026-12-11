@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import {
   bubbleAccessibilityLabel,
+  failureLineText,
   type DeliveryStatus,
 } from '../../lib/delivery-status';
 import type { BubblePosition } from '../../lib/message-groups';
@@ -24,13 +25,18 @@ type MessageBubbleProps = {
   /** Nome lido pelo leitor de tela ("Você" nas minhas). */
   authorName: string;
   position: BubblePosition;
-  /** Só nas minhas: "enviando" (relógio) ou "enviada" (✓). */
+  /** Só nas minhas: "enviando" (relógio), "enviada" (✓) ou "falhou" (alerta). */
   status?: DeliveryStatus;
+  /** Na falha: o motivo da recusa (sem "Tentar de novo") ou `null`. */
+  failureReason?: string | null;
+  /** Na falha: abre o menu da mensagem (FR-DLV-003). */
+  onPressFailed?: () => void;
 };
 
 const STATUS_ICON = {
   sending: 'time-outline',
   sent: 'checkmark',
+  failed: 'alert-circle-outline',
 } as const;
 
 /** Balão de mensagem com a hora; mensagens seguidas formam um grupo (D13). */
@@ -41,61 +47,97 @@ export function MessageBubble({
   authorName,
   position,
   status,
+  failureReason = null,
+  onPressFailed,
 }: MessageBubbleProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const startsGroup = position === 'single' || position === 'first';
-
-  return (
+  const isFailed = status === 'failed';
+  const accessibilityLabel = bubbleAccessibilityLabel(
+    isMine ? 'Você' : authorName,
+    time,
+    text,
+    status,
+    failureReason,
+  );
+  const rowStyle = [
+    styles.row,
+    isMine ? styles.rowMine : styles.rowTheirs,
+    startsGroup ? styles.groupStart : styles.groupContinues,
+  ];
+  const bubble = (
     <View
-      accessible
-      accessibilityLabel={bubbleAccessibilityLabel(
-        isMine ? 'Você' : authorName,
-        time,
-        text,
-        status,
-      )}
       style={[
-        styles.row,
-        isMine ? styles.rowMine : styles.rowTheirs,
-        startsGroup ? styles.groupStart : styles.groupContinues,
+        styles.bubble,
+        isMine ? styles.mine : styles.theirs,
+        cornerStyle(styles, isMine, position),
       ]}
     >
-      <View
-        style={[
-          styles.bubble,
-          isMine ? styles.mine : styles.theirs,
-          cornerStyle(styles, isMine, position),
-        ]}
+      <Text
+        selectable={!isFailed}
+        style={[styles.text, isMine ? styles.textMine : styles.textTheirs]}
       >
+        {text}
+      </Text>
+      <View style={styles.meta}>
         <Text
-          selectable
-          style={[styles.text, isMine ? styles.textMine : styles.textTheirs]}
+          style={[styles.time, isMine ? styles.timeMine : styles.timeTheirs]}
         >
-          {text}
+          {time}
         </Text>
-        <View style={styles.meta}>
-          <Text
-            style={[styles.time, isMine ? styles.timeMine : styles.timeTheirs]}
-          >
-            {time}
-          </Text>
-          {status !== undefined && (
-            <Ionicons
-              name={STATUS_ICON[status]}
-              size={STATUS_ICON_SIZE}
-              color={
-                isMine ? colors.onBubbleMineMuted : colors.onBubbleTheirsMuted
-              }
-            />
-          )}
-        </View>
+        {status !== undefined && (
+          <Ionicons
+            name={STATUS_ICON[status]}
+            size={STATUS_ICON_SIZE}
+            color={
+              isMine ? colors.onBubbleMineMuted : colors.onBubbleTheirsMuted
+            }
+          />
+        )}
       </View>
+    </View>
+  );
+
+  if (!isFailed) {
+    return (
+      <View accessible accessibilityLabel={accessibilityLabel} style={rowStyle}>
+        {bubble}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint="Toque duas vezes para ver as opções"
+      onPress={onPressFailed}
+      style={({ pressed }) => [rowStyle, pressed && styles.pressed]}
+    >
+      {bubble}
+      <FailureLine text={failureLineText(failureReason)} />
+    </Pressable>
+  );
+}
+
+/** Linha em `error` abaixo do balão com falha. */
+function FailureLine({ text }: { text: string }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  return (
+    <View style={styles.failure}>
+      <Ionicons
+        name="alert-circle-outline"
+        size={STATUS_ICON_SIZE}
+        color={colors.error}
+      />
+      <Text style={styles.failureText}>{text}</Text>
     </View>
   );
 }
 
 const STATUS_ICON_SIZE = iconSize.sm - 2;
+const PRESSED_OPACITY = 0.7;
 
 type Styles = ReturnType<typeof createStyles>;
 
@@ -156,6 +198,15 @@ const createStyles = (c: ColorTokens) =>
       marginTop: 2,
     },
     time: { ...typography.caption },
+    failure: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      maxWidth: sizes.bubbleMaxWidth,
+      marginTop: spacing.xs,
+    },
+    failureText: { ...typography.caption, color: c.error, flexShrink: 1 },
+    pressed: { opacity: PRESSED_OPACITY },
     timeMine: { color: c.onBubbleMineMuted },
     timeTheirs: { color: c.onBubbleTheirsMuted },
   });

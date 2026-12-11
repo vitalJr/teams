@@ -2,7 +2,10 @@ import React, { useMemo } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useNewMessagesButton } from '../../hooks/useNewMessagesButton';
 import { formatDayLabel, formatTime } from '../../lib/dates';
-import { deliveryStatusOf } from '../../lib/delivery-status';
+import {
+  deliveryStatusOf,
+  type PendingDelivery,
+} from '../../lib/delivery-status';
 import { messageBodyText } from '../../lib/format';
 import { groupMessages, type ChatRow } from '../../lib/message-groups';
 import type { HistoryEdgeStatus } from '../../lib/message-history';
@@ -19,7 +22,7 @@ type ListMessage = {
   text: string;
   createdAt: number;
   /** Minha, ainda sem confirmação do servidor. */
-  isPending?: boolean;
+  delivery?: PendingDelivery;
 };
 
 type MessageListProps = {
@@ -31,6 +34,8 @@ type MessageListProps = {
   historyEdge: HistoryEdgeStatus;
   /** Carrega a página anterior; chamado ao chegar ao topo e ao tocar em "tentar de novo". */
   onLoadOlder: () => void;
+  /** Toque numa mensagem minha com falha: abre o menu dela (FR-DLV-003). */
+  onPressFailed: (messageId: string, delivery: PendingDelivery) => void;
 };
 
 /** Distância do topo, em telas, que já dispara a página anterior. */
@@ -51,6 +56,7 @@ export function MessageList({
   partnerName,
   historyEdge,
   onLoadOlder,
+  onPressFailed,
 }: MessageListProps) {
   // A lista invertida desenha o primeiro item embaixo: a ordem dos dados se inverte.
   const rows = useMemo(() => groupMessages(messages).reverse(), [messages]);
@@ -64,6 +70,7 @@ export function MessageList({
     if (item.type === 'date') {
       return <DateSeparator label={formatDayLabel(item.timestamp, now)} />;
     }
+    const { delivery } = item.message;
     return (
       <MessageBubble
         text={messageBodyText(item.message)}
@@ -72,6 +79,12 @@ export function MessageList({
         authorName={partnerName}
         position={item.position}
         status={deliveryStatusOf(item.message, myUid)}
+        failureReason={delivery?.failureReason}
+        onPressFailed={
+          delivery === undefined
+            ? undefined
+            : () => onPressFailed(item.message.id, delivery)
+        }
       />
     );
   };
@@ -97,7 +110,7 @@ export function MessageList({
         onScroll={jump.onScroll}
         scrollEventThrottle={SCROLL_EVENT_THROTTLE}
         onLayout={jump.onLayout}
-      onContentSizeChange={jump.onContentSizeChange}
+        onContentSizeChange={jump.onContentSizeChange}
       />
       {jump.isButtonVisible && (
         <View style={styles.jumpButton}>

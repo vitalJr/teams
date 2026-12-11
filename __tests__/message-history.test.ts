@@ -152,35 +152,40 @@ describe('paging state', () => {
 });
 
 describe('withPending', () => {
-  it('should add my pending messages at the end, marked as pending', () => {
-    const merged = withPending([msg('a', 1), msg('b', 2)], [msg('p', 3)]);
+  const pend = (message: M) => ({ message, delivery: 'sending' });
 
-    expect(merged.map(m => [m.id, m.isPending])).toEqual([
-      ['a', false],
-      ['b', false],
-      ['p', true],
+  it('should add my pending messages at the end, marked as pending', () => {
+    const merged = withPending([msg('a', 1), msg('b', 2)], [pend(msg('p', 3))]);
+
+    expect(merged.map(message => [message.id, message.delivery])).toEqual([
+      ['a', undefined],
+      ['b', undefined],
+      ['p', 'sending'],
     ]);
   });
 
   it('should keep the order of pending messages written in the same millisecond', () => {
     const merged = withPending(
       [],
-      [msg('-N1', 5), msg('-N2', 5), msg('-N3', 5)],
+      [pend(msg('-N1', 5)), pend(msg('-N2', 5)), pend(msg('-N3', 5))],
     );
 
     expect(ids(merged)).toEqual(['-N1', '-N2', '-N3']);
   });
 
   it('should use the database version (server time) of a message still pending', () => {
-    const merged = withPending([msg('p', 9, 'server')], [msg('p', 3, 'local')]);
+    const merged = withPending(
+      [msg('p', 9, 'server')],
+      [pend(msg('p', 3, 'local'))],
+    );
 
-    expect(merged).toEqual([{ ...msg('p', 9, 'server'), isPending: true }]);
+    expect(merged).toEqual([{ ...msg('p', 9, 'server'), delivery: 'sending' }]);
   });
 
   it('should mark a confirmed message as no longer pending', () => {
-    const merged = withPending([msg('p', 9)], []);
+    const merged = withPending<M, string>([msg('p', 9)], []);
 
-    expect(merged).toEqual([{ ...msg('p', 9), isPending: false }]);
+    expect(merged).toEqual([{ ...msg('p', 9), delivery: undefined }]);
   });
 
   it('should merge pending messages after older loaded pages', () => {
@@ -190,7 +195,7 @@ describe('withPending', () => {
     });
 
     const merged = withPending(mergeMessages(history.older, [msg('c', 3)]), [
-      msg('p', 4),
+      pend(msg('p', 4)),
     ]);
 
     expect(ids(merged)).toEqual(['a', 'b', 'c', 'p']);

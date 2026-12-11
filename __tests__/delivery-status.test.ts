@@ -1,13 +1,34 @@
 import {
   bubbleAccessibilityLabel,
   deliveryStatusOf,
+  failureLineText,
+  type PendingDelivery,
 } from '../src/lib/delivery-status';
+
+const pending = (
+  overrides: Partial<PendingDelivery> = {},
+): PendingDelivery => ({
+  status: 'sending',
+  failureReason: null,
+  canRetry: false,
+  canDelete: false,
+  ...overrides,
+});
 
 describe('deliveryStatusOf', () => {
   it('should mark my unconfirmed message as sending', () => {
-    expect(deliveryStatusOf({ senderUid: 'ana', isPending: true }, 'ana')).toBe(
-      'sending',
-    );
+    expect(
+      deliveryStatusOf({ senderUid: 'ana', delivery: pending() }, 'ana'),
+    ).toBe('sending');
+  });
+
+  it('should mark my message that failed as failed', () => {
+    expect(
+      deliveryStatusOf(
+        { senderUid: 'ana', delivery: pending({ status: 'failed' }) },
+        'ana',
+      ),
+    ).toBe('failed');
   });
 
   it('should mark my confirmed message as sent', () => {
@@ -16,7 +37,7 @@ describe('deliveryStatusOf', () => {
 
   it('should not give a status to the other person messages', () => {
     expect(
-      deliveryStatusOf({ senderUid: 'bia', isPending: false }, 'ana'),
+      deliveryStatusOf({ senderUid: 'bia', delivery: pending() }, 'ana'),
     ).toBeUndefined();
   });
 });
@@ -34,9 +55,40 @@ describe('bubbleAccessibilityLabel', () => {
     );
   });
 
+  it('should invite to retry a failed message', () => {
+    expect(bubbleAccessibilityLabel('Você', '14:07', 'Oi', 'failed')).toBe(
+      'Você, 14:07: Oi. Falha no envio, toque para tentar de novo.',
+    );
+  });
+
+  it('should read the reason of a message rejected without retry', () => {
+    expect(
+      bubbleAccessibilityLabel(
+        'Você',
+        '14:07',
+        'Oi',
+        'failed',
+        'Sem permissão.',
+      ),
+    ).toBe('Você, 14:07: Oi. Falha no envio: Sem permissão.');
+  });
+
   it('should read the other person message without a status', () => {
     expect(bubbleAccessibilityLabel('Bia', '14:05', 'Oi', undefined)).toBe(
       'Bia, 14:05: Oi',
     );
+  });
+});
+
+describe('failureLineText', () => {
+  it('should invite to retry when there is no rejection reason', () => {
+    expect(failureLineText(null)).toBe(
+      'Não enviada. Toque para tentar de novo.',
+    );
+  });
+
+  it('should show the reason of a rejection by permission', () => {
+    const reason = 'Não foi possível enviar a mensagem para este contato.';
+    expect(failureLineText(reason)).toBe(reason);
   });
 });

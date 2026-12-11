@@ -126,15 +126,18 @@ export function toOlderPage<M extends PagedMessage>(
 /**
  * Junta as mensagens ainda sem confirmação (envio otimista) às da conversa.
  * Quando o banco já tem a mensagem, a versão dele vence (hora do servidor,
- * FR-DLV-002); `isPending` diz se ainda falta a confirmação.
+ * FR-DLV-002); `delivery` diz como está o envio enquanto falta a confirmação
+ * (`undefined` = confirmada).
  */
-export function withPending<M extends PagedMessage>(
+export function withPending<M extends PagedMessage, D>(
   messages: readonly M[],
-  pending: readonly M[],
-): (M & { isPending: boolean })[] {
-  const pendingIds = new Set(pending.map(message => message.id));
-  return mergeMessages(pending, messages).map(message => ({
-    ...message,
-    isPending: pendingIds.has(message.id),
-  }));
+  pending: readonly { message: M; delivery: D }[],
+): (M & { delivery: D | undefined })[] {
+  const deliveries = new Map(
+    pending.map(entry => [entry.message.id, entry.delivery]),
+  );
+  return mergeMessages(
+    pending.map(entry => entry.message),
+    messages,
+  ).map(message => ({ ...message, delivery: deliveries.get(message.id) }));
 }

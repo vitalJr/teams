@@ -14,6 +14,9 @@ import {
   countUnreadConversations,
   createTextMessage,
   getOutboxState,
+  isMessageBy,
+  isMessageOnServer,
+  isSendNotAllowed,
   loadOlderMessages,
   markChatAsRead,
   MESSAGES_PAGE_SIZE,
@@ -60,7 +63,25 @@ jest.mock('../src/config/firebase', () => ({
   db: {},
 }));
 
+/** Mensagens da fila, como a tela as vê. */
+const outboxMessages = () => getOutboxState().entries.map(entry => entry.item);
+
 describe('sendMessage', () => {
+  beforeAll(() => {
+    // O app está conectado: a fila entrega as mensagens ao SDK na hora.
+    onValueMock.mockImplementation((path, onData) => {
+      if (path === '.info/connected') {
+        onData(fakeSnapshot(true));
+      }
+      return () => undefined;
+    });
+  });
+
+  afterAll(() => {
+    onValueMock.mockReset();
+    onValueMock.mockImplementation(() => () => undefined);
+  });
+
   beforeEach(async () => {
     await signOut(); // limpa o cache do perfil
     resetMocks();
@@ -113,13 +134,13 @@ describe('sendMessage', () => {
 
     sendMessage('bia', 'oi');
 
-    expect(getOutboxState().pending).toEqual([
+    expect(outboxMessages()).toEqual([
       expect.objectContaining({ id: 'm1', chatId: 'ana_bia', text: 'oi' }),
     ]);
     await flushPromises();
     confirm();
     await flushPromises();
-    expect(getOutboxState().pending).toEqual([]);
+    expect(outboxMessages()).toEqual([]);
   });
 
   it('should drop pending messages silently when the user signs out', async () => {
@@ -134,7 +155,7 @@ describe('sendMessage', () => {
     reject(new Error('PERMISSION_DENIED'));
     await flushPromises();
 
-    expect(getOutboxState()).toEqual({ pending: [], lastFailure: null });
+    expect(getOutboxState()).toEqual({ entries: [] });
   });
 
   it('should keep pending messages while the same user stays signed in', async () => {
@@ -144,13 +165,13 @@ describe('sendMessage', () => {
 
     mockAuthListener?.({ uid: 'ana' });
 
-    expect(getOutboxState().pending).toHaveLength(1);
+    expect(outboxMessages()).toHaveLength(1);
     mockAuthListener?.(null); // não deixa a pendente para os próximos testes
   });
 
   it('should reject an empty message before queueing it', () => {
     expect(() => sendMessage('bia', '   ')).toThrow('Digite uma mensagem.');
-    expect(getOutboxState().pending).toEqual([]);
+    expect(outboxMessages()).toEqual([]);
   });
 
   it('should report a send denied by the rules with a neutral message', async () => {
@@ -163,14 +184,108 @@ describe('sendMessage', () => {
     sendMessage('bia', 'oi');
     await flushPromises();
 
-    const failure = getOutboxState().lastFailure;
-    expect(failure?.item.id).toBe('m1');
-    expect(failure?.error).toEqual(
+    const [entry] = getOutboxState().entries;
+    expect(entry?.item.id).toBe('m1');
+    expect(entry?.status).toBe('failed');
+    expect(entry?.canRetry).toBe(false);
+    expect(entry?.rejection).toEqual(
       expect.objectContaining({
         message: 'Não foi possível enviar a mensagem para este contato.',
       }),
     );
-    expect(getOutboxState().pending).toEqual([]);
+    mockAuthListener?.(null); // não deixa a falha para os próximos testes
+  });
+
+  it('should treat a send denied by the rules as sent when my message is already on the server', async () => {
+    databaseMock.update.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('PERMISSION_DENIED: Permission denied'), {
+        code: 'PERMISSION_DENIED',
+      });
+    });
+    mockData['messages/ana_bia/m1'] = {
+      type: 'text',
+      senderUid: 'ana',
+      text: 'oi',
+      createdAt: 5,
+    };
+
+    sendMessage('bia', 'oi');
+    await flushPromises();
+    await flushPromises();
+
+    expect(outboxMessages()).toEqual([]);
+  });
+});
+
+describe('isMessageBy', () => {
+  const stored = { type: 'text', senderUid: 'ana', text: 'oi', createdAt: 5 };
+
+  it('should accept a stored message from the same author', () => {
+    expect(isMessageBy(stored, 'ana')).toBe(true);
+  });
+
+  it('should reject a stored message from another author', () => {
+    expect(isMessageBy(stored, 'bia')).toBe(false);
+  });
+
+  it('should reject a missing message', () => {
+    expect(isMessageBy(null, 'ana')).toBe(false);
+  });
+});
+
+describe('isMessageOnServer', () => {
+  beforeEach(() => resetMocks());
+
+  const message = {
+    id: 'm1',
+    chatId: 'ana_bia',
+    partnerUid: 'bia',
+    type: 'text',
+    senderUid: 'ana',
+    text: 'oi',
+    createdAt: 1,
+  };
+
+  it('should read the message by id', async () => {
+    mockData['messages/ana_bia/m1'] = {
+      type: 'text',
+      senderUid: 'ana',
+      text: 'oi',
+      createdAt: 9,
+    };
+
+    await expect(isMessageOnServer(message)).resolves.toBe(true);
+    expect(databaseMock.get).toHaveBeenCalledWith('messages/ana_bia/m1');
+  });
+
+  it('should say no when the message is not there', async () => {
+    await expect(isMessageOnServer(message)).resolves.toBe(false);
+  });
+});
+
+describe('isSendNotAllowed', () => {
+  it('should be a final rejection only for the rules denial', async () => {
+    const denied = Object.assign(new Error('PERMISSION_DENIED'), {
+      code: 'PERMISSION_DENIED',
+    });
+    databaseMock.update.mockImplementationOnce(async () => {
+      throw denied;
+    });
+    const error = await writeTextMessage(
+      {
+        id: 'm1',
+        chatId: 'ana_bia',
+        partnerUid: 'bia',
+        type: 'text',
+        senderUid: 'ana',
+        text: 'oi',
+        createdAt: 1,
+      },
+      { name: 'Ana', email: 'ana@example.com' },
+    ).catch((writeError: unknown) => writeError);
+
+    expect(isSendNotAllowed(error)).toBe(true);
+    expect(isSendNotAllowed(new Error('network'))).toBe(false);
   });
 });
 

@@ -140,7 +140,7 @@ Pontos do modelo com efeito de negócio, decididos na revisão de 2026-12-10:
 
 ## 7. Perguntas em aberto
 
-**Nenhuma.** As perguntas do STEP-DLV-03 e do STEP-SRC-03 foram respondidas em 2026-12-11 (seção 9).
+As perguntas do STEP-DLV-03 e do STEP-SRC-03 foram respondidas em 2026-12-11 (seção 9). Q-DLV-9 e Q-DLV-10 (conflito do STEP-DLV-02) também foram respondidas em 2026-12-11. **Nenhuma em aberto.**
 
 ## 8. Suposições (todas confirmadas em 2026-12-10, Q16 = A)
 
@@ -191,6 +191,9 @@ Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora d
 | 2026-12-11 | **Q-DLV-6 e Q-DLV-7 (DLV)** | Resposta do usuário: "so pode existir uma mensagem pendente.Contato removido ou bloqueado a mensagem não existe mais. Sem aviso, a mensagem aparece na mensagem que vai ser enviada e fica a criterio do usuario enviar ou não." Q-DLV-6 = A (descartar sem aviso em conversa somente leitura); Q-DLV-7 = B (sem aviso). "Só uma pendente" ambíguo: aberta Q-DLV-8; STEP-DLV-01 não muda. |
 | 2026-12-11 | **Respostas finais do STEP-DLV-03 (DLV)** | Resposta do usuário: "1A1 2A 3A 4A 5A 6A". Só a última pendente de cada conversa volta ao campo; só na memória do app; única exceção à BR-ACS-005; perde-se ao sair da conversa sem enviar; conferência no servidor por id; suposições confirmadas. STEP-DLV-01 não muda. Falta confirmar S-DLV-3. |
 | 2026-12-11 | **S-DLV-3 (DLV)** | Resposta do usuário: "A". Sem conexão ao abrir a conversa, o texto devolvido vai para o campo sem conferência no servidor. STEP-DLV-03 pronto para desenvolvimento após o STEP-DLV-02. |
+| 2026-12-11 | **Conflito no STEP-DLV-02 (DLV)** | Relatado no desenvolvimento: "Apagar" numa mensagem que falhou sem internet não impede que ela chegue depois, porque a fila do SDK não pode ser cancelada. Abertas Q-DLV-9 e Q-DLV-10; STEP-DLV-02 bloqueado. |
+| 2026-12-11 | **Q-DLV-9 e Q-DLV-10 (DLV)** | Resposta do usuário: "1A 2A". O app guarda as mensagens enquanto está sem conexão e as envia na ordem quando ela volta; "Apagar" cancela de verdade (BR-DLV-010). Mensagem que já saiu sem resposta não oferece "Apagar", só "Tentar de novo" e "Cancelar" (BR-DLV-011). BR-DLV-004 e FR-DLV-003 ajustados. STEP-DLV-02 pronto para desenvolvimento; STEP-DLV-03 depois dele. |
+| 2026-12-11 | **STEP-DLV-02 concluído; L-DLV-2 (DLV)** | Verificado no Android (emulador) e no iOS pelo usuário. Resposta do usuário: "2A": aceito que, sem conexão, a aba Conversas só mostra a mensagem como última (e atualiza o contador) quando ela é enviada (limitação L-DLV-2). STEP-DLV-03 pronto para desenvolvimento. |
 | 2026-12-11 | **Busca pelo conteúdo das mensagens (SRC)** | Pedido do usuário durante o teste do STEP-SRC-02: "não é a ultima, mas podemos adicionar para ser a busca pelas conversas?". Registrado como proposta NEW-SRC-01 (search §16), não aprovada; reabriria a S-SRC-1. Recomendada a busca sob demanda na memória (custo zero, sem mudar o banco). STEP-SRC-03 proposto após STEP-SRC-02 e STEP-HIS-01. Perguntas Q-SRC-1 a 6 em search §15. STEP-SRC-02 não muda. |
 | 2026-12-11 | **NEW-SRC-01 aprovada (SRC)** | Resposta do usuário: "1C 2A 3Mostra as conversas que possuem as mensagens 4A 5B 6B". Busca só nas mensagens já carregadas no aparelho, até 500 por conversa, só lista principal. STEP-SRC-03 na onda 6 (após STEP-SRC-02 e STEP-HIS-01), só MOB. Abertas Q-SRC-7 a 9. STEP-SRC-02 não muda. |
 | 2026-12-11 | **Q-SRC-7 a Q-SRC-9 (SRC)** | Resposta do usuário: "2A 3A 4A". Mensagens de cada conversa aberta na sessão (até 500, na memória); resultado na hora, também sem internet, sem aviso; sem trecho. STEP-SRC-03 pronto para desenvolvimento (MOB). |

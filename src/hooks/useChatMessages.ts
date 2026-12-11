@@ -26,7 +26,7 @@ const NO_MESSAGES: readonly Message[] = [];
 /**
  * Mensagens do chat: a página mais recente em tempo real (`useMessages`) mais
  * as páginas anteriores carregadas sob demanda com `loadOlder` (FR-HIS-001),
- * mais as minhas ainda "enviando" (FR-DLV-001).
+ * mais as minhas ainda sem confirmação, "enviando" ou "falhou" (FR-DLV-001, FR-DLV-003).
  */
 export function useChatMessages(partnerUid: string) {
   const { uid } = useCurrentUser();

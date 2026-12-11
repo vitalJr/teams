@@ -27,6 +27,7 @@ import {
   requireUser,
   subscribeAuthState,
 } from '../auth/auth.service';
+import { subscribeConnection } from '../connection/connection.service';
 import type { Contact } from '../contacts/contacts.schema';
 import { subscribeContacts } from '../contacts/contacts.service';
 import {
@@ -48,6 +49,12 @@ export const MESSAGES_PAGE_SIZE = 50;
 
 /** Sem conexão o `get()` não falha sozinho: desiste depois deste tempo. */
 export const OLDER_MESSAGES_TIMEOUT_MS = 10000;
+
+/** Sem confirmação neste tempo, a mensagem passa a "falhou" (BR-DLV-002). */
+export const SEND_TIMEOUT_MS = 15000;
+
+/** Tempo máximo da conferência por id antes de gravar de novo (BR-DLV-003). */
+export const MESSAGE_CHECK_TIMEOUT_MS = 10000;
 
 const TEXT_MESSAGE_TYPE: MessageType = 'text';
 
@@ -160,14 +167,44 @@ export async function writeTextMessage(
         'Não foi possível enviar a mensagem para este contato.',
       );
     }
+    // Inesperado: registra; a bolha mostra a falha com "Tentar de novo".
+    console.error(error);
     throw error;
   }
+}
+
+/** Recusa das regras: repetir não adianta, então não há "Tentar de novo" (FR-DLV-003). */
+export const isSendNotAllowed = (error: unknown): boolean =>
+  error instanceof AppError && error.code === 'message-not-allowed';
+
+/** O valor lido em `messages/{chatId}/{id}` é a minha mensagem (BR-DLV-003)? */
+export function isMessageBy(value: unknown, senderUid: string): boolean {
+  const parsed = MessageSchema.safeParse(value);
+  return parsed.success && parsed.data.senderUid === senderUid;
+}
+
+/**
+ * Confere no servidor, pelo id, se a mensagem já foi gravada por mim. Só é
+ * chamada sem gravação dela pendente no SDK: senão o `get()` devolveria a
+ * cópia local (S-DLV-7).
+ */
+export async function isMessageOnServer(
+  message: OutgoingMessage,
+): Promise<boolean> {
+  const snapshot = await withTimeout(
+    get(ref(db, `messages/${message.chatId}/${message.id}`)),
+    MESSAGE_CHECK_TIMEOUT_MS,
+  );
+  return isMessageBy(snapshot.val(), message.senderUid);
 }
 
 /** Mensagens minhas aguardando confirmação, de todas as conversas (BR-DLV-004). */
 const outbox = createOutbox<OutgoingMessage, UserProfile>({
   prepare: () => getMyProfile(),
   write: writeTextMessage,
+  isOnServer: isMessageOnServer,
+  isFinalRejection: isSendNotAllowed,
+  failAfterMs: SEND_TIMEOUT_MS,
 });
 
 /**
@@ -178,16 +215,38 @@ const outbox = createOutbox<OutgoingMessage, UserProfile>({
 export function sendMessage(partnerUid: string, textInput: unknown): void {
   const message = createTextMessage(partnerUid, textInput);
   clearOutboxWhenSessionChanges(message.senderUid);
+  watchConnection();
   outbox.enqueue(message);
+}
+
+/** "Tentar de novo" numa mensagem com falha: mesmo id (BR-DLV-001). */
+export const retryMessage = (messageId: string): void =>
+  outbox.retry(messageId);
+
+/** "Apagar" numa mensagem com falha: some do aparelho, nada é gravado. */
+export const discardMessage = (messageId: string): void =>
+  outbox.remove(messageId);
+
+let isWatchingConnection = false;
+
+/** A fila só entrega ao SDK com conexão (Q-DLV-9); escuta enquanto o app está aberto. */
+function watchConnection() {
+  if (isWatchingConnection) {
+    return;
+  }
+  isWatchingConnection = true;
+  subscribeConnection(outbox.setConnected);
 }
 
 let outboxUid: string | null = null;
 let isWatchingSession = false;
 
 /**
- * As pendentes são de quem estava logado: ao sair (ou trocar de conta) a fila
- * é esvaziada, sem erro, para nada ser enviado com a sessão de outra pessoa.
- * O que o SDK já tinha recebido é recusado pelas regras (`senderUid` ≠ `auth.uid`).
+ * As pendentes ("enviando" e "falhou") são de quem estava logado: ao sair (ou
+ * trocar de conta) a fila é esvaziada, sem erro, para nada ser enviado com a
+ * sessão de outra pessoa. O que o SDK já tinha recebido é recusado pelas
+ * regras (`senderUid` ≠ `auth.uid`). O STEP-DLV-03 lê `getOutboxState()` aqui,
+ * antes do `clear`, para guardar o texto devolvido.
  */
 function clearOutboxWhenSessionChanges(uid: string) {
   outboxUid = uid;
