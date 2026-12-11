@@ -36,5 +36,12 @@ export function useComposerDraft() {
     }
   }, []);
 
-  return { text, onChangeText, submit };
+  /** Texto devolvido (FR-DLV-005): só entra com o campo vazio, para não apagar o que foi digitado. */
+  const restore = useCallback((returned: string) => {
+    if (latest.current === '') {
+      update(returned);
+    }
+  }, []);
+
+  return { text, onChangeText, submit, restore };
 }

@@ -25,6 +25,7 @@ import {
   shouldResetUnread,
   subscribeUnreadConversationsCount,
   subscribeUnreadCount,
+  takeReturnedText,
   toDirectConversations,
   writeTextMessage,
 } from '../src/modules/chat/chat.service';
@@ -156,6 +157,62 @@ describe('sendMessage', () => {
     await flushPromises();
 
     expect(getOutboxState()).toEqual({ entries: [] });
+  });
+
+  describe('returned text after signing out (FR-DLV-005)', () => {
+    const sendPending = async (partnerUid: string, texts: string[]) => {
+      texts.forEach(text => {
+        databaseMock.update.mockImplementationOnce(() => new Promise(() => {}));
+        sendMessage(partnerUid, text);
+      });
+      await flushPromises();
+    };
+    const signOutAndBackIn = (uid: string) => {
+      mockAuthListener?.(null);
+      mockAuth.currentUser = { uid, email: `${uid}@example.com` };
+      mockAuthListener?.({ uid });
+    };
+
+    it('should stop sending and return the last pending text to the same user', async () => {
+      await sendPending('bia', ['primeira', 'segunda']);
+
+      signOutAndBackIn('ana');
+
+      expect(outboxMessages()).toEqual([]);
+      await expect(takeReturnedText('bia', false)).resolves.toBe('segunda');
+    });
+
+    it('should never show the returned text to another account', async () => {
+      await sendPending('bia', ['oi']);
+
+      signOutAndBackIn('caio');
+      await expect(takeReturnedText('bia', false)).resolves.toBeNull();
+
+      signOutAndBackIn('ana');
+      await expect(takeReturnedText('bia', false)).resolves.toBe('oi');
+    });
+
+    it('should discard the returned text of a read-only conversation for good', async () => {
+      await sendPending('bia', ['oi']);
+      signOutAndBackIn('ana');
+
+      await expect(takeReturnedText('bia', true)).resolves.toBeNull();
+      await expect(takeReturnedText('bia', false)).resolves.toBeNull();
+    });
+
+    it('should not return a message that reached the server before signing out', async () => {
+      await sendPending('bia', ['oi']);
+      mockData['messages/ana_bia/m1'] = {
+        type: 'text',
+        senderUid: 'ana',
+        text: 'oi',
+        createdAt: 5,
+      };
+
+      signOutAndBackIn('ana');
+
+      await expect(takeReturnedText('bia', false)).resolves.toBeNull();
+    });
   });
 
   it('should keep pending messages while the same user stays signed in', async () => {

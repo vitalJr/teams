@@ -66,6 +66,7 @@ Alternativos:
 - Dado que a operação de dados (passo 4b) falha, então nada é apagado (é uma única operação) e vejo "Não foi possível excluir sua conta. Tente novamente."
 - Dado que os dados foram apagados, mas a exclusão do login (passo 4c) falhou, quando entro de novo, então o app reconhece o marcador e mostra "A exclusão da sua conta não foi concluída." com o único botão "Concluir exclusão" (BR-DEL-005).
 - Dado que a conta foi excluída, quando tento entrar com o mesmo e-mail e senha, então vejo "E-mail ou senha incorretos."
+- Dado que havia texto devolvido de mensagens pendentes na memória do app (STEP-DLV-03), quando a conta é excluída, então ele é descartado e não volta (BR-DLV-005; adiado para cá em 2026-12-11).
 
 **FR-DEL-002 — Efeitos para os participantes** (BR-DEL-002, BR-DEL-003, BR-DEL-007)
 - Dado que conversei com o usuário excluído, quando abro a conversa, então vejo todo o histórico, com o aviso "Esta conta foi excluída." e sem campo de envio.
@@ -147,6 +148,7 @@ Nenhuma (as antigas S-DEL-1 e S-DEL-2 foram retiradas porque o app não será pu
 | 2026-12-10 | Q8 — mensagens após a exclusão | "Após excluir uma conta as mensagens devem ser mantidas em histórico do firebase, mas o usuário não tem mais acesso, a não ser que tenha salvado backup." As mensagens ficam visíveis aos participantes; o usuário perde o acesso. O "backup" gerou a Q12. |
 | 2026-12-10 | Q1 / Q2 | "O app é para portfólio. Não quero gastar dinheiro com a aplicação no momento, é apenas para estudos." O desenho passou a ser só app + regras. A funcionalidade foi rebaixada para a fase 4. A Q14 foi encerrada (só exclusão imediata). |
 | 2026-12-10 | Respostas finais ("confirmo tudo") | Q12 = A (exportar dados), Q13 = A ("Usuário excluído"), Q15 = A (e-mail livre para conta nova). Documento pronto. |
+| 2026-12-11 | Pendência vinda do status de envio (DLV) | Resposta do usuário: "2A". O descarte do texto devolvido na exclusão de conta (BR-DLV-005) será feito e testado com esta funcionalidade (critério novo no FR-DEL-001). |
 | 2026-12-10 | Revisão do modelo de dados | BA-4 confirmado (nome e e-mail apagados; "Usuário excluído" vem do marcador); BA-8 = A (retenção enquanto o projeto existir, BR-DEL-010); BA-12 e BA-16 confirmados. |
 
 ## 14. Perguntas em aberto
