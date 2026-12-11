@@ -56,10 +56,12 @@
 - Dado uma conversa, quando arquivo, então ela sai da lista principal e aparece em "Arquivadas".
 - Dado que chega uma nova mensagem numa conversa arquivada, então ela volta para a lista principal.
 - Dado uma conversa arquivada, quando escolho "Desarquivar", então ela volta para a lista principal.
+- Dado uma conversa arquivada com uma mensagem antiga "orçamento" já carregada, quando busco "orçamento" na aba Conversas, então ela não aparece; ao desarquivar, volta a aparecer (BR-SRC-006). Condição técnica: a busca só percorre a lista principal que recebe, então as arquivadas devem sair dessa lista **antes** da busca. *Pendência do STEP-SRC-03 (search §16.3), verificar ao implementar.*
 
 **FR-MSG-006 — Apagar conversa** (BR-MSG-005)
 - Dado uma conversa, quando confirmo "Apagar conversa? As mensagens serão apagadas só para você.", então ela some da lista e o histórico até aquele momento fica oculto para mim.
 - Dado que chega uma nova mensagem depois, então a conversa reaparece só com as mensagens novas.
+- Dado uma conversa com a mensagem "orçamento" já carregada, quando apago a conversa e busco "orçamento", então ela não aparece (BR-SRC-007). Condição técnica: apagar conversa deve chamar `forget(uid, chatId)` de `src/lib/loaded-messages.ts`, que limpa as mensagens guardadas para a busca. *Pendência do STEP-SRC-03 (search §16.3), verificar ao implementar.*
 
 ## 7. Regras de negócio
 
@@ -107,6 +109,7 @@ Apenas o Realtime Database.
 | 2026-12-10 | Proposta #14 aprovada. |
 | 2026-12-10 | Respostas finais ("confirmo tudo"): Q16 = A: S-MSG-1 e S-MSG-2 confirmadas. Documento pronto. |
 | 2026-12-10 | Revisão do modelo de dados: BA-6 confirmado (`archivedAt` em vez de `isArchived`, mesma regra); BA-10 = A (só texto é editável, BR-MSG-007). |
+| 2026-12-11 | Pendências vindas da busca (STEP-SRC-03), fechado a pedido do usuário para fazer o commit: critérios novos em FR-MSG-005 (arquivada não é encontrada pela mensagem) e FR-MSG-006 (apagar conversa chama `forget(uid, chatId)`). |
 
 ## 14. Perguntas em aberto
 

@@ -17,6 +17,10 @@ import { AppError, isPermissionDenied } from '../../lib/errors';
 import { UNKNOWN_CONTACT_NAME } from '../../lib/format';
 import { chatIdFor, peerUid } from '../../lib/keys';
 import { toOlderPage } from '../../lib/message-history';
+import {
+  createLoadedMessages,
+  type LoadedMessage,
+} from '../../lib/loaded-messages';
 import { createOutbox } from '../../lib/outbox';
 import { parseList, subscribeList, type Unsubscribe } from '../../lib/realtime';
 import {
@@ -27,6 +31,7 @@ import { withTimeout } from '../../lib/timeout';
 import { parseInput } from '../../lib/validation';
 import type { UserProfile } from '../auth/auth.schema';
 import {
+  getCurrentUid,
   getMyProfile,
   requireUser,
   subscribeAuthState,
@@ -218,7 +223,7 @@ const outbox = createOutbox<OutgoingMessage, UserProfile>({
  */
 export function sendMessage(partnerUid: string, textInput: unknown): void {
   const message = createTextMessage(partnerUid, textInput);
-  clearOutboxWhenSessionChanges(message.senderUid);
+  clearWhenSessionChanges(message.senderUid);
   watchConnection();
   outbox.enqueue(message);
 }
@@ -249,33 +254,56 @@ function watchConnection() {
 /** Texto da última pendente de cada conversa de quem saiu da conta (FR-DLV-005). */
 const returnedTexts = createReturnedTexts<OutgoingMessage>();
 
-let outboxUid: string | null = null;
+/** Mensagens que o chat mostrou nesta sessão, para a busca de Conversas (FR-SRC-004). */
+const loadedMessages = createLoadedMessages();
+
+let sessionUid: string | null = null;
 let isWatchingSession = false;
 
 /**
- * As pendentes ("enviando" e "falhou") são de quem estava logado: ao sair (ou
- * trocar de conta) a fila é esvaziada, sem erro nem aviso, e nada mais é
- * enviado (BR-DLV-005). O que o SDK já tinha recebido é recusado pelas regras
- * (`senderUid` ≠ `auth.uid`). Antes de esvaziar, o texto da última pendente de
- * cada conversa vira texto devolvido, só na memória (BR-DLV-005, BR-DLV-007).
+ * O que fica na memória é de quem estava logado. Ao sair (ou trocar de conta):
+ * - a fila de pendentes ("enviando" e "falhou") é esvaziada, sem erro nem
+ *   aviso, e nada mais é enviado (BR-DLV-005). O que o SDK já tinha recebido é
+ *   recusado pelas regras (`senderUid` ≠ `auth.uid`). Antes, o texto da última
+ *   pendente de cada conversa vira texto devolvido (BR-DLV-005, BR-DLV-007);
+ * - as mensagens guardadas para a busca são apagadas (BR-SRC-007).
  */
-function clearOutboxWhenSessionChanges(uid: string) {
-  outboxUid = uid;
+function clearWhenSessionChanges(uid: string) {
+  sessionUid = uid;
   if (isWatchingSession) {
     return;
   }
   isWatchingSession = true;
   subscribeAuthState(user => {
     const currentUid = user?.uid ?? null;
-    if (currentUid !== outboxUid) {
-      outboxUid = currentUid;
-      returnedTexts.keep(
-        outbox.getState().entries.map(entry => entry.item),
-      );
+    if (currentUid !== sessionUid) {
+      sessionUid = currentUid;
+      returnedTexts.keep(outbox.getState().entries.map(entry => entry.item));
       outbox.clear();
+      loadedMessages.clear();
     }
   });
 }
+
+/**
+ * Guarda para a busca o que o chat com `partnerUid` mostra agora (BR-SRC-006,
+ * BR-SRC-010). Ignorado se a sessão já não é de `uid` (chat ainda fechando
+ * depois de sair da conta).
+ */
+export function rememberShownMessages(
+  uid: string,
+  partnerUid: string,
+  shown: readonly LoadedMessage[],
+): void {
+  if (getCurrentUid() !== uid) {
+    return;
+  }
+  clearWhenSessionChanges(uid);
+  loadedMessages.remember(uid, chatIdFor(uid, partnerUid), shown);
+}
+
+export const subscribeLoadedMessages = loadedMessages.subscribe;
+export const getLoadedMessagesSnapshot = loadedMessages.getSnapshot;
 
 export const subscribeOutbox = outbox.subscribe;
 export const getOutboxState = outbox.getState;

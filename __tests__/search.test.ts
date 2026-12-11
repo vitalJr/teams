@@ -79,12 +79,37 @@ describe('filterBySearch', () => {
       name: `Contato Número ${index} Conceição`,
       email: `contato${index}@empresa.com.br`,
     }));
-    const keystrokes = ['c', 'co', 'con', 'conc', 'conce', 'concei', 'número 99'];
+    const keystrokes = [
+      'c',
+      'co',
+      'con',
+      'conc',
+      'conce',
+      'concei',
+      'número 99',
+    ];
 
     for (const term of keystrokes) {
       const start = performance.now();
       filterBySearch(many, term, fieldsOf);
       expect(performance.now() - start).toBeLessThanOrEqual(300);
     }
+  });
+});
+
+describe('filterBySearch with another way to match', () => {
+  it('should include an item matched only by the extra check, with the normalized term', () => {
+    const alsoMatches = jest.fn(
+      (person: Person, needle: string) =>
+        person.id === '3' && needle === 'reuniao',
+    );
+
+    expect(filterBySearch(people, ' Reunião ', fieldsOf, alsoMatches)).toEqual([
+      bruno,
+    ]);
+  });
+
+  it('should list an item once when its fields and the extra check both match', () => {
+    expect(filterBySearch(people, 'ana', fieldsOf, () => true)).toEqual(people);
   });
 });

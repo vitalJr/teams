@@ -13,6 +13,7 @@ import {
   buildSendTextUpdate,
   countUnreadConversations,
   createTextMessage,
+  getLoadedMessagesSnapshot,
   getOutboxState,
   isMessageBy,
   isMessageOnServer,
@@ -20,6 +21,7 @@ import {
   loadOlderMessages,
   markChatAsRead,
   MESSAGES_PAGE_SIZE,
+  rememberShownMessages,
   sendMessage,
   subscribeMessages,
   shouldResetUnread,
@@ -271,6 +273,56 @@ describe('sendMessage', () => {
     await flushPromises();
 
     expect(outboxMessages()).toEqual([]);
+  });
+});
+
+describe('messages kept for the Conversas search (FR-SRC-004)', () => {
+  const shown = [
+    { id: 'm1', type: 'text', text: 'Rua das Flores, 120', createdAt: 1 },
+  ];
+  const findsAna = (uid: string) =>
+    getLoadedMessagesSnapshot().hasMatch(uid, 'ana_bia', 'flores');
+
+  beforeEach(() => {
+    resetMocks();
+    mockAuth.currentUser = { uid: 'ana', email: 'ana@example.com' };
+    mockAuthListener?.({ uid: 'ana' });
+  });
+
+  it('should find the conversation by a message the chat showed', () => {
+    rememberShownMessages('ana', 'bia', shown);
+
+    expect(findsAna('ana')).toBe(true);
+  });
+
+  it('should forget the messages when signing out', () => {
+    rememberShownMessages('ana', 'bia', shown);
+
+    mockAuthListener?.(null);
+    mockAuth.currentUser = { uid: 'ana', email: 'ana@example.com' };
+    mockAuthListener?.({ uid: 'ana' });
+
+    expect(findsAna('ana')).toBe(false);
+  });
+
+  it('should not let another account find the conversation', () => {
+    rememberShownMessages('ana', 'bia', shown);
+
+    mockAuthListener?.(null);
+    mockAuth.currentUser = { uid: 'bia', email: 'bia@example.com' };
+    mockAuthListener?.({ uid: 'bia' });
+
+    expect(findsAna('bia')).toBe(false);
+    expect(findsAna('ana')).toBe(false);
+  });
+
+  it('should ignore messages shown after the session ended', () => {
+    mockAuthListener?.(null);
+    mockAuth.currentUser = null;
+
+    rememberShownMessages('ana', 'bia', shown);
+
+    expect(findsAna('ana')).toBe(false);
   });
 });
 

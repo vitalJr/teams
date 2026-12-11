@@ -15,6 +15,7 @@ import type { Message } from '../modules/chat/chat.schema';
 import {
   loadOlderMessages,
   MESSAGES_PAGE_SIZE,
+  rememberShownMessages,
 } from '../modules/chat/chat.service';
 import { useCurrentUser } from './useAuth';
 import { useIsConnected } from './useConnection';
@@ -50,10 +51,17 @@ export function useChatMessages(partnerUid: string) {
     setHistory(current => absorbLive(current, liveMessages));
   }, [liveMessages]);
 
-  const messages = useMemo(
-    () => withPending(mergeMessages(history.older, liveMessages), pending),
-    [history.older, liveMessages, pending],
+  const shown = useMemo(
+    () => mergeMessages(history.older, liveMessages),
+    [history.older, liveMessages],
   );
+  const messages = useMemo(() => withPending(shown, pending), [shown, pending]);
+
+  // Guarda para a busca de Conversas o que o chat mostra (FR-SRC-004). As
+  // pendentes ficam de fora: entram quando o servidor as confirma.
+  useEffect(() => {
+    rememberShownMessages(uid, partnerUid, shown);
+  }, [uid, partnerUid, shown]);
   const edge = historyEdgeStatus(
     history,
     liveMessages.length,
