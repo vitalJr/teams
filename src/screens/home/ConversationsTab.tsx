@@ -1,50 +1,112 @@
 import { useNavigation } from '@react-navigation/native';
-import React from 'react';
+import React, { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { ConversationListItem } from '../../components/chat/ConversationListItem';
-import { SubscriptionList } from '../../components/ui';
+import { spacing, type ColorTokens } from '../../components/theme';
+import {
+  SearchField,
+  SubscriptionList,
+  type EmptyStateProps,
+} from '../../components/ui';
 import { useCurrentUser } from '../../hooks/useAuth';
 import { useConversations } from '../../hooks/useConversations';
 import { useNow } from '../../hooks/useNow';
 import { useOpenChat } from '../../hooks/useOpenChat';
+import { useThemedStyles } from '../../hooks/useTheme';
+import { conversationSearchFields } from '../../lib/format';
+import { filterBySearch, searchTerm } from '../../lib/search';
 
 export function ConversationsTab() {
+  const styles = useThemedStyles(createStyles);
   const conversations = useConversations();
   const { uid } = useCurrentUser();
   const now = useNow();
   const openChat = useOpenChat();
   const navigation = useNavigation();
+  // Fica no estado da aba, que continua montada ao trocar de aba.
+  const [query, setQuery] = useState('');
+  const term = searchTerm(query);
+
+  // Refiltra a cada atualização em tempo real, mantendo a ordem por data.
+  const filtered = useMemo(
+    () =>
+      conversations.status === 'ready'
+        ? {
+            ...conversations,
+            data: filterBySearch(
+              conversations.data,
+              query,
+              conversationSearchFields,
+            ),
+          }
+        : conversations,
+    [conversations, query],
+  );
+
+  // A busca só aparece quando há conversas (não em carregando, vazio ou erro).
+  const hasConversations =
+    conversations.status === 'ready' && conversations.data.length > 0;
+
+  const empty: EmptyStateProps =
+    hasConversations && term !== ''
+      ? {
+          icon: 'search-outline',
+          title: `Nenhuma conversa encontrada para "${term}".`,
+        }
+      : {
+          icon: 'chatbubble-outline',
+          title: 'Nenhuma conversa ainda',
+          description: 'Escolha um contato para começar a conversar.',
+          action: {
+            title: 'Ver contatos',
+            onPress: () => navigation.navigate('Home', { screen: 'Contacts' }),
+          },
+        };
 
   return (
-    <SubscriptionList
-      state={conversations}
-      extraData={now}
-      empty={{
-        icon: 'chatbubble-outline',
-        title: 'Nenhuma conversa ainda',
-        description: 'Escolha um contato para começar a conversar.',
-        action: {
-          title: 'Ver contatos',
-          onPress: () => navigation.navigate('Home', { screen: 'Contacts' }),
-        },
-      }}
-      renderItem={conversation => (
-        <ConversationListItem
-          name={conversation.name}
-          peerUid={conversation.peerUid}
-          lastMessage={{
-            type: conversation.lastMessageType,
-            text: conversation.lastMessage,
-            senderUid: conversation.lastSenderUid,
-          }}
-          updatedAt={conversation.updatedAt}
-          unreadCount={conversation.unreadCount}
-          myUid={uid}
-          now={now}
-          onPress={() =>
-            openChat({ id: conversation.peerUid, name: conversation.name })
-          }
-        />
+    <View style={styles.screen}>
+      {hasConversations && (
+        <View style={styles.search}>
+          <SearchField
+            label="Buscar conversas"
+            value={query}
+            onChangeText={setQuery}
+          />
+        </View>
       )}
-    />
+      <SubscriptionList
+        state={filtered}
+        extraData={now}
+        empty={empty}
+        renderItem={conversation => (
+          <ConversationListItem
+            name={conversation.name}
+            peerUid={conversation.peerUid}
+            lastMessage={{
+              type: conversation.lastMessageType,
+              text: conversation.lastMessage,
+              senderUid: conversation.lastSenderUid,
+            }}
+            updatedAt={conversation.updatedAt}
+            unreadCount={conversation.unreadCount}
+            myUid={uid}
+            now={now}
+            onPress={() =>
+              openChat({ id: conversation.peerUid, name: conversation.name })
+            }
+          />
+        )}
+      />
+    </View>
   );
 }
+
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    screen: { flex: 1 },
+    search: {
+      paddingHorizontal: spacing.md,
+      paddingBottom: spacing.sm,
+      backgroundColor: c.surface,
+    },
+  });
