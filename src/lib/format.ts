@@ -91,6 +91,22 @@ export function pendingTabLabel(title: string, count: number): string {
   return countTabLabel(title, count, { one: 'pendente', other: 'pendentes' });
 }
 
+/**
+ * Rótulo acessível de uma aba. Aba sem badge: `undefined` (fica o rótulo padrão
+ * da navegação). Aba com badge: sempre um texto, mesmo com 0 — com `undefined`,
+ * o Android mantém o rótulo anterior ("Conversas, 1 não lida") depois que o
+ * contador zera.
+ */
+export function tabAccessibilityLabel(
+  title: string,
+  badgeCount: number | undefined,
+  badgeTabLabel: (tabTitle: string, count: number) => string,
+): string | undefined {
+  return badgeCount === undefined
+    ? undefined
+    : badgeTabLabel(title, badgeCount);
+}
+
 /** Rótulo do item de Conversas: "{nome}, {n} mensagens não lidas, {prévia}, {data falada}". */
 export function conversationAccessibilityLabel(parts: {
   name: string;
