@@ -86,19 +86,20 @@ Cada documento da fase 1 tem a §13 "Ordem de implementação", com os passos `S
 | 3 | **STEP-GRP-02** · STEP-HIS-01 | STEP-SEC-03 (e STEP-GRP-01) | DM-4 |
 | 4 | STEP-UNR-01 · STEP-UNR-02 · STEP-DLV-01 · STEP-SRC-02 · STEP-HIS-02 | STEP-GRP-02 (UNR, DLV, SRC-02 também STEP-SRC-01); STEP-HIS-01 (HIS-02) | — |
 | 5 | STEP-DLV-02 | STEP-DLV-01 | — |
-| — | STEP-DSG-08 (sem entrega isolada: concluído quando os passos de UNR, DLV, HIS e SRC estiverem prontos) | ondas 1–5 | — |
+| 6 | STEP-DLV-03 · STEP-SRC-03 | STEP-DLV-02 (DLV-03); STEP-SRC-02 e STEP-HIS-01 (SRC-03) | — |
+| — | STEP-DSG-08 (sem entrega isolada: concluído quando os passos de UNR, DLV, HIS e SRC estiverem prontos) | ondas 1–6 | — |
 
 ```
 GRP-01 ─┬─ SEC-01
         ├─ SEC-02
         └─ SEC-03 ─┬─ GRP-02 ─┬─ UNR-01 ── UNR-02
-                   │          ├─ DLV-01 ── DLV-02
+                   │          ├─ DLV-01 ── DLV-02 ── DLV-03
                    │          └─ SRC-02 (+ SRC-01)
                    └─ HIS-01 ── HIS-02
 Independentes, a qualquer momento: SRC-01, UNR-03
 ```
 
-**Ordem sequencial recomendada** (um passo por vez, para quem trabalha sozinho): GRP-01 → SEC-01 → SEC-03 → GRP-02 → SEC-02 → UNR-01 → UNR-02 → UNR-03 → DLV-01 → DLV-02 → HIS-01 → HIS-02 → SRC-01 → SRC-02. Motivo: primeiro as regras do banco que fecham as falhas de segurança (G4, G5) e a nova chave das conversas, que todos os outros passos usam; depois o que é mais visível no chat do dia a dia.
+**Ordem sequencial recomendada** (um passo por vez, para quem trabalha sozinho): GRP-01 → SEC-01 → SEC-03 → GRP-02 → SEC-02 → UNR-01 → UNR-02 → UNR-03 → DLV-01 → DLV-02 → DLV-03 → HIS-01 → HIS-02 → SRC-01 → SRC-02 → SRC-03. Motivo: primeiro as regras do banco que fecham as falhas de segurança (G4, G5) e a nova chave das conversas, que todos os outros passos usam; depois o que é mais visível no chat do dia a dia.
 
 **Cuidados no paralelismo:** passos da mesma onda podem tocar os mesmos arquivos (`database.rules.json` e `rules-tests/` nos passos SEC; `ConversationsTab` em UNR-01, UNR-02 e SRC-02; `ChatScreen` em DLV-01 e HIS-02). Nesses casos, fazer em sequência ou combinar a ordem dos merges.
 
@@ -139,7 +140,7 @@ Pontos do modelo com efeito de negócio, decididos na revisão de 2026-12-10:
 
 ## 7. Perguntas em aberto
 
-**Nenhuma.** Todas foram respondidas em 2026-12-10 (seção 9).
+**Nenhuma.** As perguntas do STEP-DLV-03 e do STEP-SRC-03 foram respondidas em 2026-12-11 (seção 9).
 
 ## 8. Suposições (todas confirmadas em 2026-12-10, Q16 = A)
 
@@ -185,3 +186,11 @@ Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora d
 | 2026-12-10 | Tamanho da primeira página do chat na fase 1 | Decisão do usuário: o STEP-SEC-03 mantém 100 mensagens (`limitToLast(100)`); a redução para 50 (BR-HIS-001) entra no STEP-HIS-01, junto com "carregar mais antigas" (FR-HIS-001), para as mensagens 51–100 não ficarem inacessíveis entre os dois passos. Nenhuma regra de negócio alterada. |
 | 2026-12-10 | **D-WIPE** — dados de chat na publicação do STEP-GRP-02 | Decisão do usuário: "o app não foi lançado e não há conversas importantes"; os dados de chat do projeto Firebase real são apagados e o app recomeça do zero. Substitui a abordagem da BA-13 (sem limpeza tardia, sem tratamento de resumos `conversations/{uid}/{outroUid}`). Alcance (só `conversations` ou também `messages`) pendente de confirmação com o usuário na publicação. Atualizados §4.1 e §6 aqui e o STEP-GRP-02 em group-chats. |
 | 2026-12-11 | **D-WIPE — alcance confirmado** | Decisão do usuário: "o app não foi lançado, o Firebase pode começar do zero". No projeto Firebase real são apagados **`conversations` e `messages`**. Fecha a pendência de alcance da D-WIPE. Atualizados §4.1 e §6 aqui e o STEP-GRP-02 em group-chats. Só documentação; nenhuma regra de negócio alterada. |
+| 2026-12-11 | **Decisão 2 — digitação rápida no Android (DLV)** | Resposta do usuário: "decisão 2: A (aceitar o risco)." Limitação conhecida L-DLV-1: no Android, um toque em enviar durante a entrega de letras pelo teclado pode dividir a mensagem ou perder letras (só reproduzido com digitação automatizada). FR-DLV-001 (limpar o campo na hora) não muda. |
+| 2026-12-11 | **Decisão 1 — mensagens pendentes ao sair da conta (DLV)** | Resposta do usuário: "decisão 1: Acho que seria melhor deixar sair da pagina, mas gostaria que quando o usuario voltar a conversa a mensagem ja esteja digitada no campo. Fica a criterio dele apagar ou enviar depois." Criados FR-DLV-005, BR-DLV-005 a 009 e o STEP-DLV-03 (onda 6, após STEP-DLV-02). Descarte sem aviso do STEP-DLV-01 fica provisório. Perguntas Q-DLV-1 a 7 abertas. |
+| 2026-12-11 | **Q-DLV-6 e Q-DLV-7 (DLV)** | Resposta do usuário: "so pode existir uma mensagem pendente.Contato removido ou bloqueado a mensagem não existe mais. Sem aviso, a mensagem aparece na mensagem que vai ser enviada e fica a criterio do usuario enviar ou não." Q-DLV-6 = A (descartar sem aviso em conversa somente leitura); Q-DLV-7 = B (sem aviso). "Só uma pendente" ambíguo: aberta Q-DLV-8; STEP-DLV-01 não muda. |
+| 2026-12-11 | **Respostas finais do STEP-DLV-03 (DLV)** | Resposta do usuário: "1A1 2A 3A 4A 5A 6A". Só a última pendente de cada conversa volta ao campo; só na memória do app; única exceção à BR-ACS-005; perde-se ao sair da conversa sem enviar; conferência no servidor por id; suposições confirmadas. STEP-DLV-01 não muda. Falta confirmar S-DLV-3. |
+| 2026-12-11 | **S-DLV-3 (DLV)** | Resposta do usuário: "A". Sem conexão ao abrir a conversa, o texto devolvido vai para o campo sem conferência no servidor. STEP-DLV-03 pronto para desenvolvimento após o STEP-DLV-02. |
+| 2026-12-11 | **Busca pelo conteúdo das mensagens (SRC)** | Pedido do usuário durante o teste do STEP-SRC-02: "não é a ultima, mas podemos adicionar para ser a busca pelas conversas?". Registrado como proposta NEW-SRC-01 (search §16), não aprovada; reabriria a S-SRC-1. Recomendada a busca sob demanda na memória (custo zero, sem mudar o banco). STEP-SRC-03 proposto após STEP-SRC-02 e STEP-HIS-01. Perguntas Q-SRC-1 a 6 em search §15. STEP-SRC-02 não muda. |
+| 2026-12-11 | **NEW-SRC-01 aprovada (SRC)** | Resposta do usuário: "1C 2A 3Mostra as conversas que possuem as mensagens 4A 5B 6B". Busca só nas mensagens já carregadas no aparelho, até 500 por conversa, só lista principal. STEP-SRC-03 na onda 6 (após STEP-SRC-02 e STEP-HIS-01), só MOB. Abertas Q-SRC-7 a 9. STEP-SRC-02 não muda. |
+| 2026-12-11 | **Q-SRC-7 a Q-SRC-9 (SRC)** | Resposta do usuário: "2A 3A 4A". Mensagens de cada conversa aberta na sessão (até 500, na memória); resultado na hora, também sem internet, sem aviso; sem trecho. STEP-SRC-03 pronto para desenvolvimento (MOB). |

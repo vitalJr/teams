@@ -1,7 +1,7 @@
 # Busca em contatos e conversas
 
 > Proposta aprovada: **#12**. Prefixo de IDs: `SRC`. Fase: **1**.
-> Status: **pronto para design e desenvolvimento**.
+> Status: STEP-SRC-01 e STEP-SRC-02 **prontos**. Proposta **NEW-SRC-01** (buscar conversas pelas mensagens já carregadas no aparelho, §16) **aprovada em 2026-12-11**; STEP-SRC-03 **pronto para desenvolvimento** (MOB).
 
 ## 1. Visão geral
 
@@ -85,6 +85,7 @@ Nenhuma.
 |---|---|---|---|---|---|
 | STEP-SRC-01 | Busca na aba Contatos | FR-SRC-001, FR-SRC-003, BR-SRC-001 a BR-SRC-004 | — (STEP-DSG-05 já concluído) | UI, MOB | Pronto |
 | STEP-SRC-02 | Busca na aba Conversas | FR-SRC-002, FR-SRC-003, BR-SRC-001 a BR-SRC-004 | STEP-SRC-01, STEP-GRP-02 | UI, MOB | Pronto |
+| STEP-SRC-03 | Conversas encontradas pelas mensagens já carregadas | FR-SRC-004, BR-SRC-005 a BR-SRC-010 (§16) | STEP-SRC-02, STEP-HIS-01 | MOB | Pronto para desenvolvimento |
 
 Sem mudança no banco (§8).
 
@@ -114,7 +115,51 @@ Sem mudança no banco (§8).
 | 2026-12-10 | Respostas finais ("confirmo tudo"): Q16 = A: S-SRC-1 confirmada. Documento pronto. |
 | 2026-12-10 | Revisão do modelo de dados: BA-5 confirmado: a busca usa a prévia exibida, porque os rótulos não ficam no banco. |
 | 2026-12-10 | Adicionada a §13 "Ordem de implementação" (fase 1), alinhada ao data-model §11 e ao design. As seções seguintes foram renumeradas (14 e 15). Nenhuma regra de negócio foi alterada. |
+| 2026-12-11 | Durante o teste do STEP-SRC-02, o usuário buscou uma mensagem antiga e não achou (comportamento previsto pela BR-SRC-001/S-SRC-1). Pedido do usuário: "não é a ultima, mas podemos adicionar para ser a busca pelas conversas?". Registrado como proposta NEW-SRC-01 (§16), que reabriria a S-SRC-1. STEP-SRC-02 não muda. Perguntas Q-SRC-1 a Q-SRC-6 abertas. |
+| 2026-12-11 | **NEW-SRC-01 aprovada.** Resposta do usuário: "1C 2A 3Mostra as conversas que possuem as mensagens 4A 5B 6B". Q-SRC-1 = C (só mensagens já carregadas no aparelho; sem download, sem índice); Q-SRC-2 = A (500 por conversa, agora limite do que fica na memória); Q-SRC-3 = resposta livre (a conversa aparece na lista; trecho não definido → Q-SRC-9); Q-SRC-4 = A; Q-SRC-5 = B; Q-SRC-6 = B (sem arquivadas). Q-SRC-4 e Q-SRC-5 foram respondidas para a busca com download; com a opção C → Q-SRC-8. Significado de "já carregadas" → Q-SRC-7. §16 reescrita para a opção C. STEP-SRC-02 não muda (PR #35). |
+| 2026-12-11 | **Q-SRC-7 a Q-SRC-9.** Resposta do usuário: "2A 3A 4A". Q-SRC-7 = A (mensagens que o chat mostrou em cada conversa aberta na sessão, até 500 por conversa, na memória até sair da conta ou fechar o app); Q-SRC-8 = A (resultado na hora a partir de 3 caracteres, também sem internet, sem aviso; sem pausa); Q-SRC-9 = A (sem trecho, item normal da lista). STEP-SRC-03 pronto para desenvolvimento, só MOB. |
 
 ## 15. Perguntas em aberto
 
-Nenhuma. Todas as perguntas foram respondidas em 2026-12-10.
+Nenhuma. Q-SRC-1 a Q-SRC-9 respondidas em 2026-12-11 (§14).
+
+## 16. NEW-SRC-01 — Encontrar conversas pelas mensagens já carregadas (aprovada em 2026-12-11)
+
+### 16.1 Problema, decisão e limites
+
+- **Problema:** a busca de Conversas só olha o nome e a última mensagem (BR-SRC-001); uma mensagem antiga não é encontrada.
+- **Decisão do usuário (Q-SRC-1 = C):** buscar só nas mensagens que o aparelho já carregou. Sem download para a busca, sem índice no servidor ou no aparelho, sem mudança no banco nem nas regras.
+- **Limite aceito:** conversas não abertas nesta sessão do app só são encontradas pelo nome e pela última mensagem; mensagens que o chat não carregou (não roladas, STEP-HIS-01) não são encontradas. Exemplo: abri a conversa com Ana e rolei até a mensagem 120 → as 120 mais recentes entram na busca; a conversa com Bruno, que não abri, só pelo nome e pela última mensagem.
+- **Impacto:** substitui a S-SRC-1. A BR-SRC-004 (busca local, sem internet) vale também para as mensagens.
+- **Opções descartadas em 2026-12-11:** busca sob demanda com download; índice no servidor (fora do orçamento, LGPD); índice guardado no aparelho (texto de mensagens em disco).
+
+### 16.2 Requisito e regras
+
+**FR-SRC-004 — Encontrar conversas pelas mensagens já carregadas** (BR-SRC-005 a BR-SRC-010)
+Como usuário, quero achar uma conversa digitando uma palavra de uma mensagem que já vi nesta sessão, para não precisar lembrar com quem falei.
+- Dado que nesta sessão abri a conversa com Ana e vi a mensagem "Rua das Flores, 120", quando volto para Conversas e digito "flores", então a conversa com Ana aparece na lista (BR-SRC-005, BR-SRC-006).
+- Dado que não abri a conversa com Bruno nesta sessão, quando digito uma palavra de uma mensagem antiga dele, então a conversa não aparece, salvo se o nome ou a última mensagem corresponderem (BR-SRC-006).
+- Dado que digito só 1 ou 2 caracteres, então só nome e última mensagem são pesquisados (BR-SRC-008).
+- Dado que a conversa corresponde pelo nome e por uma mensagem, então ela aparece uma vez só, na ordem por data (BR-SRC-003, BR-SRC-009).
+- Dado que a conversa está arquivada, então ela não aparece pela busca nas mensagens (BR-SRC-006).
+- Dado que apaguei a conversa ("apagar conversa"), então as mensagens dela guardadas na memória não são mais encontradas (BR-SRC-007).
+- Dado que saio da conta ou fecho o app, então nada guardado para a busca permanece (BR-SRC-007).
+- Dado que estou sem internet, quando digito uma palavra de uma mensagem já carregada, então a conversa aparece normalmente, sem aviso (BR-SRC-008).
+- Dado que a conversa foi encontrada por uma mensagem, então ela aparece como um item normal da lista, com a última mensagem de sempre (BR-SRC-009).
+
+**Regras**
+- **BR-SRC-005.** Campo pesquisado nas mensagens: o texto das mensagens do tipo texto. Não entram imagens sem texto nem mensagens "apagadas para todos". Mesma comparação da BR-SRC-001 (sem maiúsculas nem acentos).
+- **BR-SRC-006.** Alcance: só conversas da lista principal, sem arquivadas (Q-SRC-6 = B), inclusive as somente leitura; só mensagens que o chat mostrou nesta sessão em cada conversa aberta (página inicial de 50 e páginas antigas carregadas ao rolar; Q-SRC-7 = A), que continuam guardadas depois de sair do chat; no máximo as **500 mais recentes** por conversa (Q-SRC-2 = A). Em grupos (fase 3), só o que o membro pode ler (BR-GRP-003).
+- **BR-SRC-007.** As mensagens guardadas para a busca ficam só na memória do app, separadas por conta, nunca em disco nem em log. São apagadas ao sair da conta, ao fechar o app e, para uma conversa, ao "apagar conversa" (BR-MSG-005).
+- **BR-SRC-008.** A busca nas mensagens começa com 3 caracteres ou mais (Q-SRC-4 = A). O resultado aparece a cada tecla, sem pausa, também sem internet e sem aviso (Q-SRC-8 = A). Nome e última mensagem continuam a cada tecla (BR-SRC-001).
+- **BR-SRC-009.** Uma conversa aparece uma única vez no resultado. A linha é a mesma da lista normal, sem trecho da mensagem encontrada (Q-SRC-9 = A).
+- **BR-SRC-010.** As mensagens guardadas refletem o que o chat mostrou da última vez: edições ou exclusões feitas enquanto a conversa estava fechada só contam quando ela é aberta de novo. Exemplo: Ana apaga para todos uma mensagem enquanto estou na aba Conversas → a conversa ainda pode ser encontrada por ela até eu reabrir o chat (só a conversa aparece, nunca o texto).
+- **Desempenho:** até 300 ms por tecla com 20 conversas × 500 mensagens na memória (meta da §1).
+
+### 16.3 Onde entra na ordem
+
+- **STEP-SRC-03 — Conversas encontradas pelas mensagens já carregadas.** Depois do STEP-SRC-02 (PR #35) e do STEP-HIS-01. Onda 6, independente dos passos DLV, mas toca o carregamento de mensagens do chat (`useChatMessages`/`ChatScreen`), também mexido pelos STEP-DLV-02/03: fazer em sequência ou combinar a ordem dos merges.
+- **Agentes:** MOB. UI e DADOS não são necessários (sem mudança no banco, nas regras ou no armazenamento do aparelho).
+- **O que deve continuar funcionando:** RG; busca por nome e última mensagem (STEP-SRC-02), instantânea e sem internet; busca em Contatos; paginação do chat (STEP-HIS-01); arquivar e apagar conversa.
+- **Pronto quando:** abrir a conversa com Ana, rolar até uma mensagem antiga, voltar e buscar uma palavra dela → Ana aparece; uma conversa não aberta na sessão não aparece por mensagem antiga; conversa arquivada não aparece pela mensagem; depois de "apagar conversa", sair da conta ou fechar o app, a palavra não encontra mais a conversa; até 300 ms por tecla com 20 × 500 mensagens.
+- **Riscos e rollback:** só app. Risco: memória com muitas conversas abertas (limitado a 500 por conversa). Rollback: reverter o commit (volta à busca do STEP-SRC-02).
