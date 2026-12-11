@@ -1,19 +1,7 @@
 import { useIsFocused } from '@react-navigation/native';
-import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { useEffect } from 'react';
 import { markChatAsRead } from '../modules/chat/chat.service';
-
-/** O app está em primeiro plano. */
-function useIsAppActive(): boolean {
-  const [isActive, setIsActive] = useState(AppState.currentState === 'active');
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', state =>
-      setIsActive(state === 'active'),
-    );
-    return () => subscription.remove();
-  }, []);
-  return isActive;
-}
+import { useIsAppActive } from './useIsAppActive';
 
 /**
  * Zera as não lidas (W17) só quando o usuário pode ver as mensagens: lista

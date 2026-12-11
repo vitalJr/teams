@@ -96,6 +96,21 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
   - subtítulo: a prévia, com "Você: " quando a última mensagem é minha (FR-UNR-004);
   - trailing: o `Badge` de não lidas;
   - com não lidas, usa a variante `isUnread`.
+- **Data e prévia (STEP-UNR-01).** Fechado para implementação; o contador e `isUnread` ficam para o STEP-UNR-02.
+
+  | Parte | Regra |
+  |---|---|
+  | Posição da data | Slot `meta` do `ListItem`: canto superior direito, na linha do nome. Nunca é cortada; o nome é que corta com "…". |
+  | Estilo da data | `typography.caption`, cor `onSurfaceVariant` (6,38:1 claro, 9,81:1 escuro sobre `surface`). Sem números tabulares nem ícone. |
+  | Texto da data | `updatedAt` no fuso do aparelho (BR-UNR-004): hoje "14:05" (24 h); ontem "Ontem"; de 2 a 6 dias "terça" (minúsculo, sem "-feira": domingo, segunda, terça, quarta, quinta, sexta, sábado); 7 dias ou mais "05/11/2026". Os dias são de calendário, não de 24 h. `updatedAt` no futuro (relógio do aparelho atrasado) conta como hoje. |
+  | Prévia | Slot `subtitle`: `typography.bodySmall`, `onSurfaceVariant`, 1 linha. Uma única string: "Você: " + o texto (`messageBodyText`), sem estilo diferente no prefixo, e o "…" corta o conjunto no fim. O prefixo só aparece quando `lastSenderUid` é o meu uid. Mensagem não suportada: "Você: Mensagem não suportada nesta versão." |
+  | Ordem | `updatedAt` decrescente (a mais recente no topo); empate pelo nome. Uma mensagem nova sobe o item sem animação. |
+  | Atualização | A data é recalculada ao renderizar, ao voltar o app para o primeiro plano e ao focar a aba, para "14:05" virar "Ontem" depois da meia-noite e para refletir troca de fuso (§9 dos requisitos). Não precisa de timer. |
+  | Tema | Só tokens; o claro e o escuro já estão nas imagens acima. |
+  | Fonte ampliada (até 200%) | Nome e prévia em 1 linha com "…" (§10). Se o nome e a data não cabem juntos, a data passa para baixo do nome (o `ListItem` já faz isso). A data nunca corta. |
+  | Leitor de tela | Um único elemento, `accessibilityRole="button"`, rótulo "{nome}, {prévia}, {data falada}". Data falada: hoje "às 14:05"; "ontem"; "na terça"; antiga "em 05/11/2026". Exemplos: "Ana Souza, Você: Combinado!, às 14:05" e "Bruno Lima, Até amanhã, ontem". O STEP-UNR-02 acrescenta "{n} mensagens não lidas" depois do nome. |
+
+  Fora deste passo: contador, `isUnread` e badge da aba (STEP-UNR-02), status de entrega, busca e prévia de grupo "{autor}: {texto}" (§18).
 - **Estados:**
 
   | Estado | Comportamento |

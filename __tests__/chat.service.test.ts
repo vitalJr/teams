@@ -251,6 +251,20 @@ describe('toDirectConversations', () => {
     expect(list.map(c => c.id)).toEqual(['ana_caio', 'ana_duda', 'ana_bia']);
   });
 
+  it('should break a tie in updatedAt by name', () => {
+    const list = toDirectConversations(
+      'ana',
+      [
+        summary('ana_caio', 5, { name: 'Caio' }),
+        summary('ana_bia', 5, { name: 'Bia' }),
+        summary('ana_duda', 9, { name: 'Duda' }),
+      ],
+      [],
+    );
+
+    expect(list.map(c => c.name)).toEqual(['Duda', 'Bia', 'Caio']);
+  });
+
   it('should leave out groups and ids that are not 1:1 with me', () => {
     const list = toDirectConversations(
       'ana',
