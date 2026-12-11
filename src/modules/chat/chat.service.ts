@@ -19,6 +19,10 @@ import { chatIdFor, peerUid } from '../../lib/keys';
 import { toOlderPage } from '../../lib/message-history';
 import { createOutbox } from '../../lib/outbox';
 import { parseList, subscribeList, type Unsubscribe } from '../../lib/realtime';
+import {
+  createReturnedTexts,
+  resolveReturnedText,
+} from '../../lib/returned-texts';
 import { withTimeout } from '../../lib/timeout';
 import { parseInput } from '../../lib/validation';
 import type { UserProfile } from '../auth/auth.schema';
@@ -228,6 +232,7 @@ export const discardMessage = (messageId: string): void =>
   outbox.remove(messageId);
 
 let isWatchingConnection = false;
+let isConnectedNow = false;
 
 /** A fila só entrega ao SDK com conexão (Q-DLV-9); escuta enquanto o app está aberto. */
 function watchConnection() {
@@ -235,18 +240,24 @@ function watchConnection() {
     return;
   }
   isWatchingConnection = true;
-  subscribeConnection(outbox.setConnected);
+  subscribeConnection(isConnected => {
+    isConnectedNow = isConnected;
+    outbox.setConnected(isConnected);
+  });
 }
+
+/** Texto da última pendente de cada conversa de quem saiu da conta (FR-DLV-005). */
+const returnedTexts = createReturnedTexts<OutgoingMessage>();
 
 let outboxUid: string | null = null;
 let isWatchingSession = false;
 
 /**
  * As pendentes ("enviando" e "falhou") são de quem estava logado: ao sair (ou
- * trocar de conta) a fila é esvaziada, sem erro, para nada ser enviado com a
- * sessão de outra pessoa. O que o SDK já tinha recebido é recusado pelas
- * regras (`senderUid` ≠ `auth.uid`). O STEP-DLV-03 lê `getOutboxState()` aqui,
- * antes do `clear`, para guardar o texto devolvido.
+ * trocar de conta) a fila é esvaziada, sem erro nem aviso, e nada mais é
+ * enviado (BR-DLV-005). O que o SDK já tinha recebido é recusado pelas regras
+ * (`senderUid` ≠ `auth.uid`). Antes de esvaziar, o texto da última pendente de
+ * cada conversa vira texto devolvido, só na memória (BR-DLV-005, BR-DLV-007).
  */
 function clearOutboxWhenSessionChanges(uid: string) {
   outboxUid = uid;
@@ -258,6 +269,9 @@ function clearOutboxWhenSessionChanges(uid: string) {
     const currentUid = user?.uid ?? null;
     if (currentUid !== outboxUid) {
       outboxUid = currentUid;
+      returnedTexts.keep(
+        outbox.getState().entries.map(entry => entry.item),
+      );
       outbox.clear();
     }
   });
@@ -265,6 +279,22 @@ function clearOutboxWhenSessionChanges(uid: string) {
 
 export const subscribeOutbox = outbox.subscribe;
 export const getOutboxState = outbox.getState;
+
+/**
+ * Texto devolvido da conversa com `partnerUid` para o campo, ou `null`. É
+ * tirado da memória na hora (uso único, BR-DLV-006): numa conversa somente
+ * leitura, ou se a mensagem já chegou ao servidor, ele some sem aviso.
+ */
+export function takeReturnedText(
+  partnerUid: string,
+  isReadOnly: boolean,
+): Promise<string | null> {
+  const { uid } = requireUser();
+  return resolveReturnedText(
+    returnedTexts.take(uid, chatIdFor(uid, partnerUid)),
+    { isReadOnly, isConnected: isConnectedNow, isOnServer: isMessageOnServer },
+  );
+}
 
 /**
  * Página mais recente da conversa, em tempo real e em ordem cronológica (A12).

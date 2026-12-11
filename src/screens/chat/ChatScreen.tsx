@@ -18,6 +18,7 @@ import { useChatMessages } from '../../hooks/useChatMessages';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
 import { useFailedMessageMenu, useSendMessage } from '../../hooks/useOutbox';
+import { useReturnedText } from '../../hooks/useReturnedText';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
 import type { RootScreenProps } from '../../navigation/types';
@@ -32,6 +33,7 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
   const send = useSendMessage(contactId);
   const draft = useComposerDraft();
   const failedMenu = useFailedMessageMenu();
+  useReturnedText(contactId, draft.restore);
   const isNewChat = live.status === 'ready' && messages.length === 0;
   // Sem a página do servidor (ex.: abriu o chat sem internet), as minhas
   // mensagens "enviando" já aparecem; o topo mostra que o resto está carregando.

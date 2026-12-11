@@ -45,6 +45,7 @@
 **FR-CON-001 — Remover contato** (BR-CON-001)
 Como usuário, quero remover um contato, para que ele não esteja mais na minha lista.
 - Dado um contato, quando confirmo a remoção, então ele some de Contatos dos dois lados. A conversa continua na aba Conversas dos dois, em modo somente leitura, com o aviso "Vocês não são mais contatos." e sem campo de envio (Q7 = A).
+- Dado que a conversa está somente leitura, quando a abro, então o texto devolvido de mensagens pendentes (STEP-DLV-03) não aparece em lugar nenhum (BR-DLV-006). Até este modo existir, o campo continua visível nessa conversa (L-DLV-3 em message-delivery-status); ao implementá-lo, usar o mesmo critério de somente leitura na BR-DLV-006 (S-DLV-9).
 - Dado que removi um contato, quando ele ou eu enviamos um novo pedido e o pedido é aceito, então voltamos a ser contatos e a mesma conversa volta a aceitar mensagens, com o histórico antigo.
 
 **FR-CON-002 — Bloquear usuário** (BR-CON-002, BR-CON-003)
@@ -116,6 +117,7 @@ Apenas o Realtime Database.
 | 2026-12-10 | Proposta #3 aprovada. |
 | 2026-12-10 | Respostas finais ("confirmo tudo"): Q7 = A (remove dos dois lados, histórico somente leitura); S-CON-1 e S-CON-2 confirmadas. Mensagem ao bloqueado alinhada à BR-REQ-005. Documento pronto. |
 | 2026-12-10 | Questões do design (rodada 1): criado o atalho "Enviar pedido" na conversa somente leitura (FR-CON-004, BR-CON-006), decidido pela analista com base nas Q4 = B e Q7 = A. |
+| 2026-12-11 | Pendência vinda do status de envio (DLV), resposta do usuário "1A": até o modo somente leitura existir, a conversa com contato removido mostra o campo de texto (L-DLV-3); ao implementá-lo, o campo some e a BR-DLV-006 usa o mesmo critério (S-DLV-9). |
 | 2026-12-10 | Revisão do modelo de dados: BA-7 = A (o `sentRequests` do bloqueado é mantido até vencer, BR-CON-007); BA-12 confirmado (1:1 sem `chatMembers`). |
 
 ## 14. Perguntas em aberto
