@@ -5,6 +5,7 @@ import {
   messageBodyText,
   UNSUPPORTED_MESSAGE_TEXT,
   unreadMessagesLabel,
+  pendingTabLabel,
   unreadTabLabel,
 } from '../src/lib/format';
 
@@ -121,5 +122,25 @@ describe('conversationAccessibilityLabel', () => {
         spokenDate: 'ontem',
       }),
     ).toBe('Bruno Lima, Até amanhã, ontem');
+  });
+});
+
+describe('pendingTabLabel', () => {
+  it('should be only the title when there are no requests', () => {
+    expect(pendingTabLabel('Pedidos', 0)).toBe('Pedidos');
+  });
+
+  it('should use the singular for one request', () => {
+    expect(pendingTabLabel('Pedidos', 1)).toBe('Pedidos, 1 pendente');
+  });
+
+  it('should use the plural for several requests', () => {
+    expect(pendingTabLabel('Pedidos', 4)).toBe('Pedidos, 4 pendentes');
+  });
+
+  it('should cap the count above 99', () => {
+    expect(pendingTabLabel('Pedidos', 120)).toBe(
+      'Pedidos, mais de 99 pendentes',
+    );
   });
 });

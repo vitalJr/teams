@@ -1,16 +1,37 @@
 import { useCallback } from 'react';
 import type { ContactRequest } from '../modules/contacts/contacts.schema';
-import { subscribeContactRequests } from '../modules/contacts/contacts.service';
+import {
+  subscribeContactRequests,
+  visibleReceivedRequests,
+} from '../modules/contacts/contacts.service';
 import { useCurrentUser } from './useAuth';
-import { useSubscription, type Subscribe } from './useSubscription';
+import { useNow } from './useNow';
+import {
+  useSubscription,
+  type Subscribe,
+  type SubscriptionResult,
+} from './useSubscription';
 
-/** Pedidos de contato recebidos pelo usuário logado, em tempo real. */
-export function useContactRequests() {
+/**
+ * Pedidos recebidos pendentes e não vencidos, do mais recente para o mais
+ * antigo, em tempo real (BR-REQ-010, FR-UNR-005).
+ */
+export function useContactRequests(): SubscriptionResult<ContactRequest[]> {
   const { uid } = useCurrentUser();
-  return useSubscription(
+  const now = useNow();
+  const requests = useSubscription(
     useCallback<Subscribe<ContactRequest[]>>(
       (onData, onError) => subscribeContactRequests(uid, onData, onError),
       [uid],
     ),
   );
+  return requests.status === 'ready'
+    ? { ...requests, data: visibleReceivedRequests(requests.data, now) }
+    : requests;
+}
+
+/** Badge da aba Pedidos: o mesmo número da lista (0 enquanto carrega ou com erro). */
+export function usePendingRequestsCount(): number {
+  const requests = useContactRequests();
+  return requests.status === 'ready' ? requests.data.length : 0;
 }

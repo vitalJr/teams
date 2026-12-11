@@ -151,6 +151,31 @@ export function subscribeContacts(
   );
 }
 
+/** Prazo de um pedido pendente, contado do `createdAt` (BR-REQ-007). */
+export const REQUEST_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** `true` quando o pedido já venceu (30 dias ou mais desde o envio). */
+export function isRequestExpired(
+  request: Pick<ContactRequest, 'createdAt'>,
+  now: number,
+): boolean {
+  return now - request.createdAt >= REQUEST_EXPIRY_MS;
+}
+
+/**
+ * Pedidos recebidos que aparecem na lista: os pendentes (aceitos e recusados
+ * saem do nó) e não vencidos, do mais recente para o mais antigo (BR-REQ-010,
+ * FR-UNR-005). O tamanho desta lista é o badge da aba Pedidos (BR-UNR-003).
+ */
+export function visibleReceivedRequests(
+  requests: readonly ContactRequest[],
+  now: number,
+): ContactRequest[] {
+  return requests
+    .filter(request => !isRequestExpired(request, now))
+    .sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+}
+
 export function subscribeContactRequests(
   uid: string,
   onData: (requests: ContactRequest[]) => void,
