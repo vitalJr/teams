@@ -122,3 +122,19 @@ export function toOlderPage<M extends PagedMessage>(
     hasMore: fetchedCount > pageSize,
   };
 }
+
+/**
+ * Junta as mensagens ainda sem confirmação (envio otimista) às da conversa.
+ * Quando o banco já tem a mensagem, a versão dele vence (hora do servidor,
+ * FR-DLV-002); `isPending` diz se ainda falta a confirmação.
+ */
+export function withPending<M extends PagedMessage>(
+  messages: readonly M[],
+  pending: readonly M[],
+): (M & { isPending: boolean })[] {
+  const pendingIds = new Set(pending.map(message => message.id));
+  return mergeMessages(pending, messages).map(message => ({
+    ...message,
+    isPending: pendingIds.has(message.id),
+  }));
+}

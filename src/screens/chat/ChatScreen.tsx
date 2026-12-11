@@ -1,5 +1,5 @@
 import { useHeaderHeight } from '@react-navigation/elements';
-import React, { useState } from 'react';
+import React from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { ChatSkeleton } from '../../components/chat/ChatSkeleton';
 import { MessageComposer } from '../../components/chat/MessageComposer';
@@ -11,14 +11,14 @@ import {
   ErrorState,
   InlineMessage,
 } from '../../components/ui';
-import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { useCurrentUser } from '../../hooks/useAuth';
+import { useComposerDraft } from '../../hooks/useComposerDraft';
 import { useChatMessages } from '../../hooks/useChatMessages';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
+import { useSendMessage } from '../../hooks/useOutbox';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
-import { sendMessage } from '../../modules/chat/chat.service';
 import type { RootScreenProps } from '../../navigation/types';
 
 export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
@@ -28,18 +28,17 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
   const headerHeight = useHeaderHeight();
   const isOffline = useIsOffline();
   const { live, messages, edge, loadOlder } = useChatMessages(contactId);
-  const send = useAsyncAction(sendMessage);
-  const [text, setText] = useState('');
+  const send = useSendMessage(contactId);
+  const draft = useComposerDraft();
   const isNewChat = live.status === 'ready' && messages.length === 0;
+  // Sem a página do servidor (ex.: abriu o chat sem internet), as minhas
+  // mensagens "enviando" já aparecem; o topo mostra que o resto está carregando.
+  const isPendingOnly = live.status === 'loading' && messages.length > 0;
+  const showsList = (live.status === 'ready' && !isNewChat) || isPendingOnly;
   useMarkChatAsRead(contactId, live.status === 'ready');
 
-  const handleSend = async () => {
-    const draft = text;
-    setText('');
-    if (!(await send.run(contactId, draft))) {
-      setText(draft); // devolve o texto para o usuário tentar de novo
-    }
-  };
+  // A bolha aparece na hora como "enviando" e o campo fica livre (FR-DLV-001).
+  const handleSend = () => draft.submit(send.send);
 
   return (
     <KeyboardAvoidingView
@@ -49,7 +48,7 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
     >
       <ConnectionBanner isVisible={isOffline} />
       <View style={styles.messages}>
-        {live.status === 'loading' && <ChatSkeleton />}
+        {live.status === 'loading' && !isPendingOnly && <ChatSkeleton />}
         {live.status === 'error' && (
           <ErrorState message={live.message} onRetry={live.retry} />
         )}
@@ -60,12 +59,12 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
             description={`Diga olá para ${name}!`}
           />
         )}
-        {live.status === 'ready' && !isNewChat && (
+        {showsList && (
           <MessageList
             messages={messages}
             myUid={user.uid}
             partnerName={name}
-            historyEdge={edge}
+            historyEdge={isPendingOnly ? 'loading' : edge}
             onLoadOlder={loadOlder}
           />
         )}
@@ -77,10 +76,9 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
         </View>
       )}
       <MessageComposer
-        text={text}
-        onChangeText={setText}
+        text={draft.text}
+        onChangeText={draft.onChangeText}
         onSend={handleSend}
-        isSending={send.isRunning}
         maxLength={MESSAGE_MAX_LENGTH}
         autoFocus={isNewChat}
       />

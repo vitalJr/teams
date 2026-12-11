@@ -21,6 +21,13 @@ export const MessageSchema = z.object({
 export type Message = WithId<z.infer<typeof MessageSchema>>;
 
 /**
+ * Mensagem minha criada no aparelho, aguardando a confirmação do servidor
+ * (FR-DLV-001). O `id` já é o da gravação (BR-DLV-001) e `createdAt` é a hora
+ * local até o servidor devolver a dele (FR-DLV-002).
+ */
+export type OutgoingMessage = Message & { chatId: string; partnerUid: string };
+
+/**
  * `/conversations/{uid}/{chatId}` — resumo exibido na aba "Conversas"; o id do
  * item é o `chatId`. Resumos no formato antigo (sem `lastMessageId`) são
  * descartados. `name`/`email` são do outro participante (só em conversas 1:1).

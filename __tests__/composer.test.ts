@@ -1,4 +1,8 @@
-import { characterCounter } from '../src/lib/composer';
+import {
+  characterCounter,
+  SENT_ECHO_WINDOW_MS,
+  stripSentEcho,
+} from '../src/lib/composer';
 
 describe('characterCounter', () => {
   it('should stay hidden below 900 characters', () => {
@@ -16,6 +20,38 @@ describe('characterCounter', () => {
     expect(characterCounter(1000, 1000)).toEqual({
       label: '1000/1000',
       isAtLimit: true,
+    });
+  });
+});
+
+describe('stripSentEcho', () => {
+  const echo = { text: 'MsgUm', sentAt: 1000 };
+
+  it('should drop the sent text from a late event that merged it with new typing', () => {
+    expect(stripSentEcho('MsgUmMsgDois', echo, 1100)).toEqual({
+      text: 'MsgDois',
+      echo,
+    });
+  });
+
+  it('should drop an echo of only the sent text', () => {
+    expect(stripSentEcho('MsgUm', echo, 1100).text).toBe('');
+  });
+
+  it('should keep text that does not start with the sent text and end the echo', () => {
+    expect(stripSentEcho('Oi', echo, 1100)).toEqual({ text: 'Oi', echo: null });
+  });
+
+  it('should keep the text as typed after the echo window', () => {
+    expect(
+      stripSentEcho('MsgUm de novo', echo, 1000 + SENT_ECHO_WINDOW_MS),
+    ).toEqual({ text: 'MsgUm de novo', echo: null });
+  });
+
+  it('should keep the text as typed when nothing was just sent', () => {
+    expect(stripSentEcho('MsgUm', null, 1100)).toEqual({
+      text: 'MsgUm',
+      echo: null,
     });
   });
 });

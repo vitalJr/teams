@@ -17,10 +17,16 @@ import { AppError, isPermissionDenied } from '../../lib/errors';
 import { UNKNOWN_CONTACT_NAME } from '../../lib/format';
 import { chatIdFor, peerUid } from '../../lib/keys';
 import { toOlderPage } from '../../lib/message-history';
+import { createOutbox } from '../../lib/outbox';
 import { parseList, subscribeList, type Unsubscribe } from '../../lib/realtime';
 import { withTimeout } from '../../lib/timeout';
 import { parseInput } from '../../lib/validation';
-import { getMyProfile, requireUser } from '../auth/auth.service';
+import type { UserProfile } from '../auth/auth.schema';
+import {
+  getMyProfile,
+  requireUser,
+  subscribeAuthState,
+} from '../auth/auth.service';
 import type { Contact } from '../contacts/contacts.schema';
 import { subscribeContacts } from '../contacts/contacts.service';
 import {
@@ -31,6 +37,7 @@ import {
   type DirectConversation,
   type Message,
   type MessageType,
+  type OutgoingMessage,
 } from './chat.schema';
 
 /**
@@ -95,33 +102,55 @@ export function buildSendTextUpdate({
   };
 }
 
-/** Grava a mensagem e atualiza o resumo da conversa dos dois lados, de forma atômica. */
-export async function sendMessage(
+/**
+ * Cria a mensagem no aparelho, sem rede: valida o texto e gera o id com
+ * `push().key`, que é o id definitivo da gravação (BR-DLV-001).
+ */
+export function createTextMessage(
   partnerUid: string,
   textInput: unknown,
-): Promise<void> {
+): OutgoingMessage {
   const text = parseInput(MessageTextSchema, textInput);
   const user = requireUser();
-  const profile = await getMyProfile();
-
   const chatId = chatIdFor(user.uid, partnerUid);
   const messageId = push(ref(db, `messages/${chatId}`)).key;
   if (messageId === null) {
     throw new AppError('unexpected', 'Não foi possível enviar a mensagem.');
   }
+  return {
+    id: messageId,
+    chatId,
+    partnerUid,
+    type: TEXT_MESSAGE_TYPE,
+    senderUid: user.uid,
+    text,
+    createdAt: Date.now(),
+  };
+}
 
+/**
+ * Grava a mensagem e o resumo dos dois lados (W11). O `update` começa na hora
+ * (sem `await` antes), para que as gravações sigam a ordem da fila; sem
+ * conexão, o SDK guarda a gravação e a envia quando a conexão volta. Resolve
+ * com a confirmação do servidor.
+ */
+export async function writeTextMessage(
+  message: OutgoingMessage,
+  myProfile: { name: string; email: string },
+): Promise<void> {
+  const write = update(
+    ref(db),
+    buildSendTextUpdate({
+      chatId: message.chatId,
+      messageId: message.id,
+      myUid: message.senderUid,
+      myProfile,
+      partnerUid: message.partnerUid,
+      text: message.text,
+    }),
+  );
   try {
-    await update(
-      ref(db),
-      buildSendTextUpdate({
-        chatId,
-        messageId,
-        myUid: user.uid,
-        myProfile: profile,
-        partnerUid,
-        text,
-      }),
-    );
+    await write;
   } catch (error) {
     // As regras negam o envio quando o contato não existe mais dos dois lados
     // ou a conta do outro foi excluída: mensagem neutra, sem revelar o motivo.
@@ -134,6 +163,49 @@ export async function sendMessage(
     throw error;
   }
 }
+
+/** Mensagens minhas aguardando confirmação, de todas as conversas (BR-DLV-004). */
+const outbox = createOutbox<OutgoingMessage, UserProfile>({
+  prepare: () => getMyProfile(),
+  write: writeTextMessage,
+});
+
+/**
+ * Envio otimista (FR-DLV-001): a mensagem entra na fila e aparece na hora como
+ * "enviando"; a gravação segue mesmo se o usuário sair da conversa. Lança erro
+ * só quando o texto é inválido ou não há sessão.
+ */
+export function sendMessage(partnerUid: string, textInput: unknown): void {
+  const message = createTextMessage(partnerUid, textInput);
+  clearOutboxWhenSessionChanges(message.senderUid);
+  outbox.enqueue(message);
+}
+
+let outboxUid: string | null = null;
+let isWatchingSession = false;
+
+/**
+ * As pendentes são de quem estava logado: ao sair (ou trocar de conta) a fila
+ * é esvaziada, sem erro, para nada ser enviado com a sessão de outra pessoa.
+ * O que o SDK já tinha recebido é recusado pelas regras (`senderUid` ≠ `auth.uid`).
+ */
+function clearOutboxWhenSessionChanges(uid: string) {
+  outboxUid = uid;
+  if (isWatchingSession) {
+    return;
+  }
+  isWatchingSession = true;
+  subscribeAuthState(user => {
+    const currentUid = user?.uid ?? null;
+    if (currentUid !== outboxUid) {
+      outboxUid = currentUid;
+      outbox.clear();
+    }
+  });
+}
+
+export const subscribeOutbox = outbox.subscribe;
+export const getOutboxState = outbox.getState;
 
 /**
  * Página mais recente da conversa, em tempo real e em ordem cronológica (A12).
