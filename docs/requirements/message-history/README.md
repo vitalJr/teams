@@ -82,7 +82,7 @@ O STEP-SEC-03 entrega a consulta nova por `createdAt` (publicada junto com a reg
 
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
-| STEP-HIS-01 | Carregar mensagens antigas | FR-HIS-001, BR-HIS-001, BR-HIS-002, BR-HIS-003 | STEP-SEC-03 | UI, MOB | A fazer |
+| STEP-HIS-01 | Carregar mensagens antigas | FR-HIS-001, BR-HIS-001, BR-HIS-002, BR-HIS-003 | STEP-SEC-03 | UI, MOB | Pronto |
 | STEP-HIS-02 | "Novas mensagens ↓" enquanto leio as antigas | FR-HIS-002 | STEP-HIS-01 | UI, MOB | A fazer |
 
 ### STEP-HIS-01 — Carregar mensagens antigas

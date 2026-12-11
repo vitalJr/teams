@@ -12,6 +12,7 @@ import type { Conversation } from '../src/modules/chat/chat.schema';
 import {
   buildSendTextUpdate,
   countUnreadConversations,
+  loadOlderMessages,
   markChatAsRead,
   MESSAGES_PAGE_SIZE,
   sendMessage,
@@ -34,6 +35,7 @@ jest.mock('firebase/database', () => {
     }),
     orderByChild: (field: string) => ({ orderByChild: field }),
     limitToLast: (limit: number) => ({ limitToLast: limit }),
+    endAt: (value: number, key: string) => ({ endAt: [value, key] }),
     increment: (delta: number) => ({ increment: delta }),
     onValue: require('../test-utils/firebaseMocks').onValueMock,
   };
@@ -125,8 +127,83 @@ describe('subscribeMessages', () => {
     );
   });
 
-  it('should read at most 100 messages, the limit the rules allow', () => {
-    expect(MESSAGES_PAGE_SIZE).toBe(100);
+  it('should open the chat with a page of 50 messages (BR-HIS-001)', () => {
+    expect(MESSAGES_PAGE_SIZE).toBe(50);
+  });
+});
+
+describe('loadOlderMessages', () => {
+  type Row = { key: string; value: unknown };
+  // O mínimo de um DataSnapshot de lista: `size` e `forEach` na ordem da consulta.
+  const listSnapshot = (rows: Row[]) => ({
+    size: rows.length,
+    forEach: (visit: (child: unknown) => boolean) => {
+      rows.forEach(row =>
+        visit({ key: row.key, val: () => row.value, ref: row.key }),
+      );
+    },
+  });
+  const messageRow = (key: string, createdAt: number): Row => ({
+    key,
+    value: { type: 'text', senderUid: 'ana', text: key, createdAt },
+  });
+  const rows = (count: number, lastKey: string) => [
+    ...Array.from({ length: count - 1 }, (_, i) => messageRow(`m${i}`, i)),
+    messageRow(lastKey, count),
+  ];
+  const cursor = { id: 'cursor', createdAt: 51 };
+
+  beforeEach(() => resetMocks());
+
+  it('should query the page before the cursor by createdAt and key (A13)', async () => {
+    databaseMock.get.mockResolvedValueOnce(listSnapshot([]) as never);
+
+    await loadOlderMessages('bia', 'ana', cursor);
+
+    expect(databaseMock.get).toHaveBeenCalledWith({
+      path: 'messages/ana_bia',
+      constraints: [
+        { orderByChild: 'createdAt' },
+        { endAt: [51, 'cursor'] },
+        { limitToLast: MESSAGES_PAGE_SIZE + 1 },
+      ],
+    });
+  });
+
+  it('should drop the cursor and report more when a full page came back', async () => {
+    databaseMock.get.mockResolvedValueOnce(
+      listSnapshot(rows(MESSAGES_PAGE_SIZE + 1, 'cursor')) as never,
+    );
+
+    const page = await loadOlderMessages('bia', 'ana', cursor);
+
+    expect(page.messages).toHaveLength(MESSAGES_PAGE_SIZE);
+    expect(page.messages.map(m => m.id)).not.toContain('cursor');
+    expect(page.hasMore).toBe(true);
+  });
+
+  it('should report the start of the chat when less than a page came back', async () => {
+    databaseMock.get.mockResolvedValueOnce(
+      listSnapshot(rows(10, 'cursor')) as never,
+    );
+
+    const page = await loadOlderMessages('bia', 'ana', cursor);
+
+    expect(page.messages).toHaveLength(9);
+    expect(page.hasMore).toBe(false);
+  });
+
+  it('should keep paging when an invalid record was dropped from a full page', async () => {
+    const page = rows(MESSAGES_PAGE_SIZE + 1, 'cursor');
+    page[0] = { key: 'broken', value: { text: 'sem autor' } };
+    databaseMock.get.mockResolvedValueOnce(listSnapshot(page) as never);
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const result = await loadOlderMessages('bia', 'ana', cursor);
+    warn.mockRestore();
+
+    expect(result.messages).toHaveLength(MESSAGES_PAGE_SIZE - 1);
+    expect(result.hasMore).toBe(true);
   });
 });
 

@@ -1,4 +1,6 @@
 import {
+  endAt,
+  get,
   increment,
   limitToLast,
   onValue,
@@ -14,7 +16,9 @@ import { combineSubscriptions } from '../../lib/combine-subscriptions';
 import { AppError, isPermissionDenied } from '../../lib/errors';
 import { UNKNOWN_CONTACT_NAME } from '../../lib/format';
 import { chatIdFor, peerUid } from '../../lib/keys';
-import { subscribeList, type Unsubscribe } from '../../lib/realtime';
+import { toOlderPage } from '../../lib/message-history';
+import { parseList, subscribeList, type Unsubscribe } from '../../lib/realtime';
+import { withTimeout } from '../../lib/timeout';
 import { parseInput } from '../../lib/validation';
 import { getMyProfile, requireUser } from '../auth/auth.service';
 import type { Contact } from '../contacts/contacts.schema';
@@ -30,10 +34,13 @@ import {
 } from './chat.schema';
 
 /**
- * Mensagens lidas ao abrir o chat (as regras aceitam até 100). Passa a 50 no
- * STEP-HIS-01, junto com "carregar anteriores" (BR-HIS-001).
+ * Mensagens por página, na abertura e em cada "carregar anteriores"
+ * (BR-HIS-001). As regras aceitam `limitToLast` até 100.
  */
-export const MESSAGES_PAGE_SIZE = 100;
+export const MESSAGES_PAGE_SIZE = 50;
+
+/** Sem conexão o `get()` não falha sozinho: desiste depois deste tempo. */
+export const OLDER_MESSAGES_TIMEOUT_MS = 10000;
 
 const TEXT_MESSAGE_TYPE: MessageType = 'text';
 
@@ -129,8 +136,9 @@ export async function sendMessage(
 }
 
 /**
- * Últimas mensagens da conversa, em ordem cronológica. As regras só liberam a
- * leitura por esta consulta (ordenada por `createdAt` e limitada).
+ * Página mais recente da conversa, em tempo real e em ordem cronológica (A12).
+ * As regras só liberam a leitura por esta consulta (ordenada por `createdAt` e
+ * limitada).
  */
 export function subscribeMessages(
   uid: string,
@@ -144,6 +152,35 @@ export function subscribeMessages(
     limitToLast(MESSAGES_PAGE_SIZE),
   );
   return subscribeList(messagesQuery, MessageSchema, onData, onError);
+}
+
+/**
+ * A página anterior à mensagem `cursor` (A13): mesma consulta da abertura,
+ * terminando no cursor por `createdAt` e chave, para não pular nem repetir
+ * mensagens com o mesmo `createdAt`. Leitura única: não fica em tempo real
+ * (BR-HIS-002).
+ */
+export async function loadOlderMessages(
+  uid: string,
+  partnerUid: string,
+  cursor: Pick<Message, 'id' | 'createdAt'>,
+): Promise<{ messages: Message[]; hasMore: boolean }> {
+  const olderQuery = query(
+    ref(db, `messages/${chatIdFor(uid, partnerUid)}`),
+    orderByChild('createdAt'),
+    endAt(cursor.createdAt, cursor.id),
+    limitToLast(MESSAGES_PAGE_SIZE + 1),
+  );
+  const snapshot = await withTimeout(
+    get(olderQuery),
+    OLDER_MESSAGES_TIMEOUT_MS,
+  );
+  return toOlderPage(
+    parseList(snapshot, MessageSchema),
+    cursor.id,
+    snapshot.size,
+    MESSAGES_PAGE_SIZE,
+  );
 }
 
 /** Escuta o meu contador de não lidas de uma conversa (0 quando o resumo não existe). */

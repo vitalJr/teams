@@ -3,8 +3,10 @@ import { FlatList, StyleSheet } from 'react-native';
 import { formatDayLabel, formatTime } from '../../lib/dates';
 import { messageBodyText } from '../../lib/format';
 import { groupMessages, type ChatRow } from '../../lib/message-groups';
+import type { HistoryEdgeStatus } from '../../lib/message-history';
 import { spacing } from '../theme';
 import { DateSeparator } from './DateSeparator';
+import { HistoryEdge } from './HistoryEdge';
 import { MessageBubble } from './MessageBubble';
 
 type ListMessage = {
@@ -20,13 +22,22 @@ type MessageListProps = {
   messages: readonly ListMessage[];
   myUid: string;
   partnerName: string;
+  /** Estado do topo da lista (mensagens anteriores). */
+  historyEdge: HistoryEdgeStatus;
+  /** Carrega a página anterior; chamado ao chegar ao topo e ao tocar em "tentar de novo". */
+  onLoadOlder: () => void;
 };
+
+/** Distância do topo, em telas, que já dispara a página anterior. */
+const LOAD_OLDER_THRESHOLD = 0.5;
 
 /** Lista invertida do chat: a mais recente fica embaixo, sem rolar na mão. */
 export function MessageList({
   messages,
   myUid,
   partnerName,
+  historyEdge,
+  onLoadOlder,
 }: MessageListProps) {
   // A lista invertida desenha o primeiro item embaixo: a ordem dos dados se inverte.
   const rows = useMemo(() => groupMessages(messages).reverse(), [messages]);
@@ -55,6 +66,13 @@ export function MessageList({
       renderItem={renderRow}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
+      // Na lista invertida o "fim" é o topo: as anteriores entram por cima,
+      // no fim dos dados, e a posição de leitura não muda.
+      ListFooterComponent={
+        <HistoryEdge status={historyEdge} onRetry={onLoadOlder} />
+      }
+      onEndReached={historyEdge === 'more' ? onLoadOlder : undefined}
+      onEndReachedThreshold={LOAD_OLDER_THRESHOLD}
     />
   );
 }

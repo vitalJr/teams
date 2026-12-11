@@ -13,9 +13,9 @@ import {
 } from '../../components/ui';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { useCurrentUser } from '../../hooks/useAuth';
+import { useChatMessages } from '../../hooks/useChatMessages';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
-import { useMessages } from '../../hooks/useMessages';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
 import { sendMessage } from '../../modules/chat/chat.service';
@@ -27,11 +27,11 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
   const user = useCurrentUser();
   const headerHeight = useHeaderHeight();
   const isOffline = useIsOffline();
-  const messages = useMessages(contactId);
+  const { live, messages, edge, loadOlder } = useChatMessages(contactId);
   const send = useAsyncAction(sendMessage);
   const [text, setText] = useState('');
-  const isNewChat = messages.status === 'ready' && messages.data.length === 0;
-  useMarkChatAsRead(contactId, messages.status === 'ready');
+  const isNewChat = live.status === 'ready' && messages.length === 0;
+  useMarkChatAsRead(contactId, live.status === 'ready');
 
   const handleSend = async () => {
     const draft = text;
@@ -49,9 +49,9 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
     >
       <ConnectionBanner isVisible={isOffline} />
       <View style={styles.messages}>
-        {messages.status === 'loading' && <ChatSkeleton />}
-        {messages.status === 'error' && (
-          <ErrorState message={messages.message} onRetry={messages.retry} />
+        {live.status === 'loading' && <ChatSkeleton />}
+        {live.status === 'error' && (
+          <ErrorState message={live.message} onRetry={live.retry} />
         )}
         {isNewChat && (
           <EmptyState
@@ -60,11 +60,13 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
             description={`Diga olá para ${name}!`}
           />
         )}
-        {messages.status === 'ready' && !isNewChat && (
+        {live.status === 'ready' && !isNewChat && (
           <MessageList
-            messages={messages.data}
+            messages={messages}
             myUid={user.uid}
             partnerName={name}
+            historyEdge={edge}
+            onLoadOlder={loadOlder}
           />
         )}
       </View>
