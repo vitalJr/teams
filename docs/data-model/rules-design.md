@@ -40,17 +40,17 @@ Toda regra de nó termina com `"$other": { ".validate": false }`.
 "users": { "$uid": {
   ".read":  "auth != null && auth.uid === $uid",
   ".write": "auth != null && auth.uid === $uid && (!newData.exists() || «ALIVE»)",
-  ".validate": "newData.hasChildren(['name','email','createdAt'])",
-  "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60 && (!«NR(3)».child('publicProfiles').child($uid).exists() || newData.val() === «NR(3)».child('publicProfiles').child($uid).child('name').val())" },
-  "email": { ".validate": "newData.val() === auth.token.email" },
-  "createdAt": { ".validate": "«CREATED_NOW»" },
+  ".validate": "newData.hasChildren(['name','email','createdAt']) && «NR(2)».child('userEmails').child(auth.token.email.toLowerCase().replace('.', ',')).val() === auth.uid",   // STEP-SEC-02: perfil exige o índice
+  "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60 && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ') && (!«NR(3)».child('publicProfiles').child($uid).exists() || newData.val() === «NR(3)».child('publicProfiles').child($uid).child('name').val())" },
+  "email": { ".validate": "newData.isString() && newData.val() === auth.token.email" },
+  "createdAt": { ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())" },   // não «CREATED_NOW»: BR-SEC-004 sobrescreve perfil inválido (README §11, passo 2)
   "$other": { ".validate": false }
 }},
 
 "userEmails": { "$emailKey": {           // sem mudança, + «ALIVE» na criação
   ".read":  "auth != null",
   ".write": "auth != null && $emailKey === auth.token.email.toLowerCase().replace('.', ',') && (!data.exists() || data.val() === auth.uid) && (!newData.exists() || «ALIVE»)",
-  ".validate": "newData.val() === auth.uid"
+  ".validate": "newData.val() === auth.uid && «NR(2)».child('users').child(auth.uid).exists()"   // STEP-SEC-02: índice exige o perfil
 }},
 
 "publicProfiles": { "$uid": {

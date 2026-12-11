@@ -23,6 +23,8 @@ type StateViewProps = {
   title: string;
   description?: string;
   action?: StateAction;
+  /** Ação de texto abaixo da principal (ex.: "Sair"). */
+  secondaryAction?: StateAction;
   /** `error` usa as cores de erro no círculo do ícone. */
   tone?: 'primary' | 'error';
   actionVariant?: ButtonVariant;
@@ -34,6 +36,7 @@ export function StateView({
   title,
   description,
   action,
+  secondaryAction,
   tone = 'primary',
   actionVariant = 'filled',
 }: StateViewProps) {
@@ -66,6 +69,15 @@ export function StateView({
             onPress={action.onPress}
           />
         </View>
+      )}
+      {secondaryAction !== undefined && (
+        <Button
+          title={secondaryAction.title}
+          icon={secondaryAction.icon}
+          variant="text"
+          fullWidth={false}
+          onPress={secondaryAction.onPress}
+        />
       )}
     </View>
   );

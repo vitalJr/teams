@@ -5,6 +5,8 @@ export type RootStackParamList = {
   Login: undefined;
   SignUp: undefined;
   ForgotPassword: undefined;
+  CompleteProfile: undefined;
+  ProfileError: undefined;
   Home: NavigatorScreenParams<HomeTabParamList> | undefined;
   AddContact: undefined;
   Chat: { contactId: string; name: string };

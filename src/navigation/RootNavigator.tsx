@@ -7,12 +7,15 @@ import React, { useMemo } from 'react';
 import { ChatHeaderTitle } from '../components/chat/ChatHeaderTitle';
 import { LoadingView } from '../components/ui';
 import { useAuthState } from '../hooks/useAuth';
+import { useProfile } from '../hooks/useProfile';
 import { useTheme } from '../hooks/useTheme';
 import { AddContactScreen } from '../screens/contacts/AddContactScreen';
 import { ChatScreen } from '../screens/chat/ChatScreen';
+import { CompleteProfileScreen } from '../screens/auth/CompleteProfileScreen';
 import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
 import { HomeScreen } from '../screens/home/HomeScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
+import { ProfileErrorScreen } from '../screens/auth/ProfileErrorScreen';
 import { SignUpScreen } from '../screens/auth/SignUpScreen';
 import { navigationThemeFor } from './navigationTheme';
 import type { RootScreenProps, RootStackParamList } from './types';
@@ -21,8 +24,11 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 // As telas disponíveis dependem da sessão: deslogado nunca alcança Home/Chat,
 // e o botão "voltar" não leva de volta ao login depois de entrar.
+// Logado, o perfil decide: sem perfil válido só existe "Complete seu cadastro",
+// e se a leitura falhou só existe a tela de erro (BR-SEC-004 / BR-SEC-004a).
 export function RootNavigator() {
   const user = useAuthState();
+  const profile = useProfile();
   const theme = useTheme();
   const navigationTheme = useMemo(() => navigationThemeFor(theme), [theme]);
   const screenOptions = useMemo(
@@ -30,7 +36,7 @@ export function RootNavigator() {
     [theme],
   );
 
-  if (user === undefined) {
+  if (user === undefined || (user !== null && profile.status === 'loading')) {
     return <LoadingView />;
   }
 
@@ -55,6 +61,18 @@ export function RootNavigator() {
               options={{ title: 'Recuperar senha' }}
             />
           </>
+        ) : profile.status === 'error' ? (
+          <Stack.Screen
+            name="ProfileError"
+            component={ProfileErrorScreen}
+            options={{ headerShown: false }}
+          />
+        ) : profile.status === 'incomplete' ? (
+          <Stack.Screen
+            name="CompleteProfile"
+            component={CompleteProfileScreen}
+            options={{ headerShown: false }}
+          />
         ) : (
           <>
             <Stack.Screen

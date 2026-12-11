@@ -1,4 +1,5 @@
 import { FirebaseError } from 'firebase/app';
+import { TimeoutError } from './timeout';
 
 export type AppErrorCode =
   | 'not-authenticated'
@@ -9,6 +10,8 @@ export type AppErrorCode =
   | 'request-not-allowed'
   | 'message-not-allowed'
   | 'profile-missing'
+  | 'profile-not-allowed'
+  | 'sign-up-failed'
   | 'validation'
   | 'unexpected';
 
@@ -20,6 +23,8 @@ export class AppError extends Error {
   }
 }
 
+export const OFFLINE_MESSAGE = 'Sem conexão com a internet.';
+
 const FIREBASE_MESSAGES: Record<string, string> = {
   'auth/invalid-email': 'E-mail inválido.',
   'auth/missing-password': 'Informe a senha.',
@@ -29,7 +34,7 @@ const FIREBASE_MESSAGES: Record<string, string> = {
   'auth/user-disabled': 'Esta conta foi desativada.',
   'auth/too-many-requests':
     'Muitas tentativas. Tente novamente em alguns minutos.',
-  'auth/network-request-failed': 'Sem conexão com a internet.',
+  'auth/network-request-failed': OFFLINE_MESSAGE,
   PERMISSION_DENIED: 'Você não tem permissão para esta operação.',
 };
 
@@ -60,6 +65,10 @@ export const isPermissionDenied = (error: unknown): boolean =>
 export function toUserMessage(error: unknown): string {
   if (error instanceof AppError) {
     return error.message;
+  }
+  // Leitura ou gravação que não terminou: quase sempre falta de conexão.
+  if (error instanceof TimeoutError) {
+    return OFFLINE_MESSAGE;
   }
   const code = firebaseErrorCode(error);
   const known = code === undefined ? undefined : FIREBASE_MESSAGES[code];

@@ -1,4 +1,5 @@
 import {
+  CompleteProfileInputSchema,
   SignInInputSchema,
   SignUpInputSchema,
 } from '../src/modules/auth/auth.schema';
@@ -152,5 +153,32 @@ describe('ConversationSchema', () => {
     expect(
       ConversationSchema.safeParse({ ...summary, unreadCount: 1.5 }).success,
     ).toBe(false);
+  });
+});
+
+describe('CompleteProfileInputSchema', () => {
+  it('should trim the name', () => {
+    expect(CompleteProfileInputSchema.parse({ name: ' Ana ' }).name).toBe(
+      'Ana',
+    );
+  });
+
+  it('should reject a name with only spaces', () => {
+    const result = CompleteProfileInputSchema.safeParse({ name: '   ' });
+    expect(result.error?.issues[0]?.message).toBe('Informe seu nome.');
+  });
+
+  it('should accept a name with 60 characters', () => {
+    const name = 'A'.repeat(60);
+    expect(CompleteProfileInputSchema.safeParse({ name }).success).toBe(true);
+  });
+
+  it('should reject a name with 61 characters', () => {
+    const result = CompleteProfileInputSchema.safeParse({
+      name: 'A'.repeat(61),
+    });
+    expect(result.error?.issues[0]?.message).toBe(
+      'O nome pode ter no máximo 60 caracteres.',
+    );
   });
 });
