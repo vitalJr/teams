@@ -37,6 +37,7 @@ export function ConversationsTab() {
             senderUid: conversation.lastSenderUid,
           }}
           updatedAt={conversation.updatedAt}
+          unreadCount={conversation.unreadCount}
           myUid={uid}
           now={now}
           onPress={() =>

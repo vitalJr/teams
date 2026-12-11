@@ -1,7 +1,7 @@
 import {
-  get,
   increment,
   limitToLast,
+  onValue,
   orderByChild,
   push,
   query,
@@ -16,7 +16,6 @@ import { UNKNOWN_CONTACT_NAME } from '../../lib/format';
 import { chatIdFor, peerUid } from '../../lib/keys';
 import { subscribeList, type Unsubscribe } from '../../lib/realtime';
 import { parseInput } from '../../lib/validation';
-import { z } from 'zod';
 import { getMyProfile, requireUser } from '../auth/auth.service';
 import type { Contact } from '../contacts/contacts.schema';
 import { subscribeContacts } from '../contacts/contacts.service';
@@ -147,27 +146,57 @@ export function subscribeMessages(
   return subscribeList(messagesQuery, MessageSchema, onData, onError);
 }
 
+/** Escuta o meu contador de não lidas de uma conversa (0 quando o resumo não existe). */
+export function subscribeUnreadCount(
+  uid: string,
+  partnerUid: string,
+  onData: (count: number) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  return onValue(
+    ref(db, `conversations/${uid}/${chatIdFor(uid, partnerUid)}/unreadCount`),
+    snapshot => {
+      const count = ConversationSchema.shape.unreadCount.safeParse(
+        snapshot.val(),
+      );
+      onData(count.success ? count.data : 0);
+    },
+    onError,
+  );
+}
+
 /**
- * W17 sem `chatReads`: zera o meu contador de não lidas. Só grava quando o
- * resumo existe e o contador é maior que zero (um nó incompleto seria negado).
+ * W17 sem `chatReads`: zera o meu contador de não lidas, sem ler antes (quem
+ * chama já viu o contador acima de zero). Sem internet, zera o cache na hora.
  */
 export async function markChatAsRead(partnerUid: string): Promise<void> {
   const user = requireUser();
-  const path = `conversations/${user.uid}/${chatIdFor(
-    user.uid,
-    partnerUid,
-  )}/unreadCount`;
-  const count = z.number().safeParse((await get(ref(db, path))).val());
-  if (count.success && count.data > 0) {
-    await update(ref(db), { [path]: 0 });
-  }
+  const chatId = chatIdFor(user.uid, partnerUid);
+  await update(ref(db), {
+    [`conversations/${user.uid}/${chatId}/unreadCount`]: 0,
+  });
+}
+
+/**
+ * Decide se vale zerar o contador agora. Depois de uma falha (ex.: resumo
+ * incompleto negado pelas regras), o valor local volta ao do servidor; só
+ * tenta de novo quando chega uma mensagem nova (contador maior que o da falha),
+ * para nunca gravar em loop.
+ */
+export function shouldResetUnread(
+  unreadCount: number,
+  failedAtCount: number | undefined,
+): boolean {
+  return (
+    unreadCount > 0 &&
+    (failedAtCount === undefined || unreadCount > failedAtCount)
+  );
 }
 
 /**
  * Conversas 1:1 da lista, da mais recente para a mais antiga (empate pelo
- * nome). O nome vem do
- * resumo (gravado pelo outro participante), senão da cópia em `contacts`, senão
- * um rótulo neutro: a conversa nunca some só por faltar o nome. Grupos (fase 3)
+ * nome). O nome vem do resumo (gravado pelo outro participante), senão da
+ * cópia em `contacts`, senão um rótulo neutro: a conversa nunca some só por faltar o nome. Grupos (fase 3)
  * e ids que não são 1:1 comigo ficam de fora.
  */
 export function toDirectConversations(
@@ -189,6 +218,36 @@ export function toDirectConversations(
   }
   return direct.sort(
     (a, b) => b.updatedAt - a.updatedAt || a.name.localeCompare(b.name),
+  );
+}
+
+/** Quantas conversas têm não lidas: o badge da aba conta conversas, não mensagens (S-UNR-2). */
+export function countUnreadConversations(
+  conversations: readonly Pick<Conversation, 'unreadCount'>[],
+): number {
+  return conversations.filter(conversation => conversation.unreadCount > 0)
+    .length;
+}
+
+/**
+ * Quantas conversas 1:1 têm não lidas, para o badge da aba. Escuta só os
+ * resumos (sem contatos nem ordenação): mais leve que `subscribeConversations`.
+ */
+export function subscribeUnreadConversationsCount(
+  uid: string,
+  onData: (count: number) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  return subscribeList(
+    ref(db, `conversations/${uid}`),
+    ConversationSchema,
+    conversations =>
+      onData(
+        countUnreadConversations(
+          conversations.filter(c => peerUid(c.id, uid) !== undefined),
+        ),
+      ),
+    onError,
   );
 }
 

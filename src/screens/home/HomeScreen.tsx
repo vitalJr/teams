@@ -11,7 +11,9 @@ import {
 } from '../../components/home/TabHeader';
 import { ConnectionBanner, type IconName } from '../../components/ui';
 import { useIsOffline } from '../../hooks/useConnection';
+import { useUnreadConversationsCount } from '../../hooks/useConversations';
 import { useTheme } from '../../hooks/useTheme';
+import { unreadTabLabel } from '../../lib/format';
 import type { HomeTabParamList, RootScreenProps } from '../../navigation/types';
 import { AccountTab } from './AccountTab';
 import { ContactsTab } from './ContactsTab';
@@ -26,6 +28,7 @@ type TabConfig = {
   iconFocused: IconName;
   action?: TabHeaderAction;
   isOffline: boolean;
+  badgeCount?: number;
 };
 
 /** Opções de uma aba: cabeçalho próprio, ícone e rótulo (screens.md §0). */
@@ -35,9 +38,13 @@ function tabOptions({
   iconFocused,
   action,
   isOffline,
+  badgeCount = 0,
 }: TabConfig): BottomTabNavigationOptions {
   return {
     title,
+    // Só com badge: sem ele, fica o rótulo padrão (com papel e posição da aba).
+    tabBarAccessibilityLabel:
+      badgeCount > 0 ? unreadTabLabel(title, badgeCount) : undefined,
     header: () => (
       <>
         <TabHeader title={title} action={action} />
@@ -45,7 +52,12 @@ function tabOptions({
       </>
     ),
     tabBarIcon: ({ focused }) => (
-      <TabBarIcon isFocused={focused} icon={icon} iconFocused={iconFocused} />
+      <TabBarIcon
+        isFocused={focused}
+        icon={icon}
+        iconFocused={iconFocused}
+        badgeCount={badgeCount}
+      />
     ),
     tabBarLabel: ({ focused, children }) => (
       <TabBarLabel isFocused={focused}>{children}</TabBarLabel>
@@ -56,6 +68,7 @@ function tabOptions({
 export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
   const { colors } = useTheme();
   const isOffline = useIsOffline();
+  const unreadConversations = useUnreadConversationsCount();
 
   const screenOptions = useMemo<BottomTabNavigationOptions>(
     () => ({
@@ -82,6 +95,7 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
         iconFocused: 'chatbubble',
         action: addContact,
         isOffline,
+        badgeCount: unreadConversations,
       }),
       contacts: tabOptions({
         title: 'Contatos',
@@ -104,7 +118,7 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
         isOffline,
       }),
     };
-  }, [navigation, isOffline]);
+  }, [navigation, isOffline, unreadConversations]);
 
   return (
     <Tab.Navigator screenOptions={screenOptions}>

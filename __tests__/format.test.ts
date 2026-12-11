@@ -1,8 +1,11 @@
 import {
   badgeLabel,
+  conversationAccessibilityLabel,
   conversationPreview,
   messageBodyText,
   UNSUPPORTED_MESSAGE_TEXT,
+  unreadMessagesLabel,
+  unreadTabLabel,
 } from '../src/lib/format';
 
 describe('badgeLabel', () => {
@@ -56,5 +59,67 @@ describe('conversationPreview', () => {
     expect(conversationPreview(message, 'ana')).toBe(
       `Você: ${UNSUPPORTED_MESSAGE_TEXT}`,
     );
+  });
+});
+
+describe('unreadMessagesLabel', () => {
+  it('should say nothing when there are no unread messages', () => {
+    expect(unreadMessagesLabel(0)).toBeNull();
+  });
+
+  it('should use the singular for one message', () => {
+    expect(unreadMessagesLabel(1)).toBe('1 mensagem não lida');
+  });
+
+  it('should use the plural up to 99 messages', () => {
+    expect(unreadMessagesLabel(99)).toBe('99 mensagens não lidas');
+  });
+
+  it('should say "mais de 99" above 99 messages', () => {
+    expect(unreadMessagesLabel(120)).toBe('mais de 99 mensagens não lidas');
+  });
+});
+
+describe('unreadTabLabel', () => {
+  it('should be only the title when nothing is unread', () => {
+    expect(unreadTabLabel('Conversas', 0)).toBe('Conversas');
+  });
+
+  it('should use the singular for one conversation', () => {
+    expect(unreadTabLabel('Conversas', 1)).toBe('Conversas, 1 não lida');
+  });
+
+  it('should use the plural for more than one conversation', () => {
+    expect(unreadTabLabel('Conversas', 2)).toBe('Conversas, 2 não lidas');
+  });
+
+  it('should say "mais de 99" above 99', () => {
+    expect(unreadTabLabel('Conversas', 100)).toBe(
+      'Conversas, mais de 99 não lidas',
+    );
+  });
+});
+
+describe('conversationAccessibilityLabel', () => {
+  it('should read the count after the name, then the preview and the date', () => {
+    expect(
+      conversationAccessibilityLabel({
+        name: 'Ana',
+        unreadCount: 3,
+        preview: 'Combinado!',
+        spokenDate: 'às 14:05',
+      }),
+    ).toBe('Ana, 3 mensagens não lidas, Combinado!, às 14:05');
+  });
+
+  it('should leave the count out when nothing is unread', () => {
+    expect(
+      conversationAccessibilityLabel({
+        name: 'Bruno Lima',
+        unreadCount: 0,
+        preview: 'Até amanhã',
+        spokenDate: 'ontem',
+      }),
+    ).toBe('Bruno Lima, Até amanhã, ontem');
   });
 });

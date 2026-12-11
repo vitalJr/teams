@@ -19,7 +19,6 @@ import { useMessages } from '../../hooks/useMessages';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
 import { sendMessage } from '../../modules/chat/chat.service';
-import { lastIncomingMessageId } from '../../lib/message-groups';
 import type { RootScreenProps } from '../../navigation/types';
 
 export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
@@ -32,12 +31,7 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
   const send = useAsyncAction(sendMessage);
   const [text, setText] = useState('');
   const isNewChat = messages.status === 'ready' && messages.data.length === 0;
-  useMarkChatAsRead(
-    contactId,
-    messages.status === 'ready'
-      ? lastIncomingMessageId(messages.data, user.uid)
-      : undefined,
-  );
+  useMarkChatAsRead(contactId, messages.status === 'ready');
 
   const handleSend = async () => {
     const draft = text;
