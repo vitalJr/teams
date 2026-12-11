@@ -1,4 +1,6 @@
 import {
+  get,
+  increment,
   limitToLast,
   orderByChild,
   push,
@@ -8,17 +10,22 @@ import {
   update,
 } from 'firebase/database';
 import { db } from '../../config/firebase';
+import { combineSubscriptions } from '../../lib/combine-subscriptions';
 import { AppError, isPermissionDenied } from '../../lib/errors';
-import { chatIdFor } from '../../lib/keys';
+import { UNKNOWN_CONTACT_NAME } from '../../lib/format';
+import { chatIdFor, peerUid } from '../../lib/keys';
 import { subscribeList, type Unsubscribe } from '../../lib/realtime';
 import { parseInput } from '../../lib/validation';
+import { z } from 'zod';
 import { getMyProfile, requireUser } from '../auth/auth.service';
 import type { Contact } from '../contacts/contacts.schema';
+import { subscribeContacts } from '../contacts/contacts.service';
 import {
   ConversationSchema,
   MessageSchema,
   MessageTextSchema,
   type Conversation,
+  type DirectConversation,
   type Message,
   type MessageType,
 } from './chat.schema';
@@ -31,44 +38,84 @@ export const MESSAGES_PAGE_SIZE = 100;
 
 const TEXT_MESSAGE_TYPE: MessageType = 'text';
 
-type ChatPartner = Pick<Contact, 'id' | 'name' | 'email'>;
+type SendTextInput = {
+  chatId: string;
+  messageId: string;
+  myUid: string;
+  myProfile: { name: string; email: string };
+  partnerUid: string;
+  text: string;
+};
+
+/**
+ * W11 (data-model/write-sets.md): a mensagem e os resumos dos dois lados, num
+ * único `update`. Os campos do resumo vão como caminhos separados para não
+ * apagar os demais campos do dono. No meu resumo não vão `name`/`email` do
+ * outro: as regras os comparam com `users/{outro}`, que não posso ler; a lista
+ * usa o que o outro grava no meu resumo ou, sem isso, a cópia em `contacts`.
+ */
+export function buildSendTextUpdate({
+  chatId,
+  messageId,
+  myUid,
+  myProfile,
+  partnerUid,
+  text,
+}: SendTextInput): Record<string, unknown> {
+  const mine = `conversations/${myUid}/${chatId}`;
+  const theirs = `conversations/${partnerUid}/${chatId}`;
+  const preview = (summary: string) => ({
+    [`${summary}/lastMessageId`]: messageId,
+    [`${summary}/lastMessage`]: text,
+    [`${summary}/lastMessageType`]: TEXT_MESSAGE_TYPE,
+    [`${summary}/lastSenderUid`]: myUid,
+    [`${summary}/updatedAt`]: serverTimestamp(),
+  });
+
+  return {
+    [`messages/${chatId}/${messageId}`]: {
+      type: TEXT_MESSAGE_TYPE,
+      senderUid: myUid,
+      text,
+      createdAt: serverTimestamp(),
+    },
+    ...preview(mine),
+    // Quem envia leu a conversa; também completa o resumo na 1ª mensagem.
+    [`${mine}/unreadCount`]: 0,
+    ...preview(theirs),
+    [`${theirs}/unreadCount`]: increment(1),
+    [`${theirs}/name`]: myProfile.name,
+    [`${theirs}/email`]: myProfile.email,
+  };
+}
 
 /** Grava a mensagem e atualiza o resumo da conversa dos dois lados, de forma atômica. */
 export async function sendMessage(
-  partner: ChatPartner,
+  partnerUid: string,
   textInput: unknown,
 ): Promise<void> {
   const text = parseInput(MessageTextSchema, textInput);
   const user = requireUser();
   const profile = await getMyProfile();
 
-  const chatId = chatIdFor(user.uid, partner.id);
+  const chatId = chatIdFor(user.uid, partnerUid);
   const messageId = push(ref(db, `messages/${chatId}`)).key;
   if (messageId === null) {
     throw new AppError('unexpected', 'Não foi possível enviar a mensagem.');
   }
 
   try {
-    await update(ref(db), {
-      [`messages/${chatId}/${messageId}`]: {
-        type: TEXT_MESSAGE_TYPE,
-        senderUid: user.uid,
+    await update(
+      ref(db),
+      buildSendTextUpdate({
+        chatId,
+        messageId,
+        myUid: user.uid,
+        myProfile: profile,
+        partnerUid,
         text,
-        createdAt: serverTimestamp(),
-      },
-      [`conversations/${user.uid}/${partner.id}`]: {
-        name: partner.name,
-        email: partner.email,
-        lastMessage: text,
-        updatedAt: serverTimestamp(),
-      },
-      [`conversations/${partner.id}/${user.uid}`]: {
-        name: profile.name,
-        email: profile.email,
-        lastMessage: text,
-        updatedAt: serverTimestamp(),
-      },
-    });
+      }),
+    );
   } catch (error) {
     // As regras negam o envio quando o contato não existe mais dos dois lados
     // ou a conta do outro foi excluída: mensagem neutra, sem revelar o motivo.
@@ -100,17 +147,65 @@ export function subscribeMessages(
   return subscribeList(messagesQuery, MessageSchema, onData, onError);
 }
 
-/** Conversas do usuário, da mais recente para a mais antiga. */
+/**
+ * W17 sem `chatReads`: zera o meu contador de não lidas. Só grava quando o
+ * resumo existe e o contador é maior que zero (um nó incompleto seria negado).
+ */
+export async function markChatAsRead(partnerUid: string): Promise<void> {
+  const user = requireUser();
+  const path = `conversations/${user.uid}/${chatIdFor(
+    user.uid,
+    partnerUid,
+  )}/unreadCount`;
+  const count = z.number().safeParse((await get(ref(db, path))).val());
+  if (count.success && count.data > 0) {
+    await update(ref(db), { [path]: 0 });
+  }
+}
+
+/**
+ * Conversas 1:1 da lista, da mais recente para a mais antiga. O nome vem do
+ * resumo (gravado pelo outro participante), senão da cópia em `contacts`, senão
+ * um rótulo neutro: a conversa nunca some só por faltar o nome. Grupos (fase 3)
+ * e ids que não são 1:1 comigo ficam de fora.
+ */
+export function toDirectConversations(
+  uid: string,
+  conversations: readonly Conversation[],
+  contacts: readonly Contact[],
+): DirectConversation[] {
+  const contactsById = new Map(contacts.map(contact => [contact.id, contact]));
+  const direct: DirectConversation[] = [];
+  for (const conversation of conversations) {
+    const peer = peerUid(conversation.id, uid);
+    if (peer !== undefined) {
+      const name =
+        conversation.name ??
+        contactsById.get(peer)?.name ??
+        UNKNOWN_CONTACT_NAME;
+      direct.push({ ...conversation, peerUid: peer, name });
+    }
+  }
+  return direct.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/** Escuta resumos e contatos; entrega a lista quando os dois já chegaram. */
 export function subscribeConversations(
   uid: string,
-  onData: (conversations: Conversation[]) => void,
+  onData: (conversations: DirectConversation[]) => void,
   onError: (error: Error) => void,
 ): Unsubscribe {
-  return subscribeList(
-    ref(db, `conversations/${uid}`),
-    ConversationSchema,
-    conversations =>
-      onData(conversations.sort((a, b) => b.updatedAt - a.updatedAt)),
+  return combineSubscriptions<Conversation[], Contact[]>(
+    (onList, onListError) =>
+      subscribeList(
+        ref(db, `conversations/${uid}`),
+        ConversationSchema,
+        onList,
+        onListError,
+      ),
+    (onList, onListError) => subscribeContacts(uid, onList, onListError),
+    (conversations, contacts) =>
+      onData(toDirectConversations(uid, conversations, contacts)),
     onError,
   );
 }

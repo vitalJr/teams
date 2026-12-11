@@ -74,7 +74,7 @@ contactRequests/me/x  = null   // createdAt <= agora − 30 dias
 sentRequests/me/x     = null   // idem
 declinedRequests/me/x = null   // declinedAt <= agora − 7 dias
 blocks/me/x           = null   // deletedUsers/x existe (BR-DEL-007)
-conversations/me/k    = null   // formato antigo (k sem '_' e sem lastMessageId)
+// conversations/me/k = null  (formato antigo): OBSOLETO desde 2026-12-10. Os dados antigos são apagados no deploy do STEP-GRP-02 e a regra nova nega escrita em chave sem '_' (README §9).
 ```
 
 ## Contatos e bloqueio
@@ -112,7 +112,7 @@ conversations/me/c/name           = x.name        // opcional (= users/x/name; n
 conversations/me/c/email          = x.email       // opcional (= users/x/email)
 typing/c/me                       = null
 ```
-Na primeira mensagem, `conversations/me/c/unreadCount = 0` também é gravado (o nó precisa de todos os campos obrigatórios).
+Na primeira mensagem, `conversations/me/c/unreadCount = 0` também é gravado (o nó precisa de todos os campos obrigatórios). Recomendado: gravar sempre (quem envia está com o chat aberto; também recria o próprio resumo se o dono o tiver apagado). Fase 1: sem `typing`.
 Para o resumo de `x` ainda inexistente, `INC` resulta em 1 (a regra aceita `0 + 1`).
 
 **W12 — Enviar texto (grupo)**. Antes: `chatMembers/g` (lista em memória). Para **cada membro ativo** `u ≠ me`:
@@ -152,7 +152,7 @@ attachments/c/m    = null                                                       
 **W17 — Marcar como lida** (BR-UNR-005; ao abrir o chat e a cada mensagem recebida com o chat aberto)
 ```
 conversations/me/c/unreadCount = 0
-chatReads/c/me                 = { lastReadAt: TS }
+chatReads/c/me                 = { lastReadAt: TS }   // fase 3; na fase 1 (STEP-GRP-02) só a linha de cima
 ```
 
 **W18 — Arquivar / desarquivar** (FR-MSG-005): `conversations/me/c/archivedAt = TS` | `null`.

@@ -7,7 +7,7 @@ export type RootStackParamList = {
   ForgotPassword: undefined;
   Home: NavigatorScreenParams<HomeTabParamList> | undefined;
   AddContact: undefined;
-  Chat: { contactId: string; name: string; email: string };
+  Chat: { contactId: string; name: string };
 };
 
 export type HomeTabParamList = {

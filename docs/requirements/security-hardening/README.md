@@ -81,7 +81,7 @@ Como usuário cujo cadastro falhou no meio, quero completar meu perfil, para con
 | `conversations/{uid}/{chatId}` | Novo campo obrigatório `lastMessageId` (texto). `updatedAt` passa a ser validado como horário do servidor. |
 | `contactRequests/...`, `contacts/...` | `createdAt` passa a ser validado como horário do servidor. |
 
-Resumos antigos sem `lastMessageId` continuam sendo exibidos. O campo é exigido só em gravações novas.
+Não há resumos antigos sem `lastMessageId`: os dados de chat do projeto real são apagados na publicação do STEP-GRP-02 (D-WIPE, ver [group-chats](../group-chats/README.md) §13), e o app não trata o formato antigo.
 
 ## 9. Erros e casos-limite
 
@@ -157,6 +157,7 @@ FR-SEC-001 é entregue no STEP-GRP-02 porque a regra do resumo é escrita uma ú
 | 2026-12-10 | Revisão do modelo de dados: BA-5 confirmado: rótulos de interface não ficam no banco (BR-SEC-001a ajustada). |
 | 2026-12-10 | Adicionada a §13 "Ordem de implementação" (fase 1), alinhada ao data-model §11 e ao design. As seções seguintes foram renumeradas (14 e 15). Nenhuma regra de negócio foi alterada. |
 | 2026-12-10 | Decisão do usuário: no STEP-SEC-03 a primeira página do chat continua com 100 mensagens (`orderByChild('createdAt').limitToLast(100)`), não 50. Motivo: "carregar mais antigas" (FR-HIS-001) só chega no STEP-HIS-01; com 50, as mensagens 51–100 ficariam inacessíveis até lá. As regras já permitem até 100. A redução para 50 (BR-HIS-001) passa para o STEP-HIS-01. Nenhuma regra de negócio alterada. |
+| 2026-12-10 | D-WIPE (decisão do usuário, ver group-chats §14): dados de chat apagados na publicação do STEP-GRP-02. A nota da §8 sobre exibir resumos antigos sem `lastMessageId` foi substituída: esse caso não existe mais. Nenhuma regra de negócio alterada. |
 
 ## 15. Perguntas em aberto
 

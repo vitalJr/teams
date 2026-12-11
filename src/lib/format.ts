@@ -19,3 +19,6 @@ export function messageBodyText(message: {
 }): string {
   return message.type === 'text' ? message.text : UNSUPPORTED_MESSAGE_TEXT;
 }
+
+/** Nome mostrado quando não se sabe o nome do outro participante. */
+export const UNKNOWN_CONTACT_NAME = 'Contato';

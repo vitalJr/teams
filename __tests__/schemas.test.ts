@@ -3,6 +3,7 @@ import {
   SignUpInputSchema,
 } from '../src/modules/auth/auth.schema';
 import {
+  ConversationSchema,
   MessageSchema,
   MessageTextSchema,
 } from '../src/modules/chat/chat.schema';
@@ -101,5 +102,55 @@ describe('MessageSchema', () => {
       text: '',
       createdAt: 1,
     });
+  });
+});
+
+describe('ConversationSchema', () => {
+  const summary = {
+    lastMessageId: '-OH3k',
+    lastMessage: 'oi',
+    lastMessageType: 'text',
+    lastSenderUid: 'ana',
+    updatedAt: 1,
+    unreadCount: 2,
+    name: 'Ana',
+    email: 'ana@example.com',
+  };
+
+  it('should accept a summary in the new format', () => {
+    expect(ConversationSchema.safeParse(summary).success).toBe(true);
+  });
+
+  it('should accept a summary without name and email', () => {
+    const withoutPeer = {
+      lastMessageId: summary.lastMessageId,
+      lastMessage: summary.lastMessage,
+      lastMessageType: summary.lastMessageType,
+      lastSenderUid: summary.lastSenderUid,
+      updatedAt: summary.updatedAt,
+      unreadCount: summary.unreadCount,
+    };
+
+    expect(ConversationSchema.safeParse(withoutPeer).success).toBe(true);
+  });
+
+  it('should drop a summary in the old format', () => {
+    expect(
+      ConversationSchema.safeParse({
+        name: 'Ana',
+        email: 'ana@example.com',
+        lastMessage: 'oi',
+        updatedAt: 1,
+      }).success,
+    ).toBe(false);
+  });
+
+  it('should reject a negative or fractional unread count', () => {
+    expect(
+      ConversationSchema.safeParse({ ...summary, unreadCount: -1 }).success,
+    ).toBe(false);
+    expect(
+      ConversationSchema.safeParse({ ...summary, unreadCount: 1.5 }).success,
+    ).toBe(false);
   });
 });

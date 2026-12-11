@@ -6,10 +6,14 @@ import {
 } from '../test-utils/firebaseMocks';
 import { onValue } from 'firebase/database';
 import { signOut } from '../src/modules/auth/auth.service';
+import type { Conversation } from '../src/modules/chat/chat.schema';
 import {
+  buildSendTextUpdate,
+  markChatAsRead,
   MESSAGES_PAGE_SIZE,
   sendMessage,
   subscribeMessages,
+  toDirectConversations,
 } from '../src/modules/chat/chat.service';
 
 jest.mock('firebase/database', () => {
@@ -24,6 +28,7 @@ jest.mock('firebase/database', () => {
     }),
     orderByChild: (field: string) => ({ orderByChild: field }),
     limitToLast: (limit: number) => ({ limitToLast: limit }),
+    increment: (delta: number) => ({ increment: delta }),
     onValue: jest.fn(() => () => undefined),
   };
 });
@@ -46,10 +51,7 @@ describe('sendMessage', () => {
   });
 
   it('should write a text message and both summaries in one atomic update', async () => {
-    await sendMessage(
-      { id: 'bia', name: 'Bia', email: 'bia@example.com' },
-      '  oi  ',
-    );
+    await sendMessage('bia', '  oi  ');
 
     expect(databaseMock.update).toHaveBeenCalledTimes(1);
     expect(databaseMock.update).toHaveBeenCalledWith('', {
@@ -59,18 +61,20 @@ describe('sendMessage', () => {
         text: 'oi',
         createdAt: 0,
       },
-      'conversations/ana/bia': {
-        name: 'Bia',
-        email: 'bia@example.com',
-        lastMessage: 'oi',
-        updatedAt: 0,
-      },
-      'conversations/bia/ana': {
-        name: 'Ana',
-        email: 'ana@example.com',
-        lastMessage: 'oi',
-        updatedAt: 0,
-      },
+      'conversations/ana/ana_bia/lastMessageId': 'm1',
+      'conversations/ana/ana_bia/lastMessage': 'oi',
+      'conversations/ana/ana_bia/lastMessageType': 'text',
+      'conversations/ana/ana_bia/lastSenderUid': 'ana',
+      'conversations/ana/ana_bia/updatedAt': 0,
+      'conversations/ana/ana_bia/unreadCount': 0,
+      'conversations/bia/ana_bia/lastMessageId': 'm1',
+      'conversations/bia/ana_bia/lastMessage': 'oi',
+      'conversations/bia/ana_bia/lastMessageType': 'text',
+      'conversations/bia/ana_bia/lastSenderUid': 'ana',
+      'conversations/bia/ana_bia/updatedAt': 0,
+      'conversations/bia/ana_bia/unreadCount': { increment: 1 },
+      'conversations/bia/ana_bia/name': 'Ana',
+      'conversations/bia/ana_bia/email': 'ana@example.com',
     });
   });
 
@@ -81,9 +85,9 @@ describe('sendMessage', () => {
       });
     });
 
-    await expect(
-      sendMessage({ id: 'bia', name: 'Bia', email: 'bia@example.com' }, 'oi'),
-    ).rejects.toThrow('Não foi possível enviar a mensagem para este contato.');
+    await expect(sendMessage('bia', 'oi')).rejects.toThrow(
+      'Não foi possível enviar a mensagem para este contato.',
+    );
   });
 
   it('should rethrow other send errors', async () => {
@@ -92,9 +96,7 @@ describe('sendMessage', () => {
       throw error;
     });
 
-    await expect(
-      sendMessage({ id: 'bia', name: 'Bia', email: 'bia@example.com' }, 'oi'),
-    ).rejects.toBe(error);
+    await expect(sendMessage('bia', 'oi')).rejects.toBe(error);
   });
 });
 
@@ -119,5 +121,179 @@ describe('subscribeMessages', () => {
 
   it('should read at most 100 messages, the limit the rules allow', () => {
     expect(MESSAGES_PAGE_SIZE).toBe(100);
+  });
+});
+
+describe('buildSendTextUpdate', () => {
+  const update = buildSendTextUpdate({
+    chatId: 'ana_bia',
+    messageId: 'm1',
+    myUid: 'bia',
+    myProfile: { name: 'Bia', email: 'bia@example.com' },
+    partnerUid: 'ana',
+    text: 'olá',
+  });
+
+  it('should key both summaries by the chatId', () => {
+    const summaryPaths = Object.keys(update).filter(path =>
+      path.startsWith('conversations/'),
+    );
+
+    expect(summaryPaths.length).toBe(14);
+    expect(
+      summaryPaths.every(
+        path =>
+          path.startsWith('conversations/bia/ana_bia/') ||
+          path.startsWith('conversations/ana/ana_bia/'),
+      ),
+    ).toBe(true);
+  });
+
+  it('should add one unread message only to the other participant', () => {
+    expect(update['conversations/ana/ana_bia/unreadCount']).toEqual({
+      increment: 1,
+    });
+    expect(update['conversations/bia/ana_bia/unreadCount']).toBe(0);
+  });
+
+  it('should write my name and email only in the other person summary', () => {
+    expect(update['conversations/ana/ana_bia/name']).toBe('Bia');
+    expect(update['conversations/ana/ana_bia/email']).toBe('bia@example.com');
+    // As regras comparam com users/{outro}, que eu não posso ler.
+    expect(update['conversations/bia/ana_bia/name']).toBeUndefined();
+    expect(update['conversations/bia/ana_bia/email']).toBeUndefined();
+  });
+
+  it('should point both previews at the new message', () => {
+    expect(update['conversations/ana/ana_bia/lastMessageId']).toBe('m1');
+    expect(update['conversations/bia/ana_bia/lastMessageId']).toBe('m1');
+    expect(update['messages/ana_bia/m1']).toEqual({
+      type: 'text',
+      senderUid: 'bia',
+      text: 'olá',
+      createdAt: 0,
+    });
+  });
+});
+
+describe('markChatAsRead', () => {
+  beforeEach(() => {
+    resetMocks();
+    mockAuth.currentUser = { uid: 'ana', email: 'ana@example.com' };
+  });
+
+  it('should reset my unread count when it is above zero', async () => {
+    mockData['conversations/ana/ana_bia/unreadCount'] = 3;
+
+    await markChatAsRead('bia');
+
+    expect(databaseMock.update).toHaveBeenCalledWith('', {
+      'conversations/ana/ana_bia/unreadCount': 0,
+    });
+  });
+
+  it('should not write when there is nothing unread', async () => {
+    mockData['conversations/ana/ana_bia/unreadCount'] = 0;
+
+    await markChatAsRead('bia');
+
+    expect(databaseMock.update).not.toHaveBeenCalled();
+  });
+
+  it('should not write when the summary does not exist yet', async () => {
+    await markChatAsRead('bia');
+
+    expect(databaseMock.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('toDirectConversations', () => {
+  const summary = (
+    id: string,
+    updatedAt: number,
+    extra: Partial<Conversation> = {},
+  ): Conversation => ({
+    id,
+    lastMessageId: 'm1',
+    lastMessage: 'oi',
+    lastMessageType: 'text',
+    lastSenderUid: 'bia',
+    updatedAt,
+    unreadCount: 0,
+    name: 'Bia',
+    email: 'bia@example.com',
+    ...extra,
+  });
+  const bia = {
+    id: 'bia',
+    name: 'Bia (contato)',
+    email: 'bia@example.com',
+    createdAt: 1,
+  };
+
+  it('should add the peer uid taken from the chatId', () => {
+    const [conversation] = toDirectConversations(
+      'ana',
+      [summary('ana_bia', 1)],
+      [],
+    );
+
+    expect(conversation?.peerUid).toBe('bia');
+  });
+
+  it('should order conversations from the most recent', () => {
+    const list = toDirectConversations(
+      'ana',
+      [summary('ana_bia', 1), summary('ana_caio', 3), summary('ana_duda', 2)],
+      [],
+    );
+
+    expect(list.map(c => c.id)).toEqual(['ana_caio', 'ana_duda', 'ana_bia']);
+  });
+
+  it('should leave out groups and ids that are not 1:1 with me', () => {
+    const list = toDirectConversations(
+      'ana',
+      [
+        summary('-OH3kGroup', 1),
+        summary('bia_caio', 2),
+        summary('bia_ana', 3), // fora da ordem canônica
+      ],
+      [],
+    );
+
+    expect(list).toEqual([]);
+  });
+
+  it('should prefer the name written in the summary over the contact copy', () => {
+    const [conversation] = toDirectConversations(
+      'ana',
+      [summary('ana_bia', 1, { name: 'Bia Nova' })],
+      [bia],
+    );
+
+    expect(conversation?.name).toBe('Bia Nova');
+  });
+
+  it('should use the contact copy when the summary has no name', () => {
+    const [conversation] = toDirectConversations(
+      'ana',
+      [summary('ana_bia', 1, { name: undefined })],
+      [bia],
+    );
+
+    expect(conversation?.name).toBe('Bia (contato)');
+  });
+
+  it('should keep the conversation with a neutral name when no name is known', () => {
+    const list = toDirectConversations(
+      'ana',
+      [summary('ana_bia', 1, { name: undefined, email: undefined })],
+      [],
+    );
+
+    expect(list).toHaveLength(1);
+    expect(list[0]?.name).toBe('Contato');
+    expect(list[0]?.peerUid).toBe('bia');
   });
 });

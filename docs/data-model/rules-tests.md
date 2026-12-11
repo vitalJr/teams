@@ -110,6 +110,8 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 
 ## 6. Resumos de conversa
 
+> Fase 1 (STEP-GRP-02): implementados em `database.rules.test.mts` ("resumos de conversa chaveados por chatId"), com o envio W11 exato do app (`w11()`), exceto edição (W14, fase 3) e o apagamento de `name`/`email` pelo outro (exclusão de conta, fase 4). Também: apontar para mensagem já existente, `lastMessageId` com `/`, chave no formato antigo, invertida ou de grupo, e o outro participante apagar o resumo: todos negados.
+
 | Caso | Esperado |
 |---|---|
 | Bob grava no resumo de Alice uma prévia sem mensagem na mesma operação | ❌ |

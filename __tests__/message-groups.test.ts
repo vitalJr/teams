@@ -1,4 +1,7 @@
-import { groupMessages } from '../src/lib/message-groups';
+import {
+  groupMessages,
+  lastIncomingMessageId,
+} from '../src/lib/message-groups';
 
 const MINUTE = 60 * 1000;
 const DAY_1 = new Date(2026, 11, 9, 10, 0).getTime();
@@ -62,5 +65,33 @@ describe('groupMessages', () => {
     ]);
 
     expect(summary(rows)).toEqual(['date', 'a:single', 'date', 'b:single']);
+  });
+});
+
+describe('lastIncomingMessageId', () => {
+  const incoming = (id: string, senderUid: string) => ({
+    id,
+    senderUid,
+    createdAt: 1,
+  });
+
+  it('should return the most recent message from the other person', () => {
+    const messages = [
+      incoming('m1', 'bia'),
+      incoming('m2', 'bia'),
+      incoming('m3', 'ana'),
+    ];
+
+    expect(lastIncomingMessageId(messages, 'ana')).toBe('m2');
+  });
+
+  it('should return undefined when all messages are mine', () => {
+    expect(
+      lastIncomingMessageId([incoming('m1', 'ana')], 'ana'),
+    ).toBeUndefined();
+  });
+
+  it('should return undefined for an empty chat', () => {
+    expect(lastIncomingMessageId([], 'ana')).toBeUndefined();
   });
 });

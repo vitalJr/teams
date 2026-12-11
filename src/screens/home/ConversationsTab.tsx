@@ -3,6 +3,7 @@ import React from 'react';
 import { Avatar, ListItem, SubscriptionList } from '../../components/ui';
 import { useConversations } from '../../hooks/useConversations';
 import { useOpenChat } from '../../hooks/useOpenChat';
+import { messageBodyText } from '../../lib/format';
 
 export function ConversationsTab() {
   const conversations = useConversations();
@@ -23,10 +24,17 @@ export function ConversationsTab() {
       }}
       renderItem={conversation => (
         <ListItem
-          leading={<Avatar name={conversation.name} uid={conversation.id} />}
+          leading={
+            <Avatar name={conversation.name} uid={conversation.peerUid} />
+          }
           title={conversation.name}
-          subtitle={conversation.lastMessage}
-          onPress={() => openChat(conversation)}
+          subtitle={messageBodyText({
+            type: conversation.lastMessageType,
+            text: conversation.lastMessage,
+          })}
+          onPress={() =>
+            openChat({ id: conversation.peerUid, name: conversation.name })
+          }
         />
       )}
     />

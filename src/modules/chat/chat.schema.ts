@@ -20,14 +20,28 @@ export const MessageSchema = z.object({
 });
 export type Message = WithId<z.infer<typeof MessageSchema>>;
 
-/** `/conversations/{uid}/{otherUid}` — resumo exibido na aba "Conversas". */
+/**
+ * `/conversations/{uid}/{chatId}` — resumo exibido na aba "Conversas"; o id do
+ * item é o `chatId`. Resumos no formato antigo (sem `lastMessageId`) são
+ * descartados. `name`/`email` são do outro participante (só em conversas 1:1).
+ */
 export const ConversationSchema = z.object({
-  name: z.string(),
-  email: z.string(),
+  lastMessageId: z.string(),
   lastMessage: z.string(),
+  lastMessageType: z.string(),
+  lastSenderUid: z.string(),
   updatedAt: z.number(),
+  unreadCount: z.number().int().nonnegative(),
+  name: z.string().optional(),
+  email: z.string().optional(),
 });
 export type Conversation = WithId<z.infer<typeof ConversationSchema>>;
+
+/** Conversa 1:1 pronta para a lista: com o uid e o nome do outro. */
+export type DirectConversation = Conversation & {
+  peerUid: string;
+  name: string;
+};
 
 export const MessageTextSchema = z
   .string()
