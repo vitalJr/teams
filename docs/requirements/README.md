@@ -89,6 +89,8 @@ Cada documento da fase 1 tem a §13 "Ordem de implementação", com os passos `S
 | 6 | STEP-DLV-03 · STEP-SRC-03 | STEP-DLV-02 (DLV-03); STEP-SRC-02 e STEP-HIS-01 (SRC-03) | — |
 | — | STEP-DSG-08 (sem entrega isolada: concluído quando os passos de UNR, DLV, HIS e SRC estiverem prontos) | ondas 1–6 | — |
 
+> **Situação em 2026-12-11:** ondas 1 a 6 concluídas (último passo: STEP-SRC-03). A fase 1 está completa, faltando só a verificação visual do STEP-DSG-08 (design-refresh, ainda "A fazer").
+
 ```
 GRP-01 ─┬─ SEC-01
         ├─ SEC-02
@@ -196,6 +198,7 @@ Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora d
 | 2026-12-11 | **STEP-DLV-02 concluído; L-DLV-2 (DLV)** | Verificado no Android (emulador) e no iOS pelo usuário. Resposta do usuário: "2A": aceito que, sem conexão, a aba Conversas só mostra a mensagem como última (e atualiza o contador) quando ela é enviada (limitação L-DLV-2). STEP-DLV-03 pronto para desenvolvimento. |
 | 2026-12-11 | **Lacunas do STEP-DLV-03 (DLV, CON, DEL)** | Resposta do usuário: "1A 2A". (1) Campo de texto visível na conversa com contato removido até existir o modo somente leitura (L-DLV-3; ligado ao FR-CON-001). (2) Descarte do texto devolvido na exclusão de conta adiado para a exclusão de conta (FR-DEL-001). |
 | 2026-12-11 | **STEP-DLV-03 concluído (DLV)** | Android verificado pelo desenvolvimento; iOS pelo usuário ("IOS passou em tudo"). STEP-DLV-01 a 03 prontos. |
+| 2026-12-11 | **STEP-SRC-03 concluído (SRC); fase 1** | Android verificado pelo desenvolvimento; iOS pelo usuário ("ja testei no IOS pode fazer o commit"). Itens de arquivar e apagar conversa ficaram como condições em FR-MSG-005/006. Todos os passos da fase 1 concluídos, exceto a verificação visual do STEP-DSG-08. |
 | 2026-12-11 | **Busca pelo conteúdo das mensagens (SRC)** | Pedido do usuário durante o teste do STEP-SRC-02: "não é a ultima, mas podemos adicionar para ser a busca pelas conversas?". Registrado como proposta NEW-SRC-01 (search §16), não aprovada; reabriria a S-SRC-1. Recomendada a busca sob demanda na memória (custo zero, sem mudar o banco). STEP-SRC-03 proposto após STEP-SRC-02 e STEP-HIS-01. Perguntas Q-SRC-1 a 6 em search §15. STEP-SRC-02 não muda. |
 | 2026-12-11 | **NEW-SRC-01 aprovada (SRC)** | Resposta do usuário: "1C 2A 3Mostra as conversas que possuem as mensagens 4A 5B 6B". Busca só nas mensagens já carregadas no aparelho, até 500 por conversa, só lista principal. STEP-SRC-03 na onda 6 (após STEP-SRC-02 e STEP-HIS-01), só MOB. Abertas Q-SRC-7 a 9. STEP-SRC-02 não muda. |
 | 2026-12-11 | **Q-SRC-7 a Q-SRC-9 (SRC)** | Resposta do usuário: "2A 3A 4A". Mensagens de cada conversa aberta na sessão (até 500, na memória); resultado na hora, também sem internet, sem aviso; sem trecho. STEP-SRC-03 pronto para desenvolvimento (MOB). |

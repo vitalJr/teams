@@ -142,6 +142,11 @@ export async function requestPasswordReset(email: unknown): Promise<void> {
   }
 }
 
+/** Uid de quem está logado agora, ou `null`. */
+export function getCurrentUid(): string | null {
+  return auth.currentUser?.uid ?? null;
+}
+
 /** Usuário autenticado ou erro — para serviços que exigem login. */
 export function requireUser(): User {
   const user = auth.currentUser;

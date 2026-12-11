@@ -10,6 +10,7 @@ import {
 } from '../../components/ui';
 import { useCurrentUser } from '../../hooks/useAuth';
 import { useConversations } from '../../hooks/useConversations';
+import { useLoadedMessages } from '../../hooks/useLoadedMessages';
 import { useNow } from '../../hooks/useNow';
 import { useOpenChat } from '../../hooks/useOpenChat';
 import { useThemedStyles } from '../../hooks/useTheme';
@@ -19,6 +20,7 @@ import { filterBySearch, searchTerm } from '../../lib/search';
 export function ConversationsTab() {
   const styles = useThemedStyles(createStyles);
   const conversations = useConversations();
+  const loadedMessages = useLoadedMessages();
   const { uid } = useCurrentUser();
   const now = useNow();
   const openChat = useOpenChat();
@@ -27,7 +29,8 @@ export function ConversationsTab() {
   const [query, setQuery] = useState('');
   const term = searchTerm(query);
 
-  // Refiltra a cada atualização em tempo real, mantendo a ordem por data.
+  // Refiltra a cada atualização em tempo real, mantendo a ordem por data. Só a
+  // lista principal: arquivadas não entram (BR-SRC-006).
   const filtered = useMemo(
     () =>
       conversations.status === 'ready'
@@ -37,10 +40,12 @@ export function ConversationsTab() {
               conversations.data,
               query,
               conversationSearchFields,
+              (conversation, needle) =>
+                loadedMessages.hasMatch(uid, conversation.id, needle),
             ),
           }
         : conversations,
-    [conversations, query],
+    [conversations, query, loadedMessages, uid],
   );
 
   // A busca só aparece quando há conversas (não em carregando, vazio ou erro).

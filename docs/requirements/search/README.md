@@ -1,7 +1,7 @@
 # Busca em contatos e conversas
 
 > Proposta aprovada: **#12**. Prefixo de IDs: `SRC`. Fase: **1**.
-> Status: STEP-SRC-01 e STEP-SRC-02 **prontos**. Proposta **NEW-SRC-01** (buscar conversas pelas mensagens já carregadas no aparelho, §16) **aprovada em 2026-12-11**; STEP-SRC-03 **pronto para desenvolvimento** (MOB).
+> Status: STEP-SRC-01 e STEP-SRC-02 **prontos**. Proposta **NEW-SRC-01** (buscar conversas pelas mensagens já carregadas no aparelho, §16) **aprovada em 2026-12-11**; STEP-SRC-03 **pronto** (2026-12-11). Condições pendentes para arquivar e apagar conversa: ver §16.3.
 
 ## 1. Visão geral
 
@@ -74,6 +74,7 @@ Nenhuma.
 ## 12. Suposições
 
 - S-SRC-1 (confirmada): a busca não inclui o conteúdo das mensagens.
+- **S-SRC-2 (técnica, STEP-SRC-03, 2026-12-11):** só mensagens de texto já confirmadas pelo servidor são guardadas para a busca; mensagens pendentes ("enviando"/"falhou", message-delivery-status) não entram. Ficam as 500 mais recentes por conversa (BR-SRC-006) e a busca nas mensagens começa com 3 caracteres (BR-SRC-008).
 
 ## 13. Ordem de implementação
 
@@ -85,7 +86,7 @@ Nenhuma.
 |---|---|---|---|---|---|
 | STEP-SRC-01 | Busca na aba Contatos | FR-SRC-001, FR-SRC-003, BR-SRC-001 a BR-SRC-004 | — (STEP-DSG-05 já concluído) | UI, MOB | Pronto |
 | STEP-SRC-02 | Busca na aba Conversas | FR-SRC-002, FR-SRC-003, BR-SRC-001 a BR-SRC-004 | STEP-SRC-01, STEP-GRP-02 | UI, MOB | Pronto |
-| STEP-SRC-03 | Conversas encontradas pelas mensagens já carregadas | FR-SRC-004, BR-SRC-005 a BR-SRC-010 (§16) | STEP-SRC-02, STEP-HIS-01 | MOB | Pronto para desenvolvimento |
+| STEP-SRC-03 | Conversas encontradas pelas mensagens já carregadas | FR-SRC-004, BR-SRC-005 a BR-SRC-010 (§16) | STEP-SRC-02, STEP-HIS-01 | MOB | Pronto |
 
 Sem mudança no banco (§8).
 
@@ -118,6 +119,7 @@ Sem mudança no banco (§8).
 | 2026-12-11 | Durante o teste do STEP-SRC-02, o usuário buscou uma mensagem antiga e não achou (comportamento previsto pela BR-SRC-001/S-SRC-1). Pedido do usuário: "não é a ultima, mas podemos adicionar para ser a busca pelas conversas?". Registrado como proposta NEW-SRC-01 (§16), que reabriria a S-SRC-1. STEP-SRC-02 não muda. Perguntas Q-SRC-1 a Q-SRC-6 abertas. |
 | 2026-12-11 | **NEW-SRC-01 aprovada.** Resposta do usuário: "1C 2A 3Mostra as conversas que possuem as mensagens 4A 5B 6B". Q-SRC-1 = C (só mensagens já carregadas no aparelho; sem download, sem índice); Q-SRC-2 = A (500 por conversa, agora limite do que fica na memória); Q-SRC-3 = resposta livre (a conversa aparece na lista; trecho não definido → Q-SRC-9); Q-SRC-4 = A; Q-SRC-5 = B; Q-SRC-6 = B (sem arquivadas). Q-SRC-4 e Q-SRC-5 foram respondidas para a busca com download; com a opção C → Q-SRC-8. Significado de "já carregadas" → Q-SRC-7. §16 reescrita para a opção C. STEP-SRC-02 não muda (PR #35). |
 | 2026-12-11 | **Q-SRC-7 a Q-SRC-9.** Resposta do usuário: "2A 3A 4A". Q-SRC-7 = A (mensagens que o chat mostrou em cada conversa aberta na sessão, até 500 por conversa, na memória até sair da conta ou fechar o app); Q-SRC-8 = A (resultado na hora a partir de 3 caracteres, também sem internet, sem aviso; sem pausa); Q-SRC-9 = A (sem trecho, item normal da lista). STEP-SRC-03 pronto para desenvolvimento, só MOB. |
+| 2026-12-11 | **STEP-SRC-03 concluído.** Android verificado pelo desenvolvimento; iOS pelo usuário ("ja testei no IOS pode fazer o commit"). Dois itens do "Pronto quando" (arquivada e apagar conversa) não puderam ser verificados porque essas funcionalidades ainda não existem; o passo foi fechado com eles, a pedido do usuário para fazer o commit, e viraram condições em FR-MSG-005 e FR-MSG-006 (message-and-conversation-management). Registrada a S-SRC-2. |
 
 ## 15. Perguntas em aberto
 
@@ -162,4 +164,5 @@ Como usuário, quero achar uma conversa digitando uma palavra de uma mensagem qu
 - **Agentes:** MOB. UI e DADOS não são necessários (sem mudança no banco, nas regras ou no armazenamento do aparelho).
 - **O que deve continuar funcionando:** RG; busca por nome e última mensagem (STEP-SRC-02), instantânea e sem internet; busca em Contatos; paginação do chat (STEP-HIS-01); arquivar e apagar conversa.
 - **Pronto quando:** abrir a conversa com Ana, rolar até uma mensagem antiga, voltar e buscar uma palavra dela → Ana aparece; uma conversa não aberta na sessão não aparece por mensagem antiga; conversa arquivada não aparece pela mensagem; depois de "apagar conversa", sair da conta ou fechar o app, a palavra não encontra mais a conversa; até 300 ms por tecla com 20 × 500 mensagens.
+- **Verificado (2026-12-11):** Android pelo desenvolvimento; iOS pelo usuário. **Não verificáveis ainda** (as funcionalidades não existem no app): "conversa arquivada não aparece pela mensagem" e "depois de apagar conversa a palavra não a encontra". O código está preparado e com testes unitários; as condições ficaram registradas em [message-and-conversation-management](../message-and-conversation-management/README.md) FR-MSG-005 e FR-MSG-006, que devem verificar esses dois itens. Passo fechado assim a pedido do usuário ("ja testei no IOS pode fazer o commit").
 - **Riscos e rollback:** só app. Risco: memória com muitas conversas abertas (limitado a 500 por conversa). Rollback: reverter o commit (volta à busca do STEP-SRC-02).
