@@ -14,7 +14,11 @@ import { useIsOffline } from '../../hooks/useConnection';
 import { usePendingRequestsCount } from '../../hooks/useContactRequests';
 import { useUnreadConversationsCount } from '../../hooks/useConversations';
 import { useTheme } from '../../hooks/useTheme';
-import { pendingTabLabel, unreadTabLabel } from '../../lib/format';
+import {
+  pendingTabLabel,
+  tabAccessibilityLabel,
+  unreadTabLabel,
+} from '../../lib/format';
 import type { HomeTabParamList, RootScreenProps } from '../../navigation/types';
 import { AccountTab } from './AccountTab';
 import { ContactsTab } from './ContactsTab';
@@ -30,7 +34,7 @@ type TabConfig = {
   action?: TabHeaderAction;
   isOffline: boolean;
   badgeCount?: number;
-  /** Rótulo acessível da aba quando há badge (padrão: "{título}, n não lidas"). */
+  /** Rótulo acessível de uma aba com badge (padrão: "{título}, n não lidas"). */
   badgeLabel?: (title: string, count: number) => string;
 };
 
@@ -41,14 +45,16 @@ function tabOptions({
   iconFocused,
   action,
   isOffline,
-  badgeCount = 0,
+  badgeCount,
   badgeLabel = unreadTabLabel,
 }: TabConfig): BottomTabNavigationOptions {
   return {
     title,
-    // Só com badge: sem ele, fica o rótulo padrão (com papel e posição da aba).
-    tabBarAccessibilityLabel:
-      badgeCount > 0 ? badgeLabel(title, badgeCount) : undefined,
+    tabBarAccessibilityLabel: tabAccessibilityLabel(
+      title,
+      badgeCount,
+      badgeLabel,
+    ),
     header: () => (
       <>
         <TabHeader title={title} action={action} />

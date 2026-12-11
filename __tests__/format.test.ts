@@ -7,6 +7,7 @@ import {
   UNSUPPORTED_MESSAGE_TEXT,
   unreadMessagesLabel,
   pendingTabLabel,
+  tabAccessibilityLabel,
   unreadTabLabel,
 } from '../src/lib/format';
 import { filterBySearch } from '../src/lib/search';
@@ -181,5 +182,43 @@ describe('pendingTabLabel', () => {
     expect(pendingTabLabel('Pedidos', 120)).toBe(
       'Pedidos, mais de 99 pendentes',
     );
+  });
+});
+
+describe('tabAccessibilityLabel', () => {
+  it('should be the plain title when the badge count drops to zero', () => {
+    expect(tabAccessibilityLabel('Conversas', 0, unreadTabLabel)).toBe(
+      'Conversas',
+    );
+  });
+
+  it('should read one unread conversation', () => {
+    expect(tabAccessibilityLabel('Conversas', 1, unreadTabLabel)).toBe(
+      'Conversas, 1 não lida',
+    );
+  });
+
+  it('should read many unread conversations', () => {
+    expect(tabAccessibilityLabel('Conversas', 5, unreadTabLabel)).toBe(
+      'Conversas, 5 não lidas',
+    );
+  });
+
+  it('should be the plain title when no request is pending', () => {
+    expect(tabAccessibilityLabel('Pedidos', 0, pendingTabLabel)).toBe(
+      'Pedidos',
+    );
+  });
+
+  it('should read the pending requests', () => {
+    expect(tabAccessibilityLabel('Pedidos', 3, pendingTabLabel)).toBe(
+      'Pedidos, 3 pendentes',
+    );
+  });
+
+  it('should keep the default label for a tab without a badge', () => {
+    expect(
+      tabAccessibilityLabel('Contatos', undefined, unreadTabLabel),
+    ).toBeUndefined();
   });
 });
