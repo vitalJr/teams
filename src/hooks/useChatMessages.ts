@@ -7,6 +7,7 @@ import {
   pageFailed,
   pageLoaded,
   startLoading,
+  withPending,
   type MessageHistory,
 } from '../lib/message-history';
 import { TimeoutError } from '../lib/timeout';
@@ -18,17 +19,20 @@ import {
 import { useCurrentUser } from './useAuth';
 import { useIsConnected } from './useConnection';
 import { useMessages } from './useMessages';
+import { usePendingMessages } from './useOutbox';
 
 const NO_MESSAGES: readonly Message[] = [];
 
 /**
  * Mensagens do chat: a página mais recente em tempo real (`useMessages`) mais
- * as páginas anteriores carregadas sob demanda com `loadOlder` (FR-HIS-001).
+ * as páginas anteriores carregadas sob demanda com `loadOlder` (FR-HIS-001),
+ * mais as minhas ainda "enviando" (FR-DLV-001).
  */
 export function useChatMessages(partnerUid: string) {
   const { uid } = useCurrentUser();
   const isConnected = useIsConnected();
   const live = useMessages(partnerUid);
+  const pending = usePendingMessages(partnerUid);
   const liveMessages = live.status === 'ready' ? live.data : NO_MESSAGES;
   const [history, setHistory] =
     useState<MessageHistory<Message>>(INITIAL_HISTORY);
@@ -47,8 +51,8 @@ export function useChatMessages(partnerUid: string) {
   }, [liveMessages]);
 
   const messages = useMemo(
-    () => mergeMessages(history.older, liveMessages),
-    [history.older, liveMessages],
+    () => withPending(mergeMessages(history.older, liveMessages), pending),
+    [history.older, liveMessages, pending],
   );
   const edge = historyEdgeStatus(
     history,

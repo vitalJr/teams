@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { FlatList, StyleSheet } from 'react-native';
 import { formatDayLabel, formatTime } from '../../lib/dates';
+import { deliveryStatusOf } from '../../lib/delivery-status';
 import { messageBodyText } from '../../lib/format';
 import { groupMessages, type ChatRow } from '../../lib/message-groups';
 import type { HistoryEdgeStatus } from '../../lib/message-history';
@@ -15,6 +16,8 @@ type ListMessage = {
   senderUid: string;
   text: string;
   createdAt: number;
+  /** Minha, ainda sem confirmação do servidor. */
+  isPending?: boolean;
 };
 
 type MessageListProps = {
@@ -54,6 +57,7 @@ export function MessageList({
         isMine={item.message.senderUid === myUid}
         authorName={partnerName}
         position={item.position}
+        status={deliveryStatusOf(item.message, myUid)}
       />
     );
   };

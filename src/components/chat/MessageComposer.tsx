@@ -17,7 +17,6 @@ type MessageComposerProps = {
   text: string;
   onChangeText: (text: string) => void;
   onSend: () => void;
-  isSending: boolean;
   maxLength: number;
   autoFocus?: boolean;
 };
@@ -27,7 +26,6 @@ export function MessageComposer({
   text,
   onChangeText,
   onSend,
-  isSending,
   maxLength,
   autoFocus = false,
 }: MessageComposerProps) {
@@ -36,7 +34,8 @@ export function MessageComposer({
   const insets = useSafeAreaInsets();
   const isKeyboardVisible = useKeyboardHeight() > 0;
   const counter = characterCounter(text.length, maxLength);
-  const canSend = text.trim().length > 0 && !isSending;
+  // O envio é otimista: o campo nunca fica preso esperando o servidor.
+  const canSend = text.trim().length > 0;
   useCounterAnnouncements(counter?.label ?? null, counter?.isAtLimit ?? false);
 
   // A área segura de baixo só vale com o teclado fechado.

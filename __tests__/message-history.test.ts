@@ -8,6 +8,7 @@ import {
   pageLoaded,
   startLoading,
   toOlderPage,
+  withPending,
   type MessageHistory,
 } from '../src/lib/message-history';
 
@@ -147,5 +148,51 @@ describe('paging state', () => {
 
     expect(loads).toBe(4);
     expect(ids(mergeMessages(history.older, live))).toEqual(ids(all));
+  });
+});
+
+describe('withPending', () => {
+  it('should add my pending messages at the end, marked as pending', () => {
+    const merged = withPending([msg('a', 1), msg('b', 2)], [msg('p', 3)]);
+
+    expect(merged.map(m => [m.id, m.isPending])).toEqual([
+      ['a', false],
+      ['b', false],
+      ['p', true],
+    ]);
+  });
+
+  it('should keep the order of pending messages written in the same millisecond', () => {
+    const merged = withPending(
+      [],
+      [msg('-N1', 5), msg('-N2', 5), msg('-N3', 5)],
+    );
+
+    expect(ids(merged)).toEqual(['-N1', '-N2', '-N3']);
+  });
+
+  it('should use the database version (server time) of a message still pending', () => {
+    const merged = withPending([msg('p', 9, 'server')], [msg('p', 3, 'local')]);
+
+    expect(merged).toEqual([{ ...msg('p', 9, 'server'), isPending: true }]);
+  });
+
+  it('should mark a confirmed message as no longer pending', () => {
+    const merged = withPending([msg('p', 9)], []);
+
+    expect(merged).toEqual([{ ...msg('p', 9), isPending: false }]);
+  });
+
+  it('should merge pending messages after older loaded pages', () => {
+    const history = pageLoaded(startLoading(initial(), [msg('c', 3)]), {
+      messages: [msg('a', 1), msg('b', 2)],
+      hasMore: false,
+    });
+
+    const merged = withPending(mergeMessages(history.older, [msg('c', 3)]), [
+      msg('p', 4),
+    ]);
+
+    expect(ids(merged)).toEqual(['a', 'b', 'c', 'p']);
   });
 });

@@ -1,0 +1,40 @@
+import { useCallback, useRef, useState } from 'react';
+import { stripSentEcho, type SentEcho } from '../lib/composer';
+
+/**
+ * Texto do composer. `submit` envia o texto mais recente (não o da última
+ * renderização: no Android o toque em enviar pode chegar junto com as últimas
+ * letras), limpa o campo e ignora o eco atrasado do texto enviado
+ * (ver `stripSentEcho`).
+ */
+export function useComposerDraft() {
+  const [text, setText] = useState('');
+  const latest = useRef('');
+  const echo = useRef<SentEcho | null>(null);
+
+  const update = (next: string) => {
+    latest.current = next;
+    setText(next);
+  };
+
+  const onChangeText = useCallback((next: string) => {
+    const result = stripSentEcho(next, echo.current, Date.now());
+    echo.current = result.echo;
+    update(result.text);
+  }, []);
+
+  /** `send` devolve `false` quando não enviou: o texto fica no campo. */
+  const submit = useCallback((send: (draft: string) => boolean) => {
+    const draft = latest.current;
+    // Toque duplo: o segundo chega antes de o botão ser desabilitado.
+    if (draft.trim() === '') {
+      return;
+    }
+    if (send(draft)) {
+      echo.current = { text: draft, sentAt: Date.now() };
+      update('');
+    }
+  }, []);
+
+  return { text, onChangeText, submit };
+}
