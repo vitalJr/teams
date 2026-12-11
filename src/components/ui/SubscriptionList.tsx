@@ -35,6 +35,8 @@ export function SubscriptionList<T extends { id: string }>({
       keyExtractor={item => item.id}
       renderItem={({ item }) => renderItem(item)}
       contentContainerStyle={styles.content}
+      // Com o teclado da busca aberto, o primeiro toque já abre o item.
+      keyboardShouldPersistTaps="handled"
       ListHeaderComponent={ListHeaderComponent}
       ListEmptyComponent={<EmptyState {...empty} />}
     />
