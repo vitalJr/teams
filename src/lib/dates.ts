@@ -39,3 +39,66 @@ export function formatDayLabel(timestamp: number, now: number): string {
   }
   return formatDate(timestamp);
 }
+
+/** Dias da semana em pt-BR, minúsculos e sem "-feira" (BR-UNR-004). */
+const WEEKDAYS = [
+  'domingo',
+  'segunda',
+  'terça',
+  'quarta',
+  'quinta',
+  'sexta',
+  'sábado',
+] as const;
+
+const startOfDay = (timestamp: number) => {
+  const date = new Date(timestamp);
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+};
+
+/**
+ * Dias de calendário local entre o instante e `now` (0 = hoje). Um instante no
+ * futuro (relógio do aparelho atrasado) conta como hoje.
+ */
+export function calendarDaysAgo(timestamp: number, now: number): number {
+  const from = startOfDay(timestamp);
+  const to = startOfDay(now);
+  // Arredonda porque um dia com troca de horário de verão não tem 24 h.
+  const days = Math.round((to.getTime() - from.getTime()) / 86_400_000);
+  return Math.max(0, days);
+}
+
+const weekday = (timestamp: number) => WEEKDAYS[new Date(timestamp).getDay()];
+
+/** Data da última mensagem na lista: "14:05", "Ontem", "terça" ou "05/11/2026". */
+export function formatListDate(timestamp: number, now: number): string {
+  const days = calendarDaysAgo(timestamp, now);
+  if (days === 0) {
+    return formatTime(timestamp);
+  }
+  if (days === 1) {
+    return 'Ontem';
+  }
+  if (days <= 6) {
+    return weekday(timestamp) ?? formatDate(timestamp);
+  }
+  return formatDate(timestamp);
+}
+
+/** A mesma data, para o leitor de tela: "às 14:05", "ontem", "na terça", "em 05/11/2026". */
+export function formatSpokenListDate(timestamp: number, now: number): string {
+  const days = calendarDaysAgo(timestamp, now);
+  if (days === 0) {
+    return `às ${formatTime(timestamp)}`;
+  }
+  if (days === 1) {
+    return 'ontem';
+  }
+  const day = weekday(timestamp);
+  if (days <= 6 && day !== undefined) {
+    // "no domingo" / "no sábado"; os outros dias são femininos.
+    const article = day === 'domingo' || day === 'sábado' ? 'no' : 'na';
+    return `${article} ${day}`;
+  }
+  return `em ${formatDate(timestamp)}`;
+}

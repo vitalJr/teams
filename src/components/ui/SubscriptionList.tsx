@@ -10,6 +10,8 @@ type SubscriptionListProps<T extends { id: string }> = {
   renderItem: (item: T) => ReactElement;
   empty: EmptyStateProps;
   ListHeaderComponent?: ReactElement;
+  /** Valor que, ao mudar, faz os itens renderizarem de novo (ex.: o instante atual). */
+  extraData?: unknown;
 };
 
 /** Lista em tempo real com os estados carregando, erro (com nova tentativa) e vazio. */
@@ -18,6 +20,7 @@ export function SubscriptionList<T extends { id: string }>({
   renderItem,
   empty,
   ListHeaderComponent,
+  extraData,
 }: SubscriptionListProps<T>) {
   if (state.status === 'loading') {
     return <SkeletonList />;
@@ -28,6 +31,7 @@ export function SubscriptionList<T extends { id: string }>({
   return (
     <FlatList
       data={state.data}
+      extraData={extraData}
       keyExtractor={item => item.id}
       renderItem={({ item }) => renderItem(item)}
       contentContainerStyle={styles.content}

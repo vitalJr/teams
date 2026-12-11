@@ -164,7 +164,8 @@ export async function markChatAsRead(partnerUid: string): Promise<void> {
 }
 
 /**
- * Conversas 1:1 da lista, da mais recente para a mais antiga. O nome vem do
+ * Conversas 1:1 da lista, da mais recente para a mais antiga (empate pelo
+ * nome). O nome vem do
  * resumo (gravado pelo outro participante), senão da cópia em `contacts`, senão
  * um rótulo neutro: a conversa nunca some só por faltar o nome. Grupos (fase 3)
  * e ids que não são 1:1 comigo ficam de fora.
@@ -186,7 +187,9 @@ export function toDirectConversations(
       direct.push({ ...conversation, peerUid: peer, name });
     }
   }
-  return direct.sort((a, b) => b.updatedAt - a.updatedAt);
+  return direct.sort(
+    (a, b) => b.updatedAt - a.updatedAt || a.name.localeCompare(b.name),
+  );
 }
 
 /** Escuta resumos e contatos; entrega a lista quando os dois já chegaram. */

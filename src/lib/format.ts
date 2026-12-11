@@ -22,3 +22,15 @@ export function messageBodyText(message: {
 
 /** Nome mostrado quando não se sabe o nome do outro participante. */
 export const UNKNOWN_CONTACT_NAME = 'Contato';
+
+/** Prefixo da prévia quando a última mensagem é minha (FR-UNR-004). */
+export const OWN_MESSAGE_PREFIX = 'Você: ';
+
+/** Prévia da última mensagem na lista: "Você: " + o texto quando fui eu que enviei. */
+export function conversationPreview(
+  lastMessage: { type: string; text: string; senderUid: string },
+  myUid: string,
+): string {
+  const body = messageBodyText(lastMessage);
+  return lastMessage.senderUid === myUid ? `${OWN_MESSAGE_PREFIX}${body}` : body;
+}
