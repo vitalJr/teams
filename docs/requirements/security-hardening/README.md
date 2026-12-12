@@ -125,9 +125,9 @@ Apenas o Firebase Auth e o Realtime Database (Security Rules).
 
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
-| STEP-SEC-01 | Pedido cruzado e datas do servidor em pedidos e contatos | FR-SEC-002, FR-SEC-003 (pedidos, contatos), BR-SEC-002, BR-SEC-003; fecha G4; DM-2 | STEP-GRP-01 | DADOS, MOB | A fazer |
-| STEP-SEC-02 | Tela "Complete seu cadastro" | FR-SEC-004, BR-SEC-004, BR-SEC-004a; fecha G6; DM-2 (W1 sem `publicProfiles`) | STEP-GRP-01 | UI, DADOS, MOB | A fazer |
-| STEP-SEC-03 | Regras novas de mensagens 1:1 | FR-SEC-003 (mensagens), BR-SEC-003; DM-3 | STEP-GRP-01 | DADOS, MOB | A fazer |
+| STEP-SEC-01 | Pedido cruzado e datas do servidor em pedidos e contatos | FR-SEC-002, FR-SEC-003 (pedidos, contatos), BR-SEC-002, BR-SEC-003; fecha G4; DM-2 | STEP-GRP-01 | DADOS, MOB | **Concluído** (PR #25, f36a8df) |
+| STEP-SEC-02 | Tela "Complete seu cadastro" | FR-SEC-004, BR-SEC-004, BR-SEC-004a; fecha G6; DM-2 (W1 sem `publicProfiles`) | STEP-GRP-01 | UI, DADOS, MOB | **Concluído** (PR #28, 4b0c267) |
+| STEP-SEC-03 | Regras novas de mensagens 1:1 | FR-SEC-003 (mensagens), BR-SEC-003; DM-3 | STEP-GRP-01 | DADOS, MOB | **Concluído** (PR #26, 275183e) |
 | (STEP-GRP-02) | Resumo ligado à mensagem real | FR-SEC-001, BR-SEC-001, BR-SEC-003 (resumos); fecha G5 | STEP-GRP-01, STEP-SEC-03 | DADOS, MOB | Entregue no [STEP-GRP-02](../group-chats/README.md#13-ordem-de-implementação) |
 
 FR-SEC-001 é entregue no STEP-GRP-02 porque a regra do resumo é escrita uma única vez, já com a chave `chatId` (DM-4); separar os dois obrigaria a reabrir a mesma regra. A parte da BR-SEC-001a sobre edição, "apagar para todos", imagem e exclusão de conta entra com as funcionalidades das fases 3 e 4.
@@ -175,6 +175,7 @@ FR-SEC-001 é entregue no STEP-GRP-02 porque a regra do resumo é escrita uma ú
 | 2026-12-10 | Decisão do usuário: no STEP-SEC-03 a primeira página do chat continua com 100 mensagens (`orderByChild('createdAt').limitToLast(100)`), não 50. Motivo: "carregar mais antigas" (FR-HIS-001) só chega no STEP-HIS-01; com 50, as mensagens 51–100 ficariam inacessíveis até lá. As regras já permitem até 100. A redução para 50 (BR-HIS-001) passa para o STEP-HIS-01. Nenhuma regra de negócio alterada. |
 | 2026-12-11 | Pergunta 6 do design (screens.md §20) e ponto do modelo de dados, decididos pela BA a partir da BR-SEC-004 e do risco do STEP-SEC-02 (sem nova regra de negócio inventada): (1) falha na leitura do perfil mostra a tela de erro "Não foi possível carregar seu perfil" com "Tentar de novo" e "Sair", nunca "Complete seu cadastro" (nova BR-SEC-004a); (2) "perfil inválido" = falta `name`/`email`/`createdAt` ou tipos errados; leitura com a verificação mínima atual, `NameSchema` só na gravação (BR-SEC-004 detalhada com exemplos). FR-SEC-004, §5, §9 e o "Pronto quando" do STEP-SEC-02 atualizados. |
 | 2026-12-10 | D-WIPE (decisão do usuário, ver group-chats §14): dados de chat apagados na publicação do STEP-GRP-02. A nota da §8 sobre exibir resumos antigos sem `lastMessageId` foi substituída: esse caso não existe mais. Nenhuma regra de negócio alterada. |
+| 2026-12-12 | Status dos passos atualizado a partir do histórico do git: STEP-SEC-01 (PR #25, f36a8df), STEP-SEC-03 (PR #26, 275183e) e STEP-SEC-02 (PR #28, 4b0c267) concluídos. Só documentação. |
 
 ## 15. Perguntas em aberto
 
