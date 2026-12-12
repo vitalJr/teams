@@ -83,7 +83,7 @@ Nenhuma.
 > **RG** = fluxos essenciais que todo passo precisa manter funcionando, no Android e no iOS: entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair (aba Conta). **DM-n** = passo n da ordem do modelo de dados ([`data-model` §11](../../data-model/README.md)). Ordem entre funcionalidades: [índice §4.1](../README.md#41-ordem-de-implementação-da-fase-1).
 > Regras do banco e app do mesmo passo são publicados juntos (data-model §9). Rollback padrão: reverter o commit do passo e, se o passo mudou `database.rules.json`, publicar a versão anterior das regras.
 
-Os passos seguem a numeração da "Ordem de implementação sugerida" do design ([`docs/design/design-refresh/README.md`](../../design/design-refresh/README.md) §9): `STEP-DSG-NN` = passo NN do design. Só a fase 1 está definida aqui; os passos 09–12 serão detalhados quando as fases 2–4 forem planejadas.
+Os passos seguem a numeração da "Ordem de implementação sugerida" do design ([`docs/design/design-refresh/README.md`](../../design/design-refresh/README.md) §9): `STEP-DSG-NN` = passo NN do design. As fases 1 e 2 estão definidas aqui; os passos 10–12 serão detalhados quando as fases 3 e 4 forem planejadas. Ordem da fase 2 entre funcionalidades: [índice §4.2](../README.md#42-ordem-de-implementação-da-fase-2).
 
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
@@ -95,7 +95,8 @@ Os passos seguem a numeração da "Ordem de implementação sugerida" do design 
 | STEP-DSG-06 | Chat: bolhas agrupadas, hora e separadores de data | FR-DSG-002; parte visual de FR-UNR-003 (hora na mensagem e separadores) | DSG-05 | UI, MOB | **Concluído** (16a8c3a) |
 | STEP-DSG-07 | Adicionar contato: erro no campo e snackbar | FR-DSG-002, BR-DSG-003 | DSG-05 | UI, MOB | **Concluído** (f80effc) |
 | STEP-DSG-08 | Partes visuais que dependem de outros requisitos da fase 1 | ver detalhe | passos de UNR, DLV, HIS, SRC | UI, MOB | A fazer (só `src/lib/dates.ts` existe) |
-| STEP-DSG-09 a 12 | Fase 2 (rodada 2), fase 3, fase 4 e limpeza final | — | fases 2–4 | — | Fora da fase 1; a definir |
+| STEP-DSG-09 | Partes visuais da fase 2 (rodada 2) | ver detalhe; BR-DSG-004 | passos de ACS, REQ, CON, PRF | UI, MOB | A fazer |
+| STEP-DSG-10 a 12 | Fase 3, fase 4 e limpeza final | — | fases 3–4 | — | A definir quando cada fase for planejada |
 
 ### Passos concluídos (STEP-DSG-01 a 07)
 
@@ -122,6 +123,29 @@ Observação: o commit 0cf8b66 (anterior ao design) bloqueia o pedido cruzado **
 - **O que deve continuar funcionando:** RG e tudo o que foi listado nos passos concluídos.
 - **Pronto quando:** todos os passos da tabela (exceto fase 2) estão concluídos e o UI confirmou que as telas seguem o design nos temas claro e escuro e com fonte do sistema a 200% (§11).
 
+### STEP-DSG-09 — Partes visuais da fase 2 (rodada 2)
+
+- **Escopo:** os itens do passo 9 do design ([`docs/design/design-refresh/README.md`](../../design/design-refresh/README.md) §9, screens.md §5–§15, components.md §9 e §17), mais o item da fase 2 que ficou fora do STEP-DSG-08 (Recebidos/Enviados com "Cancelar" e "Bloquear"). **Não é uma entrega isolada:** como no STEP-DSG-08, cada item é construído dentro do passo da funcionalidade, que já lista UI e MOB:
+
+  | Item do design | Entregue em |
+  |---|---|
+  | `ProfileHeader` e aba Conta com nome e e-mail | STEP-ACS-01 |
+  | `NoticeBanner` "Confirme seu e-mail" (Conversas e Conta) | STEP-ACS-02 |
+  | Trocar senha | STEP-ACS-03 |
+  | `SegmentedControl` Recebidos/Enviados e "Cancelar" no enviado | STEP-REQ-01 |
+  | Toque longo em Contatos, menu "Mais opções" do chat, `ReadOnlyNotice` e balão "não são mais contatos" | STEP-CON-01 |
+  | "Bloquear" (contato, chat, pedido recebido) e Usuários bloqueados | STEP-CON-02 |
+  | Variações do `ReadOnlyNotice` (Enviar pedido, Desbloquear, Pedido enviado, Ver pedido) | STEP-CON-03 |
+  | Editar perfil (nome) | STEP-PRF-01 |
+  | `Avatar` com `photo` e "Alterar foto" | STEP-PRF-02 |
+  | Perfil do contato | STEP-PRF-03 |
+
+  O `ActionSheet`, o `SettingsGroup` e o `SettingsRow` já existem (`src/components/ui/`) e são reaproveitados. As variações "Pedido enviado" e "Ver pedido" do `ReadOnlyNotice` não estão desenhadas: o UI as desenha no STEP-CON-03.
+- **Depende de:** os passos listados na tabela acima.
+- **Agentes:** UI (revisa a tela de cada passo contra `docs/design/design-refresh/`), MOB.
+- **O que deve continuar funcionando:** RG e tudo o que foi listado nos passos concluídos.
+- **Pronto quando:** todos os passos da tabela estão concluídos e o UI confirmou que as telas da fase 2 seguem o design nos temas claro e escuro e com fonte do sistema a 200% (§11), e que toda ação destrutiva nova (remover, bloquear, cancelar pedido, descartar alterações) pede confirmação com o botão destrutivo identificado (BR-DSG-004).
+
 ## 14. Registro de decisões
 
 | Data | Decisão |
@@ -130,6 +154,7 @@ Observação: o commit 0cf8b66 (anterior ao design) bloqueia o pedido cruzado **
 | 2026-12-10 | Respostas finais ("confirmo tudo"): S-DSG-1 confirmada; foto de perfil compacta aprovada (Q22 = B). Documento pronto. |
 | 2026-12-10 | Questões do design (rodada 1): avatar de grupo com iniciais, sem foto (BR-DSG-005). |
 | 2026-12-10 | Adicionada a §13 "Ordem de implementação" (fase 1), alinhada ao data-model §11 e ao design. Passos STEP-DSG-01 a 07 marcados como concluídos (commits 977c76a a f80effc). As seções seguintes foram renumeradas (14 e 15). Nenhuma regra de negócio foi alterada. |
+| 2026-12-12 | Definido o STEP-DSG-09 (fase 2, rodada 2), distribuído pelos passos de ACS, REQ, CON e PRF, como o STEP-DSG-08. O STEP-DSG-08 não foi alterado (verificação visual ainda pendente). Nenhuma regra de negócio foi alterada. |
 
 ## 15. Perguntas em aberto
 

@@ -2,6 +2,7 @@
 
 > Propostas aprovadas: **#2** e a parte de privacidade da **#4**. Prefixo de IDs: `REQ`. Fase: **2**.
 > Status: **pronto para design e desenvolvimento** (Q4 = B, Q5 = A com 7 dias, Q6 = A com 30 dias).
+> Ordem de implementação (fase 2) na §13. Q-REQ-1 respondida em 2026-12-12.
 > **Restrição (Q2 = B):** sem Cloud Functions. Tudo é feito pelo app + Security Rules. A expiração é "tardia": os pedidos vencidos deixam de valer pelas regras e são limpos pelo app quando aparecem.
 
 ## 1. Visão geral
@@ -134,7 +135,53 @@ Apenas o Realtime Database (plano Spark, custo zero). Sem processos agendados. O
 
 - S-REQ-1 (confirmada): cancelar não gera aviso ao destinatário.
 
-## 13. Registro de decisões
+## 13. Ordem de implementação
+
+> Agentes: **BA** = `business-analyst-senior` · **DADOS** = `data-architect-nosql-senior` · **UI** = `ui-designer-senior` · **MOB** = `dev-mobile-senior`.
+> **RG** = fluxos essenciais que todo passo precisa manter funcionando, no Android e no iOS: entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair (aba Conta). **DM-n** = passo n da ordem do modelo de dados ([`data-model` §11](../../data-model/README.md)). Ordem entre funcionalidades: [índice §4.2](../README.md#42-ordem-de-implementação-da-fase-2).
+> Regras do banco e app do mesmo passo são publicados juntos (data-model §9). Rollback padrão: reverter o commit do passo e, se o passo mudou `database.rules.json`, publicar a versão anterior das regras.
+
+| ID | Título | Escopo | Depende de | Agentes | Status |
+|---|---|---|---|---|---|
+| STEP-REQ-01 | Enviados, cancelar e expiração | FR-REQ-001 (exceto recusa < 7 dias e bloqueio), FR-REQ-002, FR-REQ-003, FR-REQ-005, FR-REQ-006; BR-REQ-001 a 004, 006, 007, 008, 010; fecha G8; DM-7 (parte 1) | fase 1 concluída | UI, DADOS, MOB | A fazer |
+| STEP-REQ-02 | Intervalo de 7 dias após recusa | FR-REQ-004, FR-REQ-001 (recusa < 7 dias), FR-REQ-003 (cancelar após recusa); BR-REQ-005, BR-REQ-009; fecha G3 (parte de pedidos); DM-7 (parte 2) | STEP-REQ-01 | DADOS, MOB | A fazer |
+| (STEP-CON-02) | Pedido para quem me bloqueou | FR-REQ-001 (critério do bloqueio) | STEP-REQ-02 | — | Entregue no [STEP-CON-02](../contact-management/README.md#13-ordem-de-implementação) |
+| (STEP-DEL) | Remetente excluiu a conta (§9) | §9, linha "Remetente excluiu a conta" | fase 4 | — | Entregue na fase 4 ([account-deletion](../account-deletion/README.md)) |
+
+O DM-7 do modelo de dados é dividido em duas partes para cada passo ser pequeno e publicável sozinho: a parte 1 (`sentRequests` + expiração) não depende da parte 2 (`declinedRequests`).
+
+### STEP-REQ-01 — Enviados, cancelar e expiração
+
+- **Escopo:**
+  - **Dados (DM-7, parte 1):** caminho `sentRequests/{fromUid}/{toUid}` gravado e apagado junto com `contactRequests` (W3 enviar, W4 cancelar, W6 aceitar); ao recusar, só o recebido é apagado e o enviado fica até vencer (W5 sem `declinedRequests`, Q6 = A). Expiração de 30 dias nas regras, que ficou de fora do STEP-SEC-01 (data-model §11, passo 2): novo pedido só por cima de um vencido; aceitar pedido vencido é negado; pedido duplicado não é gravado e não muda a data original (BR-REQ-001, BR-REQ-003). Limpeza tardia W7 de `contactRequests` e `sentRequests` vencidos pelo dono.
+  - **App:** aba Pedidos com o `SegmentedControl` "Recebidos (n)" / "Enviados (n)" (BR-REQ-010; design screens.md §6, components.md §9); item enviado com nome do perfil público quando houver (BR-PRF-003; antes do STEP-PRF-01, só o e-mail, como permite a FR-REQ-002), e-mail, data relativa e "Cancelar" com confirmação; estados vazios "Nenhum pedido enviado."; mensagens da FR-REQ-001 para duplicado, contato, cruzado e "não cadastrado" (BR-REQ-008); Snackbar de sucesso em Adicionar contato com a ação "Ver enviados" (screens.md §9); "Este pedido não está mais pendente." ao aceitar ou cancelar um pedido que já mudou (§9).
+  - **Dados antigos (Q-REQ-1 = A):** na publicação deste passo, os pedidos pendentes (`contactRequests`) do projeto Firebase real são apagados, como na D-WIPE; quem quiser envia de novo. Usuários, índice de e-mails, contatos, conversas e mensagens não são afetados. O app não trata pedidos sem `sentRequests`.
+- **Depende de:** fase 1 concluída (STEP-SEC-01: regras de `contactRequests`; STEP-UNR-03: ordem e badge de Pedidos). Não depende do perfil público: se o STEP-PRF-01 vier antes, a regra de leitura de `publicProfiles` ganha aqui a cláusula do `sentRequests`; se vier depois, é o STEP-PRF-01 que a inclui.
+- **Agentes:** UI (revisão contra screens.md §6 e §9; parte do STEP-DSG-09), DADOS (regras, testes de abuso, Zod de `sentRequests`), MOB.
+- **O que deve continuar funcionando:** RG; enviar, aceitar e recusar pedido; badge de Pedidos só com recebidos pendentes e não vencidos (BR-UNR-003); ordem do mais recente para o mais antigo (FR-UNR-005); mensagem "não cadastrado" (Q4 = B); pedido cruzado negado (STEP-SEC-01); contatos e conversas existentes.
+- **Pronto quando:**
+  - um pedido enviado aparece em "Enviados" do remetente e em "Recebidos" do destinatário, em tempo real, com os contadores corretos (exemplo da BR-REQ-010: 3 enviados, um com 31 dias → "Enviados (2)");
+  - cancelar some dos dois lados, sem aviso; aceitar apaga o recebido e o enviado e cria o contato dos dois lados; recusar apaga só o recebido e o pedido continua em "Enviados";
+  - aceitar e cancelar ao mesmo tempo: vale o primeiro, o segundo vê "Este pedido não está mais pendente.";
+  - testes de regra: terceiro não lê nem grava `sentRequests` alheio; destinatário não apaga o `sentRequests` do remetente fora do aceite; enviado sem o recebido na mesma operação é negado; duplicado não vencido é negado; por cima de vencido é permitido; aceitar vencido é negado; `createdAt` falso é negado; anônimo é negado;
+  - testes unitários: filtros de vencidos e contadores com os exemplos da BR-REQ-007 e BR-REQ-010.
+- **Riscos e rollback:** a limpeza de `contactRequests` no projeto real é manual e irreversível: fazer só no momento da publicação, junto com as regras novas, e apagar só esse caminho (Q-REQ-1 = A). A regra de expiração passa a negar o aceite de pedidos com mais de 30 dias, que o app já esconde desde o STEP-UNR-03. Rollback padrão; os `sentRequests` gravados ficam inertes com as regras antigas (negadas por padrão).
+
+### STEP-REQ-02 — Intervalo de 7 dias após recusa
+
+- **Escopo:**
+  - **Dados (DM-7, parte 2):** caminho `declinedRequests/{toUid}/{fromUid}` com `declinedAt` do servidor, gravado na mesma operação da recusa (W5), legível e gravável só pelo destinatário (o remetente não lê). Na criação do pedido, a regra nega quando `now` < `declinedAt` + 7 dias (BR-REQ-009). Limpeza tardia W7 de registros com mais de 7 dias; recusar de novo sobrescreve o registro (§10).
+  - **App:** a rejeição da regra ao enviar mostra "Não é possível enviar um pedido para esta pessoa agora." e nada é gravado (FR-REQ-001); cancelar depois de uma recusa termina normalmente e não revela a recusa (FR-REQ-003); recusar continua com a confirmação já existente.
+- **Depende de:** STEP-REQ-01.
+- **Agentes:** DADOS (regras e testes), MOB (mapeamento da rejeição para a mensagem neutra).
+- **O que deve continuar funcionando:** RG; tudo do STEP-REQ-01; aceitar pedido não é afetado por um registro de recusa antigo.
+- **Pronto quando:**
+  - com o exemplo da BR-REQ-005 (recusado em 01/03 às 10:00), o reenvio é negado antes de 08/03 às 10:00 e permitido depois, no horário do servidor (teste de regra com `declinedAt` gravado no passado pelo emulador);
+  - recusar → remetente cancela → remetente reenvia antes de 7 dias: negado com a mensagem neutra;
+  - testes de regra: remetente não lê `declinedRequests`; ninguém além do destinatário grava; `declinedAt` falso é negado; anônimo é negado.
+- **Riscos e rollback:** a mensagem neutra também aparece para outras rejeições da regra (por exemplo, bloqueio a partir do STEP-CON-02), o que é desejado (FR-CON-002). Uma rejeição inesperada por erro de regra ficaria escondida atrás da mensagem neutra: cobrir com testes de regra os casos permitidos. Rollback padrão.
+
+## 14. Registro de decisões
 
 | Data | Decisão |
 |---|---|
@@ -143,7 +190,9 @@ Apenas o Realtime Database (plano Spark, custo zero). Sem processos agendados. O
 | 2026-12-10 | Respostas finais ("confirmo tudo"): Q4 = B (manter a mensagem atual), Q5 = A (7 dias), Q6 = A (não avisa a recusa; expira em 30 dias); S-REQ-1 confirmada. Cancelamento após recusa não revela a recusa. Documento pronto. |
 | 2026-12-10 | Questões do design (rodada 1): contadores só com pedidos pendentes e não vencidos (BR-REQ-010). |
 | 2026-12-10 | Revisão do modelo de dados: BA-18 confirmado: `sentRequests.name` opcional; "Enviados" mostra o nome do perfil público ou o e-mail. BA-7 = A (ver BR-CON-007). |
+| 2026-12-12 | Adicionada a §13 "Ordem de implementação" (fase 2): STEP-REQ-01 e STEP-REQ-02, com o DM-7 dividido em duas partes. As seções seguintes foram renumeradas (14 e 15). Aberta a Q-REQ-1 (pedidos pendentes antigos). Nenhuma regra de negócio foi alterada. |
+| 2026-12-12 | **Q-REQ-1 = A** (resposta do usuário): os pedidos pendentes (`contactRequests`) do projeto Firebase real são apagados na publicação do STEP-REQ-01, como na D-WIPE. STEP-REQ-01 desbloqueado. |
 
-## 14. Perguntas em aberto
+## 15. Perguntas em aberto
 
-Nenhuma. Todas as perguntas foram respondidas em 2026-12-10.
+Nenhuma. A Q-REQ-1 foi respondida em 2026-12-12 (A: apagar os pedidos pendentes na publicação do STEP-REQ-01).

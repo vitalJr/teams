@@ -134,8 +134,8 @@ Esta funcionalidade é entregue em duas fases. **Só os passos da fase 1 estão 
 
 | ID | Fase | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|---|
-| STEP-GRP-01 | **1** | Fundação: premissas das regras no emulador e chaves de conversa | §8 (`chatId` com `_` = 1:1); DM-0, DM-1 | — | DADOS, MOB | A fazer |
-| STEP-GRP-02 | **1** | Resumos de conversa chaveados por `chatId` | §8 (`conversations/{uid}/{chatId}`), BA-12, BA-13; entrega também FR-SEC-001, BR-SEC-001, BR-SEC-003 (resumos) e os dados de FR-UNR-001/004; DM-4 | STEP-GRP-01, STEP-SEC-03 | DADOS, MOB | A fazer |
+| STEP-GRP-01 | **1** | Fundação: premissas das regras no emulador e chaves de conversa | §8 (`chatId` com `_` = 1:1); DM-0, DM-1 | — | DADOS, MOB | **Concluído** (PR #24, 7a0d8d7) |
+| STEP-GRP-02 | **1** | Resumos de conversa chaveados por `chatId` | §8 (`conversations/{uid}/{chatId}`), BA-12, BA-13; entrega também FR-SEC-001, BR-SEC-001, BR-SEC-003 (resumos) e os dados de FR-UNR-001/004; DM-4 | STEP-GRP-01, STEP-SEC-03 | DADOS, MOB | **Concluído** (PR #27, 8ddefe5) |
 | STEP-GRP-03 em diante | **3** | Grupos: criar, membros, sair, renomear, mensagens de sistema | FR-GRP-001 a 006, BR-GRP-001 a 011; DM-9 | fase 1 e fase 2 concluídas | — | **A definir na fase 3** |
 
 ### STEP-GRP-01 — Fundação: premissas das regras e chaves de conversa (fase 1)
@@ -182,6 +182,7 @@ Os passos de criação de grupo, membros, administradores, renomear, sair e mens
 | 2026-12-10 | Adicionada a §13 "Ordem de implementação" (fase 1), alinhada ao data-model §11 e ao design. Só os passos da fase 1 (STEP-GRP-01 e 02) foram definidos; os da fase 3 serão definidos no planejamento da fase 3. As seções seguintes foram renumeradas (14 e 15). Nenhuma regra de negócio foi alterada. |
 | 2026-12-10 | **D-WIPE** (decisão do usuário): o app não foi lançado e não há conversas importantes, então os dados de chat do projeto Firebase real são apagados na publicação do STEP-GRP-02 e o app recomeça do zero. Substitui a abordagem da BA-13 (resumos antigos ignorados e apagados pelo app do dono; conversas antigas fora da aba Conversas até a próxima mensagem): não há limpeza tardia nem tratamento de resumos no formato antigo. Alcance da limpeza (só `conversations` ou também `messages`) pendente de confirmação com o usuário na publicação. Atualizados §8 e STEP-GRP-02 (escopo, agentes, regressão, comportamento aceito, riscos e rollback). Nenhuma outra regra de negócio alterada. |
 | 2026-12-11 | **D-WIPE, alcance confirmado** (decisão do usuário: "o app não foi lançado, o Firebase pode começar do zero"): no projeto real são apagados `conversations` e `messages`. Atualizados §8 e STEP-GRP-02 (escopo, agentes, regressão, comportamento aceito, riscos); pendência de alcance removida da seção de perguntas em aberto. Nenhuma regra de negócio alterada. |
+| 2026-12-12 | Status dos passos atualizado a partir do histórico do git: STEP-GRP-01 concluído (PR #24, 7a0d8d7, 2026-12-10) e STEP-GRP-02 concluído (PR #27, 8ddefe5, 2026-12-11). Só documentação. |
 
 ## 15. Perguntas em aberto
 

@@ -2,6 +2,7 @@
 
 > Proposta aprovada: **#10**. Prefixo de IDs: `PRF`. Fase: **2**.
 > Status: **pronto para design e desenvolvimento** (Q22 = B: foto compacta no banco).
+> Ordem de implementação (fase 2) na §13. Q-PRF-1 respondida em 2026-12-12.
 > **Restrição (Q2 = B):** sem Firebase Storage (exige o plano Blaze) e sem Cloud Functions. Só o app + as Security Rules.
 
 ## 1. Visão geral
@@ -85,14 +86,62 @@
 
 ## 11. Requisitos não funcionais
 
-- Os textos das permissões de câmera e galeria são em pt-BR.
+- Os textos das permissões de câmera e galeria são em pt-BR. Ressalva (Q-PRF-1 = A): no Expo Go, a janela de permissão do sistema mostra o texto do próprio Expo Go, e isso é aceito; a explicação do app e o "Abrir ajustes" são em pt-BR, e os textos pt-BR das permissões ficam configurados no projeto para valerem num build futuro.
 - Testes de regras: outro usuário não altera meu perfil; foto acima do limite ou fora do formato é rejeitada; quem não é contato não lê.
 
 ## 12. Suposições
 
 - S-PRF-1 (substituída): foto compacta de 128 px e até 15 KB (antes, 10 MB com Storage).
 
-## 13. Registro de decisões
+## 13. Ordem de implementação
+
+> Agentes: **BA** = `business-analyst-senior` · **DADOS** = `data-architect-nosql-senior` · **UI** = `ui-designer-senior` · **MOB** = `dev-mobile-senior`.
+> **RG** = fluxos essenciais que todo passo precisa manter funcionando, no Android e no iOS: entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair (aba Conta). **DM-n** = passo n da ordem do modelo de dados ([`data-model` §11](../../data-model/README.md)). Ordem entre funcionalidades: [índice §4.2](../README.md#42-ordem-de-implementação-da-fase-2).
+> Regras do banco e app do mesmo passo são publicados juntos (data-model §9). Rollback padrão: reverter o commit do passo e, se o passo mudou `database.rules.json`, publicar a versão anterior das regras.
+
+| ID | Título | Escopo | Depende de | Agentes | Status |
+|---|---|---|---|---|---|
+| STEP-PRF-01 | Perfil público, nome atual nas telas e editar nome | FR-PRF-001, BR-PRF-001, BR-PRF-003, BR-PRF-004, BR-PRF-005; fecha G11 (nome); DM-6 | STEP-ACS-01 | UI, DADOS, MOB | A fazer |
+| STEP-PRF-02 | Foto compacta | FR-PRF-002, BR-PRF-002; fecha G16 (avatar com foto) | STEP-PRF-01 | UI, DADOS, MOB | A fazer |
+| STEP-PRF-03 | Perfil do contato | FR-PRF-003 | STEP-PRF-01, STEP-CON-02 | UI, MOB | A fazer |
+| (fase 3) | Nome copiado em grupos | BR-PRF-006 | STEP-GRP-03 em diante | — | Entregue com os grupos ([group-chats](../group-chats/README.md)) |
+| (fase 4) | Perfil público apagado na exclusão | §9, linha "Exclusão de conta" | fase 4 | — | Entregue na fase 4 ([account-deletion](../account-deletion/README.md)) |
+
+### STEP-PRF-01 — Perfil público, nome atual nas telas e editar nome
+
+- **Escopo:**
+  - **Dados (DM-6):** caminho `publicProfiles/{uid}` (`name`, `photo` opcional, `updatedAt` do servidor), gravado só pelo dono (BR-PRF-004) e lido pelo dono, pelos contatos e por quem tem pedido pendente com ele, nos dois sentidos (§3). Se o STEP-REQ-01 já estiver publicado, a leitura também vale pelo `sentRequests` (W3); se não, o STEP-REQ-01 inclui essa parte. Cadastro e "Complete seu cadastro" passam a gravar também o perfil público, na mesma operação (W1). Criação tardia (W1b): o app do dono cria o perfil público, com o nome de `users`, quando entra e ele não existe. Editar o nome grava `users/{uid}/name` e `publicProfiles/{uid}` na mesma operação (W2, ainda sem `chatMembers`, que é da fase 3).
+  - **App:** linha "Editar perfil" (grupo "Conta") e botão "Editar perfil" no `ProfileHeader` da aba Conta; tela Editar perfil (screens.md §13) só com o nome (a parte da foto entra no STEP-PRF-02), "Salvar" desabilitado sem alteração, "Perfil atualizado.", "Descartar alterações?" ao sair sem salvar. Contatos, Conversas, Pedidos e o cabeçalho do chat passam a mostrar o nome do perfil público, com a cópia antiga como reserva (BR-PRF-003). Conversa somente leitura mostra o nome do resumo e iniciais (BR-PRF-005).
+- **Depende de:** STEP-ACS-01 (o `ProfileHeader` da aba Conta). Não depende do STEP-CON-01: sem acesso ao perfil, o app já usa a cópia do nome.
+- **Agentes:** UI (revisão da tela; parte do STEP-DSG-09), DADOS (regras, testes, Zod), MOB.
+- **O que deve continuar funcionando:** RG; cadastro novo e "Complete seu cadastro" (agora com o perfil público); busca por nome em Contatos e Conversas (SRC), que passa a usar o nome exibido; ordem alfabética de Contatos; aba Conversas e contadores (UNR); contas antigas que nunca abriram esta versão aparecem com o nome copiado.
+- **Pronto quando:**
+  - A muda o nome; B (contato, online) vê o novo nome em Contatos, Conversas e no cabeçalho do chat em até 5 s (§1);
+  - nome inválido (vazio, 61 caracteres) mostra a mensagem de validação e nada é gravado; nome com espaços nas pontas é salvo sem eles (BR-PRF-001);
+  - conta antiga sem perfil público ganha o perfil ao entrar (W1b);
+  - depois de A remover B, nenhum dos dois lê o perfil do outro e a conversa mostra o nome do resumo com iniciais (exemplo da BR-PRF-005);
+  - testes de regra (§11): outro usuário não grava meu perfil; quem não é contato nem tem pedido pendente não lê; anônimo não lê; nome fora de 1–60 caracteres é negado; `updatedAt` falso é negado.
+- **Riscos e rollback:** cada lista passa a assinar um perfil por pessoa; medir o tempo de abertura das abas com 20 contatos. Conta antiga com perfil e sem índice de e-mail precisa gravar os dois juntos ao editar (data-model §11, passo 2). Rollback padrão; os perfis públicos gravados ficam inertes (o app antigo não os lê).
+
+### STEP-PRF-02 — Foto compacta
+
+- **Escopo:** "Alterar foto" na tela Editar perfil com `ActionSheet` "Tirar foto", "Escolher da galeria", "Remover foto" (screens.md §13); recorte quadrado, redução para 128 px e compressão JPEG até 15 KB, com nova tentativa de qualidade menor e, se ainda passar, "Não foi possível usar esta imagem. Escolha outra." (FR-PRF-002); sem permissão, explicação e "Abrir ajustes"; falha ao gravar mantém a foto anterior. Regra do campo `photo`: texto iniciado por `data:image/jpeg;base64,` e até 20.000 caracteres (BR-PRF-002). `Avatar` com foto em todas as telas que já mostram o avatar (contatos e quem tem pedido pendente veem a foto; os demais, iniciais). Dependências `expo-image-picker` e `expo-image-manipulator` instaladas com `npx expo install` (AGENTS.md §13). Textos das permissões (Q-PRF-1 = A): a janela do sistema no Expo Go fica com o texto do Expo Go; a explicação e o "Abrir ajustes" do app em pt-BR; textos pt-BR das permissões de câmera e galeria configurados no projeto (`app.json`) para um build futuro.
+- **Depende de:** STEP-PRF-01.
+- **Agentes:** UI (revisão do avatar com foto e da tela; parte do STEP-DSG-09), DADOS (validação do campo e testes), MOB.
+- **O que deve continuar funcionando:** RG; tudo do STEP-PRF-01; avatar de iniciais com cor fixa para quem não tem foto (BR-DSG-001, BR-DSG-002); rolagem das listas sem travar.
+- **Pronto quando:** foto da câmera e da galeria salva e aparece no meu avatar e no dos contatos; remover volta às iniciais; foto que não cabe em 15 KB mostra a mensagem; permissão negada mostra "Abrir ajustes"; testes de regra rejeitam `photo` acima de 20.000 caracteres, fora do formato e gravada por outro usuário; `npx expo-doctor` sem problemas; testado no Android e no iOS (permissões de câmera e galeria nos dois).
+- **Riscos e rollback:** download maior nas listas (cerca de 15 KB por contato, §8, risco aceito); limites de permissão do Expo Go no Android. Rollback padrão.
+
+### STEP-PRF-03 — Perfil do contato
+
+- **Escopo:** tela Perfil do contato (screens.md §12), aberta ao tocar no avatar ou no nome no cabeçalho do chat, em "Ver perfil" no menu do chat e no toque longo em Contatos (os itens "Ver perfil" aparecem neste passo); avatar ampliado, nome, e-mail, "Enviar mensagem" e as ações "Remover contato" e "Bloquear {nome}", com as mesmas confirmações dos STEP-CON-01 e 02. Se não for mais contato: as ações somem e aparece "Vocês não são mais contatos.".
+- **Depende de:** STEP-PRF-01 (nome do perfil público); STEP-CON-02 (ações de remover e bloquear). A foto ampliada aparece quando o STEP-PRF-02 estiver publicado.
+- **Agentes:** UI (revisão; parte do STEP-DSG-09), MOB.
+- **O que deve continuar funcionando:** RG; menu do chat e toque longo em Contatos com remover e bloquear; conversa somente leitura.
+- **Pronto quando:** os três caminhos abrem a tela; remover e bloquear pela tela têm o mesmo resultado dos outros caminhos; numa conversa somente leitura, a tela mostra o nome do resumo, iniciais e "Vocês não são mais contatos." sem ações.
+- **Riscos e rollback:** baixo; sem mudança de regra. Rollback = reverter o commit.
+
+## 14. Registro de decisões
 
 | Data | Decisão |
 |---|---|
@@ -100,7 +149,9 @@
 | 2026-12-10 | Q2 = B: sem Storage. A foto passa a ser opcional e compacta (Q22). O nome é lido de `publicProfiles`, sem propagação por servidor. |
 | 2026-12-10 | Respostas finais ("confirmo tudo"): Q22 = B (foto compacta de 128 px no banco); S-PRF-1 confirmada. Documento pronto. |
 | 2026-12-10 | Revisão do modelo de dados: BA-1 = A (nome do membro copiado em `chatMembers`; foto só para contatos), BA-14 confirmado (sem acesso ao perfil público após remoção). Novas BR-PRF-005 e BR-PRF-006. |
+| 2026-12-12 | Adicionada a §13 "Ordem de implementação" (fase 2): STEP-PRF-01 a 03; BR-PRF-006 fica com os grupos (fase 3). As seções seguintes foram renumeradas (14 e 15). Aberta a Q-PRF-1 (textos de permissão no Expo Go). Nenhuma regra de negócio foi alterada. |
+| 2026-12-12 | **Q-PRF-1 = A** (resposta do usuário): aceito o texto do Expo Go na janela de permissão do sistema; explicação e "Abrir ajustes" do app em pt-BR; textos pt-BR das permissões configurados para um build futuro. §11 e STEP-PRF-02 ajustados; STEP-PRF-02 desbloqueado. |
 
-## 14. Perguntas em aberto
+## 15. Perguntas em aberto
 
-Nenhuma. Todas as perguntas foram respondidas em 2026-12-10.
+Nenhuma. A Q-PRF-1 foi respondida em 2026-12-12 (A: aceitar o texto do Expo Go na janela do sistema).

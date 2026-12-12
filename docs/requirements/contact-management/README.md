@@ -2,6 +2,7 @@
 
 > Proposta aprovada: **#3**. Prefixo de IDs: `CON`. Fase: **2**.
 > Status: **pronto para design e desenvolvimento** (Q7 = A).
+> Ordem de implementação (fase 2) na §13. Q-CON-1 respondida em 2026-12-12.
 
 ## 1. Visão geral
 
@@ -60,7 +61,7 @@ Como usuário, quero reenviar o pedido de contato direto da conversa antiga, par
 - Dado uma conversa 1:1 somente leitura porque o contato foi removido, quando a abro, então vejo a faixa "Vocês não são mais contatos." com o botão "Enviar pedido".
 - Quando toco em "Enviar pedido", então abre a tela Adicionar contato com o e-mail da pessoa já preenchido. O envio só acontece quando eu tocar em "Enviar pedido" nessa tela.
 - Dado que a pessoa me bloqueou ou recusou meu pedido há menos de 7 dias, quando envio, então vejo "Não é possível enviar um pedido para esta pessoa agora." (FR-REQ-001). O bloqueio não é revelado.
-- Dado que **eu** bloqueei a pessoa, então a faixa mostra "Você bloqueou este usuário." com o botão "Desbloquear" (FR-CON-003), em vez de "Enviar pedido".
+- Dado que **eu** bloqueei a pessoa, então a faixa mostra "Você bloqueou {nome}." com o botão "Desbloquear" (FR-CON-003), em vez de "Enviar pedido".
 - Dado que já existe um pedido pendente entre nós, então a faixa mostra "Pedido enviado" (se fui eu que enviei) ou "Ver pedido" (que abre Pedidos → Recebidos), em vez de "Enviar pedido".
 - Dado que a conta da pessoa foi excluída, então a faixa mostra "Esta conta foi excluída." e não há botão (FR-DEL-002).
 
@@ -110,7 +111,63 @@ Apenas o Realtime Database.
 - S-CON-1 (confirmada): o bloqueado não é avisado de forma alguma.
 - S-CON-2 (confirmada): denúncia fica fora do escopo.
 
-## 13. Registro de decisões
+## 13. Ordem de implementação
+
+> Agentes: **BA** = `business-analyst-senior` · **DADOS** = `data-architect-nosql-senior` · **UI** = `ui-designer-senior` · **MOB** = `dev-mobile-senior`.
+> **RG** = fluxos essenciais que todo passo precisa manter funcionando, no Android e no iOS: entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair (aba Conta). **DM-n** = passo n da ordem do modelo de dados ([`data-model` §11](../../data-model/README.md)). Ordem entre funcionalidades: [índice §4.2](../README.md#42-ordem-de-implementação-da-fase-2).
+> Regras do banco e app do mesmo passo são publicados juntos (data-model §9). Rollback padrão: reverter o commit do passo e, se o passo mudou `database.rules.json`, publicar a versão anterior das regras.
+
+| ID | Título | Escopo | Depende de | Agentes | Status |
+|---|---|---|---|---|---|
+| STEP-CON-01 | Remover contato e conversa somente leitura | FR-CON-001, BR-CON-001; §9 ("Remover enquanto o outro digita", "Sem internet"); fecha G9 (remover) e a L-DLV-3; sem DM novo (W8 já permitido desde o STEP-SEC-01) | fase 1 concluída | UI, DADOS, MOB | A fazer |
+| STEP-CON-02 | Bloquear e desbloquear | FR-CON-002, FR-CON-003, BR-CON-002 a 005, BR-CON-007; §9 ("Os dois se bloqueiam", "Pedido pendente no momento do bloqueio"); FR-REQ-001 (critério do bloqueio); fecha G3 e G9; DM-8 | STEP-CON-01, STEP-REQ-02 | UI, DADOS, MOB | A fazer |
+| STEP-CON-03 | Atalho "Enviar pedido" na conversa somente leitura | FR-CON-004 (exceto conta excluída), BR-CON-006 | STEP-CON-02 (e STEP-REQ-01) | UI, MOB | A fazer |
+| (STEP-DEL) | Faixa "Esta conta foi excluída." | FR-CON-004 (critério da conta excluída) | fase 4 | — | Entregue na fase 4 ([account-deletion](../account-deletion/README.md), FR-DEL-002) |
+
+### STEP-CON-01 — Remover contato e conversa somente leitura
+
+- **Escopo:**
+  - **Dados:** nenhum caminho novo. A remoção dos dois lados numa única operação (W8) já é permitida pelas regras desde o STEP-SEC-01; a leitura do histórico 1:1 já não exige contato (STEP-SEC-03). DADOS só confirma que os testes de regra cobrem "terceiro tentando remover contato alheio" e "apagar um lado só" (§11) e completa o que faltar.
+  - **App:** "Remover contato" no toque longo em Contatos (`ActionSheet`, screens.md §5, com `accessibilityActions`) e no menu "Mais opções" do cabeçalho do chat (screens.md §8), com a confirmação "Remover {nome} dos contatos?". Os itens "Ver perfil" e "Bloquear" desses menus só aparecem nos passos que os entregam (STEP-PRF-03, STEP-CON-02).
+  - **Conversa somente leitura:** a conversa 1:1 fica somente leitura quando não existe o contato nos dois lados (inclui contato antigo de um lado só); o composer é trocado pelo `ReadOnlyNotice` "Vocês não são mais contatos." (components.md §17), ainda **sem** o botão "Enviar pedido" (STEP-CON-03). O texto devolvido de pendentes não aparece nessa conversa (BR-DLV-006, S-DLV-9), o que encerra a L-DLV-3. Mensagem rejeitada porque o outro removeu durante a conversa: balão com falha, motivo "Não foi possível enviar. Vocês não são mais contatos." e sem "Tentar de novo" (screens.md §8); em seguida, o composer vira o aviso.
+  - **Volta a ser contato:** um novo pedido aceito reabre a mesma conversa para envio, com o histórico antigo (FR-CON-001).
+- **Depende de:** fase 1 concluída (STEP-SEC-01, STEP-SEC-03, STEP-DLV-03).
+- **Agentes:** UI (revisão do menu, do `ReadOnlyNotice` e do balão com falha; parte do STEP-DSG-09), DADOS (conferir testes), MOB.
+- **O que deve continuar funcionando:** RG; busca em Contatos e Conversas (SRC); status de envio, nova tentativa e texto devolvido nas conversas normais (DLV); "carregar mais antigas" e "Novas mensagens" (HIS); contadores de não lidas (UNR).
+- **Pronto quando:**
+  - A remove B: B some de Contatos dos dois lados; a conversa continua em Conversas dos dois, somente leitura, com o aviso e sem campo;
+  - B, com o chat aberto, envia depois da remoção: a mensagem falha com o motivo acima, sem "Tentar de novo", e o campo vira o aviso;
+  - um pedido novo aceito entre A e B reabre o campo na mesma conversa, com o histórico;
+  - sem internet ao remover: "Sem conexão com a internet." e nada muda;
+  - testes de regra cobrem terceiro removendo contato alheio e remoção de um lado só (negados).
+- **Riscos e rollback:** o critério de "somente leitura" precisa ler `contacts` dos dois lados; uma leitura lenta não pode mostrar o aviso por engano numa conversa normal (mostrar o composer só depois de saber). Sem mudança de regra: rollback = reverter o commit.
+
+### STEP-CON-02 — Bloquear e desbloquear
+
+- **Escopo:**
+  - **Dados (DM-8):** caminho `blocks/{blockerUid}/{blockedUid}` (`name`, `email`, `createdAt` do servidor), lido e gravado só pelo bloqueador. Condições de bloqueio nas regras de criação de pedido, de envio de mensagem e de gravação no resumo da conversa do outro (BR-CON-003). Bloquear numa única operação (W9): grava o bloqueio, remove o contato dos dois lados, apaga o pedido recebido dele e o meu pedido para ele (recebido e enviado), sem tocar no `sentRequests` do bloqueado (BR-CON-007). Desbloquear (W10) só apaga o bloqueio (BR-CON-004).
+  - **App:** "Bloquear" no toque longo em Contatos, no menu do chat e em "Mais opções" de um pedido recebido (screens.md §5, §6, §8), com a confirmação da §5; tela "Usuários bloqueados" (screens.md §15) aberta pela linha da aba Conta com o número de bloqueados; desbloquear com confirmação; bloquear quem já está bloqueado não gera erro (BR-CON-005). Quem foi bloqueado: pedido mostra "Não é possível enviar um pedido para esta pessoa agora." (mesmo mapeamento do STEP-REQ-02) e mensagem mostra "Não foi possível enviar. Vocês não são mais contatos." (STEP-CON-01).
+- **Depende de:** STEP-CON-01 (remoção, menu e somente leitura); STEP-REQ-02 (o `sentRequests` da W9 e a mensagem neutra ao enviar pedido; evita dois passos alterando a regra de criação de pedido ao mesmo tempo).
+- **Agentes:** UI (revisão da tela de bloqueados e dos menus; parte do STEP-DSG-09), DADOS (regras e testes de abuso), MOB.
+- **O que deve continuar funcionando:** RG; tudo do STEP-CON-01; enviar, cancelar, aceitar e recusar pedido e o intervalo após recusa (STEP-REQ-01 e 02); envio entre contatos sem bloqueio.
+- **Pronto quando:**
+  - A bloqueia B (contato): B sai de Contatos dos dois lados e entra em "Usuários bloqueados" de A; B não consegue enviar pedido nem mensagem para A e não vê nenhuma indicação de bloqueio;
+  - A bloqueia pelo pedido recebido de B: o pedido some dos Recebidos de A e continua nos Enviados de B até vencer (BR-CON-007); pedido de A para B é cancelado dos dois lados (§9);
+  - os dois se bloqueiam: cada um vê o outro na própria lista;
+  - desbloquear tira da lista, não recria contato nem pedido e não apaga a recusa anterior (BR-CON-004);
+  - testes de regra (§11): bloqueado tentando pedido, mensagem e gravação no resumo do bloqueador; terceiro lendo ou gravando a lista de bloqueios de outro; `createdAt` falso; anônimo.
+- **Riscos e rollback:** as condições novas entram em três regras já publicadas (pedidos, mensagens, resumos); um erro bloquearia envios legítimos. Testar os casos permitidos de cada uma. Rollback padrão; os registros em `blocks` ficam inertes com as regras antigas.
+
+### STEP-CON-03 — Atalho "Enviar pedido" na conversa somente leitura
+
+- **Escopo:** variações do `ReadOnlyNotice` da FR-CON-004: contato removido → "Enviar pedido", que abre Adicionar contato com o e-mail do resumo da conversa já preenchido (BR-CON-006; a rota `AddContact` ganha um parâmetro opcional de e-mail); eu bloqueei → "Você bloqueou {nome}." com "Desbloquear" (FR-CON-003); pedido pendente meu → "Pedido enviado"; pedido pendente dele → "Ver pedido", que abre Pedidos → Recebidos. Todas as validações e mensagens de envio continuam as da FR-REQ-001. A variação "Esta conta foi excluída." fica para a fase 4.
+- **Depende de:** STEP-CON-02 (variação "eu bloqueei" e desbloquear); STEP-REQ-01 (saber se há pedido enviado).
+- **Agentes:** UI (as variações "Pedido enviado" e "Ver pedido" não estão na tabela do `ReadOnlyNotice` em components.md §17: desenhar; parte do STEP-DSG-09), MOB.
+- **O que deve continuar funcionando:** RG; Adicionar contato pelo botão "+" (campo vazio); tudo dos STEP-CON-01 e 02.
+- **Pronto quando:** cada uma das quatro variações aparece no caso certo; "Enviar pedido" abre Adicionar contato com o e-mail (exemplo da BR-CON-006: "ana@x.com") e só envia ao tocar em "Enviar pedido"; quem me bloqueou ou recusou há menos de 7 dias → "Não é possível enviar um pedido para esta pessoa agora."; a faixa muda sozinha quando um pedido é enviado, aceito ou cancelado.
+- **Riscos e rollback:** a faixa depende de três leituras (contato, bloqueio, pedidos); enquanto não chegam, mostrar só o aviso sem botão. Sem mudança de regra: rollback = reverter o commit.
+
+## 14. Registro de decisões
 
 | Data | Decisão |
 |---|---|
@@ -119,7 +176,9 @@ Apenas o Realtime Database.
 | 2026-12-10 | Questões do design (rodada 1): criado o atalho "Enviar pedido" na conversa somente leitura (FR-CON-004, BR-CON-006), decidido pela analista com base nas Q4 = B e Q7 = A. |
 | 2026-12-11 | Pendência vinda do status de envio (DLV), resposta do usuário "1A": até o modo somente leitura existir, a conversa com contato removido mostra o campo de texto (L-DLV-3); ao implementá-lo, o campo some e a BR-DLV-006 usa o mesmo critério (S-DLV-9). |
 | 2026-12-10 | Revisão do modelo de dados: BA-7 = A (o `sentRequests` do bloqueado é mantido até vencer, BR-CON-007); BA-12 confirmado (1:1 sem `chatMembers`). |
+| 2026-12-12 | Adicionada a §13 "Ordem de implementação" (fase 2): STEP-CON-01 a 03. As seções seguintes foram renumeradas (14 e 15). Aberta a Q-CON-1 (texto da faixa "eu bloqueei"). Nenhuma regra de negócio foi alterada. |
+| 2026-12-12 | **Q-CON-1 = A** (resposta do usuário): a faixa da conversa quando eu bloqueei a pessoa diz "Você bloqueou {nome}." (texto do design). FR-CON-004 e STEP-CON-03 ajustados. |
 
-## 14. Perguntas em aberto
+## 15. Perguntas em aberto
 
-Nenhuma. Todas as perguntas foram respondidas em 2026-12-10.
+Nenhuma. A Q-CON-1 foi respondida em 2026-12-12 (A: "Você bloqueou {nome}.").

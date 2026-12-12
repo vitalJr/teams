@@ -1,7 +1,7 @@
 # Teams — índice de requisitos
 
-> Atualizado em 2026-12-10. Responsável: `business-analyst-senior`.
-> **Status: todas as perguntas foram respondidas. Os requisitos estão prontos para design e desenvolvimento.**
+> Atualizado em 2026-12-12. Responsável: `business-analyst-senior`.
+> **Status: todas as perguntas foram respondidas. Os requisitos e a ordem da fase 2 (§4.2) estão prontos para design e desenvolvimento.**
 
 ## 1. Contexto e restrições
 
@@ -17,7 +17,7 @@
 
 ## 2. Como está organizado
 
-Cada funcionalidade tem seu documento em `docs/requirements/<funcionalidade>/README.md`. Os documentos da fase 1 têm 15 seções, com a §13 "Ordem de implementação"; os das fases 2 a 4 ainda têm 14 e ganham essa seção quando a fase for planejada.
+Cada funcionalidade tem seu documento em `docs/requirements/<funcionalidade>/README.md`. Os documentos das fases 1 e 2 têm 15 seções, com a §13 "Ordem de implementação"; os das fases 3 e 4 ainda têm 14 e ganham essa seção quando a fase for planejada.
 Os IDs têm prefixo por funcionalidade (por exemplo, `FR-REQ-003`, `BR-DEL-002`), para serem citados por design e desenvolvimento.
 A linha de base do comportamento atual está em [`current/`](current/README.md) (as-is).
 
@@ -109,7 +109,46 @@ Independentes, a qualquer momento: SRC-01, UNR-03
 
 **Comportamento aceito na publicação do STEP-GRP-02 (D-WIPE, substitui a abordagem da BA-13):** os dados de chat do projeto Firebase real são apagados e o app recomeça do zero; a aba Conversas começa vazia para todos. Não há limpeza tardia nem tratamento de resumos no formato antigo. Alcance confirmado pelo usuário em 2026-12-11: são apagados **`conversations` e `messages`** (o histórico anterior deixa de existir). Usuários, índice de e-mails, contatos e pedidos não são afetados.
 
-**Passos das fases 2 a 4:** serão definidos quando cada fase for planejada (incluindo STEP-GRP-03 em diante e STEP-DSG-09 a 12).
+**Passos das fases 3 e 4:** serão definidos quando cada fase for planejada (incluindo STEP-GRP-03 em diante e STEP-DSG-10 a 12). A fase 2 está na §4.2.
+
+### 4.2 Ordem de implementação da fase 2
+
+Cada documento da fase 2 tem a §13 com os passos em detalhe: [contact-requests](contact-requests/README.md#13-ordem-de-implementação) (REQ), [contact-management](contact-management/README.md#13-ordem-de-implementação) (CON), [account-security](account-security/README.md#13-ordem-de-implementação) (ACS), [profile](profile/README.md#13-ordem-de-implementação) (PRF) e o STEP-DSG-09 em [design-refresh](design-refresh/README.md#13-ordem-de-implementação). Mesmas regras da §4.1: cada passo deixa o app funcionando e pode ser publicado sozinho; regras do banco e app do mesmo passo são publicados juntos. Pré-requisito: fase 1 concluída (o STEP-DSG-08 não bloqueia a fase 2).
+
+| Onda | Passos (paralelos dentro da onda) | Depende de | Dados (DM) |
+|---|---|---|---|
+| 7 | STEP-ACS-01 · STEP-REQ-01 · STEP-CON-01 | fase 1 | DM-7 (parte 1: `sentRequests` e expiração) |
+| 8 | STEP-ACS-02 · STEP-ACS-03 · STEP-REQ-02 · STEP-PRF-01 | STEP-ACS-01 (ACS-02, ACS-03, PRF-01); STEP-REQ-01 (REQ-02) | DM-7 (parte 2: `declinedRequests`), DM-6 |
+| 9 | STEP-CON-02 · STEP-PRF-02 | STEP-CON-01 e STEP-REQ-02 (CON-02); STEP-PRF-01 (PRF-02) | DM-8 |
+| 10 | STEP-CON-03 · STEP-PRF-03 | STEP-CON-02 e STEP-REQ-01 (CON-03); STEP-CON-02 e STEP-PRF-01 (PRF-03) | — |
+| — | STEP-DSG-09 (sem entrega isolada: concluído quando os passos de ACS, REQ, CON e PRF estiverem prontos) | ondas 7–10 | — |
+
+Ficam para outras fases: FR-CON-004 "conta excluída", o perfil público apagado e o pedido de quem excluiu a conta (fase 4); BR-PRF-006, nome copiado em grupos (fase 3); presença offline ao sair, parte da BR-ACS-005 (fase 3).
+
+```
+ACS-01 ─┬─ ACS-02
+        ├─ ACS-03
+        └─ PRF-01 ─┬─ PRF-02
+                   └─ PRF-03 (também depende de CON-02)
+REQ-01 ── REQ-02 ─┐
+CON-01 ───────────┴─ CON-02 ── CON-03 (também depende de REQ-01)
+```
+
+**Ordem sequencial recomendada** (um passo por vez, para quem trabalha sozinho): ACS-01 → REQ-01 → REQ-02 → CON-01 → CON-02 → CON-03 → ACS-02 → ACS-03 → PRF-01 → PRF-02 → PRF-03. Motivo: ACS-01 é pequeno, não muda o banco e cria o cabeçalho da aba Conta que PRF-01 usa; depois as regras do banco que fecham as lacunas de insistência e abuso (G3, G8, G9), na ordem em que uma depende da outra; em seguida o que só usa o Firebase Auth (ACS-02, ACS-03); por último o perfil, que é a maior mudança de telas (o nome passa a vir do perfil público em todas as listas) e cujo PRF-03 precisa de remover e bloquear prontos. Até o PRF-01, "Enviados" mostra só o e-mail, como permite a FR-REQ-002.
+
+**Cuidados no paralelismo:** passos da mesma onda tocam os mesmos arquivos:
+- `database.rules.json` e `rules-tests/`: REQ-01, REQ-02, PRF-01 e CON-02 (e testes no CON-01). REQ-02 e PRF-01 estão na mesma onda: fazer em sequência. A cláusula do `sentRequests` na leitura de `publicProfiles` fica com quem vier depois entre REQ-01 e PRF-01.
+- Aba Conta (`AccountTab`): ACS-01, ACS-02, ACS-03, PRF-01 e CON-02.
+- Aba Pedidos e `contacts.service.ts`: REQ-01, REQ-02 e CON-02.
+- `ChatScreen` e `ContactsTab`: CON-01, CON-02, CON-03, PRF-01 (nomes) e PRF-03. `ConversationsTab`: ACS-02 (aviso) e PRF-01 (nomes).
+- `RootNavigator` e `navigation/types.ts`: ACS-03, PRF-01, CON-02, CON-03 e PRF-03.
+- `auth.schema.ts` e `lib/errors.ts`: ACS-01 e ACS-03.
+
+Nesses casos, fazer em sequência ou combinar a ordem dos merges.
+
+**Regressão em todo passo (RG):** a mesma da §4.1, mais o que cada passo lista em "O que deve continuar funcionando".
+
+**Publicação do STEP-REQ-01 (Q-REQ-1 = A):** os pedidos pendentes (`contactRequests`) do projeto Firebase real são apagados na publicação, como na D-WIPE. Usuários, índice de e-mails, contatos, conversas e mensagens não são afetados.
 
 ## 5. Funcionalidades reduzidas pelo custo zero
 
@@ -142,7 +181,9 @@ Pontos do modelo com efeito de negócio, decididos na revisão de 2026-12-10:
 
 ## 7. Perguntas em aberto
 
-As perguntas do STEP-DLV-03 e do STEP-SRC-03 foram respondidas em 2026-12-11 (seção 9). Q-DLV-9 e Q-DLV-10 (conflito do STEP-DLV-02) também foram respondidas em 2026-12-11. **Nenhuma em aberto.**
+As perguntas do STEP-DLV-03 e do STEP-SRC-03 foram respondidas em 2026-12-11 (seção 9). Q-DLV-9 e Q-DLV-10 (conflito do STEP-DLV-02) também foram respondidas em 2026-12-11.
+
+As quatro perguntas do planejamento da fase 2 (Q-REQ-1, Q-PRF-1, Q-CON-1, Q-ACS-1) foram respondidas em 2026-12-12 (seção 9). **Nenhuma em aberto.**
 
 ## 8. Suposições (todas confirmadas em 2026-12-10, Q16 = A)
 
@@ -199,6 +240,8 @@ Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora d
 | 2026-12-11 | **Lacunas do STEP-DLV-03 (DLV, CON, DEL)** | Resposta do usuário: "1A 2A". (1) Campo de texto visível na conversa com contato removido até existir o modo somente leitura (L-DLV-3; ligado ao FR-CON-001). (2) Descarte do texto devolvido na exclusão de conta adiado para a exclusão de conta (FR-DEL-001). |
 | 2026-12-11 | **STEP-DLV-03 concluído (DLV)** | Android verificado pelo desenvolvimento; iOS pelo usuário ("IOS passou em tudo"). STEP-DLV-01 a 03 prontos. |
 | 2026-12-11 | **STEP-SRC-03 concluído (SRC); fase 1** | Android verificado pelo desenvolvimento; iOS pelo usuário ("ja testei no IOS pode fazer o commit"). Itens de arquivar e apagar conversa ficaram como condições em FR-MSG-005/006. Todos os passos da fase 1 concluídos, exceto a verificação visual do STEP-DSG-08. |
+| 2026-12-12 | **Ordem de implementação da fase 2** | Adicionada a §4.2 (ondas 7–10) e a §13 em contact-requests, contact-management, account-security e profile (seções renumeradas para 15), e o STEP-DSG-09 em design-refresh. O DM-7 foi dividido entre STEP-REQ-01 e STEP-REQ-02. Status do STEP-GRP-01/02 e do STEP-SEC-01/02/03 corrigidos para concluídos, conforme o git (PRs #24 a #28). STEP-DSG-08 não alterado. Abertas Q-REQ-1, Q-PRF-1, Q-CON-1 e Q-ACS-1. Nenhuma regra de negócio alterada. |
 | 2026-12-11 | **Busca pelo conteúdo das mensagens (SRC)** | Pedido do usuário durante o teste do STEP-SRC-02: "não é a ultima, mas podemos adicionar para ser a busca pelas conversas?". Registrado como proposta NEW-SRC-01 (search §16), não aprovada; reabriria a S-SRC-1. Recomendada a busca sob demanda na memória (custo zero, sem mudar o banco). STEP-SRC-03 proposto após STEP-SRC-02 e STEP-HIS-01. Perguntas Q-SRC-1 a 6 em search §15. STEP-SRC-02 não muda. |
 | 2026-12-11 | **NEW-SRC-01 aprovada (SRC)** | Resposta do usuário: "1C 2A 3Mostra as conversas que possuem as mensagens 4A 5B 6B". Busca só nas mensagens já carregadas no aparelho, até 500 por conversa, só lista principal. STEP-SRC-03 na onda 6 (após STEP-SRC-02 e STEP-HIS-01), só MOB. Abertas Q-SRC-7 a 9. STEP-SRC-02 não muda. |
 | 2026-12-11 | **Q-SRC-7 a Q-SRC-9 (SRC)** | Resposta do usuário: "2A 3A 4A". Mensagens de cada conversa aberta na sessão (até 500, na memória); resultado na hora, também sem internet, sem aviso; sem trecho. STEP-SRC-03 pronto para desenvolvimento (MOB). |
+| 2026-12-12 | **Perguntas da fase 2** | Respostas do usuário: Q-REQ-1 = A (apagar os pedidos pendentes do projeto real na publicação do STEP-REQ-01) · Q-PRF-1 = A (aceitar o texto do Expo Go na janela de permissão; textos do app em pt-BR; textos pt-BR configurados para build futuro) · Q-CON-1 = A ("Você bloqueou {nome}.", FR-CON-004 ajustado) · Q-ACS-1 = A (Minha conta = aba Conta; account-security §5 corrigida). Nenhuma pergunta em aberto. |

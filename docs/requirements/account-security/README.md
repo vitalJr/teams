@@ -2,6 +2,7 @@
 
 > Proposta aprovada: **#9**, com a confirmação ao sair da #11. Prefixo de IDs: `ACS`. Fase: **2**.
 > Status: **pronto para design e desenvolvimento** (Q9 = B: verificação de e-mail como aviso, sem bloqueio).
+> Ordem de implementação (fase 2) na §13. Q-ACS-1 respondida em 2026-12-12.
 
 ## 1. Visão geral
 
@@ -27,7 +28,7 @@ Usuário autenticado: acessa apenas a própria tela Minha conta.
 
 ## 5. Fluxos
 
-**Minha conta.** Na Home, o usuário toca no avatar ou no ícone de conta e abre Minha conta, que contém:
+**Minha conta.** Minha conta é a aba **Conta** da Home (barra de abas inferior; não há outro atalho, Q-ACS-1 = A). Ela contém:
 - nome e e-mail;
 - Editar perfil ([`profile`](../profile/README.md));
 - Trocar senha;
@@ -105,14 +106,58 @@ Firebase Auth: envio de verificação de e-mail, reautenticação, troca de senh
 - S-ACS-1 (confirmada): senha mínima de 8 caracteres, sem exigir tipos de caractere (segue a recomendação do NIST SP 800-63B).
 - S-ACS-2 (confirmada): usuários antigos não são obrigados a trocar a senha.
 
-## 13. Registro de decisões
+## 13. Ordem de implementação
+
+> Agentes: **BA** = `business-analyst-senior` · **DADOS** = `data-architect-nosql-senior` · **UI** = `ui-designer-senior` · **MOB** = `dev-mobile-senior`.
+> **RG** = fluxos essenciais que todo passo precisa manter funcionando, no Android e no iOS: entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair (aba Conta). **DM-n** = passo n da ordem do modelo de dados ([`data-model` §11](../../data-model/README.md)). Ordem entre funcionalidades: [índice §4.2](../README.md#42-ordem-de-implementação-da-fase-2).
+> Nenhum passo desta funcionalidade muda o banco (§8): rollback = reverter o commit do passo.
+
+| ID | Título | Escopo | Depende de | Agentes | Status |
+|---|---|---|---|---|---|
+| (STEP-DSG-04) | Confirmar antes de sair | FR-ACS-004 (confirmação) | — | — | **Concluído** no [STEP-DSG-04](../design-refresh/README.md#13-ordem-de-implementação) (98441f0) |
+| STEP-ACS-01 | Senha de 8 caracteres e cabeçalho da tela Minha conta | FR-ACS-001, FR-ACS-005, BR-ACS-001, BR-ACS-005 (sem a presença, que é da fase 3) | fase 1 concluída | UI, MOB | A fazer |
+| STEP-ACS-02 | Aviso "Confirme seu e-mail" | FR-ACS-002, BR-ACS-002, BR-ACS-003, BR-ACS-006 | STEP-ACS-01 | UI, MOB | A fazer |
+| STEP-ACS-03 | Trocar senha | FR-ACS-003, BR-ACS-001, BR-ACS-004 | STEP-ACS-01 | UI, MOB | A fazer |
+
+Os itens "Editar perfil", "Usuários bloqueados", "Privacidade" e "Excluir conta" da tela Minha conta entram nos passos das funcionalidades deles (STEP-PRF-01, STEP-CON-02, fase 3 e fase 4), como manda a §5 ("cada item só aparece quando a funcionalidade dele for entregue"). Minha conta é a aba **Conta** já existente (STEP-DSG-04, screens.md §7; Q-ACS-1 = A).
+
+### STEP-ACS-01 — Senha de 8 caracteres e cabeçalho da tela Minha conta
+
+- **Escopo:** a regra de senha nova (8 a 128 caracteres, qualquer caractere) no cadastro, com a mensagem "A senha precisa ter pelo menos 8 caracteres." e ajuda "Mínimo de 8 caracteres." no campo; o login não muda (senhas antigas de 6 ou 7 caracteres continuam entrando, S-ACS-2). Aba Conta com o `ProfileHeader` (avatar de iniciais, nome, e-mail; components.md §17) acima do grupo "Sessão" (FR-ACS-005). Ao sair (BR-ACS-005): conferir que o cache do perfil é apagado e que todas as assinaturas em tempo real são encerradas; completar o que faltar. A presença offline entra com a fase 3.
+- **Depende de:** fase 1 concluída.
+- **Agentes:** UI (revisão do cabeçalho; parte do STEP-DSG-09), MOB.
+- **O que deve continuar funcionando:** RG; login de conta antiga com senha de 6 caracteres; recuperar senha (mensagem neutra, PR #38); "Complete seu cadastro" (STEP-SEC-02); confirmação ao sair.
+- **Pronto quando:** cadastro com "abc1234" é recusado e com "abc12345" é aceito (BR-ACS-001); senha com 129 caracteres é recusada; conta de teste com senha de 6 caracteres entra normalmente; a aba Conta mostra nome e e-mail do usuário logado; depois de sair e entrar com outra conta, nenhum dado da conta anterior aparece; testes unitários do schema de senha com os exemplos da BR-ACS-001.
+- **Riscos e rollback:** baixo. Rollback = reverter o commit.
+
+### STEP-ACS-02 — Aviso "Confirme seu e-mail"
+
+- **Escopo:** envio automático do e-mail de verificação no cadastro (BR-ACS-002); `NoticeBanner` "Confirme seu e-mail" abaixo do cabeçalho das abas Conversas e Conta, enquanto `emailVerified` for falso, para contas novas e antigas (BR-ACS-006; screens.md §11); "Já confirmei" recarrega o usuário no Firebase Auth e esconde o aviso, ou mostra "Ainda não identificamos a confirmação. Abra o link enviado para seu e-mail."; "Reenviar e-mail" com Snackbar "E-mail reenviado." e espera de 60 s com contagem regressiva (BR-ACS-003). Nada é bloqueado: pedidos e mensagens funcionam sem verificação.
+- **Depende de:** STEP-ACS-01 (aba Conta com o cabeçalho, onde o aviso também aparece).
+- **Agentes:** UI (revisão do `NoticeBanner`; parte do STEP-DSG-09), MOB.
+- **O que deve continuar funcionando:** RG; cadastro e login; busca e contador de não lidas em Conversas (o aviso não pode cobrir a lista nem o campo de busca); estado sem internet.
+- **Pronto quando:** conta nova vê o aviso e o e-mail chega (no emulador do Auth, o link aparece no log); abrir o link e tocar em "Já confirmei" esconde o aviso; sem confirmar, a mensagem de "ainda não identificamos" aparece; o botão de reenvio fica desabilitado por 60 s; com o app reaberto depois de confirmar, o aviso não aparece; o aviso não aparece em conta verificada.
+- **Riscos e rollback:** o idioma do e-mail enviado pelo Firebase depende da configuração do Auth (texto em pt-BR); conferir no teste. O Auth limita envios repetidos ("Muitas tentativas…", §9). Rollback = reverter o commit.
+
+### STEP-ACS-03 — Trocar senha
+
+- **Escopo:** linha "Trocar senha" no grupo "Conta" da aba Conta e a tela Trocar senha (screens.md §14) com senha atual, nova senha e confirmação; reautenticação com a senha atual antes de trocar (BR-ACS-004); mensagens da FR-ACS-003 nos campos; Snackbar "Senha alterada." e volta para Conta, com a sessão mantida. Nesta tela, o erro de senha errada mostra "Senha atual incorreta.", e não a mensagem neutra do login ("E-mail ou senha incorretos.", PR #38): o mapeamento é próprio desta tela.
+- **Depende de:** STEP-ACS-01 (regra de 8 caracteres e aba Conta).
+- **Agentes:** UI (revisão da tela; parte do STEP-DSG-09), MOB.
+- **O que deve continuar funcionando:** RG; login com a senha nova depois de sair; mensagem neutra do login e do "Esqueci minha senha" (PR #38).
+- **Pronto quando:** os quatro critérios da FR-ACS-003 passam; depois de trocar, sair e entrar com a senha nova funciona e com a antiga não; os campos usam `textContentType`/`autoComplete` de senha atual e nova senha (§11); sem internet → "Sem conexão com a internet."; muitas tentativas → mensagem da §9.
+- **Riscos e rollback:** o mapeamento de "senha errada" não pode vazar para o login (a mensagem do login precisa continuar neutra). Rollback = reverter o commit.
+
+## 14. Registro de decisões
 
 | Data | Decisão |
 |---|---|
 | 2026-12-10 | Propostas #9 e #11 aprovadas. |
 | 2026-12-10 | Q1 = A (portfólio), Q2 = B: tudo viável sem custo. A funcionalidade foi para a fase 2. A recomendação da Q9 mudou para B. |
 | 2026-12-10 | Respostas finais ("confirmo tudo"): Q9 = B (aviso, sem bloqueio); S-ACS-1 e S-ACS-2 confirmadas. Documento pronto. |
+| 2026-12-12 | Adicionada a §13 "Ordem de implementação" (fase 2): STEP-ACS-01 a 03; a confirmação ao sair (FR-ACS-004) já foi entregue no STEP-DSG-04. As seções seguintes foram renumeradas (14 e 15). Aberta a Q-ACS-1 (como se chega a Minha conta). Nenhuma regra de negócio foi alterada. |
+| 2026-12-12 | **Q-ACS-1 = A** (resposta do usuário): Minha conta é só a aba Conta, sem atalho de avatar no cabeçalho. §5 corrigida. |
 
-## 14. Perguntas em aberto
+## 15. Perguntas em aberto
 
-Nenhuma. Todas as perguntas foram respondidas em 2026-12-10.
+Nenhuma. A Q-ACS-1 foi respondida em 2026-12-12 (A: só a aba Conta).
