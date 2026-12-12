@@ -43,8 +43,8 @@ npm test               # unit tests (Jest)
 npm run test:rules     # Security Rules on the Firebase Emulator (requires JDK 21+)
 ```
 
-After each change, follow the **verification** in section 15: automated checks and a test of the
-app on **both the Android emulator and the iOS simulator** before any commit.
+After each change, run the automated checks in section 15 before any commit. Agents do not run
+the app on the Android emulator or the iOS simulator: manual tests there are done by a person.
 
 ---
 
@@ -341,8 +341,8 @@ screens → hooks → modules (services) → lib / config
   `@firebase/rules-unit-testing`) and run on the emulator.
 - Descriptive test names: `should reject a message with a spoofed sender`.
 - A fixed bug gets a test that would have failed before the fix.
-- Automated tests do not replace running the app: every commit requires a manual test on
-  Android and iOS (section 15).
+- Automated tests do not replace running the app: before each commit is approved, a person tests
+  it manually on Android and iOS (section 15).
 
 ---
 
@@ -378,11 +378,11 @@ screens → hooks → modules (services) → lib / config
 
 ### Pre-commit verification (mandatory)
 
-**No commit without testing the app on both platforms.** This applies to every commit, including
-"small" changes, dependency updates and refactors: a change that compiles can still break the
-app on one platform only.
+**No commit until the automated checks pass and the app has been tested manually on both
+platforms.** This applies to every commit, including "small" changes, dependency updates and
+refactors: a change that compiles can still break the app on one platform only.
 
-1. **Automated checks** — all must pass:
+1. **Automated checks (run by the agent)** — all must pass:
 
    ```sh
    npm run typecheck && npm run lint && npm test
@@ -392,25 +392,19 @@ app on one platform only.
    If you changed `database.rules.json`, also run `npm run test:rules`.
    If you changed dependencies, also run `npx expo-doctor`.
 
-2. **Emulator test by the agent, after each change** — as soon as a change is finished (not
-   only at the end of a step), the agent itself runs the app on the **Android emulator _and_
-   the iOS simulator**:
+   Agents do **not** run the app on the Android emulator or the iOS simulator (no `npm start`,
+   `xcodebuildmcp` or `mobile-mcp` runs to test).
 
-   ```sh
-   npm start              # then press "a" (Android emulator) and "i" (iOS simulator)
-   ```
-
-   On **each** platform, confirm:
-   - the app opens without a red error screen and the Metro logs show no new errors or warnings;
-   - **the flow you changed** works end to end;
-   - the **core flows** still work: sign in → tabs (Conversas, Contatos, Pedidos, Conta) →
+2. **Manual test on Android and iOS** — done by a person (the project owner) before the commit
+   is approved. On each platform it covers:
+   - the app opens without a red error screen;
+   - the changed flow works end to end;
+   - the core flows still work: sign in → tabs (Conversas, Contatos, Pedidos, Conta) →
      open a chat → send a message → sign out (Conta tab);
    - layout is correct: nothing hidden by the notch/status bar or the keyboard.
 
    Test against the Firebase Emulator (`USE_FIREBASE_EMULATOR`) or test accounts. Do not create
    test data in production with real users' accounts.
-
-   When the test is finished, just inform the user that the emulator test is finished.
 
 3. **If something breaks on either platform, do not commit.** Fix it and repeat steps 1–2.
 
@@ -433,8 +427,7 @@ and have someone test it before merging.
 - [ ] `npm run typecheck`, `npm run lint` and `npm test` pass
 - [ ] `npx expo export --platform all` compiles both bundles
 - [ ] Changed a database rule, path or field: rules + tests updated and `npm run test:rules` passes
-- [ ] App tested by the agent on the **Android emulator** — changed flow + core flows work
-- [ ] App tested by the agent on the **iOS simulator** — changed flow + core flows work
+- [ ] Manual test on **Android** and **iOS** done by the project owner (not by the agent) before the commit is approved
 - [ ] UI copy in Portuguese, with no technical messages
 - [ ] No new `any`, `as` on external data, `console.log` or inline styles
 - [ ] New dependency installed with `npx expo install` and `npx expo-doctor` reports no issues
@@ -455,5 +448,7 @@ and have someone test it before merging.
 - Show technical errors or stack traces to the user.
 - Run `npm audit fix --force` or install a native package without `npx expo install`.
 - Commit secrets, credentials, or the generated `android/`/`ios/` folders.
-- Commit without testing the app on both Android and iOS, or without saying which platform
+- Run the app on the Android emulator or iOS simulator to test it (the project owner does the
+  manual tests).
+- Commit without the manual test on both Android and iOS, or without saying which platform
   was not tested.
