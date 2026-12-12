@@ -11,6 +11,7 @@ export type AppErrorCode =
   | 'message-not-allowed'
   | 'profile-missing'
   | 'profile-not-allowed'
+  | 'profile-unavailable'
   | 'sign-up-failed'
   | 'validation'
   | 'unexpected';
@@ -30,7 +31,8 @@ const INVALID_CREDENTIALS_MESSAGE = 'E-mail ou senha incorretos.';
 const FIREBASE_MESSAGES: Record<string, string> = {
   'auth/invalid-email': 'E-mail inválido.',
   'auth/missing-password': 'Informe a senha.',
-  'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.',
+  // Mesmo número de PASSWORD_MIN_LENGTH (auth.schema): lib/ não importa modules/.
+  'auth/weak-password': 'A senha precisa ter pelo menos 8 caracteres.',
   'auth/email-already-in-use': 'Este e-mail já está cadastrado.',
   // Mesmo texto para os três: o login não pode revelar se o e-mail existe.
   'auth/invalid-credential': INVALID_CREDENTIALS_MESSAGE,

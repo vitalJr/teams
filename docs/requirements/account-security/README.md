@@ -115,7 +115,7 @@ Firebase Auth: envio de verificação de e-mail, reautenticação, troca de senh
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
 | (STEP-DSG-04) | Confirmar antes de sair | FR-ACS-004 (confirmação) | — | — | **Concluído** no [STEP-DSG-04](../design-refresh/README.md#13-ordem-de-implementação) (98441f0) |
-| STEP-ACS-01 | Senha de 8 caracteres e cabeçalho da tela Minha conta | FR-ACS-001, FR-ACS-005, BR-ACS-001, BR-ACS-005 (sem a presença, que é da fase 3) | fase 1 concluída | UI, MOB | A fazer |
+| STEP-ACS-01 | Senha de 8 caracteres e cabeçalho da tela Minha conta | FR-ACS-001, FR-ACS-005, BR-ACS-001, BR-ACS-005 (sem a presença, que é da fase 3) | fase 1 concluída | UI, MOB | **Concluído** (2026-12-12) |
 | STEP-ACS-02 | Aviso "Confirme seu e-mail" | FR-ACS-002, BR-ACS-002, BR-ACS-003, BR-ACS-006 | STEP-ACS-01 | UI, MOB | A fazer |
 | STEP-ACS-03 | Trocar senha | FR-ACS-003, BR-ACS-001, BR-ACS-004 | STEP-ACS-01 | UI, MOB | A fazer |
 
@@ -157,6 +157,7 @@ Os itens "Editar perfil", "Usuários bloqueados", "Privacidade" e "Excluir conta
 | 2026-12-10 | Respostas finais ("confirmo tudo"): Q9 = B (aviso, sem bloqueio); S-ACS-1 e S-ACS-2 confirmadas. Documento pronto. |
 | 2026-12-12 | Adicionada a §13 "Ordem de implementação" (fase 2): STEP-ACS-01 a 03; a confirmação ao sair (FR-ACS-004) já foi entregue no STEP-DSG-04. As seções seguintes foram renumeradas (14 e 15). Aberta a Q-ACS-1 (como se chega a Minha conta). Nenhuma regra de negócio foi alterada. |
 | 2026-12-12 | **Q-ACS-1 = A** (resposta do usuário): Minha conta é só a aba Conta, sem atalho de avatar no cabeçalho. §5 corrigida. |
+| 2026-12-12 | **STEP-ACS-01 concluído:** senha nova de 8 a 128 caracteres contados como pontos de código (um emoji = 1), login de contas antigas inalterado; aba Conta com `ProfileHeader` (nome e e-mail em tempo real, com "Tentar de novo" e erro neutro se o perfil não carregar). Verificações automáticas passando (typecheck, lint, testes unitários, export Android/iOS); achados da revisão de código corrigidos; teste manual no Android e no iOS feito pelo usuário. Pontos conhecidos, sem impacto funcional: sem conexão e sem cache, o cabeçalho fica carregando até a conexão voltar ("Sair" funciona); o estado de erro repete "Não foi possível carregar" no título e na mensagem (cosmético). |
 
 ## 15. Perguntas em aberto
 

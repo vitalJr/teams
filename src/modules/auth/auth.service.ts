@@ -7,7 +7,7 @@ import {
   signOut as firebaseSignOut,
   type User,
 } from 'firebase/auth';
-import { get, ref, serverTimestamp, update } from 'firebase/database';
+import { get, onValue, ref, serverTimestamp, update } from 'firebase/database';
 import { auth, db } from '../../config/firebase';
 import {
   AppError,
@@ -177,6 +177,36 @@ export async function getMyProfile(): Promise<UserProfile> {
     );
   }
   return check.profile;
+}
+
+/**
+ * Escuta o perfil de quem está logado (nome e e-mail da aba Conta, FR-ACS-005).
+ * Perfil ausente ou inválido vira um erro neutro: quem está logado não deve ver
+ * "cadastre-se novamente" (o "Complete seu cadastro" cuida disso no login).
+ */
+export function subscribeMyProfile(
+  uid: string,
+  onData: (profile: UserProfile) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  return onValue(
+    ref(db, `users/${uid}`),
+    snapshot => {
+      const check = classifyProfile(snapshot.val());
+      if (check.status === 'valid') {
+        profileCache = { uid, profile: check.profile };
+        onData(check.profile);
+      } else {
+        onError(
+          new AppError(
+            'profile-unavailable',
+            'Não foi possível carregar seu perfil.',
+          ),
+        );
+      }
+    },
+    onError,
+  );
 }
 
 /** Resultado de uma leitura bem-sucedida de `users/{uid}` (BR-SEC-004). */
