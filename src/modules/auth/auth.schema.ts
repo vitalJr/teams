@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 export const NAME_MAX_LENGTH = 60;
-export const PASSWORD_MIN_LENGTH = 6;
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
 
 export const NameSchema = z
   .string()
@@ -18,15 +19,25 @@ export const EmailSchema = z
   .min(1, 'Digite seu e-mail.')
   .pipe(z.email('E-mail inválido.'));
 
-/** Senha de uma conta nova. */
+/** Quantidade de caracteres como a pessoa vê (pontos de código: um emoji conta 1). */
+const characterCount = (value: string) => Array.from(value).length;
+
+/** Senha nova (BR-ACS-001): de 8 a 128 caracteres, qualquer caractere. */
 export const NewPasswordSchema = z
   .string()
-  .min(
-    PASSWORD_MIN_LENGTH,
+  .refine(
+    value => characterCount(value) >= PASSWORD_MIN_LENGTH,
     `A senha precisa ter pelo menos ${PASSWORD_MIN_LENGTH} caracteres.`,
+  )
+  .refine(
+    value => characterCount(value) <= PASSWORD_MAX_LENGTH,
+    `A senha pode ter no máximo ${PASSWORD_MAX_LENGTH} caracteres.`,
   );
 
-/** Senha digitada no login (só não pode estar vazia). */
+/**
+ * Senha digitada no login (só não pode estar vazia): contas antigas com 6 ou 7
+ * caracteres continuam entrando (S-ACS-2).
+ */
 export const PasswordSchema = z.string().min(1, 'Digite sua senha.');
 
 /**

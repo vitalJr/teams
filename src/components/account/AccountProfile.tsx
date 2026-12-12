@@ -1,0 +1,45 @@
+import React from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import type { SubscriptionResult } from '../../hooks/useSubscription';
+import { useTheme } from '../../hooks/useTheme';
+import { sizes, spacing } from '../theme';
+import { ErrorState, ProfileHeader } from '../ui';
+
+export type AccountProfileData = { name: string; email: string };
+
+type AccountProfileProps = {
+  uid: string;
+  profile: SubscriptionResult<AccountProfileData>;
+};
+
+/** Cabeçalho da aba Conta com nome e e-mail de quem está logado (FR-ACS-005). */
+export function AccountProfile({ uid, profile }: AccountProfileProps) {
+  const { colors } = useTheme();
+
+  if (profile.status === 'loading') {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+  if (profile.status === 'error') {
+    return <ErrorState message={profile.message} onRetry={profile.retry} />;
+  }
+  return (
+    <ProfileHeader
+      name={profile.data.name}
+      uid={uid}
+      subtitle={profile.data.email}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  // Mesma altura do avatar com folga, para a tela não pular quando o perfil chega.
+  loading: {
+    minHeight: sizes.avatar.xl + spacing.xxl * 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

@@ -14,6 +14,7 @@ export { InlineMessage } from './InlineMessage';
 export { ListItem } from './ListItem';
 export { LoadingView } from './LoadingView';
 export { PasswordField } from './PasswordField';
+export { ProfileHeader } from './ProfileHeader';
 export { SearchField } from './SearchField';
 export { SettingsGroup } from './SettingsGroup';
 export { SettingsRow } from './SettingsRow';

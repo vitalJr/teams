@@ -5,6 +5,7 @@ import {
   isPermissionDenied,
   toUserMessage,
 } from '../src/lib/errors';
+import { PASSWORD_MIN_LENGTH } from '../src/modules/auth/auth.schema';
 import { TimeoutError } from '../src/lib/timeout';
 
 // O Realtime Database rejeita gravações com um Error comum que tem `code`.
@@ -62,6 +63,14 @@ describe('toUserMessage', () => {
     );
     expect(spy).toHaveBeenCalledWith(error);
     spy.mockRestore();
+  });
+
+  it('should translate a weak password with the current minimum length', () => {
+    expect(toUserMessage(new FirebaseError('auth/weak-password', 'x'))).toBe(
+      `A senha precisa ter pelo menos ${String(
+        PASSWORD_MIN_LENGTH,
+      )} caracteres.`,
+    );
   });
 
   it('should not log known Auth errors', () => {

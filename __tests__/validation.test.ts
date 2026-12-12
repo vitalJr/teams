@@ -31,10 +31,51 @@ describe('auth field messages', () => {
     expect(fieldError(PasswordSchema, '')).toBe('Digite sua senha.');
   });
 
-  it('should require the minimum length for a new password', () => {
-    expect(fieldError(NewPasswordSchema, '12345')).toBe(
-      'A senha precisa ter pelo menos 6 caracteres.',
+  it('should reject a new password with 7 characters (BR-ACS-001)', () => {
+    expect(fieldError(NewPasswordSchema, 'abc1234')).toBe(
+      'A senha precisa ter pelo menos 8 caracteres.',
     );
-    expect(fieldError(NewPasswordSchema, '123456')).toBeNull();
+  });
+
+  it('should accept a new password with 8 characters', () => {
+    expect(fieldError(NewPasswordSchema, 'abc12345')).toBeNull();
+  });
+
+  it('should accept a new password with 128 characters', () => {
+    expect(fieldError(NewPasswordSchema, 'a'.repeat(128))).toBeNull();
+  });
+
+  it('should reject a new password with 129 characters', () => {
+    expect(fieldError(NewPasswordSchema, 'a'.repeat(129))).toBe(
+      'A senha pode ter no máximo 128 caracteres.',
+    );
+  });
+
+  it('should accept any character in a new password', () => {
+    expect(fieldError(NewPasswordSchema, 'çã 😀 !@#$%')).toBeNull();
+  });
+
+  it('should count an emoji as one character: 4 emoji are rejected', () => {
+    expect(fieldError(NewPasswordSchema, '😀'.repeat(4))).toBe(
+      'A senha precisa ter pelo menos 8 caracteres.',
+    );
+  });
+
+  it('should accept a new password with 8 emoji', () => {
+    expect(fieldError(NewPasswordSchema, '😀'.repeat(8))).toBeNull();
+  });
+
+  it('should accept a new password with 128 emoji', () => {
+    expect(fieldError(NewPasswordSchema, '😀'.repeat(128))).toBeNull();
+  });
+
+  it('should reject a new password with 129 emoji', () => {
+    expect(fieldError(NewPasswordSchema, '😀'.repeat(129))).toBe(
+      'A senha pode ter no máximo 128 caracteres.',
+    );
+  });
+
+  it('should accept a 6 character password on sign in (S-ACS-2)', () => {
+    expect(fieldError(PasswordSchema, '123456')).toBeNull();
   });
 });

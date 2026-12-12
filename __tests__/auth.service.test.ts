@@ -1,7 +1,9 @@
 import {
   databaseMock,
+  fakeSnapshot,
   mockAuth,
   mockData,
+  onValueMock,
   resetMocks,
 } from '../test-utils/firebaseMocks';
 import { toUserMessage } from '../src/lib/errors';
@@ -12,25 +14,37 @@ import {
   PROFILE_READ_TIMEOUT_MS,
   PROFILE_WRITE_TIMEOUT_MS,
   requestPasswordReset,
+  signIn,
   signOut,
   signUp,
+  subscribeMyProfile,
 } from '../src/modules/auth/auth.service';
 
-jest.mock(
-  'firebase/database',
-  () => require('../test-utils/firebaseMocks').databaseMock,
-);
+jest.mock('firebase/database', () => ({
+  ...require('../test-utils/firebaseMocks').databaseMock,
+  onValue: require('../test-utils/firebaseMocks').onValueMock,
+}));
 // Simula o Auth avisando a sessão nova durante a criação da conta.
 let mockOnAccountCreated: (() => void) | undefined;
 const mockDeleteUser = jest.fn(async () => undefined);
 const mockSendPasswordResetEmail = jest.fn(async () => undefined);
+const mockCreateUser = jest.fn();
+const mockSignIn = jest.fn<Promise<void>, [string, string]>(
+  async () => undefined,
+);
 
 jest.mock('firebase/auth', () => ({
   signOut: jest.fn(async () => undefined),
   deleteUser: () => mockDeleteUser(),
   sendPasswordResetEmail: () => mockSendPasswordResetEmail(),
+  signInWithEmailAndPassword: (
+    _auth: unknown,
+    email: string,
+    password: string,
+  ) => mockSignIn(email, password),
   createUserWithEmailAndPassword: jest.fn(
     async (_auth: unknown, email: string) => {
+      mockCreateUser(email);
       const user = { uid: 'nova', email };
       require('../test-utils/firebaseMocks').mockAuth.currentUser = user;
       mockOnAccountCreated?.();
@@ -167,7 +181,7 @@ describe('checkProfile', () => {
     const signingUp = signUp({
       name: 'Nova',
       email: 'nova@example.com',
-      password: '123456',
+      password: 'abc12345',
     });
     await new Promise<void>(resolve => setImmediate(resolve));
     mockData['users/nova'] = {
@@ -197,7 +211,7 @@ describe('signUp', () => {
     const signingUp = signUp({
       name: 'Nova',
       email: 'nova@example.com',
-      password: '123456',
+      password: 'abc12345',
     });
 
     await expect(signingUp).rejects.toMatchObject({
@@ -206,6 +220,112 @@ describe('signUp', () => {
         'Não foi possível concluir o cadastro. Tente criar a conta de novo.',
     });
     expect(mockDeleteUser).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('signUp password rule (BR-ACS-001)', () => {
+  beforeEach(async () => {
+    await signOut();
+    resetMocks();
+    mockCreateUser.mockClear();
+  });
+
+  it('should reject a 7 character password without creating the account', async () => {
+    await expect(
+      signUp({ name: 'Nova', email: 'nova@example.com', password: 'abc1234' }),
+    ).rejects.toMatchObject({
+      code: 'validation',
+      message: 'A senha precisa ter pelo menos 8 caracteres.',
+    });
+    expect(mockCreateUser).not.toHaveBeenCalled();
+  });
+
+  it('should create the account with an 8 character password', async () => {
+    await signUp({
+      name: 'Nova',
+      email: 'nova@example.com',
+      password: 'abc12345',
+    });
+    expect(mockCreateUser).toHaveBeenCalledWith('nova@example.com');
+  });
+});
+
+describe('subscribeMyProfile', () => {
+  const emit = (value: unknown) => {
+    const onData = jest.fn();
+    const onError = jest.fn();
+    onValueMock.mockImplementationOnce((_query, onSnapshot) => {
+      onSnapshot(fakeSnapshot(value));
+      return () => undefined;
+    });
+    subscribeMyProfile('ana', onData, onError);
+    return { onData, onError };
+  };
+
+  beforeEach(async () => {
+    await signOut();
+    resetMocks();
+  });
+
+  it('should listen to the profile of the signed in user', () => {
+    emit(ANA);
+    expect(onValueMock).toHaveBeenCalledWith(
+      'users/ana',
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('should deliver a valid profile', () => {
+    const { onData, onError } = emit(ANA);
+    expect(onData).toHaveBeenCalledWith(ANA);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('should deliver every change of the profile', () => {
+    const onData = jest.fn();
+    onValueMock.mockImplementationOnce((_query, onSnapshot) => {
+      onSnapshot(fakeSnapshot(ANA));
+      onSnapshot(fakeSnapshot({ ...ANA, name: 'Ana Souza' }));
+      return () => undefined;
+    });
+    subscribeMyProfile('ana', onData, jest.fn());
+    expect(onData).toHaveBeenLastCalledWith({ ...ANA, name: 'Ana Souza' });
+  });
+
+  it('should report a neutral error when the profile is missing', () => {
+    const { onData, onError } = emit(null);
+    expect(onData).not.toHaveBeenCalled();
+    expect(toUserMessage(onError.mock.calls[0]?.[0])).toBe(
+      'Não foi possível carregar seu perfil.',
+    );
+  });
+
+  it('should report a neutral error when the profile is invalid', () => {
+    const { onError } = emit({ name: 'Ana' });
+    expect(toUserMessage(onError.mock.calls[0]?.[0])).toBe(
+      'Não foi possível carregar seu perfil.',
+    );
+  });
+
+  it('should pass read errors to the caller', () => {
+    const onError = jest.fn();
+    const readError = new Error('permission_denied');
+    onValueMock.mockImplementationOnce((_query, _onSnapshot, onFailure) => {
+      onFailure?.(readError);
+      return () => undefined;
+    });
+    subscribeMyProfile('ana', jest.fn(), onError);
+    expect(onError).toHaveBeenCalledWith(readError);
+  });
+});
+
+describe('signIn', () => {
+  beforeEach(() => mockSignIn.mockClear());
+
+  it('should let an old account sign in with a 6 character password (S-ACS-2)', async () => {
+    await signIn({ email: 'ana@example.com', password: '123456' });
+    expect(mockSignIn).toHaveBeenCalledWith('ana@example.com', '123456');
   });
 });
 

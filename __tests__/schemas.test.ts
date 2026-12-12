@@ -14,7 +14,7 @@ describe('SignUpInputSchema', () => {
     const result = SignUpInputSchema.parse({
       name: '  Ana ',
       email: 'ana@example.com',
-      password: '123456',
+      password: 'abc12345',
     });
     expect(result.name).toBe('Ana');
   });
@@ -23,11 +23,11 @@ describe('SignUpInputSchema', () => {
     const result = SignUpInputSchema.safeParse({
       name: 'Ana',
       email: 'ana@example.com',
-      password: '123',
+      password: 'abc1234',
     });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.message).toBe(
-      'A senha precisa ter pelo menos 6 caracteres.',
+      'A senha precisa ter pelo menos 8 caracteres.',
     );
   });
 
@@ -35,7 +35,7 @@ describe('SignUpInputSchema', () => {
     const result = SignUpInputSchema.safeParse({
       name: 'Ana',
       email: 'ana@',
-      password: '123456',
+      password: 'abc12345',
     });
     expect(result.success).toBe(false);
   });
