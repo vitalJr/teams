@@ -88,7 +88,7 @@ describe('failureLineText', () => {
   });
 
   it('should show the reason of a rejection by permission', () => {
-    const reason = 'Não foi possível enviar a mensagem para este contato.';
+    const reason = 'Não foi possível enviar. Vocês não são mais contatos.';
     expect(failureLineText(reason)).toBe(reason);
   });
 });

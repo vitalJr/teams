@@ -11,7 +11,7 @@ export { FormScreen } from './FormScreen';
 export { IconButton } from './IconButton';
 export type { IconName } from './icons';
 export { InlineMessage } from './InlineMessage';
-export { ListItem } from './ListItem';
+export { ListItem, type ListItemAccessibilityAction } from './ListItem';
 export { LoadingView } from './LoadingView';
 export { PasswordField } from './PasswordField';
 export { ProfileHeader } from './ProfileHeader';

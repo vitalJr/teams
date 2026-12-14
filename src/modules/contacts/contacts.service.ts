@@ -4,6 +4,7 @@ import { db } from '../../config/firebase';
 import { AppError, isPermissionDenied } from '../../lib/errors';
 import { emailKey } from '../../lib/keys';
 import { subscribeList, type Unsubscribe } from '../../lib/realtime';
+import { withTimeout } from '../../lib/timeout';
 import { parseInput } from '../../lib/validation';
 import { EmailSchema } from '../auth/auth.schema';
 import { getMyProfile, requireUser } from '../auth/auth.service';
@@ -214,6 +215,24 @@ export async function cancelSentRequest(targetUid: string): Promise<void> {
   if (await pathExists(`contacts/${user.uid}/${targetUid}`)) {
     throw notPendingError();
   }
+}
+
+/** Tempo máximo para a remoção chegar ao servidor (sem conexão ela não termina). */
+export const REMOVE_CONTACT_TIMEOUT_MS = 10000;
+
+/**
+ * Remove o contato dos dois lados numa única operação (W8, BR-CON-001). A
+ * conversa e o histórico ficam, em modo somente leitura (FR-CON-001).
+ */
+export async function removeContact(contactUid: string): Promise<void> {
+  const user = requireUser();
+  await withTimeout(
+    update(ref(db), {
+      [`contacts/${user.uid}/${contactUid}`]: null,
+      [`contacts/${contactUid}/${user.uid}`]: null,
+    }),
+    REMOVE_CONTACT_TIMEOUT_MS,
+  );
 }
 
 export function subscribeContacts(

@@ -14,6 +14,8 @@ import {
   acceptContactRequest,
   cancelSentRequest,
   declineContactRequest,
+  REMOVE_CONTACT_TIMEOUT_MS,
+  removeContact,
   sendContactRequest,
   sentRequestDisplayName,
   sortNewestFirst,
@@ -362,6 +364,45 @@ describe('cancelSentRequest', () => {
     });
 
     await expect(cancelSentRequest('bia')).rejects.toBe(error);
+  });
+});
+
+describe('removeContact', () => {
+  beforeEach(signInAsAna);
+
+  it('should delete both sides of the contact in one atomic update', async () => {
+    await removeContact('bia');
+
+    expect(databaseMock.update).toHaveBeenCalledTimes(1);
+    expect(databaseMock.update).toHaveBeenCalledWith('', {
+      'contacts/ana/bia': null,
+      'contacts/bia/ana': null,
+    });
+    expect(databaseMock.remove).not.toHaveBeenCalled();
+    expect(databaseMock.set).not.toHaveBeenCalled();
+  });
+
+  it('should give up with a timeout when the server does not answer', async () => {
+    jest.useFakeTimers();
+    try {
+      databaseMock.update.mockImplementationOnce(() => new Promise(() => {}));
+      const removal = removeContact('bia');
+      jest.advanceTimersByTime(REMOVE_CONTACT_TIMEOUT_MS);
+      await expect(removal).rejects.toThrow(
+        'A operação passou do tempo limite.',
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('should require a signed-in user', async () => {
+    mockAuth.currentUser = null;
+
+    await expect(removeContact('bia')).rejects.toThrow(
+      'Sua sessão expirou. Entre novamente.',
+    );
+    expect(databaseMock.update).not.toHaveBeenCalled();
   });
 });
 
