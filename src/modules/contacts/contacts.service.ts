@@ -1,11 +1,4 @@
-import {
-  get,
-  ref,
-  remove,
-  serverTimestamp,
-  set,
-  update,
-} from 'firebase/database';
+import { get, ref, serverTimestamp, update } from 'firebase/database';
 import { z } from 'zod';
 import { db } from '../../config/firebase';
 import { AppError, isPermissionDenied } from '../../lib/errors';
@@ -17,11 +10,13 @@ import { getMyProfile, requireUser } from '../auth/auth.service';
 import {
   ContactRequestSchema,
   ContactSchema,
+  SentRequestSchema,
   type Contact,
   type ContactRequest,
+  type SentRequest,
 } from './contacts.schema';
 
-/** Envia um pedido de contato para o usuário dono do e-mail informado. */
+/** Envia um pedido de contato para o usuário dono do e-mail informado (W3). */
 export async function sendContactRequest(
   targetEmailInput: unknown,
 ): Promise<void> {
@@ -52,10 +47,17 @@ export async function sendContactRequest(
   ]);
 
   try {
-    await set(ref(db, `contactRequests/${targetUid.data}/${user.uid}`), {
-      name: profile.name,
-      email: profile.email,
-      createdAt: serverTimestamp(),
+    // O par recebido + enviado nasce junto, com o mesmo horário do servidor.
+    await update(ref(db), {
+      [`contactRequests/${targetUid.data}/${user.uid}`]: {
+        name: profile.name,
+        email: profile.email,
+        createdAt: serverTimestamp(),
+      },
+      [`sentRequests/${user.uid}/${targetUid.data}`]: {
+        email: targetEmail,
+        createdAt: serverTimestamp(),
+      },
     });
   } catch (error) {
     if (isPermissionDenied(error)) {
@@ -66,10 +68,10 @@ export async function sendContactRequest(
 }
 
 /**
- * As regras rejeitam o pedido cruzado (BR-SEC-002), inclusive quando os dois
- * enviam ao mesmo tempo: relê o que o app pode ver para mostrar o motivo certo.
- * Outros motivos (o alvo já me tem como contato, conta excluída, pedido já
- * enviado) não podem ou não devem ser revelados: mensagem neutra (AGENTS.md §14).
+ * As regras rejeitam o pedido cruzado e o duplicado (BR-REQ-001), inclusive
+ * quando os dois enviam ao mesmo tempo: relê o que o app pode ver para mostrar
+ * o motivo certo. Outros motivos (o alvo já me tem como contato, conta
+ * excluída) não podem ou não devem ser revelados: mensagem neutra (AGENTS.md §14).
  * Se a releitura falhar por outro motivo, devolve o erro original da gravação.
  */
 async function explainDeniedRequest(
@@ -88,11 +90,15 @@ async function explainDeniedRequest(
   );
 }
 
-/** Falha se os dois já são contatos ou se `targetUid` já enviou um pedido para `uid`. */
+/**
+ * Falha se os dois já são contatos, se `targetUid` já enviou um pedido para
+ * `uid` (cruzado) ou se `uid` já tem um pedido pendente para ele (BR-REQ-001).
+ */
 async function assertCanRequest(uid: string, targetUid: string): Promise<void> {
-  const [existingContact, receivedRequest] = await Promise.all([
+  const [existingContact, receivedRequest, sentRequest] = await Promise.all([
     get(ref(db, `contacts/${uid}/${targetUid}`)),
     get(ref(db, `contactRequests/${uid}/${targetUid}`)),
+    get(ref(db, `sentRequests/${uid}/${targetUid}`)),
   ]);
   if (existingContact.exists()) {
     throw new AppError(
@@ -100,23 +106,60 @@ async function assertCanRequest(uid: string, targetUid: string): Promise<void> {
       'Este usuário já está nos seus contatos.',
     );
   }
-  // Evita dois pedidos cruzados entre as mesmas pessoas.
   if (receivedRequest.exists()) {
     throw new AppError(
       'request-already-received',
       'Este usuário já te enviou um pedido. Veja na aba Pedidos.',
     );
   }
+  // O pedido original e a data dele não mudam (BR-REQ-003).
+  if (sentRequest.exists()) {
+    throw new AppError(
+      'request-already-sent',
+      'Você já enviou um pedido para esta pessoa.',
+    );
+  }
 }
 
-/** Aceita o pedido: cria o contato dos dois lados e apaga o pedido, de forma atômica. */
+const notPendingError = () =>
+  new AppError('request-not-pending', 'Este pedido não está mais pendente.');
+
+/** `true` quando o caminho existe (ex.: o lado do pedido que eu posso ler). */
+async function pathExists(path: string): Promise<boolean> {
+  const snapshot = await get(ref(db, path));
+  return snapshot.exists();
+}
+
+/**
+ * Grava a mudança atômica de um pedido. Se as regras negarem porque o pedido
+ * mudou no meio do caminho (aceito, cancelado, recusado), explica isso (§9);
+ * qualquer outro erro, inclusive na releitura, sobe como veio.
+ */
+async function updatePendingRequest(
+  requestPath: string,
+  changes: Record<string, unknown>,
+): Promise<void> {
+  try {
+    await update(ref(db), changes);
+  } catch (error) {
+    if (isPermissionDenied(error) && !(await pathExists(requestPath))) {
+      throw notPendingError();
+    }
+    throw error;
+  }
+}
+
+/**
+ * Aceita o pedido (W6): cria o contato dos dois lados e apaga o recebido e o
+ * enviado do remetente, de forma atômica.
+ */
 export async function acceptContactRequest(
   request: ContactRequest,
 ): Promise<void> {
   const user = requireUser();
   const profile = await getMyProfile();
 
-  await update(ref(db), {
+  await updatePendingRequest(`contactRequests/${user.uid}/${request.id}`, {
     [`contacts/${user.uid}/${request.id}`]: {
       name: request.name,
       email: request.email,
@@ -128,14 +171,49 @@ export async function acceptContactRequest(
       createdAt: serverTimestamp(),
     },
     [`contactRequests/${user.uid}/${request.id}`]: null,
+    [`sentRequests/${request.id}/${user.uid}`]: null,
   });
 }
 
+/**
+ * Recusa o pedido (W5): apaga o recebido e o enviado do remetente na mesma
+ * operação; para ele, o pedido some em silêncio (Q-REQ-2 = B, Q-REQ-3 = A).
+ * Se o remetente já tinha cancelado, avisa que o pedido não está mais
+ * pendente; na corrida exata com o cancelamento, não há mensagem (Q-DM-1 = A).
+ */
 export async function declineContactRequest(
   requesterUid: string,
 ): Promise<void> {
   const user = requireUser();
-  await remove(ref(db, `contactRequests/${user.uid}/${requesterUid}`));
+  // Já cancelado pelo remetente: apagar não teria efeito, então avisa (§9).
+  if (!(await pathExists(`contactRequests/${user.uid}/${requesterUid}`))) {
+    throw notPendingError();
+  }
+  await update(ref(db), {
+    [`contactRequests/${user.uid}/${requesterUid}`]: null,
+    [`sentRequests/${requesterUid}/${user.uid}`]: null,
+  });
+}
+
+/**
+ * Cancela um pedido enviado (W4): apaga o enviado e o recebido do destinatário,
+ * sem aviso a ninguém (FR-REQ-003). Apagar o que já não existe é aceito pelas
+ * regras, então o app confere antes se o pedido ainda está pendente.
+ */
+export async function cancelSentRequest(targetUid: string): Promise<void> {
+  const user = requireUser();
+  const sentPath = `sentRequests/${user.uid}/${targetUid}`;
+  if (!(await pathExists(sentPath))) {
+    throw notPendingError();
+  }
+  await updatePendingRequest(sentPath, {
+    [`contactRequests/${targetUid}/${user.uid}`]: null,
+    [sentPath]: null,
+  });
+  // Aceito entre a leitura e a gravação: o update não apagou nada, já são contatos.
+  if (await pathExists(`contacts/${user.uid}/${targetUid}`)) {
+    throw notPendingError();
+  }
 }
 
 export function subscribeContacts(
@@ -146,36 +224,38 @@ export function subscribeContacts(
   return subscribeList(
     ref(db, `contacts/${uid}`),
     ContactSchema,
-    contacts => onData(contacts.sort((a, b) => a.name.localeCompare(b.name))),
+    contacts =>
+      onData(
+        contacts.sort((firstContact, secondContact) =>
+          firstContact.name.localeCompare(secondContact.name),
+        ),
+      ),
     onError,
   );
 }
 
-/** Prazo de um pedido pendente, contado do `createdAt` (BR-REQ-007). */
-export const REQUEST_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000;
-
-/** `true` quando o pedido já venceu (30 dias ou mais desde o envio). */
-export function isRequestExpired(
-  request: Pick<ContactRequest, 'createdAt'>,
-  now: number,
-): boolean {
-  return now - request.createdAt >= REQUEST_EXPIRY_MS;
-}
-
 /**
- * Pedidos recebidos que aparecem na lista: os pendentes (aceitos e recusados
- * saem do nó) e não vencidos, do mais recente para o mais antigo (BR-REQ-010,
- * FR-UNR-005). O tamanho desta lista é o badge da aba Pedidos (BR-UNR-003).
+ * Pedidos pendentes do mais recente para o mais antigo (FR-UNR-005), sem
+ * filtro de idade: todos aparecem e contam (BR-REQ-010; expiração adiada).
+ * Aceitos, recusados e cancelados já saíram do nó.
  */
-export function visibleReceivedRequests(
-  requests: readonly ContactRequest[],
-  now: number,
-): ContactRequest[] {
-  return requests
-    .filter(request => !isRequestExpired(request, now))
-    .sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
+export function sortNewestFirst<T extends { id: string; createdAt: number }>(
+  requests: readonly T[],
+): T[] {
+  return [...requests].sort(
+    (first, second) =>
+      second.createdAt - first.createdAt || first.id.localeCompare(second.id),
+  );
 }
 
+/** Nome mostrado num pedido enviado: o do perfil, ou o e-mail (FR-REQ-002). */
+export function sentRequestDisplayName(
+  request: Pick<SentRequest, 'name' | 'email'>,
+): string {
+  return request.name ?? request.email;
+}
+
+/** Pedidos recebidos pendentes, do mais recente para o mais antigo. */
 export function subscribeContactRequests(
   uid: string,
   onData: (requests: ContactRequest[]) => void,
@@ -184,7 +264,21 @@ export function subscribeContactRequests(
   return subscribeList(
     ref(db, `contactRequests/${uid}`),
     ContactRequestSchema,
-    onData,
+    requests => onData(sortNewestFirst(requests)),
+    onError,
+  );
+}
+
+/** Pedidos enviados pendentes, do mais recente para o mais antigo. */
+export function subscribeSentRequests(
+  uid: string,
+  onData: (requests: SentRequest[]) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  return subscribeList(
+    ref(db, `sentRequests/${uid}`),
+    SentRequestSchema,
+    requests => onData(sortNewestFirst(requests)),
     onError,
   );
 }

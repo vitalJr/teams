@@ -31,10 +31,13 @@ const FIELD_ERROR_CODES: ReadonlySet<AppErrorCode> = new Set([
   'self-request',
   'already-contact',
   'request-already-received',
+  'request-already-sent',
   'request-not-allowed',
 ]);
 
-export function AddContactScreen(_props: RootScreenProps<'AddContact'>) {
+export function AddContactScreen({
+  navigation,
+}: RootScreenProps<'AddContact'>) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const showSnackbar = useSnackbar();
@@ -66,6 +69,14 @@ export function AddContactScreen(_props: RootScreenProps<'AddContact'>) {
       email.reset();
       showSnackbar({
         message: 'Pedido enviado com sucesso! Aguarde até o usuário aceitar.',
+        action: {
+          label: 'Ver enviados',
+          onPress: () =>
+            navigation.navigate('Home', {
+              screen: 'Requests',
+              params: { segment: 'sent' },
+            }),
+        },
       });
     }
   };

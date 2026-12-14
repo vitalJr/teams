@@ -102,3 +102,29 @@ export function formatSpokenListDate(timestamp: number, now: number): string {
   }
   return `em ${formatDate(timestamp)}`;
 }
+
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
+
+const countLabel = (count: number, singular: string, plural: string) =>
+  `há ${count} ${count === 1 ? singular : plural}`;
+
+/**
+ * Tempo decorrido desde o instante: "agora", "há 5 minutos", "há 1 hora",
+ * "há 2 dias" (data relativa dos pedidos, screens.md §6). Um instante no
+ * futuro (relógio do aparelho atrasado) conta como "agora".
+ */
+export function formatTimeAgo(timestamp: number, now: number): string {
+  const elapsed = now - timestamp;
+  if (elapsed < MINUTE_MS) {
+    return 'agora';
+  }
+  if (elapsed < HOUR_MS) {
+    return countLabel(Math.floor(elapsed / MINUTE_MS), 'minuto', 'minutos');
+  }
+  if (elapsed < DAY_MS) {
+    return countLabel(Math.floor(elapsed / HOUR_MS), 'hora', 'horas');
+  }
+  return countLabel(Math.floor(elapsed / DAY_MS), 'dia', 'dias');
+}

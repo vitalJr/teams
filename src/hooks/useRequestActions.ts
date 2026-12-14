@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmDestructive } from '../lib/confirm';
 import { toUserMessage } from '../lib/errors';
-import type { ContactRequest } from '../modules/contacts/contacts.schema';
+import type {
+  ContactRequest,
+  SentRequest,
+} from '../modules/contacts/contacts.schema';
 import {
   acceptContactRequest,
+  cancelSentRequest,
   declineContactRequest,
+  sentRequestDisplayName,
 } from '../modules/contacts/contacts.service';
 import { useOpenChat } from './useOpenChat';
 import { useSnackbar } from './useSnackbar';
 
-export type RequestAction = 'accept' | 'decline';
+export type RequestAction = 'accept' | 'decline' | 'cancel';
 
 /**
- * Aceitar e recusar pedidos recebidos (screens.md §6). Cada pedido tem o próprio
+ * Aceitar e recusar pedidos recebidos e cancelar enviados (screens.md §6). Cada pedido tem o próprio
  * estado: enquanto um está ocupado, os outros continuam livres.
  */
 export function useRequestActions() {
@@ -72,10 +77,26 @@ export function useRequestActions() {
     [track, showSnackbar],
   );
 
+  const cancel = useCallback(
+    (request: SentRequest) =>
+      confirmDestructive({
+        title: `Cancelar pedido para ${sentRequestDisplayName(request)}?`,
+        cancelLabel: 'Voltar',
+        confirmLabel: 'Cancelar pedido',
+        onConfirm: () => {
+          track(request.id, 'cancel', async () => {
+            await cancelSentRequest(request.id);
+            showSnackbar({ message: 'Pedido cancelado.' });
+          }).catch(error => console.error(error));
+        },
+      }),
+    [track, showSnackbar],
+  );
+
   const pendingAction = useCallback(
     (id: string): RequestAction | undefined => pending[id],
     [pending],
   );
 
-  return { accept, decline, pendingAction };
+  return { accept, decline, cancel, pendingAction };
 }

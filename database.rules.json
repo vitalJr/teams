@@ -27,10 +27,24 @@
       "$toUid": {
         ".read": "auth != null && auth.uid === $toUid",
         "$fromUid": {
-          ".write": "auth != null && (newData.exists() ? (auth.uid === $fromUid && $fromUid !== $toUid && !root.child('deletedUsers').child(auth.uid).exists() && root.child('users').child($toUid).exists() && !root.child('deletedUsers').child($toUid).exists() && !root.child('contacts').child($toUid).child($fromUid).exists() && !root.child('contacts').child($fromUid).child($toUid).exists() && !root.child('contactRequests').child($fromUid).child($toUid).exists()) : (auth.uid === $fromUid || auth.uid === $toUid))",
-          ".validate": "newData.hasChildren(['name', 'email', 'createdAt'])",
+          ".write": "auth != null && (newData.exists() ? (auth.uid === $fromUid && $fromUid !== $toUid && !root.child('deletedUsers').child(auth.uid).exists() && root.child('users').child($toUid).exists() && !root.child('deletedUsers').child($toUid).exists() && !root.child('contacts').child($toUid).child($fromUid).exists() && !root.child('contacts').child($fromUid).child($toUid).exists() && !data.exists() && !root.child('contactRequests').child($fromUid).child($toUid).exists()) : ((auth.uid === $fromUid || auth.uid === $toUid) && !newData.parent().parent().parent().child('sentRequests').child($fromUid).child($toUid).exists()))",
+          ".validate": "newData.hasChildren(['name', 'email', 'createdAt']) && newData.parent().parent().parent().child('sentRequests').child($fromUid).child($toUid).child('createdAt').val() === now",
           "name": { ".validate": "newData.val() === root.child('users').child(auth.uid).child('name').val()" },
           "email": { ".validate": "newData.val() === auth.token.email" },
+          "createdAt": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+
+    "sentRequests": {
+      "$fromUid": {
+        ".read": "auth != null && auth.uid === $fromUid",
+        "$toUid": {
+          ".write": "auth != null && (newData.exists() ? (auth.uid === $fromUid && !root.child('deletedUsers').child(auth.uid).exists()) : (!data.exists() || (auth.uid === $fromUid && !newData.parent().parent().parent().child('contactRequests').child($toUid).child($fromUid).exists()) || (auth.uid === $toUid && root.child('contactRequests').child($toUid).child($fromUid).exists() && !newData.parent().parent().parent().child('contactRequests').child($toUid).child($fromUid).exists())))",
+          ".validate": "newData.hasChildren(['email', 'createdAt']) && newData.parent().parent().parent().child('contactRequests').child($toUid).child($fromUid).child('createdAt').val() === now",
+          "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
+          "email": { ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 254" },
           "createdAt": { ".validate": "newData.val() === now" },
           "$other": { ".validate": false }
         }

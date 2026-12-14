@@ -1,4 +1,8 @@
-import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import type {
+  CompositeScreenProps,
+  NavigatorScreenParams,
+} from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 export type RootStackParamList = {
@@ -15,12 +19,22 @@ export type RootStackParamList = {
 export type HomeTabParamList = {
   Conversations: undefined;
   Contacts: undefined;
-  Requests: undefined;
+  Requests: { segment?: RequestsSegment } | undefined;
   Account: undefined;
 };
 
+/** Abas internas de Pedidos (screens.md §6). */
+export type RequestsSegment = 'received' | 'sent';
+
 export type RootScreenProps<K extends keyof RootStackParamList> =
   NativeStackScreenProps<RootStackParamList, K>;
+
+/** Props de uma aba da Home, que também navega pelas rotas da pilha raiz. */
+export type HomeTabScreenProps<K extends keyof HomeTabParamList> =
+  CompositeScreenProps<
+    BottomTabScreenProps<HomeTabParamList, K>,
+    RootScreenProps<keyof RootStackParamList>
+  >;
 
 // Tipagem global para useNavigation() sem genéricos.
 declare global {

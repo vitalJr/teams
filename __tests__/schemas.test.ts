@@ -8,6 +8,7 @@ import {
   MessageSchema,
   MessageTextSchema,
 } from '../src/modules/chat/chat.schema';
+import { SentRequestSchema } from '../src/modules/contacts/contacts.schema';
 
 describe('SignUpInputSchema', () => {
   it('should accept a valid sign up and trim the name', () => {
@@ -180,5 +181,39 @@ describe('CompleteProfileInputSchema', () => {
     expect(result.error?.issues[0]?.message).toBe(
       'O nome pode ter no máximo 60 caracteres.',
     );
+  });
+});
+
+describe('SentRequestSchema', () => {
+  it('should accept a sent request without a name', () => {
+    expect(
+      SentRequestSchema.safeParse({ email: 'bia@example.com', createdAt: 1 })
+        .success,
+    ).toBe(true);
+  });
+
+  it('should accept a sent request with the profile name', () => {
+    expect(
+      SentRequestSchema.safeParse({
+        name: 'Bia',
+        email: 'bia@example.com',
+        createdAt: 1,
+      }).success,
+    ).toBe(true);
+  });
+
+  it('should reject a sent request without the date', () => {
+    expect(
+      SentRequestSchema.safeParse({ email: 'bia@example.com' }).success,
+    ).toBe(false);
+  });
+
+  it('should reject a sent request with a non-numeric date', () => {
+    expect(
+      SentRequestSchema.safeParse({
+        email: 'bia@example.com',
+        createdAt: '2026-12-14',
+      }).success,
+    ).toBe(false);
   });
 });

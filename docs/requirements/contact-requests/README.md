@@ -145,7 +145,7 @@ Apenas o Realtime Database (plano Spark, custo zero). Sem processos agendados. *
 
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
-| STEP-REQ-01 | Enviados e cancelar | FR-REQ-001 (exceto recusa < 7 dias e bloqueio), FR-REQ-002, FR-REQ-003, FR-REQ-004 (sem o intervalo), FR-REQ-005; BR-REQ-001 a 004, 006, 008, 010 (sem expiração); fecha G8; DM-7 (só `sentRequests`) | fase 1 concluída | UI, DADOS, MOB | A fazer |
+| STEP-REQ-01 | Enviados e cancelar | FR-REQ-001 (exceto recusa < 7 dias e bloqueio), FR-REQ-002, FR-REQ-003, FR-REQ-004 (sem o intervalo), FR-REQ-005; BR-REQ-001 a 004, 006, 008, 010 (sem expiração); fecha G8; DM-7 (só `sentRequests`) | fase 1 concluída | UI, DADOS, MOB | Em andamento (2026-12-14: app implementado; regras com DADOS; falta o teste nos emuladores Android e iOS) |
 | STEP-REQ-02 | Expiração de 30 dias e intervalo de 7 dias após recusa | FR-REQ-006, FR-REQ-001 (recusa < 7 dias), BR-REQ-005, BR-REQ-007, BR-REQ-009, BR-REQ-010 (só não vencidos); `declinedRequests`; limpeza tardia | STEP-REQ-01, STEP-CON-02 | DADOS, MOB | **Adiado** (backlog, fora da fase 2; decisão de 2026-12-14) |
 | (STEP-CON-02) | Pedido para quem me bloqueou | FR-REQ-001 (critério do bloqueio) e a mensagem neutra "Não é possível enviar um pedido para esta pessoa agora." | STEP-REQ-01 | — | Entregue no [STEP-CON-02](../contact-management/README.md#13-ordem-de-implementação) |
 | (STEP-DEL) | Remetente excluiu a conta (§9) | §9, linha "Remetente excluiu a conta" | fase 4 | — | Entregue na fase 4 ([account-deletion](../account-deletion/README.md)) |

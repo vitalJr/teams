@@ -1,6 +1,7 @@
 import {
   badgeLabel,
   conversationAccessibilityLabel,
+  countedLabel,
   conversationPreview,
   conversationSearchFields,
   messageBodyText,
@@ -220,5 +221,19 @@ describe('tabAccessibilityLabel', () => {
     expect(
       tabAccessibilityLabel('Contatos', undefined, unreadTabLabel),
     ).toBeUndefined();
+  });
+});
+
+describe('countedLabel', () => {
+  it('should add the count in parentheses', () => {
+    expect(countedLabel('Enviados', 2)).toBe('Enviados (2)');
+  });
+
+  it('should show zero when the list is empty', () => {
+    expect(countedLabel('Recebidos', 0)).toBe('Recebidos (0)');
+  });
+
+  it('should show only the title while the list loads', () => {
+    expect(countedLabel('Recebidos', undefined)).toBe('Recebidos');
   });
 });
