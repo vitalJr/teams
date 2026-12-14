@@ -38,42 +38,42 @@ chatMembers/{g}/me/name          = name        // para cada grupo em que sou mem
 
 ## Pedidos
 
-**W3 — Enviar pedido** (FR-REQ-001). Antes: `userEmails/key(e)` → `to`; `contacts/me/to`, `contactRequests/me/to` (cruzado), `sentRequests/me/to` (duplicado) para escolher a mensagem. Bloqueio, recusa < 7 dias e conta excluída só aparecem como rejeição da regra → "Não é possível enviar um pedido para esta pessoa agora."
+**W3 — Enviar pedido** (FR-REQ-001). Antes: `userEmails/key(e)` → `to`; `contacts/me/to`, `contactRequests/me/to` (cruzado), `sentRequests/me/to` (duplicado) para escolher a mensagem. Bloqueio e conta excluída só aparecem como rejeição da regra → "Não é possível enviar um pedido para esta pessoa agora." (mensagem criada no STEP-CON-02). A recusa há menos de 7 dias entra com o STEP-REQ-02 (adiado em 2026-12-14). Pedido meu pendente para `to`, **com qualquer idade**, não pode ser sobrescrito (BR-REQ-001/003): a regra nega e a data original não muda.
 ```
 contactRequests/to/me    = { name: myName, email: auth.email, createdAt: TS }
 sentRequests/me/to       = { email: e, createdAt: TS }
 ```
 Sem `name`: o remetente não pode ler o perfil de `to` antes do pedido. Depois de gravado, a leitura de `publicProfiles/to` passa a ser permitida (pelo `sentRequests`) e a lista "Enviados" mostra esse nome, ou o e-mail se o perfil não carregar.
 
-**W4 — Cancelar** (FR-REQ-003)
+**W4 — Cancelar** (FR-REQ-003). Os dois caminhos são obrigatórios: a regra nega apagar um lado do par sem o outro.
 ```
 contactRequests/to/me = null
 sentRequests/me/to    = null
 ```
 
-**W5 — Recusar** (FR-REQ-004)
+**W5 — Recusar** (FR-REQ-004, Q-REQ-2 = B, Q-REQ-3 = A). Apaga o pedido dos dois lados na mesma operação; o pedido some dos "Enviados" do remetente em silêncio e ele pode reenviar na hora.
 ```
 contactRequests/me/from     = null
-declinedRequests/me/from    = { declinedAt: TS }
+sentRequests/from/me        = null     // obrigatório: o destinatário só apaga o enviado do remetente junto com o próprio recebido
 ```
+**[Adiado em 2026-12-14, STEP-REQ-02]** Quando o intervalo de 7 dias voltar, acrescentar `declinedRequests/me/from = { declinedAt: TS }` nesta mesma operação.
 
-**W6 — Aceitar** (FR-REQ-005). Antes: o pedido não pode estar vencido (o app esconde vencidos; a regra rejeita).
+**W6 — Aceitar** (FR-REQ-005). Sem verificação de idade (expiração adiada em 2026-12-14): um pedido pendente com qualquer idade pode ser aceito.
 ```
 contacts/me/from            = { name: req.name, email: req.email, createdAt: TS }
 contacts/from/me            = { name: myName, email: auth.email, createdAt: TS }
 contactRequests/me/from     = null
 sentRequests/from/me        = null
-contactRequests/from/me     = null     // se houver pedido meu vencido para ele
-sentRequests/me/from        = null
 ```
-Nada é criado para o chat 1:1 (D1).
+Nada é criado para o chat 1:1 (D1). Não há pedido meu para ele a apagar: o pedido cruzado é negado com qualquer idade, então os dois sentidos nunca coexistem.
 
-**W7 — Limpeza tardia** (dono, ao carregar listas)
+**W7 — Limpeza tardia** (dono, ao carregar listas). Na fase 2 não há limpeza de pedidos (expiração e intervalo adiados em 2026-12-14); sobra só a linha de `blocks`, que entra na fase 4.
 ```
-contactRequests/me/x  = null   // createdAt <= agora − 30 dias
-sentRequests/me/x     = null   // idem
-declinedRequests/me/x = null   // declinedAt <= agora − 7 dias
-blocks/me/x           = null   // deletedUsers/x existe (BR-DEL-007)
+blocks/me/x           = null   // deletedUsers/x existe (BR-DEL-007), fase 4
+// [Adiado em 2026-12-14, STEP-REQ-02] quando a expiração e o intervalo voltarem:
+// contactRequests/me/x  = null + sentRequests/x/me = null   // createdAt <= agora − 30 dias (o par sai junto)
+// sentRequests/me/x     = null + contactRequests/x/me = null // idem
+// declinedRequests/me/x = null   // declinedAt <= agora − 7 dias
 // conversations/me/k = null  (formato antigo): OBSOLETO desde 2026-12-10. Os dados antigos são apagados no deploy do STEP-GRP-02 e a regra nova nega escrita em chave sem '_' (README §9).
 ```
 
@@ -85,16 +85,17 @@ contacts/me/x = null
 contacts/x/me = null
 ```
 
-**W9 — Bloquear** (FR-CON-002, BR-CON-007).
+**W9 — Bloquear** (FR-CON-002, BR-CON-007, Q-CON-2 = B). O pedido dele para mim é tratado como uma recusa (W5): some dos meus Recebidos e dos Enviados dele, em silêncio.
 ```
 blocks/me/x             = { name, email, createdAt: TS }
 contacts/me/x           = null
 contacts/x/me           = null
 contactRequests/me/x    = null     // pedido recebido dele
-contactRequests/x/me    = null     // pedido meu para ele
+sentRequests/x/me       = null     // o enviado dele (Q-CON-2 = B); a regra exige junto com a linha de cima
+contactRequests/x/me    = null     // pedido meu para ele (cancelado dos dois lados)
 sentRequests/me/x       = null
-// sentRequests/x/me NÃO é apagado: o bloqueado continua vendo o pedido como pendente até vencer (BR-CON-007)
 ```
+As linhas de pedido podem ir sempre, mesmo sem pedido pendente: apagar um caminho que não existe é aceito pela regra (cobre a corrida em que ele cancela no mesmo instante do bloqueio). O bloqueio não é anunciado; o bloqueado só pode percebê-lo ao reenviar ("Não é possível enviar um pedido para esta pessoa agora.", S-CON-1).
 
 **W10 — Desbloquear**: `blocks/me/x = null`.
 
@@ -239,7 +240,8 @@ Ao ir para segundo plano ou sair (BR-ACS-005): `presence/me/connections/{connId}
 // listas próprias
 users/me = null ; publicProfiles/me = null ; userEmails/key(auth.email) = null
 contacts/me = null ; conversations/me = null ; contactRequests/me = null ; sentRequests/me = null
-declinedRequests/me = null ; blocks/me = null ; hiddenMessages/me = null
+blocks/me = null ; hiddenMessages/me = null
+declinedRequests/me = null                   // só se o STEP-REQ-02 (adiado) tiver sido feito
 presence/me = null ; privacySettings/me = null
 // minhas entradas nas listas dos outros
 contacts/{c}/me = null                       // para cada contato c

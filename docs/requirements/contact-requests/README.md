@@ -1,9 +1,10 @@
 # Pedidos de contato: enviados, cancelamento, privacidade e anti-insistência
 
 > Propostas aprovadas: **#2** e a parte de privacidade da **#4**. Prefixo de IDs: `REQ`. Fase: **2**.
-> Status: **pronto para design e desenvolvimento** (Q4 = B, Q5 = A com 7 dias, Q6 = A com 30 dias).
-> Ordem de implementação (fase 2) na §13. Q-REQ-1 respondida em 2026-12-12.
-> **Restrição (Q2 = B):** sem Cloud Functions. Tudo é feito pelo app + Security Rules. A expiração é "tardia": os pedidos vencidos deixam de valer pelas regras e são limpos pelo app quando aparecem.
+> Status: **pronto para design e desenvolvimento** (Q4 = B, Q5 = A com 7 dias, Q6 = A com 30 dias; a parte "recusa não revelada" da Q6 foi substituída pela Q-REQ-2 = B em 2026-12-14). Q-REQ-3 = A e Q-CON-2 = B respondidas em 2026-12-14.
+> **Simplificação de 2026-12-14 (decisão do usuário):** a expiração de 30 dias e o intervalo de 7 dias após recusa foram **adiados** para depois da fase 2 (STEP-REQ-02, backlog). Os textos ficam, marcados com **[Adiado em 2026-12-14]**.
+> Ordem de implementação (fase 2) na §13. Q-REQ-1 respondida em 2026-12-12; Q-REQ-2 e Q-REQ-3 em 2026-12-14.
+> **Restrição (Q2 = B):** sem Cloud Functions. Tudo é feito pelo app + Security Rules. **[Adiado em 2026-12-14]** A expiração é "tardia": os pedidos vencidos deixam de valer pelas regras e são limpos pelo app quando aparecem.
 
 ## 1. Visão geral
 
@@ -16,7 +17,7 @@
 **Objetivo.** Dar visibilidade e controle sobre os pedidos enviados, evitar insistência e proteger a privacidade de quem está cadastrado.
 **Sucesso.**
 - Todo pedido pendente aparece para quem enviou e para quem recebeu.
-- Após uma recusa, a mesma pessoa não consegue reenviar antes do intervalo definido (BR-REQ-005).
+- **[Adiado em 2026-12-14]** Após uma recusa, a mesma pessoa não consegue reenviar antes do intervalo definido (BR-REQ-005). Na fase 2, a insistência é tratada pelo bloqueio ([`contact-management`](../contact-management/README.md)).
 
 ## 2. Glossário
 
@@ -24,8 +25,8 @@
 |---|---|
 | Pedido recebido | Pedido pendente em que eu sou o destinatário. |
 | Pedido enviado | Pedido pendente em que eu sou o remetente. |
-| Intervalo após recusa | Período em que o remetente não pode reenviar para quem recusou: 7 dias (Q5 = A). |
-| Expiração | Prazo após o qual um pedido pendente deixa de valer: 30 dias (Q6 = A). |
+| Intervalo após recusa | **[Adiado em 2026-12-14]** Período em que o remetente não pode reenviar para quem recusou: 7 dias (Q5 = A). |
+| Expiração | **[Adiado em 2026-12-14]** Prazo após o qual um pedido pendente deixa de valer: 30 dias (Q6 = A). |
 
 ## 3. Usuários e permissões
 
@@ -37,7 +38,8 @@
 
 ## 4. Escopo
 
-**Inclui:** aba Pedidos dividida em "Recebidos" e "Enviados"; cancelar pedido enviado; impedir pedido duplicado; intervalo após recusa; expiração; ordenação por data; contador de recebidos (badge, ver [`unread-and-timestamps`](../unread-and-timestamps/README.md)).
+**Inclui:** aba Pedidos dividida em "Recebidos" e "Enviados"; cancelar pedido enviado; impedir pedido duplicado; ordenação por data; contador de recebidos (badge, ver [`unread-and-timestamps`](../unread-and-timestamps/README.md)).
+**Adiado (2026-12-14, fora da fase 2):** intervalo de 7 dias após recusa (BR-REQ-005, BR-REQ-009) e expiração de 30 dias (FR-REQ-006, BR-REQ-007), no STEP-REQ-02 (backlog).
 **Fora do escopo:** convite por e-mail para quem não tem conta; buscar pessoas por nome; sugestões de contatos.
 
 ## 5. Fluxos
@@ -49,7 +51,7 @@
 
 **Cancelar** (FR-REQ-003): Pedidos → Enviados → "Cancelar" → confirmação "Cancelar pedido para {nome}?" → o pedido some dos dois lados.
 
-**Recusar** (FR-REQ-004): Pedidos → Recebidos → "Recusar" → o pedido some de Recebidos. Para o remetente, o pedido continua aparecendo como pendente até expirar (Q6 = A).
+**Recusar** (FR-REQ-004): Pedidos → Recebidos → "Recusar" → o pedido some de Recebidos. O pedido também some de Enviados do remetente, na mesma operação (Q-REQ-2 = B), e ele pode enviar outro na hora. Para o remetente, o pedido some em silêncio: o contador diminui e não há mensagem (Q-REQ-3 = A).
 
 ## 6. Requisitos funcionais
 
@@ -61,8 +63,8 @@ Como usuário, quero enviar um pedido de contato pelo e-mail, para conversar com
 - Dado que já existe um pedido meu pendente para essa pessoa, então vejo "Você já enviou um pedido para esta pessoa." e nada muda (a data original é mantida).
 - Dado que já somos contatos, então vejo "Este usuário já está nos seus contatos."
 - Dado que essa pessoa já me enviou um pedido, então vejo "Este usuário já te enviou um pedido. Veja na aba Pedidos."
-- Dado que essa pessoa recusou meu pedido há menos de 7 dias (BR-REQ-005), então vejo "Não é possível enviar um pedido para esta pessoa agora." e nada é gravado.
-- Dado que essa pessoa me bloqueou ([`contact-management`](../contact-management/README.md)), então o comportamento é idêntico ao do intervalo após recusa.
+- **[Adiado em 2026-12-14]** Dado que essa pessoa recusou meu pedido há menos de 7 dias (BR-REQ-005), então vejo "Não é possível enviar um pedido para esta pessoa agora." e nada é gravado.
+- Dado que essa pessoa me bloqueou ([`contact-management`](../contact-management/README.md)), então vejo "Não é possível enviar um pedido para esta pessoa agora." e nada é gravado (o mesmo texto do intervalo após recusa, quando ele existir).
 
 **FR-REQ-002 — Ver pedidos enviados e recebidos**
 - Dado que tenho pedidos, quando abro Pedidos, então vejo as abas internas "Recebidos (n)" e "Enviados (n)", contadas pela BR-REQ-010. Cada item mostra nome, e-mail e a data relativa ("há 2 dias"), do mais recente para o mais antigo. Em "Enviados", o nome vem do perfil público do destinatário; enquanto ele não carrega (ou se o pedido é anterior a esta versão), aparece o e-mail.
@@ -71,18 +73,18 @@ Como usuário, quero enviar um pedido de contato pelo e-mail, para conversar com
 **FR-REQ-003 — Cancelar pedido enviado**
 - Dado um pedido em Enviados, quando confirmo o cancelamento, então ele some de Enviados e de Recebidos do destinatário, sem aviso a ninguém.
 - Dado que o destinatário aceitou antes do meu cancelamento, então vejo "Este pedido não está mais pendente." e a lista se atualiza.
-- Dado que o destinatário recusou antes do meu cancelamento, então o cancelamento é concluído normalmente (a recusa não é revelada) e o intervalo após recusa continua valendo.
+- Dado que o destinatário recusou antes do meu cancelamento, então o pedido já saiu de Enviados; se eu tocar em "Cancelar" ao mesmo tempo, vejo "Este pedido não está mais pendente." (Q-REQ-2 = B). **[Adiado em 2026-12-14]** O intervalo após recusa continua valendo.
 
 **FR-REQ-004 — Recusar pedido**
-- Dado um pedido recebido, quando recuso, então ele some de Recebidos e começa o intervalo após recusa (BR-REQ-005).
-- Para o remetente, o pedido continua em Enviados como pendente até expirar (Q6 = A); ele não é avisado da recusa.
+- Dado um pedido recebido, quando recuso, então ele some de Recebidos. **[Adiado em 2026-12-14]** Começa o intervalo após recusa (BR-REQ-005).
+- Para o remetente, o pedido some de Enviados na mesma operação (Q-REQ-2 = B, substitui a Q6 = A nesse ponto) e ele pode reenviar na hora. O pedido some em silêncio: sem mensagem nem aviso, só o contador diminui (Q-REQ-3 = A).
 - Dado que o remetente tenta reenviar enquanto o pedido aparece em Enviados, então vê "Você já enviou um pedido para esta pessoa."
 
 **FR-REQ-005 — Aceitar pedido** (comportamento atual, mantido)
 - Dado um pedido recebido, quando aceito, então somos contatos dos dois lados, o pedido some das duas listas, e o remetente vê o novo contato em Contatos.
 - Dado que o remetente cancelou o pedido antes, então vejo "Este pedido não está mais pendente."
 
-**FR-REQ-006 — Expiração** (BR-REQ-007)
+**FR-REQ-006 — Expiração** (BR-REQ-007) **[Adiado em 2026-12-14]**
 - Dado um pedido pendente há mais de 30 dias, então ele deixa de aparecer nas duas listas e o remetente pode enviar de novo.
 
 ## 7. Regras de negócio
@@ -91,25 +93,25 @@ Como usuário, quero enviar um pedido de contato pelo e-mail, para conversar com
 - **BR-REQ-002.** O e-mail é comparado sem diferenciar maiúsculas e minúsculas e sem espaços nas pontas. Exemplo: " Ana@X.com " equivale a "ana@x.com".
 - **BR-REQ-003.** Um pedido duplicado não altera a data do pedido original.
 - **BR-REQ-004.** Só o remetente cancela e só o destinatário aceita ou recusa, garantido pelas Security Rules.
-- **BR-REQ-005.** Após uma recusa, o remetente só pode reenviar para a mesma pessoa depois de **7 dias** (Q5 = A). Exemplo com 7 dias: recusado em 01/03 às 10:00 → permitido a partir de 08/03 às 10:00, no horário do servidor.
+- **BR-REQ-005.** **[Adiado em 2026-12-14]** Após uma recusa, o remetente só pode reenviar para a mesma pessoa depois de **7 dias** (Q5 = A). Exemplo com 7 dias: recusado em 01/03 às 10:00 → permitido a partir de 08/03 às 10:00, no horário do servidor.
 - **BR-REQ-006.** Mensagem de sucesso: "Pedido enviado com sucesso! Aguarde até o usuário aceitar." (atual; Q4 = B).
-- **BR-REQ-007.** Pedidos pendentes expiram em **30 dias** (Q6 = A), contados de `createdAt`, no horário do servidor. Como não há processo agendado (Q2 = B):
+- **BR-REQ-007.** **[Adiado em 2026-12-14]** Pedidos pendentes expiram em **30 dias** (Q6 = A), contados de `createdAt`, no horário do servidor. Como não há processo agendado (Q2 = B):
   - as listas não exibem pedidos vencidos;
   - o app do dono apaga os vencidos da própria lista quando os carrega;
   - as regras permitem um novo pedido por cima de um vencido e rejeitam aceitar um pedido vencido.
 
   Exemplo com 30 dias: criado em 01/03 às 10:00 → deixa de valer em 31/03 às 10:00.
 - **BR-REQ-008.** A tela informa claramente quando o e-mail não está cadastrado (Q4 = B). Risco aceito para um projeto de estudo: qualquer usuário logado consegue saber se um e-mail tem conta, como hoje.
-- **BR-REQ-010.** Os contadores "Recebidos (n)" e "Enviados (n)" contam só os pedidos exibidos: pendentes e não vencidos (menos de 30 dias). Um pedido enviado e recusado continua contando em "Enviados" até expirar, porque continua aparecendo como pendente (Q6 = A). Exemplo: 3 enviados, um deles com 31 dias → "Enviados (2)".
-- **BR-REQ-009.** O intervalo após recusa (BR-REQ-005) é aplicado pelas regras, comparando `now` com `declinedRequests/{toUid}/{fromUid}/declinedAt`. O app do remetente recebe a negativa e mostra a mensagem da FR-REQ-001.
+- **BR-REQ-010.** Os contadores "Recebidos (n)" e "Enviados (n)" contam só os pedidos exibidos: os pendentes. Um pedido recusado sai das duas listas e deixa de contar (Q-REQ-2 = B). Exemplo (fase 2): 3 enviados, um deles com 31 dias e outro recusado → "Enviados (2)". **[Adiado em 2026-12-14]** Com a expiração (BR-REQ-007), contam só os não vencidos: no mesmo exemplo, "Enviados (1)".
+- **BR-REQ-009.** **[Adiado em 2026-12-14]** O intervalo após recusa (BR-REQ-005) é aplicado pelas regras, comparando `now` com `declinedRequests/{toUid}/{fromUid}/declinedAt`. O app do remetente recebe a negativa e mostra a mensagem da FR-REQ-001.
 
 ## 8. Dados
 
 | Caminho | Campos | Observação |
 |---|---|---|
 | `contactRequests/{toUid}/{fromUid}` | (atual) | Recebidos. `createdAt` = horário do servidor (BR-SEC-003). |
-| `sentRequests/{fromUid}/{toUid}` (novo) | `name` (opcional), `email`, `createdAt` | Dados do destinatário. O nome é opcional porque o remetente só pode ler o perfil do destinatário depois de enviar o pedido. Gravado junto com o recebido, numa única operação. Apagado junto com o recebido ao aceitar ou cancelar. Ao recusar, permanece até expirar (Q6 = A). |
-| `declinedRequests/{toUid}/{fromUid}` (novo) | `declinedAt` | Usado para o intervalo após recusa. O remetente não pode ler. |
+| `sentRequests/{fromUid}/{toUid}` (novo) | `name` (opcional), `email`, `createdAt` | Dados do destinatário. O nome é opcional porque o remetente só pode ler o perfil do destinatário depois de enviar o pedido. Gravado junto com o recebido, numa única operação. Apagado junto com o recebido ao aceitar, cancelar ou recusar (Q-REQ-2 = B: na recusa, o destinatário apaga o enviado do remetente na mesma operação). No bloqueio, o `sentRequests` do bloqueado também é apagado, como numa recusa (BR-CON-007, Q-CON-2 = B). |
+| `declinedRequests/{toUid}/{fromUid}` (novo, **[Adiado em 2026-12-14]**) | `declinedAt` | Usado para o intervalo após recusa. O remetente não pode ler. |
 
 Com Q2 = B não há servidor: `userEmails` continua consultável, chave por chave, por usuários logados (comportamento atual), e a criação do pedido é feita pelo app.
 
@@ -120,11 +122,11 @@ Com Q2 = B não há servidor: `userEmails` continua consultável, chave por chav
 | Aceitar e cancelar ao mesmo tempo | Vale a primeira operação; a segunda vê "Este pedido não está mais pendente." |
 | Remetente excluiu a conta | O pedido some das duas listas ([`account-deletion`](../account-deletion/README.md)). |
 | Sem internet ao enviar | "Sem conexão com a internet." e o e-mail permanece no campo. |
-| Pedido expirado e aceito no mesmo instante | Se o aceite chegar antes da limpeza, vale o aceite. |
+| **[Adiado em 2026-12-14]** Pedido expirado e aceito no mesmo instante | Se o aceite chegar antes da limpeza, vale o aceite. |
 
 ## 10. Integrações
 
-Apenas o Realtime Database (plano Spark, custo zero). Sem processos agendados. Os registros de recusa vencidos são sobrescritos ou apagados pelo app do destinatário ao recusar de novo.
+Apenas o Realtime Database (plano Spark, custo zero). Sem processos agendados. **[Adiado em 2026-12-14]** Os registros de recusa vencidos são sobrescritos ou apagados pelo app do destinatário ao recusar de novo.
 
 ## 11. Requisitos não funcionais
 
@@ -143,43 +145,40 @@ Apenas o Realtime Database (plano Spark, custo zero). Sem processos agendados. O
 
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
-| STEP-REQ-01 | Enviados, cancelar e expiração | FR-REQ-001 (exceto recusa < 7 dias e bloqueio), FR-REQ-002, FR-REQ-003, FR-REQ-005, FR-REQ-006; BR-REQ-001 a 004, 006, 007, 008, 010; fecha G8; DM-7 (parte 1) | fase 1 concluída | UI, DADOS, MOB | A fazer |
-| STEP-REQ-02 | Intervalo de 7 dias após recusa | FR-REQ-004, FR-REQ-001 (recusa < 7 dias), FR-REQ-003 (cancelar após recusa); BR-REQ-005, BR-REQ-009; fecha G3 (parte de pedidos); DM-7 (parte 2) | STEP-REQ-01 | DADOS, MOB | A fazer |
-| (STEP-CON-02) | Pedido para quem me bloqueou | FR-REQ-001 (critério do bloqueio) | STEP-REQ-02 | — | Entregue no [STEP-CON-02](../contact-management/README.md#13-ordem-de-implementação) |
+| STEP-REQ-01 | Enviados e cancelar | FR-REQ-001 (exceto recusa < 7 dias e bloqueio), FR-REQ-002, FR-REQ-003, FR-REQ-004 (sem o intervalo), FR-REQ-005; BR-REQ-001 a 004, 006, 008, 010 (sem expiração); fecha G8; DM-7 (só `sentRequests`) | fase 1 concluída | UI, DADOS, MOB | A fazer |
+| STEP-REQ-02 | Expiração de 30 dias e intervalo de 7 dias após recusa | FR-REQ-006, FR-REQ-001 (recusa < 7 dias), BR-REQ-005, BR-REQ-007, BR-REQ-009, BR-REQ-010 (só não vencidos); `declinedRequests`; limpeza tardia | STEP-REQ-01, STEP-CON-02 | DADOS, MOB | **Adiado** (backlog, fora da fase 2; decisão de 2026-12-14) |
+| (STEP-CON-02) | Pedido para quem me bloqueou | FR-REQ-001 (critério do bloqueio) e a mensagem neutra "Não é possível enviar um pedido para esta pessoa agora." | STEP-REQ-01 | — | Entregue no [STEP-CON-02](../contact-management/README.md#13-ordem-de-implementação) |
 | (STEP-DEL) | Remetente excluiu a conta (§9) | §9, linha "Remetente excluiu a conta" | fase 4 | — | Entregue na fase 4 ([account-deletion](../account-deletion/README.md)) |
 
-O DM-7 do modelo de dados é dividido em duas partes para cada passo ser pequeno e publicável sozinho: a parte 1 (`sentRequests` + expiração) não depende da parte 2 (`declinedRequests`).
+Sem a expiração e o intervalo, não sobra nada da antiga parte 2 do DM-7 na fase 2: recusar já é feito no STEP-REQ-01 (apaga o recebido e o enviado) e a mensagem neutra passa para o STEP-CON-02, primeiro passo que a usa. O ID STEP-REQ-02 fica reservado para o trabalho adiado.
 
-### STEP-REQ-01 — Enviados, cancelar e expiração
+### STEP-REQ-01 — Enviados e cancelar
 
 - **Escopo:**
-  - **Dados (DM-7, parte 1):** caminho `sentRequests/{fromUid}/{toUid}` gravado e apagado junto com `contactRequests` (W3 enviar, W4 cancelar, W6 aceitar); ao recusar, só o recebido é apagado e o enviado fica até vencer (W5 sem `declinedRequests`, Q6 = A). Expiração de 30 dias nas regras, que ficou de fora do STEP-SEC-01 (data-model §11, passo 2): novo pedido só por cima de um vencido; aceitar pedido vencido é negado; pedido duplicado não é gravado e não muda a data original (BR-REQ-001, BR-REQ-003). Limpeza tardia W7 de `contactRequests` e `sentRequests` vencidos pelo dono.
-  - **App:** aba Pedidos com o `SegmentedControl` "Recebidos (n)" / "Enviados (n)" (BR-REQ-010; design screens.md §6, components.md §9); item enviado com nome do perfil público quando houver (BR-PRF-003; antes do STEP-PRF-01, só o e-mail, como permite a FR-REQ-002), e-mail, data relativa e "Cancelar" com confirmação; estados vazios "Nenhum pedido enviado."; mensagens da FR-REQ-001 para duplicado, contato, cruzado e "não cadastrado" (BR-REQ-008); Snackbar de sucesso em Adicionar contato com a ação "Ver enviados" (screens.md §9); "Este pedido não está mais pendente." ao aceitar ou cancelar um pedido que já mudou (§9).
+  - **Dados (DM-7, sem expiração e sem `declinedRequests`):** caminho `sentRequests/{fromUid}/{toUid}` gravado e apagado junto com `contactRequests` (W3 enviar, W4 cancelar, W6 aceitar); ao recusar, o destinatário apaga o recebido e o enviado do remetente na mesma operação (W5 sem `declinedRequests`, Q-REQ-2 = B). Pedido duplicado (já existe pedido meu pendente para a pessoa, com qualquer idade) é negado e não muda a data original (BR-REQ-001, BR-REQ-003): hoje o remetente consegue sobrescrever o próprio pedido (STEP-SEC-01), e isso deixa de valer. Aceitar não verifica idade. Sem limpeza tardia.
+  - **App:** aba Pedidos com o `SegmentedControl` "Recebidos (n)" / "Enviados (n)" contando todos os pendentes (BR-REQ-010; design screens.md §6, components.md §9); o filtro de 30 dias dos recebidos e do badge de Pedidos, entregue no STEP-UNR-03, sai (BR-UNR-003; sem expiração, um pedido escondido nunca seria visto pelo destinatário); item enviado com nome do perfil público quando houver (BR-PRF-003; antes do STEP-PRF-01, só o e-mail, como permite a FR-REQ-002), e-mail, data relativa e "Cancelar" com confirmação; estado vazio "Nenhum pedido enviado."; pedido recusado some de Enviados em silêncio, sem mensagem (Q-REQ-3 = A); mensagens da FR-REQ-001 para duplicado, contato, cruzado e "não cadastrado" (BR-REQ-008); Snackbar de sucesso em Adicionar contato com a ação "Ver enviados" (screens.md §9); "Este pedido não está mais pendente." ao aceitar ou cancelar um pedido que já mudou (§9).
   - **Dados antigos (Q-REQ-1 = A):** na publicação deste passo, os pedidos pendentes (`contactRequests`) do projeto Firebase real são apagados, como na D-WIPE; quem quiser envia de novo. Usuários, índice de e-mails, contatos, conversas e mensagens não são afetados. O app não trata pedidos sem `sentRequests`.
-- **Depende de:** fase 1 concluída (STEP-SEC-01: regras de `contactRequests`; STEP-UNR-03: ordem e badge de Pedidos). Não depende do perfil público: se o STEP-PRF-01 vier antes, a regra de leitura de `publicProfiles` ganha aqui a cláusula do `sentRequests`; se vier depois, é o STEP-PRF-01 que a inclui.
+- **Depende de:** fase 1 concluída (STEP-SEC-01: regras de `contactRequests`; STEP-UNR-03: ordem e badge de Pedidos). Não depende do perfil público: se o STEP-PRF-01 vier antes, a regra de leitura de `publicProfiles` ganha aqui a cláusula do `sentRequests` (sem limite de idade); se vier depois, é o STEP-PRF-01 que a inclui.
 - **Agentes:** UI (revisão contra screens.md §6 e §9; parte do STEP-DSG-09), DADOS (regras, testes de abuso, Zod de `sentRequests`), MOB.
-- **O que deve continuar funcionando:** RG; enviar, aceitar e recusar pedido; badge de Pedidos só com recebidos pendentes e não vencidos (BR-UNR-003); ordem do mais recente para o mais antigo (FR-UNR-005); mensagem "não cadastrado" (Q4 = B); pedido cruzado negado (STEP-SEC-01); contatos e conversas existentes.
+- **O que deve continuar funcionando:** RG; enviar, aceitar e recusar pedido; badge de Pedidos igual a "Recebidos (n)" (BR-UNR-003); ordem do mais recente para o mais antigo (FR-UNR-005); mensagem "não cadastrado" (Q4 = B); pedido cruzado negado (STEP-SEC-01); contatos e conversas existentes.
 - **Pronto quando:**
-  - um pedido enviado aparece em "Enviados" do remetente e em "Recebidos" do destinatário, em tempo real, com os contadores corretos (exemplo da BR-REQ-010: 3 enviados, um com 31 dias → "Enviados (2)");
-  - cancelar some dos dois lados, sem aviso; aceitar apaga o recebido e o enviado e cria o contato dos dois lados; recusar apaga só o recebido e o pedido continua em "Enviados";
+  - um pedido enviado aparece em "Enviados" do remetente e em "Recebidos" do destinatário, em tempo real, com os contadores corretos (exemplo da BR-REQ-010: 3 enviados, um com 31 dias e outro recusado → "Enviados (2)");
+  - um pedido recebido com mais de 30 dias continua aparecendo e pode ser aceito;
+  - cancelar some dos dois lados, sem aviso; aceitar apaga o recebido e o enviado e cria o contato dos dois lados; recusar apaga o recebido e o enviado (o pedido some de "Enviados" do remetente) e o remetente consegue reenviar na hora; testes de regra: o destinatário só apaga o `sentRequests` do remetente junto com o próprio recebido;
   - aceitar e cancelar ao mesmo tempo: vale o primeiro, o segundo vê "Este pedido não está mais pendente.";
-  - testes de regra: terceiro não lê nem grava `sentRequests` alheio; destinatário não apaga o `sentRequests` do remetente fora do aceite; enviado sem o recebido na mesma operação é negado; duplicado não vencido é negado; por cima de vencido é permitido; aceitar vencido é negado; `createdAt` falso é negado; anônimo é negado;
-  - testes unitários: filtros de vencidos e contadores com os exemplos da BR-REQ-007 e BR-REQ-010.
-- **Riscos e rollback:** a limpeza de `contactRequests` no projeto real é manual e irreversível: fazer só no momento da publicação, junto com as regras novas, e apagar só esse caminho (Q-REQ-1 = A). A regra de expiração passa a negar o aceite de pedidos com mais de 30 dias, que o app já esconde desde o STEP-UNR-03. Rollback padrão; os `sentRequests` gravados ficam inertes com as regras antigas (negadas por padrão).
+  - testes de regra: terceiro não lê nem grava `sentRequests` alheio; destinatário não apaga o `sentRequests` do remetente fora do aceite ou da recusa; enviado sem o recebido na mesma operação é negado; duplicado (inclusive com 31 dias) é negado; `createdAt` falso é negado; anônimo é negado;
+  - testes unitários: contadores com o exemplo da BR-REQ-010.
+- **Riscos e rollback:**
+  - a limpeza de `contactRequests` no projeto real é manual e irreversível: fazer só no momento da publicação, junto com as regras novas, e apagar só esse caminho (Q-REQ-1 = A);
+  - a recusa fica visível para o remetente e ele pode reenviar na hora (Q-REQ-2 = B); a insistência é tratada só pelo bloqueio, no STEP-CON-02;
+  - rollback padrão; os `sentRequests` gravados ficam inertes com as regras antigas (negadas por padrão).
 
-### STEP-REQ-02 — Intervalo de 7 dias após recusa
+### STEP-REQ-02 — Expiração de 30 dias e intervalo de 7 dias após recusa (adiado)
 
-- **Escopo:**
-  - **Dados (DM-7, parte 2):** caminho `declinedRequests/{toUid}/{fromUid}` com `declinedAt` do servidor, gravado na mesma operação da recusa (W5), legível e gravável só pelo destinatário (o remetente não lê). Na criação do pedido, a regra nega quando `now` < `declinedAt` + 7 dias (BR-REQ-009). Limpeza tardia W7 de registros com mais de 7 dias; recusar de novo sobrescreve o registro (§10).
-  - **App:** a rejeição da regra ao enviar mostra "Não é possível enviar um pedido para esta pessoa agora." e nada é gravado (FR-REQ-001); cancelar depois de uma recusa termina normalmente e não revela a recusa (FR-REQ-003); recusar continua com a confirmação já existente.
-- **Depende de:** STEP-REQ-01.
-- **Agentes:** DADOS (regras e testes), MOB (mapeamento da rejeição para a mensagem neutra).
-- **O que deve continuar funcionando:** RG; tudo do STEP-REQ-01; aceitar pedido não é afetado por um registro de recusa antigo.
-- **Pronto quando:**
-  - com o exemplo da BR-REQ-005 (recusado em 01/03 às 10:00), o reenvio é negado antes de 08/03 às 10:00 e permitido depois, no horário do servidor (teste de regra com `declinedAt` gravado no passado pelo emulador);
-  - recusar → remetente cancela → remetente reenvia antes de 7 dias: negado com a mensagem neutra;
-  - testes de regra: remetente não lê `declinedRequests`; ninguém além do destinatário grava; `declinedAt` falso é negado; anônimo é negado.
-- **Riscos e rollback:** a mensagem neutra também aparece para outras rejeições da regra (por exemplo, bloqueio a partir do STEP-CON-02), o que é desejado (FR-CON-002). Uma rejeição inesperada por erro de regra ficaria escondida atrás da mensagem neutra: cobrir com testes de regra os casos permitidos. Rollback padrão.
+- **Situação:** adiado em 2026-12-14 por decisão do usuário ("Quero simplificar, quero remover os tempos de expiração por enquanto do STEP-REQ-01 e os 7 dias para esperar no banco após uma recusa do STEP-REQ-02."). Fica no backlog, fora da fase 2; será planejado de novo quando o usuário pedir.
+- **Escopo, quando for retomado:** FR-REQ-006, BR-REQ-007 (pedido vencido não aparece, pode ser sobrescrito e não pode ser aceito; limpeza tardia de `contactRequests` e `sentRequests`), BR-REQ-010 (contadores e badge só com não vencidos), BR-REQ-005 e BR-REQ-009 (`declinedRequests` com `declinedAt`, gravado na recusa; criação de pedido negada antes de 7 dias; limpeza tardia), critério "recusou há menos de 7 dias" da FR-REQ-001 e o critério do intervalo na FR-REQ-003.
+- **Depende de:** STEP-REQ-01; STEP-CON-02 (a mensagem neutra e a regra de criação de pedido com bloqueio já existirão).
+- **Riscos ao retomar:** pedidos pendentes com mais de 30 dias passarão a sumir e não poderão mais ser aceitos; avisar o usuário antes de publicar.
 
 ## 14. Registro de decisões
 
@@ -192,7 +191,10 @@ O DM-7 do modelo de dados é dividido em duas partes para cada passo ser pequeno
 | 2026-12-10 | Revisão do modelo de dados: BA-18 confirmado: `sentRequests.name` opcional; "Enviados" mostra o nome do perfil público ou o e-mail. BA-7 = A (ver BR-CON-007). |
 | 2026-12-12 | Adicionada a §13 "Ordem de implementação" (fase 2): STEP-REQ-01 e STEP-REQ-02, com o DM-7 dividido em duas partes. As seções seguintes foram renumeradas (14 e 15). Aberta a Q-REQ-1 (pedidos pendentes antigos). Nenhuma regra de negócio foi alterada. |
 | 2026-12-12 | **Q-REQ-1 = A** (resposta do usuário): os pedidos pendentes (`contactRequests`) do projeto Firebase real são apagados na publicação do STEP-REQ-01, como na D-WIPE. STEP-REQ-01 desbloqueado. |
+| 2026-12-14 | **Simplificação** (decisão do usuário): "Quero simplificar, quero remover os tempos de expiração por enquanto do STEP-REQ-01 e os 7 dias para esperar no banco após uma recusa do STEP-REQ-02." FR-REQ-006, BR-REQ-005, BR-REQ-007 e BR-REQ-009 adiados (textos mantidos, marcados); BR-REQ-010 conta todos os pendentes; STEP-REQ-01 sem expiração; STEP-REQ-02 vira o passo adiado (backlog); a mensagem neutra passa para o STEP-CON-02. Q-REQ-1 = A mantida (sem expiração, um pedido antigo sem `sentRequests` travaria o reenvio para sempre). Aberta a Q-REQ-2. |
+| 2026-12-14 | **Q-REQ-2 = B** (resposta do usuário): recusar apaga o pedido dos dois lados; o remetente vê que não está mais pendente e pode reenviar na hora. Substitui a Q6 = A na parte "a recusa não é revelada" (FR-REQ-003, FR-REQ-004, BR-REQ-010, §5, §8, STEP-REQ-01 ajustados). Abertas a Q-REQ-3 (o que o remetente vê) e, em contact-management, a Q-CON-2 (efeito no bloqueio). |
+| 2026-12-14 | **Q-REQ-3 = A** (resposta do usuário): o pedido recusado some em silêncio dos "Enviados" do remetente (o contador diminui, sem mensagem). §5, FR-REQ-004, §8 e STEP-REQ-01 ajustados. Q-CON-2 = B em contact-management: o bloqueio também apaga o pedido do bloqueado, como uma recusa. STEP-REQ-01 desbloqueado. |
 
 ## 15. Perguntas em aberto
 
-Nenhuma. A Q-REQ-1 foi respondida em 2026-12-12 (A: apagar os pedidos pendentes na publicação do STEP-REQ-01).
+Nenhuma. A Q-REQ-2 (B: recusar apaga o pedido dos dois lados) e a Q-REQ-3 (A: some em silêncio) foram respondidas em 2026-12-14.

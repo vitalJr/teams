@@ -24,7 +24,7 @@
 - Qualquer usuário pode remover os próprios contatos.
 - Qualquer usuário pode bloquear um contato ou o autor de um pedido recebido.
 - Só o bloqueador vê e desfaz o próprio bloqueio.
-- O bloqueado **não** é avisado e não consegue descobrir o bloqueio.
+- O bloqueado **não** é avisado do bloqueio, mas pode percebê-lo ao tentar enviar um novo pedido (Q-CON-2 = B, S-CON-1).
 
 ## 4. Escopo
 
@@ -53,14 +53,14 @@ Como usuário, quero remover um contato, para que ele não esteja mais na minha 
 Como usuário, quero bloquear alguém, para não receber mais pedidos nem mensagens dessa pessoa.
 - Dado um contato, quando confirmo o bloqueio, então ele é removido conforme FR-CON-001 e entra em "Usuários bloqueados".
 - Dado um pedido recebido, quando toco em "Bloquear" e confirmo, então o pedido é apagado e o autor é bloqueado.
-- Dado que fui bloqueado, quando tento enviar um pedido para quem me bloqueou, então vejo "Não é possível enviar um pedido para esta pessoa agora.", a mesma mensagem do intervalo após recusa (BR-REQ-005), e nada é gravado. Assim o bloqueio não é revelado especificamente.
+- Dado que fui bloqueado, quando tento enviar um pedido para quem me bloqueou, então vejo "Não é possível enviar um pedido para esta pessoa agora.", a mesma mensagem do intervalo após recusa (BR-REQ-005, adiado em 2026-12-14), e nada é gravado. O bloqueio não é anunciado, mas pode ser percebido aqui (S-CON-1).
 - Dado que fui bloqueado e a conversa estava aberta, quando tento enviar uma mensagem, então ela é rejeitada e vejo "Não foi possível enviar. Vocês não são mais contatos."
 
 **FR-CON-004 — Atalho "Enviar pedido" na conversa somente leitura** (BR-CON-006)
 Como usuário, quero reenviar o pedido de contato direto da conversa antiga, para retomar a conversa sem digitar o e-mail.
 - Dado uma conversa 1:1 somente leitura porque o contato foi removido, quando a abro, então vejo a faixa "Vocês não são mais contatos." com o botão "Enviar pedido".
 - Quando toco em "Enviar pedido", então abre a tela Adicionar contato com o e-mail da pessoa já preenchido. O envio só acontece quando eu tocar em "Enviar pedido" nessa tela.
-- Dado que a pessoa me bloqueou ou recusou meu pedido há menos de 7 dias, quando envio, então vejo "Não é possível enviar um pedido para esta pessoa agora." (FR-REQ-001). O bloqueio não é revelado.
+- Dado que a pessoa me bloqueou (ou, quando o intervalo adiado voltar, recusou meu pedido há menos de 7 dias), quando envio, então vejo "Não é possível enviar um pedido para esta pessoa agora." (FR-REQ-001). O bloqueio não é anunciado (S-CON-1).
 - Dado que **eu** bloqueei a pessoa, então a faixa mostra "Você bloqueou {nome}." com o botão "Desbloquear" (FR-CON-003), em vez de "Enviar pedido".
 - Dado que já existe um pedido pendente entre nós, então a faixa mostra "Pedido enviado" (se fui eu que enviei) ou "Ver pedido" (que abre Pedidos → Recebidos), em vez de "Enviar pedido".
 - Dado que a conta da pessoa foi excluída, então a faixa mostra "Esta conta foi excluída." e não há botão (FR-DEL-002).
@@ -75,9 +75,9 @@ Como usuário, quero reenviar o pedido de contato direto da conversa antiga, par
 - **BR-CON-001.** A remoção apaga os dois lados de `contacts` numa única operação. Um usuário só pode apagar o lado do outro quando é um dos dois participantes.
 - **BR-CON-002.** O bloqueio é unilateral: A bloquear B não impede A nem B de ver o histórico já existente.
 - **BR-CON-003.** Enquanto B estiver bloqueado por A, as Security Rules rejeitam: pedido B→A, mensagem de B no chat A–B, e gravação de B no resumo da conversa de A.
-- **BR-CON-004.** Desbloquear não recria o contato nem o pedido. Também não apaga o histórico de recusa (BR-REQ-005).
+- **BR-CON-004.** Desbloquear não recria o contato nem o pedido. Também não apaga o histórico de recusa (BR-REQ-005, adiado em 2026-12-14; vale quando ele voltar).
 - **BR-CON-006.** O atalho da FR-CON-004 só preenche o e-mail. Todas as validações e mensagens de envio de pedido (FR-REQ-001, BR-REQ-001 a BR-REQ-009) continuam valendo. O e-mail usado é o guardado no resumo da conversa (`conversations/{uid}/{chatId}/email`). Exemplo: contato ana@x.com removido → o atalho abre Adicionar contato com "ana@x.com".
-- **BR-CON-007.** Bloquear nunca altera o que o bloqueado vê na própria lista de pedidos enviados, para não revelar o bloqueio (S-CON-1). Exemplo: Bruno enviou pedido a Ana; Ana bloqueia Bruno → Bruno continua vendo o pedido como pendente até vencer.
+- **BR-CON-007.** Bloquear trata o pedido pendente do bloqueado para mim como uma recusa (Q-CON-2 = B, 2026-12-14): na mesma operação do bloqueio, ele some dos meus Recebidos e dos Enviados do bloqueado, em silêncio, igual à FR-REQ-004 (Q-REQ-3 = A). Assim, bloqueio e recusa parecem iguais na lista dele; o bloqueio só pode ser percebido quando ele tenta reenviar e vê "Não é possível enviar um pedido para esta pessoa agora." (S-CON-1). Exemplo: Bruno enviou pedido a Ana; Ana bloqueia Bruno → o pedido some dos Enviados de Bruno, sem mensagem; Bruno reenvia → vê "Não é possível enviar um pedido para esta pessoa agora." e nada é gravado.
 - **BR-CON-005.** Bloquear alguém que já está bloqueado não tem efeito e não gera erro.
 
 ## 8. Dados
@@ -93,7 +93,7 @@ Como usuário, quero reenviar o pedido de contato direto da conversa antiga, par
 | Caso | Comportamento |
 |---|---|
 | Os dois se bloqueiam | Cada um vê o outro na própria lista de bloqueados; nenhum consegue contatar o outro. |
-| Pedido pendente entre os dois no momento do bloqueio | Pedido do bloqueado para mim: some da minha lista de recebidos, mas continua em "Enviados" do bloqueado até vencer (30 dias), igual a uma recusa (BR-CON-007). Pedido meu para o bloqueado: é cancelado (some dos dois lados). |
+| Pedido pendente entre os dois no momento do bloqueio | Pedido do bloqueado para mim: some da minha lista de recebidos, e some também dos "Enviados" do bloqueado, em silêncio, como numa recusa (BR-CON-007). Pedido meu para o bloqueado: é cancelado (some dos dois lados). |
 | Remover enquanto o outro digita | A mensagem dele é rejeitada: "Não foi possível enviar. Vocês não são mais contatos." |
 | Sem internet | "Sem conexão com a internet." e nada muda. |
 
@@ -104,11 +104,11 @@ Apenas o Realtime Database.
 ## 11. Requisitos não funcionais
 
 - Testes de regras para: bloqueado tentando pedido, mensagem e resumo; terceiro tentando ler a lista de bloqueios; terceiro tentando remover contato alheio.
-- A informação de bloqueio nunca é exposta ao bloqueado.
+- O bloqueado nunca lê a lista de bloqueios nem recebe aviso de bloqueio; a única forma de perceber é a rejeição ao reenviar um pedido (S-CON-1).
 
 ## 12. Suposições
 
-- S-CON-1 (confirmada): o bloqueado não é avisado de forma alguma.
+- S-CON-1 (confirmada; reescrita em 2026-12-14, Q-CON-2 = B): o bloqueado não é avisado do bloqueio de forma alguma, mas pode percebê-lo ao tentar enviar um novo pedido.
 - S-CON-2 (confirmada): denúncia fica fora do escopo.
 
 ## 13. Ordem de implementação
@@ -120,7 +120,7 @@ Apenas o Realtime Database.
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
 | STEP-CON-01 | Remover contato e conversa somente leitura | FR-CON-001, BR-CON-001; §9 ("Remover enquanto o outro digita", "Sem internet"); fecha G9 (remover) e a L-DLV-3; sem DM novo (W8 já permitido desde o STEP-SEC-01) | fase 1 concluída | UI, DADOS, MOB | A fazer |
-| STEP-CON-02 | Bloquear e desbloquear | FR-CON-002, FR-CON-003, BR-CON-002 a 005, BR-CON-007; §9 ("Os dois se bloqueiam", "Pedido pendente no momento do bloqueio"); FR-REQ-001 (critério do bloqueio); fecha G3 e G9; DM-8 | STEP-CON-01, STEP-REQ-02 | UI, DADOS, MOB | A fazer |
+| STEP-CON-02 | Bloquear e desbloquear | FR-CON-002, FR-CON-003, BR-CON-002 a 005, BR-CON-007; §9 ("Os dois se bloqueiam", "Pedido pendente no momento do bloqueio"); FR-REQ-001 (critério do bloqueio); fecha G3 e G9; DM-8 | STEP-CON-01, STEP-REQ-01 | UI, DADOS, MOB | A fazer |
 | STEP-CON-03 | Atalho "Enviar pedido" na conversa somente leitura | FR-CON-004 (exceto conta excluída), BR-CON-006 | STEP-CON-02 (e STEP-REQ-01) | UI, MOB | A fazer |
 | (STEP-DEL) | Faixa "Esta conta foi excluída." | FR-CON-004 (critério da conta excluída) | fase 4 | — | Entregue na fase 4 ([account-deletion](../account-deletion/README.md), FR-DEL-002) |
 
@@ -145,14 +145,14 @@ Apenas o Realtime Database.
 ### STEP-CON-02 — Bloquear e desbloquear
 
 - **Escopo:**
-  - **Dados (DM-8):** caminho `blocks/{blockerUid}/{blockedUid}` (`name`, `email`, `createdAt` do servidor), lido e gravado só pelo bloqueador. Condições de bloqueio nas regras de criação de pedido, de envio de mensagem e de gravação no resumo da conversa do outro (BR-CON-003). Bloquear numa única operação (W9): grava o bloqueio, remove o contato dos dois lados, apaga o pedido recebido dele e o meu pedido para ele (recebido e enviado), sem tocar no `sentRequests` do bloqueado (BR-CON-007). Desbloquear (W10) só apaga o bloqueio (BR-CON-004).
-  - **App:** "Bloquear" no toque longo em Contatos, no menu do chat e em "Mais opções" de um pedido recebido (screens.md §5, §6, §8), com a confirmação da §5; tela "Usuários bloqueados" (screens.md §15) aberta pela linha da aba Conta com o número de bloqueados; desbloquear com confirmação; bloquear quem já está bloqueado não gera erro (BR-CON-005). Quem foi bloqueado: pedido mostra "Não é possível enviar um pedido para esta pessoa agora." (mesmo mapeamento do STEP-REQ-02) e mensagem mostra "Não foi possível enviar. Vocês não são mais contatos." (STEP-CON-01).
-- **Depende de:** STEP-CON-01 (remoção, menu e somente leitura); STEP-REQ-02 (o `sentRequests` da W9 e a mensagem neutra ao enviar pedido; evita dois passos alterando a regra de criação de pedido ao mesmo tempo).
+  - **Dados (DM-8):** caminho `blocks/{blockerUid}/{blockedUid}` (`name`, `email`, `createdAt` do servidor), lido e gravado só pelo bloqueador. Condições de bloqueio nas regras de criação de pedido, de envio de mensagem e de gravação no resumo da conversa do outro (BR-CON-003). Bloquear numa única operação (W9): grava o bloqueio, remove o contato dos dois lados, apaga o pedido recebido dele (recebido e o `sentRequests` dele, BR-CON-007) e o meu pedido para ele (recebido e enviado). Desbloquear (W10) só apaga o bloqueio (BR-CON-004).
+  - **App:** "Bloquear" no toque longo em Contatos, no menu do chat e em "Mais opções" de um pedido recebido (screens.md §5, §6, §8), com a confirmação da §5; tela "Usuários bloqueados" (screens.md §15) aberta pela linha da aba Conta com o número de bloqueados; desbloquear com confirmação; bloquear quem já está bloqueado não gera erro (BR-CON-005). Quem foi bloqueado: pedido mostra "Não é possível enviar um pedido para esta pessoa agora." (mapeamento criado neste passo) e mensagem mostra "Não foi possível enviar. Vocês não são mais contatos." (STEP-CON-01).
+- **Depende de:** STEP-CON-01 (remoção, menu e somente leitura); STEP-REQ-01 (o `sentRequests` da W9 e a regra de criação de pedido já com `sentRequests`). Com o STEP-REQ-02 adiado (2026-12-14), a mensagem neutra "Não é possível enviar um pedido para esta pessoa agora." é criada neste passo: a rejeição da regra ao enviar pedido mostra esse texto.
 - **Agentes:** UI (revisão da tela de bloqueados e dos menus; parte do STEP-DSG-09), DADOS (regras e testes de abuso), MOB.
-- **O que deve continuar funcionando:** RG; tudo do STEP-CON-01; enviar, cancelar, aceitar e recusar pedido e o intervalo após recusa (STEP-REQ-01 e 02); envio entre contatos sem bloqueio.
+- **O que deve continuar funcionando:** RG; tudo do STEP-CON-01; enviar, cancelar, aceitar e recusar pedido (STEP-REQ-01); envio entre contatos sem bloqueio.
 - **Pronto quando:**
   - A bloqueia B (contato): B sai de Contatos dos dois lados e entra em "Usuários bloqueados" de A; B não consegue enviar pedido nem mensagem para A e não vê nenhuma indicação de bloqueio;
-  - A bloqueia pelo pedido recebido de B: o pedido some dos Recebidos de A e continua nos Enviados de B até vencer (BR-CON-007); pedido de A para B é cancelado dos dois lados (§9);
+  - A bloqueia pelo pedido recebido de B: o pedido some dos Recebidos de A e dos Enviados de B, sem mensagem (BR-CON-007); B tenta reenviar → "Não é possível enviar um pedido para esta pessoa agora."; pedido de A para B é cancelado dos dois lados (§9);
   - os dois se bloqueiam: cada um vê o outro na própria lista;
   - desbloquear tira da lista, não recria contato nem pedido e não apaga a recusa anterior (BR-CON-004);
   - testes de regra (§11): bloqueado tentando pedido, mensagem e gravação no resumo do bloqueador; terceiro lendo ou gravando a lista de bloqueios de outro; `createdAt` falso; anônimo.
@@ -164,7 +164,7 @@ Apenas o Realtime Database.
 - **Depende de:** STEP-CON-02 (variação "eu bloqueei" e desbloquear); STEP-REQ-01 (saber se há pedido enviado).
 - **Agentes:** UI (as variações "Pedido enviado" e "Ver pedido" não estão na tabela do `ReadOnlyNotice` em components.md §17: desenhar; parte do STEP-DSG-09), MOB.
 - **O que deve continuar funcionando:** RG; Adicionar contato pelo botão "+" (campo vazio); tudo dos STEP-CON-01 e 02.
-- **Pronto quando:** cada uma das quatro variações aparece no caso certo; "Enviar pedido" abre Adicionar contato com o e-mail (exemplo da BR-CON-006: "ana@x.com") e só envia ao tocar em "Enviar pedido"; quem me bloqueou ou recusou há menos de 7 dias → "Não é possível enviar um pedido para esta pessoa agora."; a faixa muda sozinha quando um pedido é enviado, aceito ou cancelado.
+- **Pronto quando:** cada uma das quatro variações aparece no caso certo; "Enviar pedido" abre Adicionar contato com o e-mail (exemplo da BR-CON-006: "ana@x.com") e só envia ao tocar em "Enviar pedido"; quem me bloqueou → "Não é possível enviar um pedido para esta pessoa agora."; a faixa muda sozinha quando um pedido é enviado, aceito ou cancelado.
 - **Riscos e rollback:** a faixa depende de três leituras (contato, bloqueio, pedidos); enquanto não chegam, mostrar só o aviso sem botão. Sem mudança de regra: rollback = reverter o commit.
 
 ## 14. Registro de decisões
@@ -178,7 +178,10 @@ Apenas o Realtime Database.
 | 2026-12-10 | Revisão do modelo de dados: BA-7 = A (o `sentRequests` do bloqueado é mantido até vencer, BR-CON-007); BA-12 confirmado (1:1 sem `chatMembers`). |
 | 2026-12-12 | Adicionada a §13 "Ordem de implementação" (fase 2): STEP-CON-01 a 03. As seções seguintes foram renumeradas (14 e 15). Aberta a Q-CON-1 (texto da faixa "eu bloqueei"). Nenhuma regra de negócio foi alterada. |
 | 2026-12-12 | **Q-CON-1 = A** (resposta do usuário): a faixa da conversa quando eu bloqueei a pessoa diz "Você bloqueou {nome}." (texto do design). FR-CON-004 e STEP-CON-03 ajustados. |
+| 2026-12-14 | Simplificação em contact-requests (decisão do usuário: expiração de 30 dias e intervalo de 7 dias adiados). Ajustados FR-CON-002, FR-CON-004, BR-CON-004, BR-CON-007 e §9 (pedido do bloqueado fica pendente até ele cancelar). STEP-CON-02 passa a depender do STEP-REQ-01 (não mais do STEP-REQ-02) e cria a mensagem neutra. STEP-CON-03 sem o caso dos 7 dias. Nenhuma outra regra alterada. |
+| 2026-12-14 | Q-REQ-2 = B em contact-requests (recusa apaga o pedido dos dois lados). Efeito no bloqueio em análise: aberta a Q-CON-2; BR-CON-007 e §9 marcados como em revisão; STEP-CON-02 bloqueado até a resposta. |
+| 2026-12-14 | **Q-CON-2 = B** (resposta do usuário): bloquear também tira o pedido do bloqueado dos "Enviados" dele, como numa recusa (em silêncio, Q-REQ-3 = A); ao reenviar, ele vê "Não é possível enviar um pedido para esta pessoa agora." na hora. Reescritas a BR-CON-007 e a S-CON-1 (o bloqueio não é anunciado, mas pode ser percebido ao reenviar), §3, FR-CON-002, FR-CON-004, §9, §11 e STEP-CON-02. Substitui a BA-7 = A. STEP-CON-02 desbloqueado. |
 
 ## 15. Perguntas em aberto
 
-Nenhuma. A Q-CON-1 foi respondida em 2026-12-12 (A: "Você bloqueou {nome}.").
+Nenhuma. A Q-CON-1 foi respondida em 2026-12-12 (A) e a Q-CON-2 em 2026-12-14 (B: bloquear tira o pedido do bloqueado dos "Enviados" dele).

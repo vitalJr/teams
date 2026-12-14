@@ -152,11 +152,11 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
 - **Cabeçalho:** "Pedidos", o botão "Adicionar contato" e o `SegmentedControl` "Recebidos (n)" / "Enviados (n)" (FR-REQ-002).
 - **Item recebido:** avatar, nome, e-mail, meta "há 2 dias" (data relativa) e, na linha de ações, `Button filled sm` "Aceitar" e `Button outline sm` "Recusar". Do mais recente para o mais antigo (FR-UNR-005).
 - **Item recebido, mais opções:** um `IconButton` "Mais opções" (`ellipsis-horizontal`) depois de Recusar abre um `ActionSheet` com "Bloquear {nome}" (destrutivo), confirmado pelo `Alert` de bloqueio (seção 8).
-- **Item enviado:** avatar, nome, e-mail, meta ("há 5 dias") e `Button text sm` "Cancelar". Ele continua "pendente" mesmo depois de uma recusa; não existe estado "recusado" (Q6 = A). Pedidos com mais de 30 dias não aparecem (BR-REQ-007).
+- **Item enviado:** avatar, nome, e-mail, meta ("há 5 dias") e `Button text sm` "Cancelar". Não existe estado "recusado": quando o destinatário recusa o pedido, ou bloqueia o remetente, o item some de "Enviados" em silêncio, sem Snackbar nem aviso; só o contador "Enviados (n)" diminui (FR-REQ-004, Q-REQ-2 = B, Q-REQ-3 = A; BR-CON-007). O remetente pode enviar outro pedido na hora (depois de um bloqueio, o envio cai no erro da seção 9). **[Adiado em 2026-12-14]** Expiração: pedidos com mais de 30 dias deixariam de aparecer (BR-REQ-007, STEP-REQ-02, backlog).
 - **Comportamento:**
   - "Aceitar": spinner no próprio botão, e os dois botões daquele item ficam ocupados (os outros itens continuam livres). Ao terminar, o item sai com um fade e aparece o Snackbar "Agora você e {nome} são contatos." com a ação "Conversar", que abre o Chat.
   - "Recusar": pede confirmação com `Alert` "Recusar pedido de {nome}?", botões "Cancelar" e "Recusar" (destrutivo). Depois, o Snackbar "Pedido recusado.".
-  - "Cancelar" (enviado): `Alert` "Cancelar pedido para {nome}?", botões "Voltar" e "Cancelar pedido" (destrutivo). Depois, o Snackbar "Pedido cancelado.". Se o pedido já foi aceito: Snackbar "Este pedido não está mais pendente." e a lista se atualiza (FR-REQ-003).
+  - "Cancelar" (enviado): `Alert` "Cancelar pedido para {nome}?", botões "Voltar" e "Cancelar pedido" (destrutivo). Depois, o Snackbar "Pedido cancelado.". Se o pedido já foi aceito, recusado ou removido por um bloqueio (o toque em "Cancelar" chegou junto com a mudança, ou o `Alert` estava aberto quando o item saiu da lista): Snackbar "Este pedido não está mais pendente." e a lista se atualiza (FR-REQ-003).
   - Erro numa ação: Snackbar com o texto de `toUserMessage`. O item volta ao estado normal. O `ErrorText` solto no topo deixa de existir.
 - **Vazio:** ícone `mail-outline` + "Nenhum pedido recebido." / "Nenhum pedido enviado." (FR-REQ-002), mais o botão "Adicionar contato".
 
@@ -237,7 +237,8 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
   | Erros de regra | Erro no campo: "Não é possível enviar um pedido para si mesmo.", "Este usuário já está nos seus contatos.", "Você já enviou um pedido para esta pessoa.", "Este usuário já te enviou um pedido. Veja na aba Pedidos." e similares (FR-REQ-001). A borda fica em `error` e o foco volta ao campo. |
   | Rede ou erro genérico | `InlineMessage error` acima do botão. |
   | Não cadastrado (Q4 = B) | Erro no campo: "Este usuário não está cadastrado na plataforma." |
-  | Recusa há menos de 7 dias, ou bloqueio | Erro no campo: "Não é possível enviar um pedido para esta pessoa agora." (o mesmo texto nos dois casos, FR-REQ-001). |
+  | A pessoa me bloqueou | Erro no campo: "Não é possível enviar um pedido para esta pessoa agora." (FR-REQ-001, FR-CON-002). Texto neutro: o bloqueio não é avisado (S-CON-1). |
+  | **[Adiado em 2026-12-14]** Recusa há menos de 7 dias (BR-REQ-005, STEP-REQ-02) | Quando o intervalo voltar: o mesmo erro e o mesmo texto do bloqueio. Na fase 2 não existe: depois de uma recusa, o remetente pode reenviar na hora. |
   | Sucesso | O campo é limpo e o usuário continua na tela, para poder mandar outro pedido. Snackbar "Pedido enviado com sucesso! Aguarde até o usuário aceitar." (BR-REQ-006), com a ação "Ver enviados", que abre Pedidos → Enviados. |
   | Vindo do aviso de somente leitura | O e-mail já vem preenchido e o foco vai para o botão. |
 

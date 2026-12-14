@@ -72,7 +72,7 @@ A especificação completa de cada tela (layout, componentes, estados e textos) 
 
 - **Recebidos:** "Aceitar" e "Recusar" (com confirmação), em botões de 48 de área de toque, numa linha própria (cabe com fonte ampliada).
 - **"Mais opções" (…)** num pedido recebido: "Bloquear {nome}".
-- **Enviados:** cada pedido tem "Cancelar" (com `Alert`). O pedido continua "pendente" depois de uma recusa e some em 30 dias (Q6 = A).
+- **Enviados:** cada pedido tem "Cancelar" (com `Alert`). Um pedido recusado, ou removido porque o destinatário bloqueou o remetente, some de Enviados em silêncio: o contador diminui, sem Snackbar nem aviso (Q-REQ-2 = B, Q-REQ-3 = A, Q-CON-2 = B). O remetente pode reenviar na hora. **[Adiado em 2026-12-14]** Expiração em 30 dias (Q6 = A), no STEP-REQ-02 (backlog).
 - **Feedback:** Snackbar ("Agora você e {nome} são contatos." com a ação "Conversar").
 
 ### 3.5 Conta (Minha conta)
@@ -413,13 +413,13 @@ Cada passo é um commit, testado no Android e no iOS.
 
 ## 10. Pendências e perguntas
 
-Resolvidas na rodada 2 (ver [decisions.md](decisions.md#itens-antes-provisórios-agora-resolvidos-rodada-2-2026-12-10)): REQ Q4/Q5/Q6, badge de Pedidos, CON Q7, ACS Q9.
+Resolvidas na rodada 2 (ver [decisions.md](decisions.md#itens-antes-provisórios-agora-resolvidos-rodada-2-2026-12-10)): REQ Q4/Q5/Q6, badge de Pedidos, CON Q7, ACS Q9. Em 2026-12-14, Q5 (7 dias) e Q6 (30 dias) foram adiadas para o backlog (STEP-REQ-02) e entraram Q-REQ-2 = B, Q-REQ-3 = A e Q-CON-2 = B.
 
 Perguntas em aberto para o `business-analyst-senior`:
 
-1. **Atalho "Enviar pedido" no chat somente leitura.** Quando um contato foi removido, o aviso oferece "Enviar pedido", que abre Adicionar contato com o e-mail preenchido. Para quem foi bloqueado, o envio cai em "Não é possível enviar um pedido para esta pessoa agora.", sem revelar o bloqueio. O atalho pode ficar?
+1. ~~**Atalho "Enviar pedido" no chat somente leitura.** Quando um contato foi removido, o aviso oferece "Enviar pedido", que abre Adicionar contato com o e-mail preenchido. Para quem foi bloqueado, o envio cai em "Não é possível enviar um pedido para esta pessoa agora.", sem anunciar o bloqueio (o bloqueado não é avisado, mas pode percebê-lo aqui, S-CON-1). O atalho pode ficar?~~ **Respondida (requisitos):** o atalho fica (FR-CON-004, BR-CON-006, STEP-CON-03). Quem foi bloqueado vê "Não é possível enviar um pedido para esta pessoa agora." ao enviar; quem bloqueou vê "Você bloqueou {nome}." com "Desbloquear" (Q-CON-1 = A, 2026-12-12).
 2. **Proporção das imagens (ATT).** A mensagem pode guardar `width` e `height`? Sem isso, o balão começa com um quadrado de 240 e muda de tamanho quando a imagem carrega.
 3. **Renomear grupo (GRP).** A BR-GRP-004 cita mudança de nome. Quem pode renomear (só administradores?) e onde (em "Dados do grupo")? Desenhei só a exibição do nome.
 4. **Foto de grupo.** Não está nos requisitos. O grupo usa o avatar de iniciais do nome; confirmar que não terá foto.
-5. **Contagem em Enviados.** "Enviados (n)" conta só os pendentes não vencidos (até 30 dias)? Foi o que assumi.
+5. ~~**Contagem em Enviados.** "Enviados (n)" conta só os pendentes não vencidos (até 30 dias)? Foi o que assumi.~~ **Respondida (BA, 2026-12-14):** conta todos os pendentes (BR-REQ-010). Um pedido recusado, ou removido por bloqueio, sai da lista e deixa de contar. **[Adiado em 2026-12-14]** Com a expiração (STEP-REQ-02), contará só os não vencidos.
 6. ~~**Falha ao ler o perfil no login (SEC).** Se a leitura de `users/{uid}` falhar (sem internet, erro do servidor), o app não sabe se o perfil existe. Propus uma tela de erro com "Tentar de novo" e "Sair" ([screens.md §20](screens.md#20-complete-seu-cadastro-sec-step-sec-02)), em vez de mostrar "Complete seu cadastro". Confirmar.~~ **Respondida (BA, 2026-12-11):** confirmada como proposta, nova BR-SEC-004a em [security-hardening](../../requirements/security-hardening/README.md). "Perfil inválido" na leitura = falta `name`/`email`/`createdAt` ou tipos errados; `NameSchema` só na gravação (BR-SEC-004).

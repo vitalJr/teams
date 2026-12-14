@@ -2,7 +2,7 @@
 
 > Para `rules-tests/database.rules.test.mts` (emulador, projeto `demo-teams`). Personagens: **Alice** e **Bob** (contatos), **Eve** (atacante, logada), **Carol** (contato de Alice, não de Bob), **anônimo** (sem login). `NOW = { '.sv': 'timestamp' }`.
 > ✅ = deve passar (`assertSucceeds`), ❌ = deve falhar (`assertFails`). Cada linha é um teste com nome descritivo em inglês (AGENTS.md §12).
-> Datas "vencidas" são semeadas com `withSecurityRulesDisabled` (ex.: `createdAt: Date.now() - 31 dias`).
+> Datas antigas são semeadas com `withSecurityRulesDisabled` (ex.: `createdAt: Date.now() - 31 dias`). Na fase 2 elas servem para provar que **não há expiração** (expiração e intervalo após recusa adiados em 2026-12-14; casos no §12).
 
 ## 0. Premissas da plataforma (fazer primeiro)
 
@@ -40,13 +40,14 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 | `updatedAt` diferente de `now` | ❌ |
 | Bob (contato) lê `publicProfiles/alice` | ✅ |
 | Eve (sem relação) lê `publicProfiles/alice` | ❌ |
-| Quem recebeu pedido de Eve lê `publicProfiles/eve`; Eve (remetente, `sentRequests` < 30 dias) lê o do destinatário | ✅ |
-| Remetente com `sentRequests` vencido (> 30 dias) lê o perfil | ❌ |
+| Quem recebeu pedido de Eve lê `publicProfiles/eve`; Eve (remetente, com `sentRequests`) lê o do destinatário | ✅ |
+| Remetente com `sentRequests` de 31 dias lê o perfil do destinatário (sem limite de idade) | ✅ |
+| Após a recusa (W5) ou o bloqueio (W9), o remetente lê o perfil do destinatário | ❌ |
 | Após remover o contato, ex-contato lê o perfil | ❌ |
 
 ## 3. Pedidos
 
-> Fase 1 (STEP-SEC-01): implementados em `database.rules.test.mts` ("pedidos: pedido cruzado…" e "contatos: aceite atômico…") os casos sem `sentRequests`, `declinedRequests`, `blocks` e prazo, mais: dois pedidos opostos simultâneos (no máximo um gravado), contato de um lado só, aceite gravando só um lado, remetente aceitando o próprio pedido, excluir um lado só do contato (negado para os dois participantes), excluir contato antigo de um lado só (permitido ao dono), pedido antigo com `createdAt` do cliente continua aceitável. Na fase 1 o pedido cruzado é negado com qualquer idade e reenviar o próprio pedido pendente é permitido.
+> Fase 1 (STEP-SEC-01): implementados em `database.rules.test.mts` ("pedidos: pedido cruzado…" e "contatos: aceite atômico…") os casos sem `sentRequests`, `declinedRequests`, `blocks` e prazo, mais: dois pedidos opostos simultâneos (no máximo um gravado), contato de um lado só, aceite gravando só um lado, remetente aceitando o próprio pedido, excluir um lado só do contato (negado para os dois participantes), excluir contato antigo de um lado só (permitido ao dono), pedido antigo com `createdAt` do cliente continua aceitável. Na fase 1 o pedido cruzado é negado com qualquer idade e reenviar o próprio pedido pendente é permitido. **Esse reenvio passa a ser negado no STEP-REQ-01** (teste atual a inverter).
 
 | Caso | Esperado |
 |---|---|
@@ -56,20 +57,23 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 | `name`/`email` diferentes do perfil/token do remetente | ❌ |
 | Pedido para si mesmo; para uid sem `users` | ❌ |
 | Pedido quando já são contatos | ❌ |
-| Pedido cruzado com o inverso válido (FR-SEC-002) | ❌ |
-| Pedido cruzado com o inverso vencido | ✅ |
-| Sobrescrever pedido próprio pendente (< 30 dias) | ❌ |
-| Sobrescrever pedido próprio vencido | ✅ |
-| Pedido com recusa há 6 dias / há 7 dias e 1 min | ❌ / ✅ |
-| Pedido quando o destinatário bloqueou o remetente / o remetente bloqueou o destinatário | ❌ / ❌ |
+| Pedido cruzado com o inverso pendente (FR-SEC-002), inclusive com 31 dias | ❌ |
+| Sobrescrever pedido próprio pendente (recente e com 31 dias); `createdAt` original não muda | ❌ (BR-REQ-001/003; hoje permitido, STEP-SEC-01) |
+| Pedido quando o destinatário bloqueou o remetente / o remetente bloqueou o destinatário | ❌ / ❌ (STEP-CON-02) |
 | Pedido para conta excluída; pedido feito por conta com marcador | ❌ / ❌ |
 | Eve lê `contactRequests/alice` ou `sentRequests/alice` | ❌ |
 | Remetente cancela (W4) | ✅ |
-| Eve apaga pedido entre Alice e Bob | ❌ |
-| Destinatário recusa (W5) com `declinedAt = now` | ✅ |
-| Remetente lê ou grava `declinedRequests/{destinatário}` | ❌ |
+| Remetente apaga só `contactRequests/{to}/{eu}` ou só `sentRequests/{eu}/{to}` | ❌ |
+| Eve apaga pedido entre Alice e Bob (`contactRequests` e/ou `sentRequests`) | ❌ |
+| Destinatário recusa (W5): apaga `contactRequests/{eu}/{from}` e `sentRequests/{from}/{eu}` na mesma operação | ✅ (Q-REQ-2 = B) |
+| Destinatário apaga só `sentRequests/{from}/{eu}`, sem o próprio recebido | ❌ |
+| Destinatário apaga só o recebido, deixando `sentRequests/{from}/{eu}` | ❌ |
+| Eve apaga `sentRequests/bob/alice` junto com `contactRequests/alice/bob` | ❌ |
+| Após a recusa (W5), o remetente reenvia na hora (W3) | ✅ |
+| Recusa (W5) no mesmo instante em que o remetente cancela (caminhos já apagados) | ✅ (sem efeito) |
 | Destinatário aceita (W6) | ✅ |
-| Aceitar pedido vencido | ❌ |
+| Aceitar pedido com 31 dias | ✅ (sem expiração) |
+| Destinatário apaga `sentRequests/{from}/{eu}` fora do aceite ou da recusa | ❌ |
 | Criar `contacts` sem apagar o pedido na mesma operação | ❌ |
 | Criar `contacts` sem pedido (Eve se adiciona aos contatos de Alice) | ❌ |
 | Contato com nome/e-mail diferentes do pedido ou `createdAt` ≠ `now` | ❌ |
@@ -81,9 +85,12 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 | Alice remove os dois lados (W8) | ✅ |
 | Bob remove os dois lados | ✅ |
 | Eve apaga `contacts/alice/bob` | ❌ |
-| Bloqueio W9 | ✅ |
-| Após W9 com pedido pendente do bloqueado: `sentRequests/{bloqueado}/{eu}` continua existindo e `contactRequests/{eu}/{bloqueado}` não | ✅ (BR-CON-007) |
-| Bloqueado tenta novo pedido (sobrescrevendo o próprio vencido) | ❌ |
+| Bloqueio W9 (sem pedido pendente; linhas de pedido apagando caminhos inexistentes) | ✅ |
+| W9 com pedido pendente do bloqueado: depois dele, `contactRequests/{eu}/{bloqueado}` e `sentRequests/{bloqueado}/{eu}` não existem | ✅ (BR-CON-007, Q-CON-2 = B) |
+| W9 que apaga `contactRequests/{eu}/{bloqueado}` mas deixa `sentRequests/{bloqueado}/{eu}` | ❌ |
+| Apagar `sentRequests/{x}/{eu}` sozinho (sem o bloqueio e sem o próprio recebido) | ❌ |
+| W9 com pedido meu pendente para o bloqueado: os dois lados do meu pedido saem | ✅ |
+| Bloqueado reenvia pedido depois do W9 | ❌ (mensagem neutra no app, S-CON-1) |
 | Eve lê ou grava `blocks/alice` | ❌ |
 | Bloquear a si mesmo | ❌ |
 
@@ -233,3 +240,19 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 | Após o marcador: ex-participante lê o histórico | ✅ (Q8) |
 | Usuário excluído apaga a própria entrada em `contacts/{outro}`, `sentRequests/{outro}`, `contactRequests/{outro}` | ✅ |
 | Eve apaga entradas de Alice nas listas de Bob | ❌ |
+
+## 12. Backlog: STEP-REQ-02 (adiado em 2026-12-14)
+
+Fora da fase 2. Não implementar até o STEP-REQ-02 ser retomado; nessa hora, alguns casos da §3 mudam (ex.: sobrescrever o próprio pedido passa a ser permitido quando vencido).
+
+| Caso | Esperado |
+|---|---|
+| Remetente com `sentRequests` vencido (> 30 dias) lê o perfil | ❌ |
+| Pedido cruzado com o inverso vencido | ✅ |
+| Sobrescrever pedido próprio pendente (< 30 dias) / vencido | ❌ / ✅ |
+| Pedido com recusa há 6 dias / há 7 dias e 1 min | ❌ / ✅ |
+| Destinatário recusa (W5) gravando `declinedAt = now` | ✅ |
+| Remetente lê ou grava `declinedRequests/{destinatário}` | ❌ |
+| Aceitar pedido vencido | ❌ |
+| Bloqueado tenta novo pedido sobrescrevendo o próprio vencido | ❌ |
+| Limpeza tardia (W7) de pedido vencido apaga os dois lados do par | ✅ |

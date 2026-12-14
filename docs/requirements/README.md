@@ -1,7 +1,7 @@
 # Teams — índice de requisitos
 
-> Atualizado em 2026-12-12. Responsável: `business-analyst-senior`.
-> **Status: todas as perguntas foram respondidas. Os requisitos e a ordem da fase 2 (§4.2) estão prontos para design e desenvolvimento.**
+> Atualizado em 2026-12-14. Responsável: `business-analyst-senior`.
+> **Status: todas as perguntas foram respondidas. Os requisitos e a ordem da fase 2 estão prontos para design e desenvolvimento. Expiração de pedidos e intervalo após recusa adiados em 2026-12-14 (§4.2).**
 
 ## 1. Contexto e restrições
 
@@ -11,7 +11,7 @@
 
 **Consequências para todos os documentos:**
 - Toda regra de negócio é aplicada pelo **app** e garantida pelas **Security Rules**. Não há processo no servidor nem tarefa agendada.
-- Prazos (expiração de pedidos, intervalo após recusa, edição de mensagens) são verificados pelas regras com o horário do servidor (`now`). Dados vencidos são limpos de forma "tardia", pelo app do dono, quando ele os encontra.
+- Prazos (expiração de pedidos e intervalo após recusa, ambos adiados em 2026-12-14; edição de mensagens) são verificados pelas regras com o horário do servidor (`now`). Dados vencidos são limpos de forma "tardia", pelo app do dono, quando ele os encontra.
 - Fotos e imagens ficam no Realtime Database, comprimidas, com limites de tamanho validados pelas regras.
 - Limites do plano Spark que guiaram os tamanhos: 1 GB armazenado, 10 GB/mês de download e 100 conexões simultâneas.
 
@@ -27,7 +27,7 @@ A linha de base do comportamento atual está em [`current/`](current/README.md) 
 |---|---|---|
 | G1 | Não existe exclusão de conta | DEL |
 | G2 | Adicionar contato revela se o e-mail está cadastrado | REQ (mantido de propósito, Q4 = B) |
-| G3 | Pedidos insistentes sem limite; não existe bloqueio | REQ, CON |
+| G3 | Pedidos insistentes sem limite; não existe bloqueio | CON (bloqueio); a parte de REQ (intervalo após recusa) foi adiada em 2026-12-14 |
 | G4 | O pedido cruzado só é bloqueado na tela, não no banco | SEC |
 | G5 | Um contato pode gravar texto e data falsos no meu resumo de conversa | SEC |
 | G6 | Uma conta sem perfil fica sem saída | SEC |
@@ -115,40 +115,43 @@ Independentes, a qualquer momento: SRC-01, UNR-03
 
 Cada documento da fase 2 tem a §13 com os passos em detalhe: [contact-requests](contact-requests/README.md#13-ordem-de-implementação) (REQ), [contact-management](contact-management/README.md#13-ordem-de-implementação) (CON), [account-security](account-security/README.md#13-ordem-de-implementação) (ACS), [profile](profile/README.md#13-ordem-de-implementação) (PRF) e o STEP-DSG-09 em [design-refresh](design-refresh/README.md#13-ordem-de-implementação). Mesmas regras da §4.1: cada passo deixa o app funcionando e pode ser publicado sozinho; regras do banco e app do mesmo passo são publicados juntos. Pré-requisito: fase 1 concluída (o STEP-DSG-08 não bloqueia a fase 2).
 
+**Simplificação de 2026-12-14 (decisão do usuário):** a expiração de 30 dias e o intervalo de 7 dias após recusa saíram da fase 2. O STEP-REQ-01 fica sem expiração e o STEP-REQ-02 passa a ser o passo adiado (backlog), com esse trabalho. Na mesma data: Q-REQ-2 = B (recusar apaga o pedido dos dois lados; o remetente pode reenviar na hora), Q-REQ-3 = A (some em silêncio) e Q-CON-2 = B (bloquear também apaga o pedido do bloqueado, como uma recusa). A fase 2 tem **10 passos** (mais o STEP-DSG-09): 1 concluído (STEP-ACS-01, PR #45) e **9 a fazer**.
+
 | Onda | Passos (paralelos dentro da onda) | Depende de | Dados (DM) |
 |---|---|---|---|
-| 7 | STEP-ACS-01 · STEP-REQ-01 · STEP-CON-01 | fase 1 | DM-7 (parte 1: `sentRequests` e expiração) |
-| 8 | STEP-ACS-02 · STEP-ACS-03 · STEP-REQ-02 · STEP-PRF-01 | STEP-ACS-01 (ACS-02, ACS-03, PRF-01); STEP-REQ-01 (REQ-02) | DM-7 (parte 2: `declinedRequests`), DM-6 |
-| 9 | STEP-CON-02 · STEP-PRF-02 | STEP-CON-01 e STEP-REQ-02 (CON-02); STEP-PRF-01 (PRF-02) | DM-8 |
-| 10 | STEP-CON-03 · STEP-PRF-03 | STEP-CON-02 e STEP-REQ-01 (CON-03); STEP-CON-02 e STEP-PRF-01 (PRF-03) | — |
-| — | STEP-DSG-09 (sem entrega isolada: concluído quando os passos de ACS, REQ, CON e PRF estiverem prontos) | ondas 7–10 | — |
+| 7 | ~~STEP-ACS-01~~ (concluído) · STEP-REQ-01 · STEP-CON-01 | fase 1 | DM-7 (só `sentRequests`, sem expiração) |
+| 8 | STEP-ACS-02 · STEP-ACS-03 · STEP-PRF-01 · STEP-CON-02 | STEP-ACS-01 (ACS-02, ACS-03, PRF-01); STEP-CON-01 e STEP-REQ-01 (CON-02) | DM-6, DM-8 |
+| 9 | STEP-PRF-02 · STEP-CON-03 · STEP-PRF-03 | STEP-PRF-01 (PRF-02); STEP-CON-02 (CON-03); STEP-CON-02 e STEP-PRF-01 (PRF-03) | — |
+| — | STEP-DSG-09 (sem entrega isolada: concluído quando os passos de ACS, REQ, CON e PRF estiverem prontos) | ondas 7–9 | — |
+| backlog | STEP-REQ-02 (expiração e intervalo após recusa, **adiado**) | STEP-REQ-01, STEP-CON-02 | `declinedRequests` e regras de prazo |
 
-Ficam para outras fases: FR-CON-004 "conta excluída", o perfil público apagado e o pedido de quem excluiu a conta (fase 4); BR-PRF-006, nome copiado em grupos (fase 3); presença offline ao sair, parte da BR-ACS-005 (fase 3).
+Ficam para outras fases: FR-CON-004 "conta excluída", o perfil público apagado e o pedido de quem excluiu a conta (fase 4); BR-PRF-006, nome copiado em grupos (fase 3); presença offline ao sair, parte da BR-ACS-005 (fase 3). Sem fase definida: STEP-REQ-02.
 
 ```
-ACS-01 ─┬─ ACS-02
-        ├─ ACS-03
-        └─ PRF-01 ─┬─ PRF-02
-                   └─ PRF-03 (também depende de CON-02)
-REQ-01 ── REQ-02 ─┐
-CON-01 ───────────┴─ CON-02 ── CON-03 (também depende de REQ-01)
+ACS-01 (concluído) ─┬─ ACS-02
+                    ├─ ACS-03
+                    └─ PRF-01 ─┬─ PRF-02
+                               └─ PRF-03 (também depende de CON-02)
+REQ-01 ─┐
+CON-01 ─┴─ CON-02 ── CON-03
+Backlog: REQ-02 (depois de REQ-01 e CON-02)
 ```
 
-**Ordem sequencial recomendada** (um passo por vez, para quem trabalha sozinho): ACS-01 → REQ-01 → REQ-02 → CON-01 → CON-02 → CON-03 → ACS-02 → ACS-03 → PRF-01 → PRF-02 → PRF-03. Motivo: ACS-01 é pequeno, não muda o banco e cria o cabeçalho da aba Conta que PRF-01 usa; depois as regras do banco que fecham as lacunas de insistência e abuso (G3, G8, G9), na ordem em que uma depende da outra; em seguida o que só usa o Firebase Auth (ACS-02, ACS-03); por último o perfil, que é a maior mudança de telas (o nome passa a vir do perfil público em todas as listas) e cujo PRF-03 precisa de remover e bloquear prontos. Até o PRF-01, "Enviados" mostra só o e-mail, como permite a FR-REQ-002.
+**Ordem sequencial recomendada** (um passo por vez, para quem trabalha sozinho): ~~ACS-01~~ → REQ-01 → CON-01 → CON-02 → CON-03 → ACS-02 → ACS-03 → PRF-01 → PRF-02 → PRF-03 (**9 passos restantes**). Motivo: primeiro as regras do banco de pedidos e contatos (G8, G9 e, pelo bloqueio, G3), na ordem em que uma depende da outra; depois o que só usa o Firebase Auth (ACS-02, ACS-03); por último o perfil, a maior mudança de telas, cujo PRF-03 precisa de remover e bloquear prontos. Até o PRF-01, "Enviados" mostra só o e-mail, como permite a FR-REQ-002.
 
 **Cuidados no paralelismo:** passos da mesma onda tocam os mesmos arquivos:
-- `database.rules.json` e `rules-tests/`: REQ-01, REQ-02, PRF-01 e CON-02 (e testes no CON-01). REQ-02 e PRF-01 estão na mesma onda: fazer em sequência. A cláusula do `sentRequests` na leitura de `publicProfiles` fica com quem vier depois entre REQ-01 e PRF-01.
-- Aba Conta (`AccountTab`): ACS-01, ACS-02, ACS-03, PRF-01 e CON-02.
-- Aba Pedidos e `contacts.service.ts`: REQ-01, REQ-02 e CON-02.
+- `database.rules.json` e `rules-tests/`: REQ-01, CON-02 e PRF-01 (e testes no CON-01). CON-02 e PRF-01 estão na mesma onda: fazer em sequência. A cláusula do `sentRequests` na leitura de `publicProfiles` fica com quem vier depois entre REQ-01 e PRF-01.
+- Aba Conta (`AccountTab`): ACS-02, ACS-03, PRF-01 e CON-02.
+- Aba Pedidos e `contacts.service.ts`: REQ-01 e CON-02.
 - `ChatScreen` e `ContactsTab`: CON-01, CON-02, CON-03, PRF-01 (nomes) e PRF-03. `ConversationsTab`: ACS-02 (aviso) e PRF-01 (nomes).
 - `RootNavigator` e `navigation/types.ts`: ACS-03, PRF-01, CON-02, CON-03 e PRF-03.
-- `auth.schema.ts` e `lib/errors.ts`: ACS-01 e ACS-03.
+- `auth.schema.ts` e `lib/errors.ts`: ACS-03 e CON-02 (mensagem neutra do pedido).
 
 Nesses casos, fazer em sequência ou combinar a ordem dos merges.
 
 **Regressão em todo passo (RG):** a mesma da §4.1, mais o que cada passo lista em "O que deve continuar funcionando".
 
-**Publicação do STEP-REQ-01 (Q-REQ-1 = A):** os pedidos pendentes (`contactRequests`) do projeto Firebase real são apagados na publicação, como na D-WIPE. Usuários, índice de e-mails, contatos, conversas e mensagens não são afetados.
+**Publicação do STEP-REQ-01 (Q-REQ-1 = A, mantida em 2026-12-14):** os pedidos pendentes (`contactRequests`) do projeto Firebase real são apagados na publicação, como na D-WIPE. Sem expiração, um pedido antigo sem `sentRequests` travaria o reenvio para sempre, então a limpeza continua necessária. Usuários, índice de e-mails, contatos, conversas e mensagens não são afetados.
 
 ## 5. Funcionalidades reduzidas pelo custo zero
 
@@ -158,7 +161,7 @@ Nesses casos, fazer em sequência ou combinar a ordem dos merges.
 | #10 PRF | Nome lido de `publicProfiles`; foto compacta de 128 px / até 15 KB no banco. |
 | #15 ATT | Só imagens: completa até 1024 px / 150 KB num caminho separado, baixada ao tocar; miniatura de 4 KB na mensagem. |
 | #1 DEL | Exclusão feita pelo app numa única operação + marcador `deletedUsers` + limpeza tardia. Sempre imediata. |
-| #2 REQ | Expiração (30 dias) e intervalo após recusa (7 dias) verificados pelas regras; limpeza tardia. |
+| #2 REQ | Expiração (30 dias) e intervalo após recusa (7 dias) verificados pelas regras; limpeza tardia. **Adiados em 2026-12-14** (STEP-REQ-02, backlog). |
 
 ## 6. Modelo de dados
 
@@ -172,7 +175,7 @@ Pontos do modelo com efeito de negócio, decididos na revisão de 2026-12-10:
 | Migração | Nenhuma. Os dados de chat do projeto real são apagados na publicação do STEP-GRP-02 e o app recomeça do zero; sem limpeza tardia. Apagados `conversations` e `messages` (confirmado em 2026-12-11). | BA-13, D-WIPE |
 | Nomes em grupos | O nome do membro fica copiado em `chatMembers`; a foto só aparece para contatos. | BA-1, BR-PRF-006 |
 | Limites de grupo | 3–20 membros e "sempre um administrador" aplicados pelo app. | BA-2, BA-3, BR-GRP-010 |
-| Bloqueio e pedidos | Bloquear não altera os "Enviados" do bloqueado. | BA-7, BR-CON-007 |
+| Bloqueio e pedidos | Bloquear apaga o pedido do bloqueado dos "Enviados" dele, como uma recusa (BA-7 substituída pela Q-CON-2 = B em 2026-12-14). | BR-CON-007 |
 | Retenção | Mensagens e imagens mantidas enquanto o projeto existir. | BA-8, BR-DEL-010 |
 | Imagens | 1024 px / 150 KB (≈ 4.900 imagens em 1 GB). | BA-9, BR-ATT-002 |
 | Edição | Só mensagens de texto. | BA-10, BR-MSG-007 |
@@ -183,17 +186,19 @@ Pontos do modelo com efeito de negócio, decididos na revisão de 2026-12-10:
 
 As perguntas do STEP-DLV-03 e do STEP-SRC-03 foram respondidas em 2026-12-11 (seção 9). Q-DLV-9 e Q-DLV-10 (conflito do STEP-DLV-02) também foram respondidas em 2026-12-11.
 
-As quatro perguntas do planejamento da fase 2 (Q-REQ-1, Q-PRF-1, Q-CON-1, Q-ACS-1) foram respondidas em 2026-12-12 (seção 9). **Nenhuma em aberto.**
+As quatro perguntas do planejamento da fase 2 (Q-REQ-1, Q-PRF-1, Q-CON-1, Q-ACS-1) foram respondidas em 2026-12-12 (seção 9).
+
+As perguntas abertas em 2026-12-14 (Q-REQ-2, Q-REQ-3, Q-CON-2) foram respondidas no mesmo dia (seção 9). **Nenhuma em aberto.**
 
 ## 8. Suposições (todas confirmadas em 2026-12-10, Q16 = A)
 
 | ID | Suposição |
 |---|---|
-| S-SEC-1 | Limite de pedidos por dia fica fora do escopo (o abuso é tratado por bloqueio e intervalo após recusa). |
+| S-SEC-1 | Limite de pedidos por dia fica fora do escopo (o abuso é tratado por bloqueio e intervalo após recusa; o intervalo está adiado desde 2026-12-14, então na fase 2 só o bloqueio). |
 | S-ACS-1 | Senha mínima de 8 caracteres, sem exigir tipos de caractere. |
 | S-ACS-2 | Usuários antigos não são obrigados a trocar a senha. |
 | S-REQ-1 | Cancelar um pedido não avisa o destinatário. |
-| S-CON-1 | O bloqueado não é avisado de forma alguma. |
+| S-CON-1 | O bloqueado não é avisado de forma alguma, mas pode perceber o bloqueio ao tentar reenviar um pedido (reescrita em 2026-12-14, Q-CON-2 = B). |
 | S-CON-2 | Denúncia fica fora do escopo. |
 | S-UNR-1 | Datas: "14:05" / "Ontem" / dia da semana / "05/11/2026". |
 | S-UNR-2 | O badge de Conversas conta conversas, não mensagens. |
@@ -245,3 +250,6 @@ Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora d
 | 2026-12-11 | **NEW-SRC-01 aprovada (SRC)** | Resposta do usuário: "1C 2A 3Mostra as conversas que possuem as mensagens 4A 5B 6B". Busca só nas mensagens já carregadas no aparelho, até 500 por conversa, só lista principal. STEP-SRC-03 na onda 6 (após STEP-SRC-02 e STEP-HIS-01), só MOB. Abertas Q-SRC-7 a 9. STEP-SRC-02 não muda. |
 | 2026-12-11 | **Q-SRC-7 a Q-SRC-9 (SRC)** | Resposta do usuário: "2A 3A 4A". Mensagens de cada conversa aberta na sessão (até 500, na memória); resultado na hora, também sem internet, sem aviso; sem trecho. STEP-SRC-03 pronto para desenvolvimento (MOB). |
 | 2026-12-12 | **Perguntas da fase 2** | Respostas do usuário: Q-REQ-1 = A (apagar os pedidos pendentes do projeto real na publicação do STEP-REQ-01) · Q-PRF-1 = A (aceitar o texto do Expo Go na janela de permissão; textos do app em pt-BR; textos pt-BR configurados para build futuro) · Q-CON-1 = A ("Você bloqueou {nome}.", FR-CON-004 ajustado) · Q-ACS-1 = A (Minha conta = aba Conta; account-security §5 corrigida). Nenhuma pergunta em aberto. |
+| 2026-12-14 | **Simplificação de pedidos (REQ)** | Decisão do usuário: "Quero simplificar, quero remover os tempos de expiração por enquanto do STEP-REQ-01 e os 7 dias para esperar no banco após uma recusa do STEP-REQ-02." Expiração de 30 dias (FR-REQ-006, BR-REQ-007) e intervalo de 7 dias (BR-REQ-005, BR-REQ-009) adiados para o backlog (STEP-REQ-02), com os textos mantidos e marcados. STEP-CON-02 passa a depender do STEP-REQ-01 e cria a mensagem neutra. §4.2 refeita: ondas 7–9, 9 passos restantes. Ajustados contact-requests, contact-management, unread-and-timestamps (BR-UNR-003) e §1, §3, §5, §8 aqui. Q-REQ-1 = A mantida. Aberta a Q-REQ-2. |
+| 2026-12-14 | **Q-REQ-2 = B (REQ)** | Resposta do usuário: recusar apaga o pedido dos dois lados; o remetente vê que não está mais pendente e pode reenviar na hora. Substitui a Q6 = A na parte "a recusa não é revelada". Ajustados contact-requests e contact-management (BR-CON-007 em revisão). Abertas a Q-REQ-3 (o que o remetente vê) e a Q-CON-2 (efeito no bloqueio). Ondas e ordem da §4.2 não mudam. |
+| 2026-12-14 | **Q-REQ-3 = A e Q-CON-2 = B (REQ, CON)** | Respostas do usuário: o pedido recusado some em silêncio dos "Enviados" do remetente; bloquear também tira o pedido do bloqueado dos "Enviados" dele, e ao reenviar ele vê "Não é possível enviar um pedido para esta pessoa agora.". S-CON-1 e BR-CON-007 reescritas (o bloqueio não é anunciado, mas pode ser percebido ao reenviar); BA-7 substituída. STEP-REQ-01 e STEP-CON-02 desbloqueados. Nenhuma pergunta em aberto. |

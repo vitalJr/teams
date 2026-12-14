@@ -1,6 +1,7 @@
 # Teams — modelo de dados (Realtime Database)
 
-> Responsável: `data-architect-nosql-senior`. Atualizado em 2026-12-10.
+> Responsável: `data-architect-nosql-senior`. Atualizado em 2026-12-14.
+> **Revisão de 2026-12-14 (decisões do usuário):** expiração de 30 dias e intervalo de 7 dias após recusa adiados (STEP-REQ-02, backlog; `declinedRequests` adiado); Q-REQ-2 = B (recusar apaga o pedido dos dois lados), Q-REQ-3 = A (some em silêncio), Q-CON-2 = B (bloquear apaga o `sentRequests` do bloqueado; substitui a BA-7 = A), Q-REQ-1 = A mantida. Afetados: A6/A7, §3.1, §4, §5, §7, §9, §11 (DM-7, DM-8), §12 e os três documentos de apoio.
 > Base: `docs/requirements/` (16 funcionalidades aprovadas, incluindo a rodada 1 das questões do design: BR-ATT-006, FR-GRP-006/BR-GRP-008, BR-GRP-009, BR-REQ-010, BR-CON-006).
 > Status: **desenho revisado; decisões do analista aplicadas (§12, todas resolvidas)**. Fase 1, passos 0 e 1 (DM-0/DM-1, STEP-GRP-01) feitos em 2026-12-10: premissas V1–V4 confirmadas e V6 substituída por igualdade no emulador (§10.1); macro `«ALIVE»` aplicada em `database.rules.json`. V5 e V7 ficam para a fase 3.
 
@@ -53,8 +54,8 @@ Legenda: L = leitura, E = escrita. "Atômica" = um único `update()` multi-camin
 | A3 | Achar uid pelo e-mail (L) | `userEmails/{emailKey}`, leitura chave a chave | FR-REQ-001 (Q4 = B) |
 | A4 | Nome/foto de contatos, de quem tem pedido comigo (L) | `publicProfiles/{uid}`, um listener por pessoa; a foto é cacheada pelo `updatedAt` (§8) | BR-PRF-003 |
 | A5 | Editar nome/foto (E) | Atômica: `users/{me}/name` + `publicProfiles/{me}` + `chatMembers/{g}/{me}/name` dos meus grupos | FR-PRF-001/002 |
-| A6 | Listar pedidos recebidos / enviados (L) | `contactRequests/{me}` e `sentRequests/{me}` (lista inteira; os vencidos > 30 dias são escondidos e limpos pelo app; contadores pela BR-REQ-010, no app) | FR-REQ-002, BR-REQ-010 |
-| A7 | Enviar, cancelar, recusar, aceitar pedido (E) | Atômicas sobre `contactRequests` + `sentRequests` (+ `declinedRequests` / `contacts`) | FR-REQ-001..005 |
+| A6 | Listar pedidos recebidos / enviados (L) | `contactRequests/{me}` e `sentRequests/{me}` (lista inteira; todos os pendentes aparecem e contam, sem filtro de idade; contadores pela BR-REQ-010, no app). Expiração e limpeza tardia adiadas (STEP-REQ-02) | FR-REQ-002, BR-REQ-010 |
+| A7 | Enviar, cancelar, recusar, aceitar pedido (E) | Atômicas sobre o par `contactRequests` + `sentRequests` (+ `contacts` no aceite). Recusar apaga os dois lados (Q-REQ-2 = B) | FR-REQ-001..005 |
 | A8 | Listar contatos (L) | `contacts/{me}` (lista inteira, ordenada no app) | atual, FR-SRC-001 |
 | A9 | Remover contato (E) | Atômica: os dois lados de `contacts` | FR-CON-001 |
 | A10 | Bloquear / desbloquear / listar bloqueados (E/L) | `blocks/{me}/{x}` + remoções atômicas | FR-CON-002/003 |
@@ -101,10 +102,10 @@ const JpegDataUrl = (max: number) =>
 |---|---|---|---|---|---|
 | `users/{uid}` | `name: Name`, `email: Email`, `createdAt: ServerTime` | todos | dono | dono | Privado. `name` precisa ser igual a `publicProfiles/{uid}/name` quando este existir. |
 | `userEmails/{emailKey}` | `Uid` (valor) | — | dono | qualquer logado, por chave | Sem mudança. |
-| `publicProfiles/{uid}` | `name: Name`, `photo?: JpegDataUrl(20000)`, `updatedAt: ServerTime` | name, updatedAt | dono | dono, contatos, quem me enviou pedido pendente, quem recebeu pedido meu (`sentRequests` < 30 dias) | **Fonte da verdade do nome** (exibição). Em grupos, não contatos usam `chatMembers/{g}/{uid}/name` (BR-PRF-006). |
-| `contactRequests/{toUid}/{fromUid}` | `name: Name`, `email: Email`, `createdAt: ServerTime` | todos | remetente cria; remetente ou destinatário apagam | destinatário | `name`/`email` = do remetente. Vencido após 30 dias. |
-| `sentRequests/{fromUid}/{toUid}` | `name?: Name`, `email: Email`, `createdAt: ServerTime` | email, createdAt | remetente (só junto com o pedido); remetente ou destinatário apagam | remetente | Espelho de `contactRequests`. Fica após recusa até vencer. |
-| `declinedRequests/{toUid}/{fromUid}` | `declinedAt: ServerTime` | todos | destinatário | destinatário | Usado pelas regras (7 dias). |
+| `publicProfiles/{uid}` | `name: Name`, `photo?: JpegDataUrl(20000)`, `updatedAt: ServerTime` | name, updatedAt | dono | dono, contatos, quem me enviou pedido pendente, quem recebeu pedido meu (enquanto o `sentRequests` existir, sem limite de idade) | **Fonte da verdade do nome** (exibição). Em grupos, não contatos usam `chatMembers/{g}/{uid}/name` (BR-PRF-006). |
+| `contactRequests/{toUid}/{fromUid}` | `name: Name`, `email: Email`, `createdAt: ServerTime` | todos | remetente cria (nunca sobrescreve um pendente); remetente ou destinatário apagam, sempre junto com o `sentRequests` | destinatário | `name`/`email` = do remetente. Sem prazo na fase 2 (expiração adiada, STEP-REQ-02). |
+| `sentRequests/{fromUid}/{toUid}` | `name?: Name`, `email: Email`, `createdAt: ServerTime` | email, createdAt | remetente cria (só junto com o pedido) e apaga (cancelar); destinatário apaga só junto com o próprio recebido (aceitar, recusar, bloquear) | remetente | Espelho de `contactRequests` (par). Some na recusa e no bloqueio (Q-REQ-2 = B, Q-CON-2 = B). |
+| `declinedRequests/{toUid}/{fromUid}` | `declinedAt: ServerTime` | todos | destinatário | destinatário | **Adiado em 2026-12-14 (STEP-REQ-02, backlog):** não existe na fase 2. Desenho mantido para o intervalo de 7 dias. |
 | `contacts/{uid}/{contactUid}` | `name: Name`, `email: Email`, `createdAt: ServerTime` | todos | criado no aceite; qualquer um dos dois apaga | dono | `name` é reserva; o app mostra `publicProfiles`. |
 | `blocks/{blockerUid}/{blockedUid}` | `name: z.string().max(60)`, `email: z.string().max(254)`, `createdAt: ServerTime` | todos | dono | dono | Cópia para a lista de bloqueados. |
 | `chats/{groupId}` | `name: Name`, `createdAt: ServerTime`, `createdBy: Uid` | todos | criador cria; admins renomeiam | membros (ativos ou que saíram) | **Só grupos.** Sem foto (BR-GRP-009). |
@@ -212,7 +213,7 @@ erDiagram
 | Foto de perfil (rosto) | `publicProfiles/photo` | Pessoal (não usada para biometria) | Leitura só por contatos e contrapartes de pedido. |
 | Conteúdo de mensagens e imagens | `messages`, `attachments` | Pessoal, pode conter dado sensível | Só participantes; no grupo, só do período de participação. Mantido após exclusão de conta (Q8). |
 | Presença, visto por último, lido, digitando | `presence`, `chatReads`, `typing` | Comportamental | Só contatos/participantes, com a privacidade recíproca nas regras. |
-| Bloqueios e recusas | `blocks`, `declinedRequests` | Pessoal, sensível socialmente | Só o dono lê. Nunca revelados ao outro (mesma mensagem do intervalo após recusa). |
+| Bloqueios (e recusas, quando o `declinedRequests` voltar) | `blocks` (`declinedRequests` adiado) | Pessoal, sensível socialmente | Só o dono lê. O bloqueio não é anunciado ao bloqueado, mas pode ser percebido quando ele tenta reenviar um pedido (S-CON-1, BR-CON-007). A recusa é visível ao remetente: o pedido some dos "Enviados" dele, em silêncio (Q-REQ-2 = B, Q-REQ-3 = A). |
 | Senha | — | — | Nunca no banco (Firebase Auth). |
 
 - Criptografia: TLS do SDK em trânsito; criptografia em repouso do Google. Sem criptografia por campo (não há servidor para guardar chaves; ponta a ponta está fora do escopo).
@@ -225,8 +226,8 @@ erDiagram
 | Dado | Exclusão | Retenção |
 |---|---|---|
 | Mensagens e anexos | Nunca apagados fisicamente. "Apagar para todos" = exclusão lógica (`deletedAt`) que remove o conteúdo (S-MSG-2). "Apagar para mim" = `hiddenMessages`. | Enquanto o projeto de portfólio existir; apagadas com o banco quando o projeto for encerrado (BR-DEL-010). |
-| `contactRequests` / `sentRequests` | Física (cancelar, aceitar, recusar, vencer). Vencidos (> 30 dias) são apagados pelo app do dono ao carregar a lista. | 30 dias |
-| `declinedRequests` | Física, pelo app do dono quando > 7 dias. | 7 dias |
+| `contactRequests` / `sentRequests` | Física, sempre o par na mesma operação: cancelar, aceitar, recusar, bloquear (o pedido do bloqueado para mim), exclusão de conta. Sem limpeza tardia na fase 2. Na publicação do STEP-REQ-01, os `contactRequests` pendentes do projeto real são apagados (Q-REQ-1 = A, §9). | Enquanto pendente, sem prazo. A expiração de 30 dias volta com o STEP-REQ-02 (adiado). |
+| `declinedRequests` | **Adiado (STEP-REQ-02).** Quando existir: física, pelo app do dono quando > 7 dias. | 7 dias, quando existir |
 | `contacts` | Física, dos dois lados. O histórico continua em `messages`. | Até a remoção |
 | `blocks` | Física ao desbloquear; entradas de contas excluídas são apagadas pelo dono ao abrir a lista (BR-DEL-007). | Até desbloquear |
 | `typing` | `onDisconnect().remove()` e remoção ao enviar. | Segundos |
@@ -256,6 +257,7 @@ Nenhum outro: as demais listas são lidas inteiras (pequenas, sob o uid do dono)
 | Cópia | Fonte da verdade | Sincronização |
 |---|---|---|
 | `users/{uid}/name` | `publicProfiles/{uid}/name` | Mesma operação (A5); a regra exige igualdade. |
+| `sentRequests/{from}/{to}` | `contactRequests/{to}/{from}` (o pedido) | Par: criados e apagados na mesma operação; a regra nega criar ou apagar um lado sem o outro ([rules-design](rules-design.md) §4). `email` = o digitado pelo remetente; `name` opcional, não sincronizado. |
 | `contacts/*/name,email`, `contactRequests/*`, `sentRequests/*`, `blocks/*` | `publicProfiles` / `users` | Copiados no momento da criação; **não** são sincronizados. O app mostra `publicProfiles` quando pode ler; a cópia é só reserva (BR-PRF-003). |
 | `conversations/{u}/{c}` campos de prévia | `messages/{c}/{lastMessageId}` | Mesma operação do envio/edição/exclusão; a regra exige espelho exato. Pode ficar defasado só se o app falhar em incluir um membro (fica com a prévia anterior, nunca com dado falso). |
 | `conversations/{u}/{c}/unreadCount` | Mensagens de outros após `chatReads/{c}/{u}` | +1 atômico (`increment(1)`) por mensagem nova; o dono zera. Aproximado por desenho (BR-UNR-002 limita a 99+). |
@@ -296,7 +298,7 @@ Hipótese de uso de portfólio: 20 usuários, 10 contatos cada, 50 mensagens/dia
 | `conversations/{uid}/{otherUid}` (formato antigo) | **Obsoleto** (dados apagados no deploy). As regras novas negam qualquer escrita em chave sem `_` ou fora da ordem canônica, inclusive a exclusão pelo dono; por isso a limpeza tardia (W7, última linha) foi retirada. Plano anterior: ignorar no Zod e o app do dono apagar (BA-13 = A). |
 | `chats` / `chatMembers` para 1:1 | Não existem (D1). Nada a criar. |
 | `publicProfiles/{uid}` | Criado pelo app do dono na primeira abertura, se faltar (cópia de `users/{uid}/name`). Enquanto não existe, o app usa a cópia do nome em `contacts`. |
-| Pedidos pendentes sem `sentRequests` | Continuam aceitáveis; só não aparecem em "Enviados" do remetente. Vencem em 30 dias. |
+| Pedidos pendentes sem `sentRequests` | **Apagados na publicação do STEP-REQ-01** (Q-REQ-1 = A, mantida em 2026-12-14), como na D-WIPE: só `contactRequests`, pelo coordenador, com confirmação do usuário, junto com o deploy das regras novas (nenhum agente nem script toca o projeto real). Sem expiração, um pedido antigo sem par travaria o reenvio para sempre (a regra nega sobrescrever). Usuários, índice de e-mails, contatos, conversas e mensagens não são afetados; o app não trata pedidos sem `sentRequests`. Backup recomendado: exportar `contactRequests` pelo console antes. |
 | Dados de teste | Opcional: o usuário pode limpar o banco do projeto de desenvolvimento **pelo console**, por decisão própria. Nenhum script roda contra o projeto real. |
 
 Deploy das regras: `npx firebase deploy --only database`, só depois de `npm run test:rules` passar. Implantar regras e app juntos: as regras novas rejeitam o formato antigo de envio (resumo sem `lastMessageId`, chave `{otherUid}`), então versões antigas do app param de enviar. Aceitável em portfólio (não publicado nas lojas).
@@ -349,10 +351,10 @@ Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.
 0. **Premissas no emulador:** V1, V2, V3, V4 e V6 de [`rules-tests.md`](rules-tests.md) §0 (V5 e V7 ficam para a fase 3). Se alguma falhar, aplicar a alternativa do §10 antes de seguir. **Feito (2026-12-10):** ver §10.1.
 1. **Chaves** (`src/lib/keys.ts`): `isDirectChatId(id)` (= contém `_`), `peerUid(chatId, uid)`; testes unitários. `newGroupId()` só na fase 3. Macro `«ALIVE»` já em toda regra de escrita (não é preciso `deletedUsers` existir; sem o marcador a condição é sempre verdadeira), para não reabrir as regras na fase 4. **Feito (2026-12-10):** `«ALIVE»` em toda criação/alteração de `users`, `userEmails`, `contactRequests`, `contacts`, `conversations` e `messages`; exclusões continuam sem exigir. `deletedUsers/$uid` tem nó explícito com `.read`/`.write` `false`, `.validate` de `deletedAt` e `$other` falso; a escrita só é liberada na fase 4 (regra de `rules-design.md` §10). Testes em `rules-tests/database.rules.test.mts` ("conta excluída").
 2. **SEC — pedidos e contatos** (FR-SEC-002/003/004):
-   - `contactRequests`: `«REQ_CREATE_OK»` **sem** as partes de `sentRequests`, `declinedRequests` e `blocks`, que entram na fase 2. Ficam: `createdAt === now`, pedido cruzado válido, já contatos, destinatário existe, só sobrescreve vencido.
-   - `contacts`: `createdAt === now`, pedido não vencido e consumido na mesma operação (`«CONTACT_CREATE_OK»`); exclusão por qualquer um dos dois (já prepara FR-CON-001).
+   - `contactRequests`: `«REQ_CREATE_OK»` **sem** as partes de `sentRequests`, `declinedRequests` e `blocks`, que entram na fase 2. Ficam: `createdAt === now`, pedido cruzado válido, já contatos, destinatário existe, só sobrescreve vencido. *(Plano original; "só sobrescreve vencido" não entrou, ver abaixo, e foi substituído em 2026-12-14 por "nunca sobrescreve", passo 7.)*
+   - `contacts`: `createdAt === now`, pedido não vencido (prazo adiado, STEP-REQ-02) e consumido na mesma operação (`«CONTACT_CREATE_OK»`); exclusão por qualquer um dos dois (já prepara FR-CON-001).
    - **Feito em 2026-12-10 (STEP-SEC-01), com estes ajustes:**
-     - A **expiração de 30 dias** (BR-REQ-007: "só sobrescreve vencido", "cruzado vencido passa", "aceitar vencido nega") **não** entrou: pertence a `contact-requests` (fase 2, passo 7), e o app ainda mostra e aceita pedidos antigos. Aplicá-la agora deixaria pedidos antigos visíveis e impossíveis de aceitar. Por isso o pedido cruzado é negado **com qualquer idade**, e o remetente pode reenviar (sobrescrever) o próprio pedido pendente, que ganha `createdAt = now`.
+     - A **expiração de 30 dias** (BR-REQ-007: "só sobrescreve vencido", "cruzado vencido passa", "aceitar vencido nega") **não** entrou: pertence a `contact-requests` (fase 2, passo 7; adiada em 2026-12-14 para o STEP-REQ-02, backlog), e o app ainda mostra e aceita pedidos antigos. Aplicá-la agora deixaria pedidos antigos visíveis e impossíveis de aceitar. Por isso o pedido cruzado é negado **com qualquer idade**, e o remetente pode reenviar (sobrescrever) o próprio pedido pendente, que ganha `createdAt = now` (negado a partir do STEP-REQ-01, passo 7).
      - Pedido também é negado com contato de um lado só e para conta com marcador em `deletedUsers` (sem efeito até a fase 4).
      - Aceite exige os **dois lados** de `contacts` na mesma operação (`newData` do lado oposto), além de apagar o pedido; não há mais `!data.exists()` (consumir o pedido já autoriza; evita travar um pedido antigo que coexista com o contato).
      - Cancelar: o remetente pode apagar o próprio pedido (antes só o destinatário).
@@ -392,8 +394,16 @@ Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.
 
 ### Fase 2
 6. `publicProfiles` (regra de leitura completa, W1 com perfil público, W1b, W2) e sincronização do nome com `users`.
-7. Pedidos: `sentRequests` (acoplado a `contactRequests`), `declinedRequests`, as partes restantes de `«REQ_CREATE_OK»`, cancelar/recusar/aceitar (W3–W7).
-8. Contatos: `blocks` e as condições de bloqueio em `«REQ_CREATE_OK»` e `«CAN_SEND»` (W8–W10, BR-CON-007).
+7. **Pedidos (DM-7, STEP-REQ-01; revisado em 2026-12-14):** só `sentRequests`, acoplado a `contactRequests` (W3 enviar, W4 cancelar, W5 recusar, W6 aceitar). Detalhes em [rules-design](rules-design.md) §4 e [write-sets](write-sets.md).
+   - Par `contactRequests` ⇄ `sentRequests` na criação (mesmo `createdAt === now`) e na exclusão (apagar um lado exige o outro ausente no estado novo).
+   - **W5 (Q-REQ-2 = B):** o destinatário apaga o recebido e `sentRequests/{from}/{me}` na mesma operação; a regra (`«SENT_DELETE_OK»`) só deixa o destinatário apagar o enviado do remetente junto com o próprio recebido. Sem `declinedRequests`. O remetente pode reenviar na hora.
+   - **Sem sobrescrever:** `«REQ_CREATE_OK»` ganha `!data.exists()`. Um pedido pendente, com qualquer idade, não é sobrescrito; o reenvio do próprio pedido, permitido desde o STEP-SEC-01, passa a ser negado (teste atual a inverter).
+   - **Sem prazo:** aceitar não verifica idade (`«CONTACT_CREATE_OK»` como no STEP-SEC-01); W6 não apaga mais o "pedido meu vencido" (o cruzado é negado com qualquer idade, os dois sentidos nunca coexistem); sem W7 (limpeza de vencidos). `publicProfiles` lido pelo remetente enquanto o `sentRequests` existir, sem limite de idade (cláusula entra com quem vier depois entre STEP-REQ-01 e STEP-PRF-01).
+   - **Publicação:** apagar os `contactRequests` pendentes do projeto real junto com o deploy (Q-REQ-1 = A, §9).
+   - **Adiado (STEP-REQ-02, backlog):** `declinedRequests`, a cláusula de 7 dias em `«REQ_CREATE_OK»`, a expiração de 30 dias (sobrescrever vencido, cruzado vencido, aceitar vencido, leitura do perfil), W7 de pedidos. Desenho mantido em [rules-design](rules-design.md) §4.1 e testes em [rules-tests](rules-tests.md) §12.
+8. **Contatos (DM-8, STEP-CON-02; revisado em 2026-12-14):** `blocks` e as condições de bloqueio em `«REQ_CREATE_OK»` e `«CAN_SEND»` (W8–W10). Não depende de `declinedRequests`.
+   - **W9 (Q-CON-2 = B, BR-CON-007):** grava `blocks/{me}/{x}`, remove o contato dos dois lados, apaga `contactRequests/{me}/{x}` **e** `sentRequests/{x}/{me}` (o pedido dele some dos "Enviados" dele, em silêncio, como uma recusa) e os dois lados do meu pedido para ele. A regra garante pelo par: o bloqueador só apaga `sentRequests/{x}/{me}` junto com o próprio recebido, e um bloqueio que deixe o `sentRequests` do bloqueado é negado.
+   - O bloqueio não é anunciado, mas pode ser percebido quando o bloqueado tenta reenviar (S-CON-1): a regra nega e o app mostra "Não é possível enviar um pedido para esta pessoa agora." (mensagem criada neste passo).
 
 ### Fase 3
 9. Grupos: `chats`, `chatMembers` (com `name`, BR-PRF-006), ramo de grupo em `messages`/`conversations`, mensagens de sistema (W20–W25), `newGroupId()`.
@@ -419,7 +429,7 @@ Todas resolvidas pelo `business-analyst-senior` (registro em `docs/requirements/
 | BA-4 | Exclusão apaga `name`/`email` dos resumos 1:1 dos outros | Confirmado | BR-DEL-002 |
 | BA-5 | Rótulos ("Foto", "Mensagem apagada", sistema) no app | Confirmado | D6 |
 | BA-6 | `archivedAt` / `clearedAt` | Confirmado | D3, D4 |
-| BA-7 | Bloqueio não mexe nos "Enviados" do bloqueado | **A** | BR-CON-007 |
+| BA-7 | Bloqueio não mexe nos "Enviados" do bloqueado | ~~**A**~~ **Substituída em 2026-12-14 pela Q-CON-2 = B:** bloquear apaga o `sentRequests` do bloqueado na mesma operação, como uma recusa | BR-CON-007 |
 | BA-8 | Retenção de mensagens e imagens | **A**: enquanto o projeto existir | BR-DEL-010 |
 | BA-9 | Tamanho das imagens | **B**: 1024 px / 150 KB (≤ 200.000 caracteres); S-ATT-1 alterada | BR-ATT-002, BR-ATT-006 |
 | BA-10 | O que é editável | **A**: só texto | BR-MSG-007 |
@@ -431,3 +441,4 @@ Todas resolvidas pelo `business-analyst-senior` (registro em `docs/requirements/
 | BA-16 | Exclusão de conta sem mensagem de sistema nos grupos | Confirmado | BR-DEL-002 |
 | BA-17 | ✓✓ em grupo com confirmação desligada | Confirmado | BR-PRS-006 |
 | BA-18 | `sentRequests.name` opcional | Confirmado | REQ §8 |
+| Q-DM-1 | Recusa (W5) no mesmo instante em que o remetente cancela (caminhos já apagados; a operação passa sem efeito) | **A** (resposta do usuário, 2026-12-14): sem mensagem ao destinatário; o pedido já some da lista em tempo real | FR-REQ-004, [rules-tests](rules-tests.md) §3 |
