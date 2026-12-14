@@ -1,18 +1,17 @@
 import { useHeaderHeight } from '@react-navigation/elements';
-import React from 'react';
+import React, { useLayoutEffect } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { ChatFooter } from '../../components/chat/ChatFooter';
+import { ChatOptionsButton } from '../../components/chat/ChatOptionsButton';
 import { ChatSkeleton } from '../../components/chat/ChatSkeleton';
+import { ContactActionsSheet } from '../../components/contacts/ContactActionsSheet';
 import { FailedMessageSheet } from '../../components/chat/FailedMessageSheet';
-import { MessageComposer } from '../../components/chat/MessageComposer';
 import { MessageList } from '../../components/chat/MessageList';
-import { spacing, type ColorTokens } from '../../components/theme';
-import {
-  ConnectionBanner,
-  EmptyState,
-  ErrorState,
-  InlineMessage,
-} from '../../components/ui';
+import type { ColorTokens } from '../../components/theme';
+import { ConnectionBanner, EmptyState, ErrorState } from '../../components/ui';
 import { useCurrentUser } from '../../hooks/useAuth';
+import { useChatAccess } from '../../hooks/useChatAccess';
+import { useChatContactMenu } from '../../hooks/useChatContactMenu';
 import { useComposerDraft } from '../../hooks/useComposerDraft';
 import { useChatMessages } from '../../hooks/useChatMessages';
 import { useIsOffline } from '../../hooks/useConnection';
@@ -23,7 +22,7 @@ import { useThemedStyles } from '../../hooks/useTheme';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
 import type { RootScreenProps } from '../../navigation/types';
 
-export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
+export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   const { contactId, name } = route.params;
   const styles = useThemedStyles(createStyles);
   const user = useCurrentUser();
@@ -33,7 +32,21 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
   const send = useSendMessage(contactId);
   const draft = useComposerDraft();
   const failedMenu = useFailedMessageMenu();
-  useReturnedText(contactId, draft.restore);
+  // Só o "somente leitura" confirmado troca o campo pelo aviso (FR-CON-001):
+  // carregando ou sem conexão, o campo continua e as regras decidem o envio.
+  const access = useChatAccess(contactId);
+  const isReadOnly = access === 'readOnly';
+  useReturnedText(contactId, access, draft.restore);
+  const contactMenu = useChatContactMenu({ id: contactId, name }, !isReadOnly);
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: isReadOnly
+        ? undefined
+        : () => <ChatOptionsButton onPress={contactMenu.open} />,
+    });
+  }, [navigation, isReadOnly, contactMenu.open]);
+
   const isNewChat = live.status === 'ready' && messages.length === 0;
   // Sem a página do servidor (ex.: abriu o chat sem internet), as minhas
   // mensagens "enviando" já aparecem; o topo mostra que o resto está carregando.
@@ -75,18 +88,20 @@ export function ChatScreen({ route }: RootScreenProps<'Chat'>) {
         )}
       </View>
 
-      {send.error !== null && (
-        <View style={styles.sendError}>
-          <InlineMessage tone="error" message={send.error} />
-        </View>
-      )}
-      <MessageComposer
-        text={draft.text}
-        onChangeText={draft.onChangeText}
-        onSend={handleSend}
-        maxLength={MESSAGE_MAX_LENGTH}
-        autoFocus={isNewChat}
+      {/* O rascunho fica no estado da tela: se o contato voltar com o chat
+          aberto, o texto reaparece; sair da tela o perde (BR-DLV-006). */}
+      <ChatFooter
+        isReadOnly={isReadOnly}
+        sendError={send.error}
+        composer={{
+          text: draft.text,
+          onChangeText: draft.onChangeText,
+          onSend: handleSend,
+          maxLength: MESSAGE_MAX_LENGTH,
+          autoFocus: isNewChat,
+        }}
       />
+      <ContactActionsSheet {...contactMenu.sheet} />
       <FailedMessageSheet
         isVisible={failedMenu.selected !== null}
         canRetry={failedMenu.selected?.canRetry ?? false}
@@ -103,5 +118,4 @@ const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
     messages: { flex: 1 },
-    sendError: { paddingHorizontal: spacing.ms, paddingBottom: spacing.sm },
   });

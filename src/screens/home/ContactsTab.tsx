@@ -1,6 +1,10 @@
 import { useNavigation } from '@react-navigation/native';
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import {
+  ContactActionsSheet,
+  REMOVE_CONTACT_LABEL,
+} from '../../components/contacts/ContactActionsSheet';
 import { spacing, type ColorTokens } from '../../components/theme';
 import {
   Avatar,
@@ -11,6 +15,7 @@ import {
 } from '../../components/ui';
 import { useContacts } from '../../hooks/useContacts';
 import { useOpenChat } from '../../hooks/useOpenChat';
+import { useRemoveContact } from '../../hooks/useRemoveContact';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { filterBySearch, searchTerm } from '../../lib/search';
 import type { Contact } from '../../modules/contacts/contacts.schema';
@@ -21,7 +26,10 @@ export function ContactsTab() {
   const styles = useThemedStyles(createStyles);
   const contacts = useContacts();
   const openChat = useOpenChat();
+  const removeContact = useRemoveContact();
   const navigation = useNavigation();
+  // Contato do toque longo (ActionSheet aberto), screens.md §5.
+  const [selected, setSelected] = useState<Contact | null>(null);
   // Fica no estado da aba, que continua montada ao trocar de aba.
   const [query, setQuery] = useState('');
   const term = searchTerm(query);
@@ -78,8 +86,24 @@ export function ContactsTab() {
             title={contact.name}
             subtitle={contact.email}
             onPress={() => openChat(contact)}
+            onLongPress={() => setSelected(contact)}
+            accessibilityActions={[
+              {
+                label: REMOVE_CONTACT_LABEL,
+                onActivate: () => removeContact(contact),
+              },
+            ]}
           />
         )}
+      />
+      <ContactActionsSheet
+        contactName={selected?.name ?? null}
+        onRemove={() => {
+          if (selected !== null) {
+            removeContact(selected);
+          }
+        }}
+        onClose={() => setSelected(null)}
       />
     </View>
   );

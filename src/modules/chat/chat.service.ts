@@ -27,7 +27,8 @@ import {
   createReturnedTexts,
   resolveReturnedText,
 } from '../../lib/returned-texts';
-import { withTimeout } from '../../lib/timeout';
+import { createSendRejections } from '../../lib/send-rejections';
+import { TimeoutError, withTimeout } from '../../lib/timeout';
 import { parseInput } from '../../lib/validation';
 import type { UserProfile } from '../auth/auth.schema';
 import {
@@ -37,7 +38,7 @@ import {
   subscribeAuthState,
 } from '../auth/auth.service';
 import { subscribeConnection } from '../connection/connection.service';
-import type { Contact } from '../contacts/contacts.schema';
+import { ContactSchema, type Contact } from '../contacts/contacts.schema';
 import { subscribeContacts } from '../contacts/contacts.service';
 import {
   ConversationSchema,
@@ -169,11 +170,11 @@ export async function writeTextMessage(
     await write;
   } catch (error) {
     // As regras negam o envio quando o contato não existe mais dos dois lados
-    // ou a conta do outro foi excluída: mensagem neutra, sem revelar o motivo.
+    // (removido durante a conversa, FR-CON-001/002): o balão mostra o motivo.
     if (isPermissionDenied(error)) {
       throw new AppError(
         'message-not-allowed',
-        'Não foi possível enviar a mensagem para este contato.',
+        'Não foi possível enviar. Vocês não são mais contatos.',
       );
     }
     // Inesperado: registra; a bolha mostra a falha com "Tentar de novo".
@@ -185,6 +186,30 @@ export async function writeTextMessage(
 /** Recusa das regras: repetir não adianta, então não há "Tentar de novo" (FR-DLV-003). */
 export const isSendNotAllowed = (error: unknown): boolean =>
   error instanceof AppError && error.code === 'message-not-allowed';
+
+/** Se a conversa 1:1 aceita mensagens: `unknown` enquanto os contatos carregam. */
+export type ChatAccess = 'unknown' | 'open' | 'readOnly';
+
+/**
+ * Somente leitura (FR-CON-001, BR-DLV-006): o outro não está nos meus contatos
+ * (`null`), ou um envio meu foi recusado pelas regras enquanto eu tinha este
+ * mesmo contato (o lado dele não existe mais; o app só lê o próprio lado).
+ * `rejectedContactCreatedAt` é o `createdAt` do contato na hora da recusa
+ * (`null` sem contato; `undefined` sem recusa): um contato refeito por um novo
+ * pedido tem outro `createdAt` e reabre a conversa. Não compara relógios.
+ */
+export function chatAccess(
+  contact: Pick<Contact, 'createdAt'> | null | undefined,
+  rejectedContactCreatedAt: number | null | undefined,
+): ChatAccess {
+  if (contact === undefined) {
+    return 'unknown';
+  }
+  if (contact === null) {
+    return 'readOnly';
+  }
+  return rejectedContactCreatedAt === contact.createdAt ? 'readOnly' : 'open';
+}
 
 /** O valor lido em `messages/{chatId}/{id}` é a minha mensagem (BR-DLV-003)? */
 export function isMessageBy(value: unknown, senderUid: string): boolean {
@@ -207,12 +232,44 @@ export async function isMessageOnServer(
   return isMessageBy(snapshot.val(), message.senderUid);
 }
 
+/** Conversas em que um envio meu foi recusado pelas regras (somente leitura). */
+const sendRejections = createSendRejections();
+
+/**
+ * Guarda a recusa com o contato que eu tinha naquela hora, lido do meu lado.
+ * Sem a leitura (ex.: caiu a conexão), não guarda: o balão já mostra o motivo.
+ */
+async function recordSendRejection(message: OutgoingMessage): Promise<void> {
+  try {
+    const snapshot = await withTimeout(
+      get(ref(db, `contacts/${message.senderUid}/${message.partnerUid}`)),
+      MESSAGE_CHECK_TIMEOUT_MS,
+    );
+    const contact = ContactSchema.safeParse(snapshot.val());
+    sendRejections.record(
+      message.senderUid,
+      message.chatId,
+      contact.success ? contact.data.createdAt : null,
+    );
+  } catch (error) {
+    if (!(error instanceof TimeoutError)) {
+      console.error(error);
+    }
+  }
+}
+
+export const subscribeSendRejections = sendRejections.subscribe;
+export const getSendRejectionsSnapshot = sendRejections.getSnapshot;
+
 /** Mensagens minhas aguardando confirmação, de todas as conversas (BR-DLV-004). */
 const outbox = createOutbox<OutgoingMessage, UserProfile>({
   prepare: () => getMyProfile(),
   write: writeTextMessage,
   isOnServer: isMessageOnServer,
   isFinalRejection: isSendNotAllowed,
+  onFinalRejection: message => {
+    recordSendRejection(message).catch(error => console.error(error));
+  },
   failAfterMs: SEND_TIMEOUT_MS,
 });
 
@@ -281,6 +338,7 @@ function clearWhenSessionChanges(uid: string) {
       returnedTexts.keep(outbox.getState().entries.map(entry => entry.item));
       outbox.clear();
       loadedMessages.clear();
+      sendRejections.clear();
     }
   });
 }

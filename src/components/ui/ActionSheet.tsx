@@ -1,16 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
   findNodeHandle,
   Modal,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { createDeferredAction } from '../../lib/deferred-action';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import {
@@ -44,6 +46,8 @@ const SLIDE_DISTANCE = 48;
 const ITEM_HEIGHT = 56;
 const HANDLE_WIDTH = 32;
 const HANDLE_HEIGHT = 4;
+/** Reserva para o `onDismiss` do iOS: um pouco mais que o fade do Modal. */
+const DISMISS_FALLBACK_MS = 500;
 
 /**
  * Menu de opções numa folha inferior (D10), com "Cancelar" no fim. Fecha ao
@@ -57,6 +61,29 @@ export function ActionSheet({
 }: ActionSheetProps) {
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
+  // O item escolhido roda uma única vez: quando o Modal some, quando passa o
+  // tempo de reserva ou quando a folha é desmontada, o que vier primeiro.
+  const [chosen] = useState(createDeferredAction);
+
+  // Ao abrir de novo, nada pendente de uma escolha anterior.
+  useEffect(() => {
+    if (isVisible) {
+      chosen.cancel();
+    }
+  }, [isVisible, chosen]);
+
+  useEffect(() => chosen.run, [chosen]);
+
+  // No iOS, um `Alert` aberto enquanto o Modal fecha pode não aparecer: o item
+  // espera o `onDismiss` (só no iOS), com uma reserva caso ele não chegue.
+  const choose = (onPress: () => void) => {
+    onClose();
+    if (Platform.OS === 'ios') {
+      chosen.schedule(onPress, DISMISS_FALLBACK_MS);
+    } else {
+      onPress();
+    }
+  };
 
   return (
     <Modal
@@ -66,6 +93,7 @@ export function ActionSheet({
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={onClose}
+      onDismiss={chosen.run}
     >
       <View style={styles.container}>
         <Pressable
@@ -78,6 +106,7 @@ export function ActionSheet({
           title={title}
           items={items}
           onClose={onClose}
+          onChoose={choose}
           bottomInset={insets.bottom}
         />
       </View>
@@ -86,10 +115,17 @@ export function ActionSheet({
 }
 
 type SheetBodyProps = Omit<ActionSheetProps, 'isVisible'> & {
+  onChoose: (onPress: () => void) => void;
   bottomInset: number;
 };
 
-function SheetBody({ title, items, onClose, bottomInset }: SheetBodyProps) {
+function SheetBody({
+  title,
+  items,
+  onClose,
+  onChoose,
+  bottomInset,
+}: SheetBodyProps) {
   const styles = useThemedStyles(createStyles);
   const isReduceMotion = useReduceMotion();
   const offset = useRef(new Animated.Value(SLIDE_DISTANCE)).current;
@@ -113,11 +149,6 @@ function SheetBody({ title, items, onClose, bottomInset }: SheetBodyProps) {
     }
   }, []);
 
-  const choose = (onPress: () => void) => {
-    onClose();
-    onPress();
-  };
-
   return (
     <Animated.View
       accessibilityViewIsModal
@@ -137,7 +168,7 @@ function SheetBody({ title, items, onClose, bottomInset }: SheetBodyProps) {
           label={item.label}
           icon={item.icon}
           isDestructive={item.isDestructive === true}
-          onPress={() => choose(item.onPress)}
+          onPress={() => onChoose(item.onPress)}
         />
       ))}
       <SheetRow label="Cancelar" onPress={onClose} isDestructive={false} />

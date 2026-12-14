@@ -11,9 +11,11 @@ import { signOut } from '../src/modules/auth/auth.service';
 import type { Conversation } from '../src/modules/chat/chat.schema';
 import {
   buildSendTextUpdate,
+  chatAccess,
   countUnreadConversations,
   createTextMessage,
   getLoadedMessagesSnapshot,
+  getSendRejectionsSnapshot,
   getOutboxState,
   isMessageBy,
   isMessageOnServer,
@@ -249,10 +251,46 @@ describe('sendMessage', () => {
     expect(entry?.canRetry).toBe(false);
     expect(entry?.rejection).toEqual(
       expect.objectContaining({
-        message: 'Não foi possível enviar a mensagem para este contato.',
+        message: 'Não foi possível enviar. Vocês não são mais contatos.',
       }),
     );
     mockAuthListener?.(null); // não deixa a falha para os próximos testes
+  });
+
+  it('should remember a rejected send with the contact createdAt I had at that moment', async () => {
+    mockData['contacts/ana/bia'] = {
+      name: 'Bia',
+      email: 'bia@example.com',
+      createdAt: 1000,
+    };
+    databaseMock.update.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('PERMISSION_DENIED: Permission denied'), {
+        code: 'PERMISSION_DENIED',
+      });
+    });
+
+    sendMessage('bia', 'oi');
+    await flushPromises();
+    await flushPromises();
+
+    expect(getSendRejectionsSnapshot().get('ana/ana_bia')).toBe(1000);
+    mockAuthListener?.(null);
+    expect(getSendRejectionsSnapshot().size).toBe(0);
+  });
+
+  it('should remember a rejected send with no contact as null', async () => {
+    databaseMock.update.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('PERMISSION_DENIED: Permission denied'), {
+        code: 'PERMISSION_DENIED',
+      });
+    });
+
+    sendMessage('bia', 'oi');
+    await flushPromises();
+    await flushPromises();
+
+    expect(getSendRejectionsSnapshot().get('ana/ana_bia')).toBeNull();
+    mockAuthListener?.(null);
   });
 
   it('should treat a send denied by the rules as sent when my message is already on the server', async () => {
@@ -829,5 +867,50 @@ describe('subscribeUnreadConversationsCount', () => {
     subscribeUnreadConversationsCount('ana', onData, jest.fn());
 
     expect(onData).toHaveBeenCalledWith(2);
+  });
+});
+
+describe('chatAccess', () => {
+  const contact = { createdAt: 1000 };
+
+  it('should wait while the contacts are loading', () => {
+    expect(chatAccess(undefined, undefined)).toBe('unknown');
+  });
+
+  it('should be read-only when the other person is not my contact', () => {
+    expect(chatAccess(null, undefined)).toBe('readOnly');
+  });
+
+  it('should accept messages when the other person is my contact and nothing was rejected', () => {
+    expect(chatAccess(contact, undefined)).toBe('open');
+  });
+
+  it('should become read-only when a send was rejected while I had this same contact', () => {
+    expect(chatAccess(contact, 1000)).toBe('readOnly');
+  });
+
+  it('should reopen when the contact was created again after the rejection', () => {
+    expect(chatAccess({ createdAt: 2000 }, 1000)).toBe('open');
+  });
+
+  it('should reopen when the rejection happened with no contact and a contact exists now', () => {
+    expect(chatAccess(contact, null)).toBe('open');
+  });
+
+  it('should not depend on the device clock, even when it is far ahead or behind the server', () => {
+    // O contato tem horário do servidor; a recusa guarda esse mesmo valor.
+    const serverCreatedAt = Date.UTC(2026, 11, 14);
+    jest.useFakeTimers({ now: serverCreatedAt + 365 * 86_400_000 });
+    try {
+      expect(chatAccess({ createdAt: serverCreatedAt }, serverCreatedAt)).toBe(
+        'readOnly',
+      );
+      jest.setSystemTime(serverCreatedAt - 365 * 86_400_000);
+      expect(chatAccess({ createdAt: serverCreatedAt }, serverCreatedAt)).toBe(
+        'readOnly',
+      );
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

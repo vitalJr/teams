@@ -119,7 +119,7 @@ Apenas o Realtime Database.
 
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
-| STEP-CON-01 | Remover contato e conversa somente leitura | FR-CON-001, BR-CON-001; §9 ("Remover enquanto o outro digita", "Sem internet"); fecha G9 (remover) e a L-DLV-3; sem DM novo (W8 já permitido desde o STEP-SEC-01) | fase 1 concluída | UI, DADOS, MOB | A fazer |
+| STEP-CON-01 | Remover contato e conversa somente leitura | FR-CON-001, BR-CON-001; §9 ("Remover enquanto o outro digita", "Sem internet"); fecha G9 (remover) e a L-DLV-3; sem DM novo (W8 já permitido desde o STEP-SEC-01) | fase 1 concluída | UI, DADOS, MOB | **Pronto** (2026-12-14) |
 | STEP-CON-02 | Bloquear e desbloquear | FR-CON-002, FR-CON-003, BR-CON-002 a 005, BR-CON-007; §9 ("Os dois se bloqueiam", "Pedido pendente no momento do bloqueio"); FR-REQ-001 (critério do bloqueio); fecha G3 e G9; DM-8 | STEP-CON-01, STEP-REQ-01 | UI, DADOS, MOB | A fazer |
 | STEP-CON-03 | Atalho "Enviar pedido" na conversa somente leitura | FR-CON-004 (exceto conta excluída), BR-CON-006 | STEP-CON-02 (e STEP-REQ-01) | UI, MOB | A fazer |
 | (STEP-DEL) | Faixa "Esta conta foi excluída." | FR-CON-004 (critério da conta excluída) | fase 4 | — | Entregue na fase 4 ([account-deletion](../account-deletion/README.md), FR-DEL-002) |
@@ -181,6 +181,7 @@ Apenas o Realtime Database.
 | 2026-12-14 | Simplificação em contact-requests (decisão do usuário: expiração de 30 dias e intervalo de 7 dias adiados). Ajustados FR-CON-002, FR-CON-004, BR-CON-004, BR-CON-007 e §9 (pedido do bloqueado fica pendente até ele cancelar). STEP-CON-02 passa a depender do STEP-REQ-01 (não mais do STEP-REQ-02) e cria a mensagem neutra. STEP-CON-03 sem o caso dos 7 dias. Nenhuma outra regra alterada. |
 | 2026-12-14 | Q-REQ-2 = B em contact-requests (recusa apaga o pedido dos dois lados). Efeito no bloqueio em análise: aberta a Q-CON-2; BR-CON-007 e §9 marcados como em revisão; STEP-CON-02 bloqueado até a resposta. |
 | 2026-12-14 | **Q-CON-2 = B** (resposta do usuário): bloquear também tira o pedido do bloqueado dos "Enviados" dele, como numa recusa (em silêncio, Q-REQ-3 = A); ao reenviar, ele vê "Não é possível enviar um pedido para esta pessoa agora." na hora. Reescritas a BR-CON-007 e a S-CON-1 (o bloqueio não é anunciado, mas pode ser percebido ao reenviar), §3, FR-CON-002, FR-CON-004, §9, §11 e STEP-CON-02. Substitui a BA-7 = A. STEP-CON-02 desbloqueado. |
+| 2026-12-14 | **STEP-CON-01 concluído.** App implementado sem mudança de regra (W8); verificações automáticas passando (typecheck, lint, testes unitários, export Android/iOS); 9 apontamentos da revisão de código corrigidos; teste manual feito pelo usuário ("está a funcionar"). Pontos menores conhecidos: (1) contato antigo gravado só de um lado: depois de reiniciar o app, o campo volta até o próximo envio recusado (a recusa fica só na memória); (2) no iOS, reabrir a folha de opções em menos de 500 ms depois de escolher um item cancela a escolha. |
 
 ## 15. Perguntas em aberto
 

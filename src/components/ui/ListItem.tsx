@@ -3,6 +3,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { sizes, spacing, typography, type ColorTokens } from '../theme';
 
+/** Ação extra lida pelo leitor de tela (as mesmas do toque longo). */
+export type ListItemAccessibilityAction = {
+  label: string;
+  onActivate: () => void;
+};
+
 type ListItemProps = {
   title: string;
   subtitle?: string;
@@ -16,6 +22,10 @@ type ListItemProps = {
   actions?: ReactNode;
   isUnread?: boolean;
   onPress?: () => void;
+  /** Toque longo: normalmente abre um `ActionSheet`. */
+  onLongPress?: () => void;
+  /** Ações do toque longo para quem usa leitor de tela. */
+  accessibilityActions?: readonly ListItemAccessibilityAction[];
   /** Rótulo lido pelo leitor de tela. Padrão: título, subtítulo e meta. */
   accessibilityLabel?: string;
 };
@@ -29,6 +39,8 @@ export function ListItem({
   actions,
   isUnread = false,
   onPress,
+  onLongPress,
+  accessibilityActions = [],
   accessibilityLabel,
 }: ListItemProps) {
   const styles = useThemedStyles(createStyles);
@@ -42,8 +54,18 @@ export function ListItem({
         accessible
         accessibilityLabel={label}
         accessibilityRole={onPress ? 'button' : undefined}
-        disabled={onPress === undefined}
+        accessibilityActions={accessibilityActions.map(action => ({
+          name: action.label,
+          label: action.label,
+        }))}
+        onAccessibilityAction={event =>
+          accessibilityActions
+            .find(action => action.label === event.nativeEvent.actionName)
+            ?.onActivate()
+        }
+        disabled={onPress === undefined && onLongPress === undefined}
         onPress={onPress}
+        onLongPress={onLongPress}
         style={({ pressed }) => [styles.row, pressed && styles.pressed]}
       >
         {leading}

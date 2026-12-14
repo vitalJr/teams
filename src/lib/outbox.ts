@@ -58,6 +58,8 @@ type OutboxOptions<T, C> = {
   isOnServer: (item: T) => Promise<boolean>;
   /** Recusa que não adianta repetir (ex.: permissão): sem "Tentar de novo". */
   isFinalRejection: (error: unknown) => boolean;
+  /** Avisado quando um item falha de vez (recusa final que não estava no servidor). */
+  onFinalRejection?: (item: T) => void;
   /** Tempo sem confirmação até virar "falhou" (BR-DLV-002). */
   failAfterMs: number;
 };
@@ -107,6 +109,7 @@ export function createOutbox<T extends { id: string }, C>({
   write,
   isOnServer,
   isFinalRejection,
+  onFinalRejection,
   failAfterMs,
 }: OutboxOptions<T, C>): Outbox<T> {
   let records: OutboxRecord<T>[] = [];
@@ -170,6 +173,9 @@ export function createOutbox<T extends { id: string }, C>({
     }
     if (isTracked(record)) {
       fail(record, error, isFinal);
+      if (isFinal) {
+        onFinalRejection?.(record.item);
+      }
     }
   };
 

@@ -35,12 +35,14 @@ type SetupOptions = {
   isConnected?: boolean;
   prepare?: (item: Item) => Promise<null>;
   isOnServer?: (item: Item) => Promise<boolean>;
+  onFinalRejection?: (item: Item) => void;
 };
 
 function setup({
   isConnected = true,
   prepare = async () => null,
   isOnServer,
+  onFinalRejection,
 }: SetupOptions = {}) {
   const server = fakeServer();
   /** Ids que o servidor já tem com o mesmo autor. */
@@ -53,6 +55,7 @@ function setup({
     write: server.write,
     isOnServer: checkServer,
     isFinalRejection: error => error === DENIED,
+    onFinalRejection,
     failAfterMs: FAIL_AFTER_MS,
   });
   outbox.setConnected(isConnected);
@@ -435,6 +438,46 @@ describe('createOutbox: rejection by permission', () => {
     outbox.remove('a');
 
     expect(ids()).toEqual([]);
+  });
+});
+
+describe('createOutbox: final rejection notice', () => {
+  it('should report a final rejection of a message that is not on the server', async () => {
+    const onFinalRejection = jest.fn();
+    const { server, outbox } = setup({ onFinalRejection });
+    outbox.enqueue({ id: 'a' });
+    await flushPromises();
+
+    server.reject('a', DENIED);
+    await flushPromises();
+
+    expect(onFinalRejection).toHaveBeenCalledTimes(1);
+    expect(onFinalRejection).toHaveBeenCalledWith({ id: 'a' });
+  });
+
+  it('should not report a rejected resend of a message already on the server', async () => {
+    const onFinalRejection = jest.fn();
+    const { server, storedIds, outbox } = setup({ onFinalRejection });
+    outbox.enqueue({ id: 'a' });
+    await flushPromises();
+    storedIds.add('a');
+
+    server.reject('a', DENIED);
+    await flushPromises();
+
+    expect(onFinalRejection).not.toHaveBeenCalled();
+  });
+
+  it('should not report a failure that can be retried', async () => {
+    const onFinalRejection = jest.fn();
+    const { server, outbox } = setup({ onFinalRejection });
+    outbox.enqueue({ id: 'a' });
+    await flushPromises();
+
+    server.reject('a', new Error('network'));
+    await flushPromises();
+
+    expect(onFinalRejection).not.toHaveBeenCalled();
   });
 });
 
