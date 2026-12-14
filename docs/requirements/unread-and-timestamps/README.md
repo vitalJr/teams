@@ -69,7 +69,7 @@ Cada usuário lê e grava apenas o próprio `lastReadAt`.
 
 - **BR-UNR-001.** Não lidas = quantidade de mensagens do outro participante com `createdAt` > `lastReadAt`. Sem `lastReadAt` (conversa antiga), todas as mensagens do outro contam como não lidas, mas a contagem só considera as mensagens carregadas (BR-UNR-002).
 - **BR-UNR-002.** A contagem exibida tem limite de 99; acima disso mostra "99+".
-- **BR-UNR-003.** O badge de Conversas conta **conversas** com pelo menos 1 não lida, não mensagens. O badge de Pedidos conta os pedidos recebidos pendentes e não vencidos, o mesmo número de "Recebidos (n)" (BR-REQ-010).
+- **BR-UNR-003.** O badge de Conversas conta **conversas** com pelo menos 1 não lida, não mensagens. O badge de Pedidos conta os pedidos recebidos pendentes, o mesmo número de "Recebidos (n)" (BR-REQ-010). Enquanto a expiração de 30 dias estiver adiada (decisão de 2026-12-14), todos os pendentes contam; o filtro de vencidos entregue no STEP-UNR-03 sai no STEP-REQ-01 e volta com o STEP-REQ-02 (backlog).
 - **BR-UNR-004.** Formato da data nas listas, no fuso e no idioma do aparelho (pt-BR):
   - hoje: "14:05";
   - ontem: "Ontem";
@@ -162,6 +162,7 @@ A hora em cada mensagem e os separadores "Hoje"/"Ontem"/data no chat (parte de F
 | 2026-12-10 | Questões do design (rodada 1): badge de Pedidos alinhado à BR-REQ-010. |
 | 2026-12-10 | Revisão do modelo de dados: BA-11 confirmado: `lastReadAt` fica só em `chatReads`. |
 | 2026-12-10 | Adicionada a §13 "Ordem de implementação" (fase 1), alinhada ao data-model §11 e ao design. As seções seguintes foram renumeradas (14 e 15). Nenhuma regra de negócio foi alterada. |
+| 2026-12-14 | Expiração de pedidos adiada (contact-requests, decisão do usuário): BR-UNR-003 passa a contar todos os pedidos recebidos pendentes; o filtro de 30 dias do STEP-UNR-03 (concluído) é retirado no STEP-REQ-01. |
 
 ## 15. Perguntas em aberto
 

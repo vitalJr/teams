@@ -301,7 +301,7 @@
 
   | Situação | Ícone | Texto | Ação |
   |---|---|---|---|
-  | Contato removido (por qualquer lado) ou eu fui bloqueado | `person-remove-outline` | "Vocês não são mais contatos." | "Enviar pedido" (abre Adicionar contato com o e-mail preenchido; ver as perguntas no README) |
+  | Contato removido (por qualquer lado) ou eu fui bloqueado | `person-remove-outline` | "Vocês não são mais contatos." | "Enviar pedido" (abre Adicionar contato com o e-mail preenchido; FR-CON-004, BR-CON-006. Se a pessoa me bloqueou, o envio mostra "Não é possível enviar um pedido para esta pessoa agora.") |
   | Eu bloqueei | `ban-outline` | "Você bloqueou {nome}." | "Desbloquear" (`Alert` de confirmação) |
   | Conta excluída | `person-outline` | "Esta conta foi excluída." | — |
   | Saí ou fui removido do grupo | `exit-outline` | "Você não faz mais parte deste grupo." | — |
