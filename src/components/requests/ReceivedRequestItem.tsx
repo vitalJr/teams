@@ -5,8 +5,10 @@ type ReceivedRequestItemProps = {
   id: string;
   name: string;
   email: string;
+  /** Data relativa do pedido ("há 2 dias"). */
+  timeAgo: string;
   /** Ação em andamento neste pedido (os dois botões ficam ocupados). */
-  pendingAction?: 'accept' | 'decline';
+  pendingAction?: 'accept' | 'decline' | 'cancel';
   onAccept: () => void;
   onDecline: () => void;
 };
@@ -16,6 +18,7 @@ export function ReceivedRequestItem({
   id,
   name,
   email,
+  timeAgo,
   pendingAction,
   onAccept,
   onDecline,
@@ -27,7 +30,8 @@ export function ReceivedRequestItem({
       leading={<Avatar name={name} uid={id} />}
       title={name}
       subtitle={email}
-      accessibilityLabel={`Pedido de ${name}, ${email}`}
+      meta={timeAgo}
+      accessibilityLabel={`Pedido de ${name}, ${email}, ${timeAgo}`}
       actions={
         <>
           <Button

@@ -45,7 +45,7 @@ sentRequests/me/to       = { email: e, createdAt: TS }
 ```
 Sem `name`: o remetente não pode ler o perfil de `to` antes do pedido. Depois de gravado, a leitura de `publicProfiles/to` passa a ser permitida (pelo `sentRequests`) e a lista "Enviados" mostra esse nome, ou o e-mail se o perfil não carregar.
 
-**W4 — Cancelar** (FR-REQ-003). Os dois caminhos são obrigatórios: a regra nega apagar um lado do par sem o outro.
+**W4 — Cancelar** (FR-REQ-003). Os dois caminhos são obrigatórios: a regra nega apagar um lado do par sem o outro. Antes: ler `sentRequests/me/to`; se não existe mais (aceito ou recusado), mostrar "Este pedido não está mais pendente." e não gravar. A regra aceita apagar caminhos que já não existem (sem efeito), então ela não acusa a corrida.
 ```
 contactRequests/to/me = null
 sentRequests/me/to    = null
@@ -58,7 +58,7 @@ sentRequests/from/me        = null     // obrigatório: o destinatário só apag
 ```
 **[Adiado em 2026-12-14, STEP-REQ-02]** Quando o intervalo de 7 dias voltar, acrescentar `declinedRequests/me/from = { declinedAt: TS }` nesta mesma operação.
 
-**W6 — Aceitar** (FR-REQ-005). Sem verificação de idade (expiração adiada em 2026-12-14): um pedido pendente com qualquer idade pode ser aceito.
+**W6 — Aceitar** (FR-REQ-005). Sem verificação de idade (expiração adiada em 2026-12-14): um pedido pendente com qualquer idade pode ser aceito. Se o remetente cancelou antes, a regra nega (o contato exige o pedido no estado antigo); o app deve confirmar com uma leitura de `contactRequests/me/from` antes de mostrar "Este pedido não está mais pendente.", para não confundir com outra negação. Na recusa (W5) a corrida não é negada (sem efeito); o app pode fazer a mesma leitura antes.
 ```
 contacts/me/from            = { name: req.name, email: req.email, createdAt: TS }
 contacts/from/me            = { name: myName, email: auth.email, createdAt: TS }

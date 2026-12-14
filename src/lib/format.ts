@@ -123,3 +123,8 @@ export function conversationAccessibilityLabel(parts: {
     .filter(part => part !== null)
     .join(', ');
 }
+
+/** Rótulo de uma aba interna com contador: "Recebidos (2)"; sem o número enquanto carrega. */
+export function countedLabel(title: string, count: number | undefined): string {
+  return count === undefined ? title : `${title} (${count})`;
+}

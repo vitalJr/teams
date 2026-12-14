@@ -394,7 +394,7 @@ Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.
 
 ### Fase 2
 6. `publicProfiles` (regra de leitura completa, W1 com perfil público, W1b, W2) e sincronização do nome com `users`.
-7. **Pedidos (DM-7, STEP-REQ-01; revisado em 2026-12-14):** só `sentRequests`, acoplado a `contactRequests` (W3 enviar, W4 cancelar, W5 recusar, W6 aceitar). Detalhes em [rules-design](rules-design.md) §4 e [write-sets](write-sets.md).
+7. **Pedidos (DM-7, STEP-REQ-01; revisado em 2026-12-14; regras e testes implementados em 2026-12-14):** só `sentRequests`, acoplado a `contactRequests` (W3 enviar, W4 cancelar, W5 recusar, W6 aceitar). Detalhes em [rules-design](rules-design.md) §4 e [write-sets](write-sets.md).
    - Par `contactRequests` ⇄ `sentRequests` na criação (mesmo `createdAt === now`) e na exclusão (apagar um lado exige o outro ausente no estado novo).
    - **W5 (Q-REQ-2 = B):** o destinatário apaga o recebido e `sentRequests/{from}/{me}` na mesma operação; a regra (`«SENT_DELETE_OK»`) só deixa o destinatário apagar o enviado do remetente junto com o próprio recebido. Sem `declinedRequests`. O remetente pode reenviar na hora.
    - **Sem sobrescrever:** `«REQ_CREATE_OK»` ganha `!data.exists()`. Um pedido pendente, com qualquer idade, não é sobrescrito; o reenvio do próprio pedido, permitido desde o STEP-SEC-01, passa a ser negado (teste atual a inverter).

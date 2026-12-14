@@ -48,6 +48,8 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 ## 3. Pedidos
 
 > Fase 1 (STEP-SEC-01): implementados em `database.rules.test.mts` ("pedidos: pedido cruzado…" e "contatos: aceite atômico…") os casos sem `sentRequests`, `declinedRequests`, `blocks` e prazo, mais: dois pedidos opostos simultâneos (no máximo um gravado), contato de um lado só, aceite gravando só um lado, remetente aceitando o próprio pedido, excluir um lado só do contato (negado para os dois participantes), excluir contato antigo de um lado só (permitido ao dono), pedido antigo com `createdAt` do cliente continua aceitável. Na fase 1 o pedido cruzado é negado com qualquer idade e reenviar o próprio pedido pendente é permitido. **Esse reenvio passa a ser negado no STEP-REQ-01** (teste atual a inverter).
+>
+> **STEP-REQ-01 (2026-12-14):** todos os casos desta tabela sem `blocks` estão em `database.rules.test.mts` ("pedidos enviados (sentRequests)…"), e os blocos anteriores passaram a usar os conjuntos W3–W6. O teste "should let the sender cancel and resend their own pending request" foi invertido para "should reject resending a pending request, but allow it after cancelling (W4)". Os casos com `blocks` entram no STEP-CON-02.
 
 | Caso | Esperado |
 |---|---|
@@ -71,6 +73,7 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 | Eve apaga `sentRequests/bob/alice` junto com `contactRequests/alice/bob` | ❌ |
 | Após a recusa (W5), o remetente reenvia na hora (W3) | ✅ |
 | Recusa (W5) no mesmo instante em que o remetente cancela (caminhos já apagados) | ✅ (sem efeito) |
+| Aceitar depois do cancelamento / cancelar depois do aceite | ❌ / ✅ (sem efeito; os contatos ficam) |
 | Destinatário aceita (W6) | ✅ |
 | Aceitar pedido com 31 dias | ✅ (sem expiração) |
 | Destinatário apaga `sentRequests/{from}/{eu}` fora do aceite ou da recusa | ❌ |

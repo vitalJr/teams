@@ -16,6 +16,7 @@ export { LoadingView } from './LoadingView';
 export { PasswordField } from './PasswordField';
 export { ProfileHeader } from './ProfileHeader';
 export { SearchField } from './SearchField';
+export { SegmentedControl, type Segment } from './SegmentedControl';
 export { SettingsGroup } from './SettingsGroup';
 export { SettingsRow } from './SettingsRow';
 export { SkeletonList } from './SkeletonList';

@@ -4,6 +4,7 @@ import {
   formatDayLabel,
   formatListDate,
   formatSpokenListDate,
+  formatTimeAgo,
   formatTime,
   isSameDay,
 } from '../src/lib/dates';
@@ -126,5 +127,38 @@ describe('calendarDaysAgo', () => {
 
   it('should return 0 for a future timestamp', () => {
     expect(calendarDaysAgo(at(2026, 12, 20), NOW)).toBe(0);
+  });
+});
+
+describe('formatTimeAgo', () => {
+  const MINUTE = 60_000;
+  const HOUR = 60 * MINUTE;
+  const DAY = 24 * HOUR;
+
+  it('should say "agora" for less than a minute', () => {
+    expect(formatTimeAgo(NOW - 59_000, NOW)).toBe('agora');
+  });
+
+  it('should treat a future timestamp as "agora"', () => {
+    expect(formatTimeAgo(NOW + HOUR, NOW)).toBe('agora');
+  });
+
+  it('should count minutes, in the singular and the plural', () => {
+    expect(formatTimeAgo(NOW - MINUTE, NOW)).toBe('há 1 minuto');
+    expect(formatTimeAgo(NOW - 59 * MINUTE, NOW)).toBe('há 59 minutos');
+  });
+
+  it('should count hours, in the singular and the plural', () => {
+    expect(formatTimeAgo(NOW - HOUR, NOW)).toBe('há 1 hora');
+    expect(formatTimeAgo(NOW - 23 * HOUR, NOW)).toBe('há 23 horas');
+  });
+
+  it('should count days, in the singular and the plural', () => {
+    expect(formatTimeAgo(NOW - DAY, NOW)).toBe('há 1 dia');
+    expect(formatTimeAgo(NOW - 5 * DAY, NOW)).toBe('há 5 dias');
+  });
+
+  it('should keep counting days for a request older than 30 days', () => {
+    expect(formatTimeAgo(NOW - 31 * DAY, NOW)).toBe('há 31 dias');
   });
 });
