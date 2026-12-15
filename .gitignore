@@ -92,5 +92,6 @@ GoogleService-Info.plist
 # Claude Code local skills and agent files
 #
 .agents/
-.claude/
+.claude/*
+!.claude/agents/
 skills-lock.json

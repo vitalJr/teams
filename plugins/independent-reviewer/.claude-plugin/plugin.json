@@ -1,0 +1,9 @@
+{
+  "name": "independent-reviewer",
+  "version": "1.0.0",
+  "description": "A plugin that provides independent review capabilities, analyzing project dependencies and researching solutions, documentation, and best practices relevant to the specific packages and versions used in the project.",
+  "author": {
+    "name": "Vital Camilo"
+  },
+  "license": "MIT"
+}
