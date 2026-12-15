@@ -1,0 +1,18 @@
+{
+  "name": "camilo-tools",
+  "owner": {
+    "name": "Vital Camilo",
+    "email": "vital.camilo@example.com"
+  },
+  "plugins": [
+    {
+      "name": "independent-reviewer",
+      "source": "./plugins/independent-reviewer",
+      "description": "Independent Reviewer Plugin",
+      "version": "1.0.0",
+      "author": {
+        "name": "Vital Camilo"
+      }
+    }
+  ]
+}

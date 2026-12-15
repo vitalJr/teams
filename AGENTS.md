@@ -45,6 +45,7 @@ npm run test:rules     # Security Rules on the Firebase Emulator (requires JDK 2
 
 After each change, run the automated checks in section 15 before any commit. Agents do not run
 the app on the Android emulator or the iOS simulator: manual tests there are done by a person.
+Only exception: the `mobile-qa-tester` agent, and only after the user's explicit confirmation.
 
 ---
 
@@ -393,7 +394,8 @@ refactors: a change that compiles can still break the app on one platform only.
    If you changed dependencies, also run `npx expo-doctor`.
 
    Agents do **not** run the app on the Android emulator or the iOS simulator (no `npm start`,
-   `xcodebuildmcp` or `mobile-mcp` runs to test).
+   `xcodebuildmcp` or `mobile-mcp` runs to test). Only exception: the `mobile-qa-tester` agent,
+   after the user's explicit confirmation; its run does not replace step 2.
 
 2. **Manual test on Android and iOS** — done by a person (the project owner) before the commit
    is approved. On each platform it covers:
@@ -427,7 +429,7 @@ and have someone test it before merging.
 - [ ] `npm run typecheck`, `npm run lint` and `npm test` pass
 - [ ] `npx expo export --platform all` compiles both bundles
 - [ ] Changed a database rule, path or field: rules + tests updated and `npm run test:rules` passes
-- [ ] Manual test on **Android** and **iOS** done by the project owner (not by the agent) before the commit is approved
+- [ ] Manual test on **Android** and **iOS** done by the project owner (not by the agent; a `mobile-qa-tester` run does not replace it) before the commit is approved
 - [ ] UI copy in Portuguese, with no technical messages
 - [ ] No new `any`, `as` on external data, `console.log` or inline styles
 - [ ] New dependency installed with `npx expo install` and `npx expo-doctor` reports no issues
@@ -449,6 +451,6 @@ and have someone test it before merging.
 - Run `npm audit fix --force` or install a native package without `npx expo install`.
 - Commit secrets, credentials, or the generated `android/`/`ios/` folders.
 - Run the app on the Android emulator or iOS simulator to test it (the project owner does the
-  manual tests).
+  manual tests). Only exception: `mobile-qa-tester`, after the user's explicit confirmation.
 - Commit without the manual test on both Android and iOS, or without saying which platform
   was not tested.
