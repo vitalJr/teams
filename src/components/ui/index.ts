@@ -2,7 +2,7 @@
 export { ActionSheet, type ActionSheetItem } from './ActionSheet';
 export { Avatar } from './Avatar';
 export { Badge } from './Badge';
-export { Button } from './Button';
+export { Button, type ButtonRef } from './Button';
 export { ConnectionBanner } from './ConnectionBanner';
 export { EmailField } from './EmailField';
 export { EmptyState, type EmptyStateProps } from './EmptyState';

@@ -12,7 +12,8 @@ export type RootStackParamList = {
   CompleteProfile: undefined;
   ProfileError: undefined;
   Home: NavigatorScreenParams<HomeTabParamList> | undefined;
-  AddContact: undefined;
+  /** `email`: preenchido pelo atalho da conversa somente leitura (BR-CON-006). */
+  AddContact: { email?: string } | undefined;
   BlockedUsers: undefined;
   Chat: { contactId: string; name: string };
 };

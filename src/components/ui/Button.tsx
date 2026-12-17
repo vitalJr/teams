@@ -8,6 +8,7 @@ import {
   View,
   type Insets,
 } from 'react-native';
+import type { ComponentRef, Ref } from 'react';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import {
   iconSize,
@@ -19,6 +20,9 @@ import {
   type ColorTokens,
 } from '../theme';
 import type { IconName } from './icons';
+
+/** Instância nativa do botão (para `findNodeHandle`). */
+export type ButtonRef = ComponentRef<typeof View>;
 
 export type ButtonVariant = 'filled' | 'tonal' | 'outline' | 'text';
 
@@ -37,6 +41,8 @@ type ButtonProps = {
   fullWidth?: boolean;
   /** Rótulo lido quando o texto visível não basta (ex.: "Desbloquear Ana"). */
   accessibilityLabel?: string;
+  /** Ex.: mover o foco do leitor de tela para o botão (screens.md §22.3). */
+  ref?: Ref<ButtonRef>;
 };
 
 // O botão pequeno tem 36 de altura visual; o hitSlop completa os 48 de toque.
@@ -57,6 +63,7 @@ export function Button({
   disabled = false,
   fullWidth,
   accessibilityLabel,
+  ref,
 }: ButtonProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -66,6 +73,7 @@ export function Button({
 
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? visibleTitle}
       accessibilityState={{ disabled, busy: isLoading }}

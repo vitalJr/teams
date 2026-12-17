@@ -44,7 +44,8 @@ export function RequestsTab({
   const [optionsFor, setOptionsFor] = useState<ContactRequest | null>(null);
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
   const now = useNow(TIME_AGO_REFRESH_MS);
-  // A aba aberta fica nos parâmetros: "Ver enviados" (Adicionar contato) a escolhe.
+  // A aba aberta fica nos parâmetros: "Ver enviados" (Adicionar contato) e
+  // "Ver pedido" (conversa somente leitura) a escolhem.
   const segment: RequestsSegment =
     route.params?.segment === 'sent' ? 'sent' : 'received';
 

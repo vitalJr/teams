@@ -1,6 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { useEffect, useRef } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  findNodeHandle,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import {
   iconSize,
   radius,
@@ -10,6 +16,7 @@ import {
 } from '../../components/theme';
 import {
   Button,
+  type ButtonRef,
   EmailField,
   FormScreen,
   InlineMessage,
@@ -19,6 +26,7 @@ import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { useField } from '../../hooks/useField';
 import { useSnackbar } from '../../hooks/useSnackbar';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
+import { addContactEntry } from '../../lib/add-contact';
 import type { AppErrorCode } from '../../lib/errors';
 import { EmailSchema } from '../../modules/auth/auth.schema';
 import { sendContactRequest } from '../../modules/contacts/contacts.service';
@@ -36,17 +44,39 @@ const FIELD_ERROR_CODES: ReadonlySet<AppErrorCode> = new Set([
   'request-blocked-by-me',
 ]);
 
+const SUCCESS_MESSAGE =
+  'Pedido enviado com sucesso! Aguarde até o usuário aceitar.';
+
 export function AddContactScreen({
   navigation,
+  route,
 }: RootScreenProps<'AddContact'>) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const showSnackbar = useSnackbar();
-  const email = useField(EmailSchema);
+  // Pelo atalho do chat, o e-mail vem preenchido e editável; nada é enviado
+  // até o toque em "Enviar pedido" (BR-CON-006).
+  const [entry] = useState(() => addContactEntry(route.params));
+  const email = useField(EmailSchema, entry.initialEmail);
   const emailRef = useRef<TextFieldRef>(null);
+  const sendButtonRef = useRef<ButtonRef>(null);
   const send = useAsyncAction(sendContactRequest);
   const isFieldError =
     send.errorCode !== null && FIELD_ERROR_CODES.has(send.errorCode);
+
+  // Pelo atalho, o leitor de tela começa em "Enviar pedido" quando a tela
+  // termina de aparecer (screens.md §22.3); pelo "+", o teclado abre.
+  useEffect(() => {
+    if (!entry.focusesSendButton) {
+      return;
+    }
+    return navigation.addListener('transitionEnd', () => {
+      const buttonTag = findNodeHandle(sendButtonRef.current);
+      if (buttonTag !== null && buttonTag !== undefined) {
+        AccessibilityInfo.setAccessibilityFocus(buttonTag);
+      }
+    });
+  }, [navigation, entry.focusesSendButton]);
 
   // Depois de um erro de regra, o foco volta ao campo.
   useEffect(() => {
@@ -65,21 +95,28 @@ export function AddContactScreen({
       emailRef.current?.focus();
       return;
     }
-    if (await send.run(email.value)) {
-      // O campo é limpo para um novo pedido (BR-REQ-006).
-      email.reset();
-      showSnackbar({
-        message: 'Pedido enviado com sucesso! Aguarde até o usuário aceitar.',
-        action: {
-          label: 'Ver enviados',
-          onPress: () =>
-            navigation.navigate('Home', {
-              screen: 'Requests',
-              params: { segment: 'sent' },
-            }),
-        },
-      });
+    if (!(await send.run(email.value))) {
+      return;
     }
+    if (entry.returnsToChatOnSuccess) {
+      // Volta para o chat, que já mostra "Pedido enviado" (§22.3, resposta 1A).
+      showSnackbar({ message: SUCCESS_MESSAGE });
+      navigation.goBack();
+      return;
+    }
+    // O campo é limpo para um novo pedido (BR-REQ-006).
+    email.reset();
+    showSnackbar({
+      message: SUCCESS_MESSAGE,
+      action: {
+        label: 'Ver enviados',
+        onPress: () =>
+          navigation.navigate('Home', {
+            screen: 'Requests',
+            params: { segment: 'sent' },
+          }),
+      },
+    });
   };
 
   return (
@@ -99,7 +136,7 @@ export function AddContactScreen({
       </View>
       <EmailField
         ref={emailRef}
-        autoFocus
+        autoFocus={entry.autoFocus}
         returnKeyType="send"
         value={email.value}
         onChangeText={handleChangeText}
@@ -109,6 +146,7 @@ export function AddContactScreen({
       />
       <InlineMessage tone="error" message={isFieldError ? null : send.error} />
       <Button
+        ref={sendButtonRef}
         title="Enviar pedido"
         loadingTitle="Enviando…"
         isLoading={send.isRunning}

@@ -7,6 +7,8 @@ import { ReadOnlyNotice } from './ReadOnlyNotice';
 
 type ChatFooterProps = {
   isReadOnly: boolean;
+  /** Variação do aviso da conversa somente leitura (screens.md §22). */
+  readOnlyNotice: ComponentProps<typeof ReadOnlyNotice>;
   /** Erro do último envio (texto inválido), mostrado acima do campo. */
   sendError: string | null;
   composer: ComponentProps<typeof MessageComposer>;
@@ -14,20 +16,16 @@ type ChatFooterProps = {
 
 /**
  * Rodapé do chat: o campo de mensagem ou, numa conversa somente leitura, o
- * aviso "Vocês não são mais contatos." no lugar dele (FR-CON-001, D19).
+ * aviso no lugar dele (FR-CON-001, FR-CON-004, D19).
  */
 export function ChatFooter({
   isReadOnly,
+  readOnlyNotice,
   sendError,
   composer,
 }: ChatFooterProps) {
   if (isReadOnly) {
-    return (
-      <ReadOnlyNotice
-        icon="person-remove-outline"
-        message="Vocês não são mais contatos."
-      />
-    );
+    return <ReadOnlyNotice {...readOnlyNotice} />;
   }
   return (
     <>

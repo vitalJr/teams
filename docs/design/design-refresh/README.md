@@ -1,6 +1,6 @@
 # Prosa: renovação de design (design-refresh)
 
-> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
+> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
 > Requisitos: [`docs/requirements/design-refresh`](../../requirements/design-refresh/README.md) (DSG), mais as telas de UNR, DLV, HIS, SRC, REQ e ACS.
 > Detalhes: [decisões](decisions.md) · [componentes](components.md) · [telas](screens.md) · [tokens (`theme.ts`)](tokens/theme.ts) · [protótipo HTML](prototype/index.html)
 
@@ -183,6 +183,18 @@ Especificação completa: [screens.md §21](screens.md#21-bloquear-e-desbloquear
 - **Quem bloqueou** e tenta enviar um pedido para a pessoa vê "Você bloqueou esta pessoa. Desbloqueie para enviar um pedido.".
 - **Quem foi bloqueado** nunca é avisado. Ao tentar reenviar um pedido, vê só "Não é possível enviar um pedido para esta pessoa agora.".
 - **Estados:** carregando, vazio ("Você não bloqueou ninguém."), erro com "Tentar de novo", sem internet ("Sem conexão com a internet.", nada muda) e botões ocupados durante a gravação.
+
+### 3.16 Conversa somente leitura: variações do aviso (STEP-CON-03)
+
+Especificação completa: [screens.md §22](screens.md#22-conversa-somente-leitura-variações-do-aviso-con-step-con-03).
+
+<img src="images/chat-light-ro-send-request.png" alt="Enviar pedido" width="200"> <img src="images/chat-light-ro-request-sent.png" alt="Pedido enviado" width="200"> <img src="images/chat-light-ro-view-request.png" alt="Ver pedido" width="200"> <img src="images/chat-light-ro-blocked.png" alt="Você bloqueou" width="200">
+
+<img src="images/chat-dark-ro-send-request.png" alt="Enviar pedido, escuro" width="200"> <img src="images/chat-light-ro-loading.png" alt="Carregando, sem ação" width="200"> <img src="images/add-contact-light-prefilled.png" alt="Adicionar contato com e-mail preenchido" width="200"> <img src="images/chat-light-ro-request-sent-snackbar.png" alt="De volta ao chat depois de enviar" width="200">
+
+- Numa conversa 1:1 somente leitura, o aviso no lugar do campo de mensagem mostra o próximo passo, nesta ordem: "Você bloqueou {nome}." com "Desbloquear"; "Ver pedido" (a pessoa me enviou um pedido); "Pedido enviado" (aguardando); "Enviar pedido".
+- "Enviar pedido" abre Adicionar contato com o e-mail já preenchido. Nada é enviado até tocar em "Enviar pedido" nessa tela.
+- Enquanto as informações chegam, o aviso aparece sem botão. Ele muda sozinho quando um pedido é enviado, aceito, cancelado ou recusado.
 
 ## 4. Paleta de cores
 
@@ -407,6 +419,7 @@ Registro completo, com o motivo de cada uma: [decisions.md](decisions.md).
   - `behavior="height"` no Android.
   - Testar o teclado no Android (edge-to-edge) e no iOS.
 - **STEP-CON-02 (bloquear e desbloquear):** sem componente nem token novo. Acrescentar "Bloquear" ao `ContactActionsSheet` (e às `accessibilityActions` de Contatos), um `ActionSheet` no "Mais opções" do pedido recebido, o "…" também no chat somente leitura (só "Bloquear"; some se já bloqueei), a linha "Usuários bloqueados" (grupo Privacidade) na aba Conta e a tela de pilha `BlockedUsers` com `SubscriptionList`. Seguir o padrão do `useRemoveContact` (conexão conferida no toque, tempo esgotado, `toUserMessage`). O `Alert` de desbloquear não é destrutivo. Em Adicionar contato: quem foi bloqueado → "Não é possível enviar um pedido para esta pessoa agora."; quem bloqueou → "Você bloqueou esta pessoa. Desbloqueie para enviar um pedido.". O aviso "Você bloqueou {nome}." no chat (com `isLoading` no "Desbloquear") é do STEP-CON-03. Detalhes: [screens.md §21](screens.md#21-bloquear-e-desbloquear-con-step-con-02).
+- **STEP-CON-03 (variações do aviso de somente leitura):** sem token novo. `ReadOnlyNotice` ganha a prop `status` (ícone + texto, sem toque) e mantém `action` com `isLoading`. Uma função pura decide a variação pela ordem de [screens.md §22.1](screens.md#221-variações-e-ordem-de-prioridade) (com testes): entradas = contato, bloqueio, pedido recebido, pedido enviado, `email` do resumo, e "ainda carregando". A rota `AddContact` ganha `email?` (campo preenchido, sem `autoFocus`); a aba Pedidos ganha um segmento inicial (Recebidos). Rótulos acessíveis: "Enviar pedido para {nome}", "Ver pedido de {nome}". A primeira resolução do aviso não é anunciada.
 - **Imagens do documento:** geradas a partir de `prototype/index.html?s=<tela>&v=<estado>&t=<light|dark>`. A galeria completa abre sem parâmetros.
 
 ### Ordem de implementação sugerida
@@ -445,3 +458,5 @@ Perguntas em aberto para o `business-analyst-senior`:
 6. ~~**Falha ao ler o perfil no login (SEC).** Se a leitura de `users/{uid}` falhar (sem internet, erro do servidor), o app não sabe se o perfil existe. Propus uma tela de erro com "Tentar de novo" e "Sair" ([screens.md §20](screens.md#20-complete-seu-cadastro-sec-step-sec-02)), em vez de mostrar "Complete seu cadastro". Confirmar.~~ **Respondida (BA, 2026-12-11):** confirmada como proposta, nova BR-SEC-004a em [security-hardening](../../requirements/security-hardening/README.md). "Perfil inválido" na leitura = falta `name`/`email`/`createdAt` ou tipos errados; `NameSchema` só na gravação (BR-SEC-004).
 7. ~~**Pedido que some com o `Alert` de bloqueio aberto (STEP-CON-02).**~~ **Respondida (Q-CON-5 = A, 2026-12-17):** bloqueia mesmo assim, com o Snackbar normal.
 8. ~~**Passo da variante "Você bloqueou {nome}." + "Desbloquear" no chat.**~~ **Respondida (B, 2026-12-17):** STEP-CON-03. No STEP-CON-02 o chat mostra só "Vocês não são mais contatos." sem botão. Também decididas: Q-CON-3 = A e Q-CON-4 = A ([screens.md §21.10](screens.md#2110-perguntas-respondidas-em-2026-12-17)).
+9. ~~**Depois de enviar pelo atalho "Enviar pedido" (STEP-CON-03).**~~ **Respondida (A, 2026-12-17):** volta para o chat, que já mostra "Pedido enviado", com o Snackbar de sucesso sem "Ver enviados". [screens.md §22.7](screens.md#227-perguntas-respondidas-em-2026-12-17-1a-2a).
+10. ~~**"Pedido enviado" pode ser tocado? (STEP-CON-03).**~~ **Respondida (A, 2026-12-17):** só status, sem toque.

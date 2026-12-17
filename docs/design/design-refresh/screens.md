@@ -1,7 +1,7 @@
 # Telas: especificação
 
 > Parte do [design-refresh](README.md). Componentes em [components.md](components.md); tokens em [tokens/theme.ts](tokens/theme.ts). Imagens em [images/](images/).
-> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
+> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
 
 ## 0. Navegação
 
@@ -241,7 +241,7 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
   | A pessoa me bloqueou | Erro no campo: "Não é possível enviar um pedido para esta pessoa agora." (FR-REQ-001, FR-CON-002). Texto neutro: o bloqueio não é avisado (S-CON-1). |
   | **[Adiado em 2026-12-14]** Recusa há menos de 7 dias (BR-REQ-005, STEP-REQ-02) | Quando o intervalo voltar: o mesmo erro e o mesmo texto do bloqueio. Na fase 2 não existe: depois de uma recusa, o remetente pode reenviar na hora. |
   | Sucesso | O campo é limpo e o usuário continua na tela, para poder mandar outro pedido. Snackbar "Pedido enviado com sucesso! Aguarde até o usuário aceitar." (BR-REQ-006), com a ação "Ver enviados", que abre Pedidos → Enviados. |
-  | Vindo do aviso de somente leitura | O e-mail já vem preenchido e o foco vai para o botão. |
+  | Vindo do aviso de somente leitura (STEP-CON-03) | O e-mail já vem preenchido, o teclado não abre e o foco do leitor de tela vai para o botão. Detalhes e retorno ao chat: §22.3. |
 
 ## 10. Responsividade, fonte ampliada e tema
 
@@ -504,6 +504,8 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
 
 ### 21.5 Conversa de quem bloqueou: aviso "Você bloqueou {nome}." (**STEP-CON-03**)
 
+> Ordem de prioridade com as outras variações e estados de carregamento: §22.
+
 > **Não entra no STEP-CON-02** (decisão do usuário, 2026-12-17; FR-CON-004 e §13 dos requisitos). No STEP-CON-02, o chat com quem eu bloqueei mostra só "Vocês não são mais contatos.", sem botão, e o desbloqueio é feito só em Conta → Privacidade → Usuários bloqueados (§21.6). O desenho abaixo fica guardado para o STEP-CON-03.
 
 <img src="images/chat-light-blocked.png" width="240"> <img src="images/chat-light-unblock-confirm.png" width="240"> <img src="images/chat-light-unblocking.png" width="240"> <img src="images/chat-light-unblocked.png" width="240"> <img src="images/chat-light-blocked-offline.png" width="240">
@@ -599,3 +601,82 @@ Todos passam. Nenhum par novo.
 4. **Q-CON-3 = A:** quem bloqueou e tenta enviar pedido vê "Você bloqueou esta pessoa. Desbloqueie para enviar um pedido." (§21.7a).
 
 Nenhuma pergunta aberta.
+
+## 22. Conversa somente leitura: variações do aviso (CON, STEP-CON-03)
+
+> Desenho pronto para o STEP-CON-03 (2026-12-17), parte do STEP-DSG-09. Requisitos: FR-CON-004, BR-CON-006, FR-CON-003, BR-CON-008 e FR-REQ-001 de [contact-management](../../requirements/contact-management/README.md). Só conversas 1:1. Reusa `ReadOnlyNotice` (ganha a prop `status`, components.md §17), `Button text sm`, `Snackbar`, `Alert` e a tela Adicionar contato (§9). Nenhum token novo. Perguntas respondidas: §22.7.
+
+### 22.1 Variações e ordem de prioridade
+
+<img src="images/chat-light-ro-send-request.png" width="240"> <img src="images/chat-dark-ro-send-request.png" width="240"> <img src="images/chat-light-ro-request-sent.png" width="240"> <img src="images/chat-dark-ro-request-sent.png" width="240">
+
+<img src="images/chat-light-ro-view-request.png" width="240"> <img src="images/chat-dark-ro-view-request.png" width="240"> <img src="images/chat-light-ro-blocked.png" width="240"> <img src="images/chat-light-ro-loading.png" width="240">
+
+A primeira linha que vale decide o aviso:
+
+| # | Situação (leituras) | Ícone | Texto | Ação |
+|---|---|---|---|---|
+| — | Conta excluída (fase 4, FR-DEL-002) | `person-outline` | "Esta conta foi excluída." | — (fora deste passo; quando entrar, fica acima de todas) |
+| 1 | **Eu bloqueei** (`blocks/{eu}/{outro}` existe). Vale também quando os dois se bloquearam. | `ban-outline` | "Você bloqueou {nome}." | `Button text sm` "Desbloquear" (§21.5) |
+| 2 | **Pedido pendente dele para mim** (`contactRequests/{eu}/{outro}`) | `person-remove-outline` | "Vocês não são mais contatos." | `Button text sm` "Ver pedido": abre a aba Pedidos no segmento Recebidos |
+| 3 | **Pedido pendente meu para ele** (`sentRequests/{eu}/{outro}`) | `person-remove-outline` | "Vocês não são mais contatos." | **Status, não botão**: ícone `time-outline` (`iconSize.sm`) + "Pedido enviado" em `labelSmall`, `onSurfaceVariant` |
+| 4 | **Contato removido** (nenhum dos casos acima) e o resumo da conversa tem `email` | `person-remove-outline` | "Vocês não são mais contatos." | `Button text sm` "Enviar pedido" (§22.3) |
+| 5 | Resumo **sem** `email`; ou uma das leituras ainda não chegou; ou uma delas falhou | `person-remove-outline` | "Vocês não são mais contatos." | — (sem botão) |
+
+- Os casos 2 e 3 não acontecem juntos (pedido cruzado é recusado, FR-REQ-001). Se acontecerem, vale o 2.
+- Se a outra pessoa me bloqueou, eu não sei (S-CON-1): cai no caso 4, e o envio mostra a mensagem neutra (§22.3).
+- O "…" do cabeçalho segue a §21.1: "Bloquear" em todos os casos, menos o 1 (aí o "…" some).
+
+### 22.2 Carregamento e mudanças ao vivo
+
+- **Carregando:** enquanto contato, bloqueio e pedidos não chegam, o aviso aparece com o texto "Vocês não são mais contatos." e **sem botão** (caso 5). Não há spinner nem skeleton no aviso: o histórico continua utilizável e a ação aparece sozinha quando as leituras chegam. Se no fim valer o caso 1, o texto troca para "Você bloqueou {nome}.". O composer só aparece quando se sabe que os dois são contatos (STEP-CON-01).
+- **Leitor de tela:** a primeira resolução do aviso **não** é anunciada (só o conteúdo final é lido ao chegar nele). As mudanças depois disso usam `accessibilityLiveRegion="polite"`.
+- **Ao vivo** (as três leituras são escutas):
+
+  | Evento | O aviso passa a |
+  |---|---|
+  | Envio um pedido (pelo atalho ou pelo "+") | 3, "Pedido enviado" |
+  | Ele aceita meu pedido, ou eu aceito o dele | O aviso some e o composer volta (FR-CON-001: mesma conversa, com o histórico) |
+  | Eu cancelo meu pedido, ou ele recusa | 4, "Enviar pedido" |
+  | Ele me envia um pedido | 2, "Ver pedido" |
+  | Eu recuso o pedido dele, ou ele cancela | 4, "Enviar pedido" |
+  | Eu desbloqueio (no chat ou em Usuários bloqueados) | 4, "Enviar pedido" (ou 5, sem e-mail), com o Snackbar "Você desbloqueou {nome}." |
+  | Eu bloqueio pelo "…" | 1, "Você bloqueou {nome}." (Snackbar "Você bloqueou {nome}.", §21.3) |
+
+- **Sem internet:** `ConnectionBanner` no topo; o aviso mostra o último estado conhecido (cache). "Enviar pedido" e "Ver pedido" continuam navegando; o erro de rede aparece em Adicionar contato (§9) ou na ação de Pedidos. "Desbloquear" sem conexão: Snackbar "Sem conexão com a internet." e nada muda (§21.5).
+
+### 22.3 "Enviar pedido" → Adicionar contato
+
+<img src="images/add-contact-light-prefilled.png" width="240"> <img src="images/add-contact-dark-prefilled.png" width="240"> <img src="images/add-contact-light-prefilled-neutral.png" width="240"> <img src="images/add-contact-light-blocker.png" width="240"> <img src="images/chat-light-ro-request-sent-snackbar.png" width="240">
+
+- Abre a mesma tela Adicionar contato (§9) com o parâmetro opcional `email` = `conversations/{eu}/{chatId}/email` (BR-CON-006). O "+" das abas continua abrindo a tela com o campo vazio.
+- **Nada é enviado ao abrir.** O campo vem preenchido e editável; o teclado não abre; o foco do leitor de tela vai para "Enviar pedido". O envio só acontece no toque em "Enviar pedido".
+- **Erros:** os mesmos do §9 e da FR-REQ-001, no campo. Os mais prováveis por este caminho:
+  - quem me bloqueou → "Não é possível enviar um pedido para esta pessoa agora." (neutro, S-CON-1);
+  - quem eu bloqueei → "Você bloqueou esta pessoa. Desbloqueie para enviar um pedido." (BR-CON-008; normalmente a faixa já mostraria o caso 1, mas o bloqueio pode ter sido feito em outro aparelho);
+  - já existe pedido (enviado ou recebido) → textos da FR-REQ-001;
+  - e-mail não cadastrado (conta trocou de e-mail) → "Este usuário não está cadastrado na plataforma.";
+  - rede → `InlineMessage error` acima do botão.
+- **Sucesso** (decidido em 2026-12-17, 1 = A): volta para o chat, que já mostra "Pedido enviado", com o Snackbar "Pedido enviado com sucesso! Aguarde até o usuário aceitar." (BR-REQ-006), sem a ação "Ver enviados".
+
+### 22.4 "Ver pedido"
+
+- Navega para Home → aba Pedidos, segmento **Recebidos** (a aba ganha um parâmetro de segmento inicial). Não rola nem destaca o item: a lista é curta e ordenada do mais recente para o mais antigo.
+- Se o pedido sumiu nesse meio-tempo (ele cancelou), a lista simplesmente não o mostra; ao voltar, o chat já mostra "Enviar pedido".
+
+### 22.5 Acessibilidade
+
+- Rótulos dos botões: "Enviar pedido para {nome}", "Ver pedido de {nome}", "Desbloquear {nome}" (texto visível continua curto).
+- "Pedido enviado" é texto (`accessibilityRole="text"`), não botão: não recebe foco como controle. O aviso inteiro é lido como "Vocês não são mais contatos. Pedido enviado.".
+- Cor nunca sozinha: o status tem ícone + texto; as ações são botões com texto.
+- Áreas de toque ≥ 48 (`Button text sm` com `hitSlop`).
+- Fonte até 200%: o aviso quebra linha; a ação ou o status desce para baixo do texto (`flexWrap`), alinhada à direita.
+
+### 22.6 Contraste
+
+Só pares já aprovados (README §4): texto e status `onSurfaceVariant` / `surface` 6,38 · 9,81; ações `primary` / `surface` 6,19 · 7,60; Snackbar 12,46 · 14,67; erro no campo `error` / `background` 5,37 · 10,94. Todos passam AA.
+
+### 22.7 Perguntas (respondidas em 2026-12-17: "1A 2A")
+
+1. **Depois de enviar pelo atalho.** **Resposta: A.** Hoje, o sucesso em Adicionar contato limpa o campo e fica na tela, com o Snackbar e a ação "Ver enviados" (§9). Vindo do chat: A) voltar para o chat, que já mostra "Pedido enviado", com o mesmo Snackbar sem "Ver enviados" (**recomendado**: a pessoa volta para onde estava e vê o resultado); B) manter o comportamento atual (fica em Adicionar contato).
+2. **"Pedido enviado" pode ser tocado?** **Resposta: A.** A) Só status, sem toque (**recomendado**: é o texto literal da FR-CON-004 e não cria um caminho novo para cancelar); B) botão que abre Pedidos → Enviados, onde dá para cancelar.
