@@ -85,6 +85,8 @@
 - **Validação (D12):** no `onBlur` (depois do primeiro foco) e ao enviar. O erro some assim que o valor fica válido.
 - **EmailField:** como hoje (teclado, autocomplete, sem maiúsculas). O rótulo padrão é "E-mail".
 - **PasswordField [novo]:** `secureTextEntry` mais um `IconButton` `standard` no `trailing` (`eye-outline` / `eye-off-outline`). Rótulos: "Mostrar senha" / "Ocultar senha".
+  - **`visibilityLabel?` [muda, STEP-ACS-03]:** o que o botão mostra ou oculta, em minúsculas; padrão `'senha'`. Rótulo do botão = "Mostrar {visibilityLabel}" / "Ocultar {visibilityLabel}". Login e cadastro não mudam ("Mostrar senha"); em Trocar senha: `'senha atual'`, `'nova senha'`, `'confirmação da senha'`, para os três botões não terem o mesmo nome no leitor de tela (screens.md §14.3).
+  - O botão não tira o foco do campo nem fecha o teclado; o estado visível é por campo e começa oculto.
 
 ## 4. InlineMessage (banner) [novo, substitui `ErrorText` nos formulários]
 

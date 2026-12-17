@@ -1,23 +1,28 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
-import { useThemedStyles } from '../../hooks/useTheme';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import {
   elevation,
+  iconSize,
   motion,
   radius,
   spacing,
   typography,
   type ColorTokens,
 } from '../theme';
+import type { IconName } from './icons';
 
 export type SnackbarAction = { label: string; onPress: () => void };
 
 type SnackbarProps = {
   message: string;
   action?: SnackbarAction;
+  /** Ícone opcional antes do texto (components.md §13); só decorativo. */
+  icon?: IconName;
   onDismiss: () => void;
   /** Distância da base da tela (ex.: altura da tab bar). 0 = só a área segura. */
   bottomOffset: number;
@@ -27,10 +32,12 @@ type SnackbarProps = {
 export function Snackbar({
   message,
   action,
+  icon,
   onDismiss,
   bottomOffset,
 }: SnackbarProps) {
   const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const isReduceMotion = useReduceMotion();
   const keyboardHeight = useKeyboardHeight();
@@ -61,6 +68,13 @@ export function Snackbar({
         onPress={onDismiss}
         style={styles.messageArea}
       >
+        {icon !== undefined && (
+          <Ionicons
+            name={icon}
+            size={iconSize.md}
+            color={colors.inverseOnSurface}
+          />
+        )}
         <Text style={styles.message}>{message}</Text>
       </Pressable>
       {action !== undefined && (
@@ -95,8 +109,14 @@ const createStyles = (c: ColorTokens) =>
       backgroundColor: c.inverseSurface,
       ...elevation.level2,
     },
-    messageArea: { flex: 1, paddingVertical: spacing.ms },
-    message: { ...typography.bodySmall, color: c.inverseOnSurface },
+    messageArea: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingVertical: spacing.ms,
+    },
+    message: { flex: 1, ...typography.bodySmall, color: c.inverseOnSurface },
     action: {
       minHeight: 40,
       justifyContent: 'center',

@@ -6,13 +6,16 @@ import {
   onValueMock,
   resetMocks,
 } from '../test-utils/firebaseMocks';
+import { FirebaseError } from 'firebase/app';
 import { toUserMessage } from '../src/lib/errors';
 import {
+  changePassword,
   checkProfile,
   completeProfile,
   EMAIL_VERIFICATION_TIMEOUT_MS,
   getMyProfile,
   isEmailVerifiedLocally,
+  PASSWORD_CHANGE_TIMEOUT_MS,
   PROFILE_READ_TIMEOUT_MS,
   PROFILE_WRITE_TIMEOUT_MS,
   reloadEmailVerified,
@@ -37,6 +40,12 @@ const mockSendEmailVerification = jest.fn<Promise<void>, [unknown]>(
 );
 const mockReload = jest.fn<Promise<void>, [unknown]>(async () => undefined);
 const mockCreateUser = jest.fn();
+const mockReauthenticate = jest.fn<Promise<void>, [unknown, unknown]>(
+  async () => undefined,
+);
+const mockUpdatePassword = jest.fn<Promise<void>, [unknown, string]>(
+  async () => undefined,
+);
 const mockSignIn = jest.fn<Promise<void>, [string, string]>(
   async () => undefined,
 );
@@ -47,6 +56,13 @@ jest.mock('firebase/auth', () => ({
   sendPasswordResetEmail: () => mockSendPasswordResetEmail(),
   sendEmailVerification: (user: unknown) => mockSendEmailVerification(user),
   reload: (user: unknown) => mockReload(user),
+  EmailAuthProvider: {
+    credential: (email: string, password: string) => ({ email, password }),
+  },
+  reauthenticateWithCredential: (user: unknown, credential: unknown) =>
+    mockReauthenticate(user, credential),
+  updatePassword: (user: unknown, password: string) =>
+    mockUpdatePassword(user, password),
   signInWithEmailAndPassword: (
     _auth: unknown,
     email: string,
@@ -331,12 +347,26 @@ describe('subscribeMyProfile', () => {
 });
 
 describe('signIn', () => {
-  beforeEach(() => mockSignIn.mockClear());
+  beforeEach(() => mockSignIn.mockReset());
 
   it('should let an old account sign in with a 6 character password (S-ACS-2)', async () => {
     await signIn({ email: 'ana@example.com', password: '123456' });
     expect(mockSignIn).toHaveBeenCalledWith('ana@example.com', '123456');
   });
+
+  // STEP-ACS-03: "Senha atual incorreta." é só da tela Trocar senha (PR #38).
+  it.each(['auth/invalid-credential', 'auth/wrong-password'])(
+    'should keep the neutral message for a wrong password on %s',
+    async code => {
+      mockSignIn.mockRejectedValueOnce(new FirebaseError(code, 'x'));
+
+      const failure = await signIn({
+        email: 'ana@example.com',
+        password: 'errada123',
+      }).catch((error: unknown) => error);
+      expect(toUserMessage(failure)).toBe('E-mail ou senha incorretos.');
+    },
+  );
 });
 
 describe('requestPasswordReset', () => {
@@ -594,5 +624,174 @@ describe('reloadEmailVerified (BR-ACS-006)', () => {
     await expect(reloadEmailVerified()).rejects.toThrow(
       'auth/network-request-failed',
     );
+  });
+});
+
+describe('changePassword (FR-ACS-003)', () => {
+  const user = { uid: 'ana', email: ANA.email };
+  const input = { currentPassword: 'abc123', newPassword: 'nova12345' };
+  const authError = (code: string) => new FirebaseError(code, 'x');
+
+  beforeEach(() => {
+    resetMocks();
+    mockReauthenticate.mockReset();
+    mockUpdatePassword.mockReset();
+    mockAuth.currentUser = user;
+  });
+
+  it('should reauthenticate with the current password before changing it (BR-ACS-004)', async () => {
+    const calls: string[] = [];
+    mockReauthenticate.mockImplementationOnce(async () => {
+      calls.push('reauthenticate');
+    });
+    mockUpdatePassword.mockImplementationOnce(async () => {
+      calls.push('update');
+    });
+
+    await changePassword(input);
+
+    expect(mockReauthenticate).toHaveBeenCalledWith(user, {
+      email: ANA.email,
+      password: 'abc123',
+    });
+    expect(mockUpdatePassword).toHaveBeenCalledWith(user, 'nova12345');
+    expect(calls).toEqual(['reauthenticate', 'update']);
+  });
+
+  it('should keep the session signed in after the change', async () => {
+    await changePassword(input);
+    expect(mockAuth.currentUser).toBe(user);
+  });
+
+  it('should accept an old 7 character current password (BR-ACS-007)', async () => {
+    await changePassword({ ...input, currentPassword: 'abc1234' });
+    expect(mockUpdatePassword).toHaveBeenCalled();
+  });
+
+  it('should reject a new password with less than 8 characters without calling Firebase', async () => {
+    await expect(
+      changePassword({ ...input, newPassword: 'abc1234' }),
+    ).rejects.toThrow('A senha precisa ter pelo menos 8 caracteres.');
+    expect(mockReauthenticate).not.toHaveBeenCalled();
+  });
+
+  it('should reject a new password equal to the current one without calling Firebase', async () => {
+    await expect(
+      changePassword({ currentPassword: 'abc12345', newPassword: 'abc12345' }),
+    ).rejects.toThrow('A nova senha deve ser diferente da atual.');
+    expect(mockReauthenticate).not.toHaveBeenCalled();
+  });
+
+  it('should reject an empty current password without calling Firebase', async () => {
+    await expect(
+      changePassword({ ...input, currentPassword: '' }),
+    ).rejects.toThrow('Digite sua senha atual.');
+    expect(mockReauthenticate).not.toHaveBeenCalled();
+  });
+
+  it.each(['auth/invalid-credential', 'auth/wrong-password'])(
+    'should report a wrong current password on %s and not change it',
+    async code => {
+      mockReauthenticate.mockRejectedValueOnce(authError(code));
+
+      await expect(changePassword(input)).rejects.toMatchObject({
+        code: 'wrong-current-password',
+        message: 'Senha atual incorreta.',
+      });
+      expect(mockUpdatePassword).not.toHaveBeenCalled();
+    },
+  );
+
+  it('should show the offline message when the reauthentication has no connection', async () => {
+    mockReauthenticate.mockRejectedValueOnce(
+      authError('auth/network-request-failed'),
+    );
+
+    const failure = await changePassword(input).catch(
+      (error: unknown) => error,
+    );
+    expect(toUserMessage(failure)).toBe('Sem conexão com a internet.');
+    expect(mockUpdatePassword).not.toHaveBeenCalled();
+  });
+
+  it('should show the offline message when the reauthentication never finishes', async () => {
+    jest.useFakeTimers();
+    try {
+      mockReauthenticate.mockReturnValueOnce(new Promise(() => undefined));
+      const changing = changePassword(input).catch((error: unknown) => error);
+      await jest.advanceTimersByTimeAsync(PASSWORD_CHANGE_TIMEOUT_MS);
+
+      expect(toUserMessage(await changing)).toBe(
+        'Sem conexão com a internet.',
+      );
+      expect(mockUpdatePassword).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('should show the too many attempts message (§9)', async () => {
+    mockReauthenticate.mockRejectedValueOnce(
+      authError('auth/too-many-requests'),
+    );
+
+    const failure = await changePassword(input).catch(
+      (error: unknown) => error,
+    );
+    expect(toUserMessage(failure)).toBe(
+      'Muitas tentativas. Tente novamente em alguns minutos.',
+    );
+  });
+
+  it('should report an unconfirmed change when the update never finishes after the reauthentication (BR-ACS-008)', async () => {
+    jest.useFakeTimers();
+    try {
+      mockUpdatePassword.mockReturnValueOnce(new Promise(() => undefined));
+      const changing = changePassword(input).catch((error: unknown) => error);
+      await jest.advanceTimersByTimeAsync(PASSWORD_CHANGE_TIMEOUT_MS);
+
+      expect(await changing).toMatchObject({
+        code: 'password-change-unconfirmed',
+        message:
+          'Não foi possível confirmar a troca. Se a senha atual não funcionar mais, use a nova.',
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('should report an unconfirmed change when the connection drops during the update (BR-ACS-008)', async () => {
+    mockUpdatePassword.mockRejectedValueOnce(
+      authError('auth/network-request-failed'),
+    );
+
+    await expect(changePassword(input)).rejects.toMatchObject({
+      code: 'password-change-unconfirmed',
+    });
+  });
+
+  it('should show the minimum length message when the server refuses the new password', async () => {
+    mockUpdatePassword.mockRejectedValueOnce(authError('auth/weak-password'));
+
+    await expect(changePassword(input)).rejects.toMatchObject({
+      code: 'weak-password',
+      message: 'A senha precisa ter pelo menos 8 caracteres.',
+    });
+  });
+
+  it('should pass other update errors to the caller', async () => {
+    const tooMany = authError('auth/too-many-requests');
+    mockUpdatePassword.mockRejectedValueOnce(tooMany);
+
+    await expect(changePassword(input)).rejects.toBe(tooMany);
+  });
+
+  it('should require a signed in user', async () => {
+    mockAuth.currentUser = null;
+
+    await expect(changePassword(input)).rejects.toMatchObject({
+      code: 'not-authenticated',
+    });
+    expect(mockReauthenticate).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,7 @@
 # Telas: especificação
 
 > Parte do [design-refresh](README.md). Componentes em [components.md](components.md); tokens em [tokens/theme.ts](tokens/theme.ts). Imagens em [images/](images/).
-> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03); aviso "Confirme seu e-mail" revisado (seção 11, STEP-ACS-02). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
+> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03); aviso "Confirme seu e-mail" revisado (seção 11, STEP-ACS-02); Trocar senha revisada (seção 14, STEP-ACS-03). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
 
 ## 0. Navegação
 
@@ -366,20 +366,117 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
 
 - **Sair com alterações não salvas:** `Alert` "Descartar alterações?", com os botões "Continuar editando" e "Descartar" (destrutivo).
 
-## 14. Trocar senha (ACS, FR-ACS-003)
+## 14. Trocar senha (ACS, FR-ACS-003; pronto para o STEP-ACS-03)
 
-<img src="images/change-password-light.png" width="240"> <img src="images/change-password-dark.png" width="240">
+> Revisado em 2026-12-17 para o STEP-ACS-03 (FR-ACS-001, FR-ACS-003, BR-ACS-001, BR-ACS-004, §9 e §11 de [account-security](../../requirements/account-security/README.md)). Sem componente nem token novo: `SettingsGroup`/`SettingsRow`, `FormScreen`, `PasswordField` (com uma prop nova de rótulo, components.md §3), `InlineMessage`, `Button` (`isLoading`) e `Snackbar`. Perguntas respondidas: §14.9.
 
-- **Layout:** `FormScreen` com header "Trocar senha" e três `PasswordField`:
-  - "Senha atual";
-  - "Nova senha", com a ajuda "Mínimo de 8 caracteres.";
-  - "Confirmar nova senha";
-  - `Button filled` "Alterar senha".
-- **Erros no campo:**
-  - "Senha atual incorreta." (Senha atual);
-  - "A senha precisa ter pelo menos 8 caracteres." e "A nova senha deve ser diferente da atual." (Nova senha);
-  - "As senhas não conferem." (Confirmar).
-- **Sucesso:** Snackbar "Senha alterada." e volta para Conta. A sessão continua.
+<img src="images/change-password-light.png" width="240"> <img src="images/change-password-dark.png" width="240"> <img src="images/change-password-light-visible.png" width="240">
+
+### 14.1 Entrada pela aba Conta
+
+<img src="images/account-light-change-password-row.png" width="240"> <img src="images/account-dark-change-password-row.png" width="240">
+
+- Novo `SettingsGroup` **"Conta"** entre o `ProfileHeader` e o grupo "Privacidade" (ordem da §7). No STEP-ACS-03 ele tem só a linha "Trocar senha"; "Editar perfil" entra antes dela no STEP-PRF-01.
+- `SettingsRow`: ícone `key-outline`, título "Trocar senha", `isNavigation` (chevron), sem `value`. Toque → tela de pilha `ChangePassword` (header nativo "Trocar senha", voltar para Conta).
+- A linha funciona sem internet (a conexão só é conferida ao enviar, §14.5). Leitor de tela: "Trocar senha, botão".
+
+### 14.2 Layout
+
+- **Objetivo:** trocar a senha sem sair da conta. **Ação principal:** "Alterar senha".
+- `FormScreen` (sem `isCentered`), de cima para baixo:
+  1. texto de introdução (`bodySmall`, `onSurfaceVariant`): "Por segurança, confirme sua senha atual antes de criar a nova." (BR-ACS-004);
+  2. `PasswordField` "Senha atual", sem ajuda;
+  3. `PasswordField` "Nova senha", ajuda "Mínimo de 8 caracteres." (o número vem de `PASSWORD_MIN_LENGTH`, como no cadastro);
+  4. `PasswordField` "Confirmar nova senha", sem ajuda;
+  5. `InlineMessage error` (só quando houver erro que não é de campo, §14.5);
+  6. `Button filled` "Alterar senha", `loadingTitle` "Alterando senha…".
+- O botão nunca fica desabilitado por validação (D12). Sem "Descartar alterações?" ao voltar: nada fica salvo pela metade.
+
+### 14.3 Campos, teclado e foco
+
+| Campo | `textContentType` (iOS) | `autoComplete` (Android) | `returnKeyType` | Ao confirmar no teclado |
+|---|---|---|---|---|
+| Senha atual | `password` | `current-password` | `next` (`submitBehavior="submit"`) | foco em Nova senha |
+| Nova senha | `newPassword` | `new-password` | `next` (`submitBehavior="submit"`) | foco em Confirmar |
+| Confirmar nova senha | `newPassword` | `new-password` | `go` | envia (= tocar em "Alterar senha") |
+
+- `autoFocus` em "Senha atual": o teclado abre com a tela (a única tarefa é digitar).
+- Nos dois campos de senha nova, `passwordRules="minlength: 8; maxlength: 128;"` (iOS), para a senha forte sugerida pelo iOS respeitar a BR-ACS-001. Os três campos têm `autoCapitalize="none"` e `autoCorrect={false}` (já no `PasswordField`). As senhas nunca vão para log (§11).
+- Ordem de foco e de leitura: introdução → Senha atual → mostrar/ocultar → Nova senha → mostrar/ocultar → Confirmar → mostrar/ocultar → mensagem de erro → "Alterar senha".
+- **Mostrar/ocultar:** cada campo tem o seu (`IconButton` do `PasswordField`, independente dos outros, começa oculto e volta a oculto ao sair da tela). Ícone `eye-outline` (oculto) / `eye-off-outline` (visível). Rótulos distintos por campo (`visibilityLabel`, components.md §3): "Mostrar senha atual" / "Ocultar senha atual", "Mostrar nova senha" / "Ocultar nova senha", "Mostrar confirmação da senha" / "Ocultar confirmação da senha". Tocar não tira o foco do campo nem fecha o teclado.
+
+### 14.4 Validação no campo (antes de chamar o servidor)
+
+<img src="images/change-password-light-errors.png" width="240"> <img src="images/change-password-dark-errors.png" width="240"> <img src="images/change-password-light-same.png" width="240">
+
+- Quando: ao sair do campo (depois do primeiro foco) e ao enviar; o erro some assim que o valor fica válido (D12, components.md §3). Ao enviar, os três campos são validados juntos, todos os erros aparecem e o foco vai para o **primeiro** campo com erro.
+- Um erro por campo, nesta ordem de prioridade:
+
+| Campo | Condição | Mensagem |
+|---|---|---|
+| Senha atual | vazia | "Digite sua senha atual." |
+| Senha atual | qualquer valor preenchido | sem erro local: **não** aplica o mínimo de 8 (contas antigas com 6 ou 7 caracteres, S-ACS-2) |
+| Nova senha | menos de 8 caracteres (inclui vazia) | "A senha precisa ter pelo menos 8 caracteres." (FR-ACS-001) |
+| Nova senha | mais de 128 caracteres | "A senha pode ter no máximo 128 caracteres." (`NewPasswordSchema`) |
+| Nova senha | igual ao texto de "Senha atual" (comparação exata) | "A nova senha deve ser diferente da atual." (FR-ACS-003). Só conferido com "Senha atual" preenchida. |
+| Confirmar | vazia | "Confirme a nova senha." |
+| Confirmar | diferente de "Nova senha" | "As senhas não conferem." (FR-ACS-003) |
+
+- Contagem de caracteres como no cadastro (pontos de código; um emoji = 1). Nenhum espaço é removido.
+- Se "Nova senha" mudar depois que "Confirmar" já mostrou erro ou já foi validado, "Confirmar" é revalidado na hora (o erro aparece ou some sem precisar sair do campo). O mesmo para "Nova senha" quando "Senha atual" muda (regra "diferente da atual").
+- Com algum erro local, nada é enviado e a conexão não é conferida.
+
+### 14.5 Envio, erros do servidor e sucesso
+
+<img src="images/change-password-light-submitting.png" width="240"> <img src="images/change-password-light-wrong-current.png" width="240"> <img src="images/change-password-dark-wrong-current.png" width="240">
+
+<img src="images/change-password-light-offline.png" width="240"> <img src="images/change-password-dark-offline.png" width="240"> <img src="images/change-password-light-too-many.png" width="240"> <img src="images/change-password-light-unconfirmed.png" width="240">
+
+- Sequência: validação local → conexão conferida no toque → reautenticação com a senha atual (BR-ACS-004) → troca da senha. O `InlineMessage` anterior some a cada novo envio.
+
+| Estado | Comportamento |
+|---|---|
+| Enviando | Botão com spinner + "Alterando senha…" (`isLoading`; leitor de tela: "Alterando senha…", `busy`). Novo toque é ignorado. Os campos continuam visíveis e sem aparência de desabilitado. Voltar (header, gesto, botão do Android) fica bloqueado até a resposta (`usePreventRemove`, sem diálogo), para o resultado não se perder. |
+| Senha atual errada (`auth/invalid-credential` ou `auth/wrong-password` **na reautenticação**) | Erro no campo "Senha atual": "Senha atual incorreta." (mapeamento só desta tela; o login continua com "E-mail ou senha incorretos.", PR #38). "Senha atual" é limpa e recebe o foco (como o CUR-02 do login); "Nova senha" e "Confirmar" ficam como estão. O erro some quando a pessoa digita. |
+| Nova senha recusada pelo servidor (`auth/weak-password`) | Erro no campo "Nova senha": "A senha precisa ter pelo menos 8 caracteres." e foco nele. |
+| Sem internet (conferido no toque, `auth/network-request-failed` ou tempo esgotado) | `InlineMessage error` "Sem conexão com a internet." (§9). Campos mantidos. |
+| Tempo esgotado **depois** da reautenticação (a troca pode ter acontecido ou não; §14.9, 1 = B) | `InlineMessage error` "Não foi possível confirmar a troca. Se a senha atual não funcionar mais, use a nova.". Campos mantidos; o botão continua habilitado. Sem internet antes disso (conexão conferida no toque, erro na reautenticação) continua "Sem conexão com a internet.". |
+| Muitas tentativas (`auth/too-many-requests`) | `InlineMessage error` "Muitas tentativas. Tente novamente em alguns minutos." (§9). Campos mantidos; o botão continua habilitado (o limite é do Firebase). |
+| Outro erro | `InlineMessage error` com `toUserMessage` ("Ocorreu um erro inesperado. Tente novamente."). |
+| Sucesso | Volta para Conta (`goBack`) e mostra o Snackbar "Senha alterada." (ícone `checkmark-circle-outline`, acima da tab bar). A sessão continua (FR-ACS-003); os campos são descartados com a tela. |
+
+<img src="images/account-light-password-changed.png" width="240"> <img src="images/account-dark-password-changed.png" width="240">
+
+- O `InlineMessage` fica entre "Confirmar nova senha" e o botão (mesmo lugar do cadastro), com `accessibilityRole="alert"`: é anunciado sem mover o foco.
+
+### 14.6 Fonte ampliada e telas maiores
+
+<img src="images/change-password-light-large-font.png" width="240">
+
+- Até 200%: introdução, rótulos, ajuda e erros quebram linha; os campos crescem em altura (`minHeight`); o conteúdo rola dentro do `FormScreen` e o botão fica no fim do formulário (não é fixo). O título do header fica em 1 linha (padrão do header nativo).
+- Com o teclado aberto, o `FormScreen` sobe o conteúdo; o campo com foco e o erro dele ficam visíveis.
+- Tablet: formulário com no máximo `sizes.formMaxWidth` (480), centralizado (§10).
+
+### 14.7 Leitor de tela
+
+- Cada campo: rótulo visível = `accessibilityLabel`; ajuda ou erro no `accessibilityHint` (já no `TextField`); o erro também tem `accessibilityLiveRegion="polite"` (Android). Ao mover o foco para um campo com erro (§14.4, §14.5), o leitor lê rótulo + erro; no iOS, anunciar o erro com `announceForAccessibility` depois de mover o foco.
+- Botões de mostrar/ocultar com rótulos distintos (§14.3) e `accessibilityRole="button"`.
+- Sucesso: o Snackbar já é anunciado ("Senha alterada."), já na aba Conta.
+
+### 14.8 Temas e contraste (pares do README §4)
+
+- Texto do campo e rótulo `onSurface` / `surface` 17,12 (claro) · 14,67 (escuro); rótulo sobre `background` 15,87 · 16,00.
+- Introdução e ajuda `onSurfaceVariant` / `background` 5,92 · 10,69; ícone de olho `onSurfaceVariant` / `surface` 6,38 · 9,81.
+- Borda do campo `outline` / `surface` 4,47 · 5,16 (≥ 3:1); foco `primary` / `background` 5,74 · 8,29.
+- Erro do campo `error` / `background` 5,37 · 10,94; `InlineMessage` `onErrorContainer` / `errorContainer` 7,74 · 10,23.
+- Botão `onPrimary` / `primary` 6,19 · 7,34. Snackbar 12,46 · 14,67. Linha "Trocar senha" `onSurface` / `surface` 17,12 · 14,67.
+- Todos passam WCAG 2.2 AA. Erro nunca só por cor: ícone `alert-circle-outline` + texto + borda de 2 px.
+
+### 14.9 Perguntas (respondidas em 2026-12-17: "1B 2A")
+
+1. **Tempo esgotado depois da reautenticação:** **B**, mensagem própria no `InlineMessage`: "Não foi possível confirmar a troca. Se a senha atual não funcionar mais, use a nova." (§14.5). Sem internet antes disso continua "Sem conexão com a internet.".
+2. **Outros aparelhos perdem a sessão (o Firebase revoga os tokens):** **A**, não avisar. O Snackbar continua "Senha alterada.".
+- As suposições de texto e comportamento deste §14 (por exemplo "Digite sua senha atual.", "Confirme a nova senha.", a introdução, "Alterando senha…", senha atual sem mínimo de 8, sem "Descartar alterações?") foram aceitas pelo usuário.
 
 ## 15. Usuários bloqueados (CON, FR-CON-003)
 

@@ -10,6 +10,7 @@ import { useAuthState } from '../hooks/useAuth';
 import { useProfile } from '../hooks/useProfile';
 import { useTheme } from '../hooks/useTheme';
 import { AddContactScreen } from '../screens/contacts/AddContactScreen';
+import { ChangePasswordScreen } from '../screens/account/ChangePasswordScreen';
 import { BlockedUsersScreen } from '../screens/contacts/BlockedUsersScreen';
 import { ChatScreen } from '../screens/chat/ChatScreen';
 import { CompleteProfileScreen } from '../screens/auth/CompleteProfileScreen';
@@ -90,6 +91,11 @@ export function RootNavigator() {
               name="BlockedUsers"
               component={BlockedUsersScreen}
               options={{ title: 'Usuários bloqueados' }}
+            />
+            <Stack.Screen
+              name="ChangePassword"
+              component={ChangePasswordScreen}
+              options={{ title: 'Trocar senha' }}
             />
             <Stack.Screen
               name="Chat"

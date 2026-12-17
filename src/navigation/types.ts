@@ -15,6 +15,7 @@ export type RootStackParamList = {
   /** `email`: preenchido pelo atalho da conversa somente leitura (BR-CON-006). */
   AddContact: { email?: string } | undefined;
   BlockedUsers: undefined;
+  ChangePassword: undefined;
   Chat: { contactId: string; name: string };
 };
 
@@ -22,7 +23,8 @@ export type HomeTabParamList = {
   Conversations: undefined;
   Contacts: undefined;
   Requests: { segment?: RequestsSegment } | undefined;
-  Account: undefined;
+  /** `passwordChanged`: volta da tela Trocar senha com sucesso (FR-ACS-003). */
+  Account: { passwordChanged?: boolean } | undefined;
 };
 
 /** Abas internas de Pedidos (screens.md §6). */

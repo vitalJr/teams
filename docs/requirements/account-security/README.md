@@ -67,6 +67,14 @@ Como usuário, quero comprovar que o e-mail é meu, para que ninguém use meu e-
 - Dado que a senha atual está errada, então vejo "Senha atual incorreta." e nada muda.
 - Dado que os dois campos da nova senha são diferentes, então vejo "As senhas não conferem."
 - Dado que a nova senha é igual à atual, então vejo "A nova senha deve ser diferente da atual."
+- Dado que abro a tela, então vejo a introdução "Por segurança, confirme sua senha atual antes de criar a nova." (2026-12-17).
+- Dado que deixo "Senha atual" vazia, então vejo "Digite sua senha atual."; dado que deixo a confirmação vazia, então vejo "Confirme a nova senha." (BR-ACS-007).
+- Dado que minha conta antiga tem senha de 6 ou 7 caracteres, quando a informo como senha atual, então ela é aceita para a troca (BR-ACS-007).
+- Dado que toquei em "Alterar senha" com os campos válidos, enquanto o pedido está em andamento, então o botão mostra "Alterando senha…".
+- Dado que estou sem internet antes ou durante a verificação da senha atual, então vejo "Sem conexão com a internet." e nada muda.
+- Dado que a senha atual foi aceita mas o pedido de troca excede o tempo e o resultado é desconhecido, então vejo "Não foi possível confirmar a troca. Se a senha atual não funcionar mais, use a nova." (BR-ACS-008), e não "Sem conexão com a internet.".
+- Dado que troquei a senha com sucesso, então o app não informa nada sobre outros aparelhos conectados (BR-ACS-009).
+- Dado que preenchi campos e saio da tela sem salvar, então saio sem a pergunta "Descartar alterações?".
 
 **FR-ACS-004 — Confirmar antes de sair** (BR-ACS-005)
 - Dado que toco em "Sair", então vejo "Sair da conta?" com as opções "Cancelar" e "Sair". Só depois de tocar em "Sair" a sessão é encerrada.
@@ -80,6 +88,9 @@ Como usuário, quero comprovar que o e-mail é meu, para que ninguém use meu e-
 - **BR-ACS-002.** O e-mail de verificação é enviado automaticamente no cadastro e, depois, só quando o usuário pede.
 - **BR-ACS-003.** "Reenviar e-mail" fica disponível no máximo 1 vez a cada 60 segundos. A espera de 60 s começa só quando o usuário toca em "Reenviar e-mail"; o e-mail automático do cadastro (BR-ACS-002) não inicia a espera (2A, 2026-12-17). A espera fica só na memória do app: fechar e reabrir o app libera o botão na hora; o limite do Firebase Auth ("Muitas tentativas…", §9) continua cobrindo o abuso (1A, 2026-12-17). Exemplos: conta recém-criada → o botão já está habilitado; toco em "Reenviar e-mail" às 10:00:00 → desabilitado até 10:01:00 com contagem regressiva; fecho e reabro o app às 10:00:20 → o botão está habilitado.
 - **BR-ACS-004.** Trocar a senha sempre exige a senha atual (reautenticação).
+- **BR-ACS-007.** Validação no aparelho, na tela Trocar senha (2026-12-17): "Senha atual" só é checada como não vazia (sem mínimo de 8, para contas antigas com 6 ou 7 caracteres poderem trocar); a nova senha segue a BR-ACS-001; a nova senha deve ser diferente da senha atual digitada (comparação exata no aparelho). Exemplos: atual "abc123" (6) + nova "abc12345" → aceita; atual "abc12345" + nova "abc12345" → "A nova senha deve ser diferente da atual."; atual vazia → "Digite sua senha atual.".
+- **BR-ACS-008.** Resultado incerto da troca (Q14 = B, 2026-12-17): se a reautenticação teve sucesso e o pedido de troca excede o tempo sem resposta, a mensagem é "Não foi possível confirmar a troca. Se a senha atual não funcionar mais, use a nova." Falta de conexão antes ou durante a reautenticação continua mostrando "Sem conexão com a internet.". Exemplo: senha atual aceita, conexão cai durante a troca → mensagem de resultado incerto; aparelho já sem internet ao tocar em "Alterar senha" → "Sem conexão com a internet.".
+- **BR-ACS-009.** Após a troca, o app não avisa que outros aparelhos podem ter a sessão encerrada (Q15 = A, 2026-12-17). A mensagem de sucesso é só "Senha alterada.".
 - **BR-ACS-005.** Todo logout pede confirmação. Ao sair, o app apaga do aparelho os dados da sessão (cache do perfil). Também encerra as assinaturas em tempo real e a presença ([`presence-and-read-receipts`](../presence-and-read-receipts/README.md)): o usuário passa a aparecer offline.
 - **BR-ACS-006.** A verificação de e-mail não é obrigatória (Q9 = B). As Security Rules não exigem e-mail verificado. O aviso aparece para contas novas e antigas enquanto `emailVerified` for falso. Exemplo: conta antiga não verificada entra → vê o aviso; confirma → o aviso some na próxima abertura da Home, ao tocar em "Já confirmei" ou quando o app volta para o primeiro plano (3B, 2026-12-17). Ao voltar para o primeiro plano com o aviso visível, o app recarrega o usuário no Firebase Auth e, se `emailVerified` for verdadeiro, esconde o aviso sozinho, sem mensagem; se ainda for falso, ou se a recarga falhar (por exemplo, sem internet), o aviso continua sem mensagem de erro. Exemplo: aviso na tela → o usuário vai ao app de e-mail, abre o link e volta ao app → o aviso some sem tocar em nada.
 
@@ -95,6 +106,10 @@ Nenhum dado novo no banco. A verificação usa o campo `emailVerified` do Fireba
 | Sem internet | "Sem conexão com a internet." |
 | Link de verificação expirado | O usuário toca em "Reenviar e-mail". |
 | Sessão antiga exige novo login para trocar a senha | Já resolvido por BR-ACS-004 (reautenticação). |
+| Trocar senha: "Senha atual" vazia | "Digite sua senha atual." (BR-ACS-007) |
+| Trocar senha: confirmação vazia | "Confirme a nova senha." |
+| Trocar senha: tempo esgotado depois de a senha atual ser aceita (resultado incerto) | "Não foi possível confirmar a troca. Se a senha atual não funcionar mais, use a nova." (BR-ACS-008) |
+| Trocar senha: sem internet antes ou durante a verificação da senha atual | "Sem conexão com a internet." |
 
 ## 10. Integrações
 
@@ -104,6 +119,7 @@ Firebase Auth: envio de verificação de e-mail, reautenticação, troca de senh
 
 - Campos de senha com `textContentType`/`autoComplete` adequados (nova senha / senha atual), para funcionar com gerenciadores de senha.
 - As senhas nunca são registradas em log.
+- Aceito (2026-12-17): no iOS, o gerenciador de senhas pode não oferecer salvar a nova senha após a troca.
 
 ## 12. Suposições
 
@@ -120,8 +136,8 @@ Firebase Auth: envio de verificação de e-mail, reautenticação, troca de senh
 |---|---|---|---|---|---|
 | (STEP-DSG-04) | Confirmar antes de sair | FR-ACS-004 (confirmação) | — | — | **Concluído** no [STEP-DSG-04](../design-refresh/README.md#13-ordem-de-implementação) (98441f0) |
 | STEP-ACS-01 | Senha de 8 caracteres e cabeçalho da tela Minha conta | FR-ACS-001, FR-ACS-005, BR-ACS-001, BR-ACS-005 (sem a presença, que é da fase 3) | fase 1 concluída | UI, MOB | **Concluído** (2026-12-12) |
-| STEP-ACS-02 | Aviso "Confirme seu e-mail" | FR-ACS-002, BR-ACS-002, BR-ACS-003, BR-ACS-006 | STEP-ACS-01 | UI, MOB | A fazer |
-| STEP-ACS-03 | Trocar senha | FR-ACS-003, BR-ACS-001, BR-ACS-004 | STEP-ACS-01 | UI, MOB | A fazer |
+| STEP-ACS-02 | Aviso "Confirme seu e-mail" | FR-ACS-002, BR-ACS-002, BR-ACS-003, BR-ACS-006 | STEP-ACS-01 | UI, MOB | **Concluído** (2026-12-17) |
+| STEP-ACS-03 | Trocar senha | FR-ACS-003, BR-ACS-001, BR-ACS-004, BR-ACS-007, BR-ACS-008, BR-ACS-009 | STEP-ACS-01 | UI, MOB | **Concluído** (2026-12-17) |
 
 Os itens "Editar perfil", "Usuários bloqueados", "Privacidade" e "Excluir conta" da tela Minha conta entram nos passos das funcionalidades deles (STEP-PRF-01, STEP-CON-02, fase 3 e fase 4), como manda a §5 ("cada item só aparece quando a funcionalidade dele for entregue"). Minha conta é a aba **Conta** já existente (STEP-DSG-04, screens.md §7; Q-ACS-1 = A).
 
@@ -149,7 +165,7 @@ Os itens "Editar perfil", "Usuários bloqueados", "Privacidade" e "Excluir conta
 - **Depende de:** STEP-ACS-01 (regra de 8 caracteres e aba Conta).
 - **Agentes:** UI (revisão da tela; parte do STEP-DSG-09), MOB.
 - **O que deve continuar funcionando:** RG; login com a senha nova depois de sair; mensagem neutra do login e do "Esqueci minha senha" (PR #38).
-- **Pronto quando:** os quatro critérios da FR-ACS-003 passam; depois de trocar, sair e entrar com a senha nova funciona e com a antiga não; os campos usam `textContentType`/`autoComplete` de senha atual e nova senha (§11); sem internet → "Sem conexão com a internet."; muitas tentativas → mensagem da §9.
+- **Pronto quando:** todos os critérios da FR-ACS-003 passam (BR-ACS-007 a 009); depois de trocar, sair e entrar com a senha nova funciona e com a antiga não; os campos usam `textContentType`/`autoComplete` de senha atual e nova senha (§11); sem internet antes ou durante a verificação da senha atual → "Sem conexão com a internet."; tempo esgotado depois de a senha atual ser aceita → mensagem de resultado incerto (BR-ACS-008); conta antiga com senha de 6 ou 7 caracteres consegue trocar; nenhuma menção a outros aparelhos após a troca; muitas tentativas → mensagem da §9.
 - **Riscos e rollback:** o mapeamento de "senha errada" não pode vazar para o login (a mensagem do login precisa continuar neutra). Rollback = reverter o commit.
 
 ## 14. Registro de decisões
@@ -163,6 +179,9 @@ Os itens "Editar perfil", "Usuários bloqueados", "Privacidade" e "Excluir conta
 | 2026-12-12 | **Q-ACS-1 = A** (resposta do usuário): Minha conta é só a aba Conta, sem atalho de avatar no cabeçalho. §5 corrigida. |
 | 2026-12-12 | **STEP-ACS-01 concluído:** senha nova de 8 a 128 caracteres contados como pontos de código (um emoji = 1), login de contas antigas inalterado; aba Conta com `ProfileHeader` (nome e e-mail em tempo real, com "Tentar de novo" e erro neutro se o perfil não carregar). Verificações automáticas passando (typecheck, lint, testes unitários, export Android/iOS); achados da revisão de código corrigidos; teste manual no Android e no iOS feito pelo usuário. Pontos conhecidos, sem impacto funcional: sem conexão e sem cache, o cabeçalho fica carregando até a conexão voltar ("Sair" funciona); o estado de erro repete "Não foi possível carregar" no título e na mensagem (cosmético). |
 | 2026-12-17 | Perguntas do design para o STEP-ACS-02 (design-refresh README §10, perguntas 11 a 13), resposta do usuário: "1A 2A 3B". **1A:** a espera de 60 s do reenvio fica só na memória e não sobrevive a fechar e reabrir o app (o limite "Muitas tentativas" do Firebase cobre o abuso). **2A:** a espera começa só ao tocar em "Reenviar e-mail", não após o e-mail automático do cadastro. **3B:** o app também verifica a confirmação ao voltar para o primeiro plano e esconde o aviso sozinho. Ajustados BR-ACS-003, BR-ACS-006 (alterada pela 3B), FR-ACS-002 e STEP-ACS-02. |
+| 2026-12-17 | **STEP-ACS-02 concluído** (PR #53, merge e218325; commit 756b367): aviso "Confirme seu e-mail" para contas não verificadas, com "Reenviar e-mail" (espera de 60 s só na memória, iniciada pelo toque) e "Já confirmei"; nova verificação ao voltar para o primeiro plano, escondendo o aviso em silêncio; nada é bloqueado sem verificação. Novos `NoticeBanner` e `Collapsible` (`ConnectionBanner` refeito sobre eles). Verificações automáticas passando (typecheck, lint, testes unitários, testes das regras do banco 173/173, export Android/iOS); 4 achados da revisão de código corrigidos; teste manual aprovado pelo usuário. Sem mudança nas regras do banco. Nenhuma regra de negócio alterada. |
+| 2026-12-17 | Perguntas do design para o STEP-ACS-03 (design-refresh README §10, perguntas 14 e 15; screens.md §14.9), resposta do usuário: "1B 2A". **Q14 = B:** tempo esgotado depois de a senha atual ser aceita mostra "Não foi possível confirmar a troca. Se a senha atual não funcionar mais, use a nova." (sem internet antes ou durante a reautenticação continua "Sem conexão com a internet."). **Q15 = A:** não avisar sobre outros aparelhos após a troca. Confirmadas pelo usuário as suposições do design: textos "Digite sua senha atual.", "Confirme a nova senha.", introdução "Por segurança, confirme sua senha atual antes de criar a nova." e carregamento "Alterando senha…"; "Senha atual" só checada como não vazia (contas antigas de 6 a 7 caracteres podem trocar); nova senha diferente da atual digitada (checagem no aparelho); sem "Descartar alterações?" ao sair; no iOS o gerenciador de senhas pode não oferecer salvar (aceito). Novas BR-ACS-007, BR-ACS-008 e BR-ACS-009; ajustados FR-ACS-003, §9, §11 e STEP-ACS-03. |
+| 2026-12-17 | **STEP-ACS-03 concluído** (ainda sem commit e sem PR nesta data): grupo "Conta" na aba Conta com a linha "Trocar senha" e a tela Trocar senha; reautenticação com a senha atual (BR-ACS-004), limite de 10 s por chamada; "Senha atual incorreta." mapeada só nesta tela, com a mensagem do login mantida neutra e coberta por teste; BR-ACS-007, BR-ACS-008 e BR-ACS-009 aplicadas; proteção contra toque duplo no envio; Snackbar "Senha alterada." com ícone de confirmação (novo `icon` opcional no Snackbar); `visibilityLabel` no `PasswordField`. Verificações automáticas passando (typecheck, lint, 1327 testes unitários, export Android/iOS); 2 achados da revisão de código corrigidos (toque duplo, ícone do Snackbar); teste manual aprovado pelo usuário ("Esta a funcionar, pode fazer comit das alterações"). Sem mudança no banco nem nas regras de segurança. Nenhuma regra de negócio alterada. Limites conhecidos: o comportamento da tela é coberto só pelo teste manual (sem React Native Testing Library); o tempo esgotado depois da reautenticação (BR-ACS-008) é difícil de reproduzir à mão e está coberto por testes unitários. |
 
 ## 15. Perguntas em aberto
 
