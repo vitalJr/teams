@@ -3,6 +3,7 @@ import {
   type BottomTabNavigationOptions,
 } from '@react-navigation/bottom-tabs';
 import React, { useMemo } from 'react';
+import { EmailVerificationNotice } from '../../components/home/EmailVerificationNotice';
 import { TabBarIcon } from '../../components/home/TabBarIcon';
 import { TabBarLabel } from '../../components/home/TabBarLabel';
 import {
@@ -13,6 +14,7 @@ import { ConnectionBanner, type IconName } from '../../components/ui';
 import { useIsOffline } from '../../hooks/useConnection';
 import { usePendingRequestsCount } from '../../hooks/useContactRequests';
 import { useUnreadConversationsCount } from '../../hooks/useConversations';
+import { useEmailVerificationChecks } from '../../hooks/useEmailVerification';
 import { useTheme } from '../../hooks/useTheme';
 import {
   pendingTabLabel,
@@ -33,6 +35,8 @@ type TabConfig = {
   iconFocused: IconName;
   action?: TabHeaderAction;
   isOffline: boolean;
+  /** Mostra o aviso "Confirme seu e-mail" abaixo do cabeçalho (D18). */
+  hasEmailNotice?: boolean;
   badgeCount?: number;
   /** Rótulo acessível de uma aba com badge (padrão: "{título}, n não lidas"). */
   badgeLabel?: (title: string, count: number) => string;
@@ -45,6 +49,7 @@ function tabOptions({
   iconFocused,
   action,
   isOffline,
+  hasEmailNotice = false,
   badgeCount,
   badgeLabel = unreadTabLabel,
 }: TabConfig): BottomTabNavigationOptions {
@@ -59,6 +64,7 @@ function tabOptions({
       <>
         <TabHeader title={title} action={action} />
         <ConnectionBanner isVisible={isOffline} />
+        {hasEmailNotice && <EmailVerificationNotice />}
       </>
     ),
     tabBarIcon: ({ focused }) => (
@@ -80,6 +86,7 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
   const isOffline = useIsOffline();
   const unreadConversations = useUnreadConversationsCount();
   const pendingRequests = usePendingRequestsCount();
+  useEmailVerificationChecks();
 
   const screenOptions = useMemo<BottomTabNavigationOptions>(
     () => ({
@@ -106,6 +113,7 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
         iconFocused: 'chatbubble',
         action: addContact,
         isOffline,
+        hasEmailNotice: true,
         badgeCount: unreadConversations,
       }),
       contacts: tabOptions({
@@ -129,6 +137,7 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
         icon: 'person-circle-outline',
         iconFocused: 'person-circle',
         isOffline,
+        hasEmailNotice: true,
       }),
     };
   }, [navigation, isOffline, unreadConversations, pendingRequests]);

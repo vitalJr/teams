@@ -55,6 +55,10 @@ Como usuário, quero comprovar que o e-mail é meu, para que ninguém use meu e-
 - Dado que acabei de me cadastrar, então recebo o e-mail de verificação, entro na Home e vejo o aviso "Confirme seu e-mail".
 - Dado que ainda não confirmei, quando toco em "Já confirmei", então vejo "Ainda não identificamos a confirmação. Abra o link enviado para seu e-mail." e o aviso continua.
 - Dado que toquei em "Reenviar e-mail" há menos de 60 segundos, então o botão fica desabilitado, mostrando a contagem regressiva.
+- Dado que acabei de me cadastrar (só o e-mail automático foi enviado), quando vejo o aviso, então "Reenviar e-mail" já está habilitado (BR-ACS-003).
+- Dado que toquei em "Reenviar e-mail" há menos de 60 segundos, quando fecho e reabro o app, então o botão está habilitado (BR-ACS-003); se o Firebase recusar por excesso de envios, vejo "Muitas tentativas…" (§9).
+- Dado que o aviso está visível e confirmei o e-mail em outro app, quando volto para o app, então o aviso some sozinho, sem tocar em "Já confirmei" e sem mensagem (BR-ACS-006).
+- Dado que o aviso está visível e ainda não confirmei (ou estou sem internet), quando volto para o app, então o aviso continua e nenhuma mensagem de erro aparece (BR-ACS-006).
 - Dado que não confirmei, então uso o app normalmente (pedidos e mensagens incluídos) e o aviso continua na Home.
 - Dado que confirmei, quando abro a Home, então o aviso não aparece mais.
 
@@ -74,10 +78,10 @@ Como usuário, quero comprovar que o e-mail é meu, para que ninguém use meu e-
 
 - **BR-ACS-001.** A senha tem de 8 a 128 caracteres. Qualquer caractere é aceito. Exemplos: "abc12345" é válida; "abc1234" é inválida.
 - **BR-ACS-002.** O e-mail de verificação é enviado automaticamente no cadastro e, depois, só quando o usuário pede.
-- **BR-ACS-003.** "Reenviar e-mail" fica disponível no máximo 1 vez a cada 60 segundos.
+- **BR-ACS-003.** "Reenviar e-mail" fica disponível no máximo 1 vez a cada 60 segundos. A espera de 60 s começa só quando o usuário toca em "Reenviar e-mail"; o e-mail automático do cadastro (BR-ACS-002) não inicia a espera (2A, 2026-12-17). A espera fica só na memória do app: fechar e reabrir o app libera o botão na hora; o limite do Firebase Auth ("Muitas tentativas…", §9) continua cobrindo o abuso (1A, 2026-12-17). Exemplos: conta recém-criada → o botão já está habilitado; toco em "Reenviar e-mail" às 10:00:00 → desabilitado até 10:01:00 com contagem regressiva; fecho e reabro o app às 10:00:20 → o botão está habilitado.
 - **BR-ACS-004.** Trocar a senha sempre exige a senha atual (reautenticação).
 - **BR-ACS-005.** Todo logout pede confirmação. Ao sair, o app apaga do aparelho os dados da sessão (cache do perfil). Também encerra as assinaturas em tempo real e a presença ([`presence-and-read-receipts`](../presence-and-read-receipts/README.md)): o usuário passa a aparecer offline.
-- **BR-ACS-006.** A verificação de e-mail não é obrigatória (Q9 = B). As Security Rules não exigem e-mail verificado. O aviso aparece para contas novas e antigas enquanto `emailVerified` for falso. Exemplo: conta antiga não verificada entra → vê o aviso; confirma → o aviso some na próxima abertura da Home ou ao tocar em "Já confirmei".
+- **BR-ACS-006.** A verificação de e-mail não é obrigatória (Q9 = B). As Security Rules não exigem e-mail verificado. O aviso aparece para contas novas e antigas enquanto `emailVerified` for falso. Exemplo: conta antiga não verificada entra → vê o aviso; confirma → o aviso some na próxima abertura da Home, ao tocar em "Já confirmei" ou quando o app volta para o primeiro plano (3B, 2026-12-17). Ao voltar para o primeiro plano com o aviso visível, o app recarrega o usuário no Firebase Auth e, se `emailVerified` for verdadeiro, esconde o aviso sozinho, sem mensagem; se ainda for falso, ou se a recarga falhar (por exemplo, sem internet), o aviso continua sem mensagem de erro. Exemplo: aviso na tela → o usuário vai ao app de e-mail, abre o link e volta ao app → o aviso some sem tocar em nada.
 
 ## 8. Dados
 
@@ -132,11 +136,11 @@ Os itens "Editar perfil", "Usuários bloqueados", "Privacidade" e "Excluir conta
 
 ### STEP-ACS-02 — Aviso "Confirme seu e-mail"
 
-- **Escopo:** envio automático do e-mail de verificação no cadastro (BR-ACS-002); `NoticeBanner` "Confirme seu e-mail" abaixo do cabeçalho das abas Conversas e Conta, enquanto `emailVerified` for falso, para contas novas e antigas (BR-ACS-006; screens.md §11); "Já confirmei" recarrega o usuário no Firebase Auth e esconde o aviso, ou mostra "Ainda não identificamos a confirmação. Abra o link enviado para seu e-mail."; "Reenviar e-mail" com Snackbar "E-mail reenviado." e espera de 60 s com contagem regressiva (BR-ACS-003). Nada é bloqueado: pedidos e mensagens funcionam sem verificação.
+- **Escopo:** envio automático do e-mail de verificação no cadastro (BR-ACS-002); `NoticeBanner` "Confirme seu e-mail" abaixo do cabeçalho das abas Conversas e Conta, enquanto `emailVerified` for falso, para contas novas e antigas (BR-ACS-006; screens.md §11); "Já confirmei" recarrega o usuário no Firebase Auth e esconde o aviso, ou mostra "Ainda não identificamos a confirmação. Abra o link enviado para seu e-mail."; "Reenviar e-mail" com Snackbar "E-mail reenviado." e espera de 60 s com contagem regressiva, iniciada só pelo toque em "Reenviar e-mail" e guardada só na memória (BR-ACS-003); ao voltar para o primeiro plano com o aviso visível, o app recarrega o usuário e esconde o aviso se já confirmado, em silêncio (BR-ACS-006). Nada é bloqueado: pedidos e mensagens funcionam sem verificação.
 - **Depende de:** STEP-ACS-01 (aba Conta com o cabeçalho, onde o aviso também aparece).
 - **Agentes:** UI (revisão do `NoticeBanner`; parte do STEP-DSG-09), MOB.
 - **O que deve continuar funcionando:** RG; cadastro e login; busca e contador de não lidas em Conversas (o aviso não pode cobrir a lista nem o campo de busca); estado sem internet.
-- **Pronto quando:** conta nova vê o aviso e o e-mail chega (no emulador do Auth, o link aparece no log); abrir o link e tocar em "Já confirmei" esconde o aviso; sem confirmar, a mensagem de "ainda não identificamos" aparece; o botão de reenvio fica desabilitado por 60 s; com o app reaberto depois de confirmar, o aviso não aparece; o aviso não aparece em conta verificada.
+- **Pronto quando:** conta nova vê o aviso e o e-mail chega (no emulador do Auth, o link aparece no log); abrir o link e tocar em "Já confirmei" esconde o aviso; sem confirmar, a mensagem de "ainda não identificamos" aparece; o botão de reenvio está habilitado logo após o cadastro e fica desabilitado por 60 s depois de tocado; fechar e reabrir o app durante a espera libera o botão; confirmar pelo link fora do app e voltar ao app esconde o aviso sem tocar em nada; voltar ao app sem confirmar ou sem internet mantém o aviso, sem mensagem; com o app reaberto depois de confirmar, o aviso não aparece; o aviso não aparece em conta verificada.
 - **Riscos e rollback:** o idioma do e-mail enviado pelo Firebase depende da configuração do Auth (texto em pt-BR); conferir no teste. O Auth limita envios repetidos ("Muitas tentativas…", §9). Rollback = reverter o commit.
 
 ### STEP-ACS-03 — Trocar senha
@@ -158,6 +162,7 @@ Os itens "Editar perfil", "Usuários bloqueados", "Privacidade" e "Excluir conta
 | 2026-12-12 | Adicionada a §13 "Ordem de implementação" (fase 2): STEP-ACS-01 a 03; a confirmação ao sair (FR-ACS-004) já foi entregue no STEP-DSG-04. As seções seguintes foram renumeradas (14 e 15). Aberta a Q-ACS-1 (como se chega a Minha conta). Nenhuma regra de negócio foi alterada. |
 | 2026-12-12 | **Q-ACS-1 = A** (resposta do usuário): Minha conta é só a aba Conta, sem atalho de avatar no cabeçalho. §5 corrigida. |
 | 2026-12-12 | **STEP-ACS-01 concluído:** senha nova de 8 a 128 caracteres contados como pontos de código (um emoji = 1), login de contas antigas inalterado; aba Conta com `ProfileHeader` (nome e e-mail em tempo real, com "Tentar de novo" e erro neutro se o perfil não carregar). Verificações automáticas passando (typecheck, lint, testes unitários, export Android/iOS); achados da revisão de código corrigidos; teste manual no Android e no iOS feito pelo usuário. Pontos conhecidos, sem impacto funcional: sem conexão e sem cache, o cabeçalho fica carregando até a conexão voltar ("Sair" funciona); o estado de erro repete "Não foi possível carregar" no título e na mensagem (cosmético). |
+| 2026-12-17 | Perguntas do design para o STEP-ACS-02 (design-refresh README §10, perguntas 11 a 13), resposta do usuário: "1A 2A 3B". **1A:** a espera de 60 s do reenvio fica só na memória e não sobrevive a fechar e reabrir o app (o limite "Muitas tentativas" do Firebase cobre o abuso). **2A:** a espera começa só ao tocar em "Reenviar e-mail", não após o e-mail automático do cadastro. **3B:** o app também verifica a confirmação ao voltar para o primeiro plano e esconde o aviso sozinho. Ajustados BR-ACS-003, BR-ACS-006 (alterada pela 3B), FR-ACS-002 e STEP-ACS-02. |
 
 ## 15. Perguntas em aberto
 
