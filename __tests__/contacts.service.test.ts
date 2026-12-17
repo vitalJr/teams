@@ -5,7 +5,9 @@ import {
   onValueMock,
   resetMocks,
 } from '../test-utils/firebaseMocks';
-import { signOut } from '../src/modules/auth/auth.service';
+import { getMyProfile, signOut } from '../src/modules/auth/auth.service';
+
+const getMyProfileName = async () => (await getMyProfile()).name;
 import type {
   ContactRequest,
   SentRequest,
@@ -220,7 +222,8 @@ describe('sendContactRequest', () => {
       });
       const realGet = databaseMock.get.getMockImplementation();
       databaseMock.get.mockImplementation(async (path: string) => {
-        if (databaseMock.update.mock.calls.length > 0) {
+        // A releitura do meu nome (W2) funciona; a da causa falha.
+        if (databaseMock.update.mock.calls.length > 0 && path !== 'users/ana') {
           throw new Error('offline');
         }
         return {
@@ -557,5 +560,67 @@ describe('subscribeSentRequests', () => {
       { id: 'bia', email: 'bia@example.com', createdAt: 1 },
     ]);
     warn.mockRestore();
+  });
+});
+
+describe('stale cached name (write-sets W2)', () => {
+  const RENAMED = { name: 'Ana Souza', email: 'ana@example.com', createdAt: 1 };
+
+  beforeEach(async () => {
+    await signInAsAna();
+    mockData['userEmails/bia@example,com'] = 'bia';
+  });
+
+  it('should send the request again with my new name after a denial', async () => {
+    await getMyProfileName(); // cache com "Ana"
+    mockData['users/ana'] = RENAMED;
+    databaseMock.update.mockRejectedValueOnce(permissionDenied());
+
+    await sendContactRequest('bia@example.com');
+
+    expect(databaseMock.update).toHaveBeenCalledTimes(2);
+    expect(databaseMock.update).toHaveBeenLastCalledWith(
+      '',
+      expect.objectContaining({
+        'contactRequests/bia/ana': expect.objectContaining({
+          name: 'Ana Souza',
+        }),
+      }),
+    );
+  });
+
+  it('should keep the neutral denial when my name did not change', async () => {
+    databaseMock.update.mockRejectedValueOnce(permissionDenied());
+
+    await expect(sendContactRequest('bia@example.com')).rejects.toMatchObject({
+      code: 'request-not-allowed',
+    });
+    expect(databaseMock.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('should accept again with my new name after a denial', async () => {
+    await getMyProfileName();
+    mockData['users/ana'] = RENAMED;
+    mockData['contactRequests/ana/bia'] = {
+      name: 'Bia',
+      email: 'bia@example.com',
+      createdAt: 1,
+    };
+    databaseMock.update.mockRejectedValueOnce(permissionDenied());
+
+    await acceptContactRequest({
+      id: 'bia',
+      name: 'Bia',
+      email: 'bia@example.com',
+      createdAt: 1,
+    });
+
+    expect(databaseMock.update).toHaveBeenCalledTimes(2);
+    expect(databaseMock.update).toHaveBeenLastCalledWith(
+      '',
+      expect.objectContaining({
+        'contacts/bia/ana': expect.objectContaining({ name: 'Ana Souza' }),
+      }),
+    );
   });
 });

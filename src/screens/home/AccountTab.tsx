@@ -11,10 +11,13 @@ import { useThemedStyles } from '../../hooks/useTheme';
 import { confirmDestructive } from '../../lib/confirm';
 import { toUserMessage } from '../../lib/errors';
 import { signOut } from '../../modules/auth/auth.service';
-import type { HomeTabScreenProps } from '../../navigation/types';
+import type {
+  HomeTabParamList,
+  HomeTabScreenProps,
+} from '../../navigation/types';
 
 // Minha conta (FR-ACS-005): cabeçalho com nome e e-mail, conta, privacidade e
-// sessão. Os outros itens (editar perfil, excluir conta) aparecem quando cada
+// sessão. Os outros itens (ex.: excluir conta) aparecem quando cada
 // funcionalidade for entregue (screens.md §7).
 export function AccountTab({
   navigation,
@@ -25,23 +28,37 @@ export function AccountTab({
   const profile = useMyProfile();
   const blockedUsers = useBlockedUsers();
   const showSnackbar = useSnackbar();
-  const isPasswordChanged = route.params?.passwordChanged === true;
+  const successMessage = returnedSuccessMessage(route.params);
+  const openEditProfile = () => navigation.navigate('EditProfile');
 
-  // Aqui, e não na tela Trocar senha, para o aviso ficar acima da tab bar.
+  // Aqui, e não nas telas de pilha, para o aviso ficar acima da tab bar.
   useEffect(() => {
-    if (isPasswordChanged) {
+    if (successMessage !== null) {
       showSnackbar({
-        message: 'Senha alterada.',
+        message: successMessage,
         icon: 'checkmark-circle-outline',
       });
-      navigation.setParams({ passwordChanged: undefined });
+      navigation.setParams({
+        passwordChanged: undefined,
+        profileUpdated: undefined,
+      });
     }
-  }, [isPasswordChanged, showSnackbar, navigation]);
+  }, [successMessage, showSnackbar, navigation]);
 
   return (
     <ScrollView style={styles.screen}>
-      <AccountProfile uid={uid} profile={profile} />
+      <AccountProfile
+        uid={uid}
+        profile={profile}
+        onEditProfile={openEditProfile}
+      />
       <SettingsGroup label="Conta">
+        <SettingsRow
+          icon="person-outline"
+          title="Editar perfil"
+          isNavigation
+          onPress={openEditProfile}
+        />
         <SettingsRow
           icon="key-outline"
           title="Trocar senha"
@@ -68,6 +85,16 @@ export function AccountTab({
       </SettingsGroup>
     </ScrollView>
   );
+}
+
+/** Snackbar de quem voltou com sucesso de uma tela da conta, ou `null`. */
+function returnedSuccessMessage(
+  params: HomeTabParamList['Account'],
+): string | null {
+  if (params?.profileUpdated === true) {
+    return 'Perfil atualizado.';
+  }
+  return params?.passwordChanged === true ? 'Senha alterada.' : null;
 }
 
 /** Número de bloqueados na linha; vazio enquanto carrega, com erro ou com 0 (§21.6). */

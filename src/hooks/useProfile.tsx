@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import { isPermissionDenied } from '../lib/errors';
 import { checkProfile } from '../modules/auth/auth.service';
+import { ensurePublicProfile } from '../modules/profile/profile.service';
 import { useAuthState } from './useAuth';
 
 /**
@@ -50,6 +51,9 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
         const status = result.status === 'valid' ? 'complete' : 'incomplete';
         if (isActive) {
           setChecked({ uid, status });
+          if (result.status === 'valid') {
+            createLatePublicProfile(uid, result.profile.name);
+          }
         }
       } catch (error) {
         // Sem conexão é esperado; leitura negada pode ser regressão nas regras.
@@ -90,6 +94,19 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   return (
     <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>
   );
+}
+
+/**
+ * W1b: conta que nunca abriu esta versão ganha o perfil público ao entrar.
+ * Sem esperar; uma falha fica para a próxima entrada (as telas usam as cópias).
+ */
+function createLatePublicProfile(uid: string, storedName: string) {
+  ensurePublicProfile(uid, storedName).catch(error => {
+    // Sem conexão é esperado; negação pode ser regressão nas regras.
+    if (isPermissionDenied(error)) {
+      console.error(error);
+    }
+  });
 }
 
 export function useProfile(): ProfileContextValue {

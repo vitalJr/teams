@@ -3,17 +3,22 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import type { SubscriptionResult } from '../../hooks/useSubscription';
 import { useTheme } from '../../hooks/useTheme';
 import { sizes, spacing } from '../theme';
-import { ErrorState, ProfileHeader } from '../ui';
+import { Button, ErrorState, ProfileHeader } from '../ui';
 
 export type AccountProfileData = { name: string; email: string };
 
 type AccountProfileProps = {
   uid: string;
   profile: SubscriptionResult<AccountProfileData>;
+  onEditProfile: () => void;
 };
 
 /** Cabeçalho da aba Conta com nome e e-mail de quem está logado (FR-ACS-005). */
-export function AccountProfile({ uid, profile }: AccountProfileProps) {
+export function AccountProfile({
+  uid,
+  profile,
+  onEditProfile,
+}: AccountProfileProps) {
   const { colors } = useTheme();
 
   if (profile.status === 'loading') {
@@ -31,6 +36,15 @@ export function AccountProfile({ uid, profile }: AccountProfileProps) {
       name={profile.data.name}
       uid={uid}
       subtitle={profile.data.email}
+      action={
+        <Button
+          title="Editar perfil"
+          variant="tonal"
+          size="sm"
+          fullWidth={false}
+          onPress={onEditProfile}
+        />
+      }
     />
   );
 }

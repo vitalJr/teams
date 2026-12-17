@@ -12,15 +12,15 @@ import {
   updatePassword,
   type User,
 } from 'firebase/auth';
-import { get, onValue, ref, serverTimestamp, update } from 'firebase/database';
+import { get, onValue, ref, update } from 'firebase/database';
 import { auth, db } from '../../config/firebase';
 import {
   AppError,
   firebaseErrorCode,
   isPermissionDenied,
 } from '../../lib/errors';
-import { emailKey } from '../../lib/keys';
 import type { Unsubscribe } from '../../lib/realtime';
+import { signUpProfileWrite } from '../profile/profile.writes';
 import { TimeoutError, withTimeout } from '../../lib/timeout';
 import { parseInput } from '../../lib/validation';
 import {
@@ -119,14 +119,11 @@ export function isEmailVerifiedLocally(uid: string): boolean {
 }
 
 /**
- * Grava perfil + índice de e-mail numa única operação (W1). `email` deve ser
- * exatamente o do Auth: as regras o comparam com `auth.token.email`.
+ * Grava perfil, índice de e-mail e perfil público numa única operação (W1).
+ * `email` deve ser exatamente o do Auth: as regras o comparam com `auth.token.email`.
  */
 function writeProfile(uid: string, name: string, email: string): Promise<void> {
-  return update(ref(db), {
-    [`users/${uid}`]: { name, email, createdAt: serverTimestamp() },
-    [`userEmails/${emailKey(email)}`]: uid,
-  });
+  return update(ref(db), signUpProfileWrite(uid, name, email));
 }
 
 /** Tempo máximo da gravação do "Complete seu cadastro". */
@@ -277,6 +274,58 @@ export function requireUser(): User {
 // Perfil do usuário logado guardado em memória: nome e e-mail quase nunca mudam,
 // e assim enviar uma mensagem não precisa ler o banco toda vez (e funciona offline).
 let profileCache: { uid: string; profile: UserProfile } | null = null;
+
+/**
+ * Atualiza o nome do perfil em memória depois de gravá-lo (W2, W1b): os
+ * envios que copiam o meu nome (W3, W6, W11) são comparados pelas regras com
+ * `users/{uid}/name`, e um nome velho no cache os faria ser negados.
+ */
+export function rememberMyName(uid: string, name: string): void {
+  if (profileCache?.uid === uid) {
+    profileCache = { uid, profile: { ...profileCache.profile, name } };
+  }
+}
+
+/**
+ * Relê `users/me` e atualiza o cache. Devolve o perfil novo quando o nome é
+ * diferente de `used` (ex.: trocado em outro aparelho), senão `null`.
+ */
+async function refreshMyProfileIfRenamed(used: {
+  name: string;
+}): Promise<UserProfile | null> {
+  const { uid } = requireUser();
+  const snapshot = await withTimeout(
+    get(ref(db, `users/${uid}`)),
+    PROFILE_READ_TIMEOUT_MS,
+  );
+  const check = classifyProfile(snapshot.val());
+  if (check.status !== 'valid') {
+    return null;
+  }
+  profileCache = { uid, profile: check.profile };
+  return check.profile.name === used.name ? null : check.profile;
+}
+
+/**
+ * Gravações que copiam o meu nome (W3, W6, W11) são negadas se o nome do
+ * cache estiver velho (write-sets W2). Numa negação, relê `users/me` e, se o
+ * nome mudou, tenta `write` uma vez com o perfil novo; senão, devolve o erro
+ * original. Se a releitura falhar, sobe o erro dela (não é uma recusa final).
+ */
+export async function retryIfMyNameWasStale(
+  error: unknown,
+  used: { name: string },
+  write: (profile: UserProfile) => Promise<void>,
+): Promise<void> {
+  if (!isPermissionDenied(error)) {
+    throw error;
+  }
+  const fresh = await refreshMyProfileIfRenamed(used);
+  if (fresh === null) {
+    throw error;
+  }
+  await write(fresh);
+}
 
 /** Perfil do usuário logado. Lê o banco só na primeira vez por sessão. */
 export async function getMyProfile(): Promise<UserProfile> {

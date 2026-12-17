@@ -1,7 +1,7 @@
 # Telas: especificação
 
 > Parte do [design-refresh](README.md). Componentes em [components.md](components.md); tokens em [tokens/theme.ts](tokens/theme.ts). Imagens em [images/](images/).
-> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03); aviso "Confirme seu e-mail" revisado (seção 11, STEP-ACS-02); Trocar senha revisada (seção 14, STEP-ACS-03). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
+> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03); aviso "Confirme seu e-mail" revisado (seção 11, STEP-ACS-02); Trocar senha revisada (seção 14, STEP-ACS-03); Editar perfil e nome do perfil público revisados (seção 13, STEP-PRF-01). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
 
 ## 0. Navegação
 
@@ -343,28 +343,132 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
 
 ## 13. Editar perfil (PRF)
 
+> Revisado em 2026-12-17 para o STEP-PRF-01 (FR-PRF-001, BR-PRF-001, BR-PRF-003, BR-PRF-005, §9 e §13 de [profile](../../requirements/profile/README.md)). No STEP-PRF-01 a tela tem **só o nome**; a foto (§13.9) entra no STEP-PRF-02. Sem componente nem token novo: `SettingsRow`, `ProfileHeader` (com um slot de ação, components.md §17), `FormScreen`, `Avatar`, `TextField`, `AccountEmail` (o mesmo bloco do Complete seu cadastro), `InlineMessage`, `Button` (`isLoading`, `disabled`), `Snackbar` e `Alert`. Perguntas respondidas: §13.10.
+
+<img src="images/edit-profile-light-unchanged.png" width="240"> <img src="images/edit-profile-dark-unchanged.png" width="240"> <img src="images/edit-profile-light-changed.png" width="240"> <img src="images/edit-profile-dark-changed.png" width="240">
+
+### 13.1 Entrada pela aba Conta
+
+<img src="images/account-light-edit-profile-row.png" width="240"> <img src="images/account-dark-edit-profile-row.png" width="240">
+
+- **Linha:** no `SettingsGroup` "Conta", **antes** de "Trocar senha" (ordem da §7): `SettingsRow` com ícone `person-outline`, título "Editar perfil", `isNavigation`, sem `value`. Leitor de tela: "Editar perfil, botão".
+- **Botão no cabeçalho:** `Button tonal sm` "Editar perfil" (sem ícone, largura do conteúdo, centralizado) logo abaixo do e-mail no `ProfileHeader` da aba Conta. Fica **fora** do bloco acessível nome + e-mail (que é lido como um elemento só), para ser focável. Só aparece com o perfil carregado; enquanto carrega ou com erro, o cabeçalho mostra o spinner ou o `ErrorState` atuais e a linha continua disponível.
+- As duas entradas abrem a mesma rota de pilha `EditProfile` (header nativo "Editar perfil", voltar para Conta). Funcionam sem internet (a conexão só é conferida ao salvar, §13.5).
+
+### 13.2 Layout (STEP-PRF-01, só o nome)
+
+- **Objetivo:** mudar o nome que os contatos veem. **Ação principal:** "Salvar".
+- `FormScreen` (sem `isCentered`), de cima para baixo:
+  1. `Avatar xl` (96) centralizado, **decorativo** (sem botão de câmera, não é tocável, `accessible={false}`). Mostra as iniciais do nome **digitado**, como prévia (cor fixa pelo uid, BR-DSG-002); com o campo vazio, o ícone de pessoa. No STEP-PRF-02 ele vira o `ProfileHeader editable` com o botão "Alterar foto" (§13.9).
+  2. `TextField` "Nome", ajuda "Como seus contatos vão te ver." (mesmo texto do cadastro).
+  3. `AccountEmail` (e-mail só leitura: rótulo "E-mail", o e-mail e "É o e-mail da sua conta e não pode ser alterado."), igual ao Complete seu cadastro (§20). Substitui o antigo texto "E-mail: {e-mail} (não pode ser alterado)".
+  4. `InlineMessage error` (só quando houver erro de gravação, §13.5).
+  5. `Button filled` "Salvar", `loadingTitle` "Salvando…".
+  6. Enquanto "Salvar" estiver desabilitado: o texto "Altere o nome para salvar." (`bodySmall`, `onSurfaceVariant`, centralizado), logo abaixo do botão (D26). Some quando há alteração. No STEP-PRF-02 vira "Altere o nome ou a foto para salvar.".
+- **Valor inicial:** o nome atual do usuário (o mesmo exibido no cabeçalho da aba Conta). Se o perfil ainda não chegou, `LoadingView`; se a leitura falhar, `ErrorState` com "Tentar de novo" (padrão das outras telas). Depois que a pessoa começa a digitar, o campo nunca é sobrescrito por uma atualização vinda do banco.
+
+### 13.3 "Salvar" desabilitado e campo
+
+- **Há alteração** quando o valor **sem os espaços das pontas** é diferente do nome atual. Exemplos: "Ana Souza " → sem alteração (desabilitado); "ana souza" → alteração; campo vazio → alteração (habilita, e o toque mostra o erro de vazio, §13.4).
+- Desabilitado: `disabled` + `accessibilityState={{ disabled: true }}` e `accessibilityHint` "Altere o nome para salvar.", para o leitor de tela explicar o motivo (D26). Visual: opacidade `stateOpacity.disabled` (WCAG não exige contraste de controles desabilitados; o texto de ajuda passa AA, §13.8).
+- **Campo:** `autoComplete="name"`, `textContentType="name"`, `autoCapitalize="words"`, `returnKeyType="done"`. Confirmar no teclado = tocar em "Salvar" quando ele está habilitado; sem alteração, só fecha o teclado. Sem `autoFocus` (a tela abre mostrando o perfil; o teclado não cobre nada). Sem `maxLength`: o limite é mostrado pelo erro, como no cadastro.
+
+### 13.4 Validação (BR-PRF-001, mesmas mensagens do cadastro)
+
+<img src="images/edit-profile-light-empty.png" width="240"> <img src="images/edit-profile-dark-empty.png" width="240"> <img src="images/edit-profile-light-too-long.png" width="240">
+
+- `useField(NameSchema)`: valida ao sair do campo (depois do primeiro foco) e ao tocar em "Salvar"; o erro some assim que o valor fica válido (D12).
+
+| Condição (depois de tirar os espaços das pontas) | Mensagem no campo |
+|---|---|
+| vazio ou só espaços | "Informe seu nome." |
+| mais de 60 caracteres (`NAME_MAX_LENGTH`) | "O nome pode ter no máximo 60 caracteres." |
+| 1 a 60 | sem erro; grava o valor **sem** os espaços das pontas (o campo não é reescrito antes de salvar) |
+
+- Com erro, nada é gravado e a conexão não é conferida; o foco vai para o campo e o erro é anunciado. Nome igual ao de outro usuário é permitido (§9 dos requisitos): sem aviso.
+
+### 13.5 Salvar, erros e sucesso
+
+<img src="images/edit-profile-light-saving.png" width="240"> <img src="images/edit-profile-light-offline.png" width="240"> <img src="images/edit-profile-dark-offline.png" width="240">
+
+- Sequência: validação local → conexão conferida no toque → gravação única de `users/{uid}/name` e `publicProfiles/{uid}` (W2 do modelo de dados). O `InlineMessage` anterior some a cada novo toque.
+
+| Estado | Comportamento |
+|---|---|
+| Salvando | Botão com spinner + "Salvando…" (`isLoading`; leitor de tela "Salvando…", `busy`). Novo toque é ignorado (guarda síncrona, como em Trocar senha). O campo continua visível e sem aparência de desabilitado; grava o valor do momento do toque. Voltar (header, gesto, botão do Android) fica bloqueado até a resposta (`usePreventRemove`, sem diálogo). |
+| Sem internet no toque | `InlineMessage error` "Sem conexão com a internet." (mesmo texto de Trocar senha e Complete seu cadastro). Nada é enviado; o nome digitado fica. |
+| Sem resposta em 10 s (§13.10, 1 = B) | O `update()` do Realtime Database não falha offline (fica na fila e pode ser aplicado quando a conexão voltar). Depois de 10 s o botão volta ao normal e aparece o `InlineMessage error` "Não foi possível confirmar a alteração. Se a conexão voltar, o novo nome será salvo." A pessoa continua na tela, com o nome digitado; pode tocar em "Salvar" de novo. Sair depois disso segue a §13.6. |
+
+<img src="images/edit-profile-light-unconfirmed.png" width="240"> <img src="images/edit-profile-dark-unconfirmed.png" width="240">
+
+| Recusado pelas regras ou outro erro | `InlineMessage error` com `toUserMessage` ("Ocorreu um erro inesperado. Tente novamente."). Nome digitado mantido. |
+| Sucesso | Volta para Conta (como Trocar senha: rota com o parâmetro `profileUpdated`) e mostra o Snackbar "Perfil atualizado." (ícone `checkmark-circle-outline`, acima da tab bar). O cabeçalho de Conta já mostra o novo nome e as novas iniciais. |
+
+<img src="images/account-light-profile-updated.png" width="240"> <img src="images/account-dark-profile-updated.png" width="240">
+
+### 13.6 Sair sem salvar
+
+<img src="images/edit-profile-light-discard.png" width="240"> <img src="images/edit-profile-dark-discard.png" width="240">
+
+- Com alteração (regra da §13.3) e fora do "Salvando", qualquer saída (voltar no header, gesto do iOS, botão voltar do Android) é interceptada (`usePreventRemove`) e abre o `Alert` (`confirmDestructive`): título "Descartar alterações?", mensagem "O novo nome não será salvo.", botões "Continuar editando" (cancela) e "Descartar" (destrutivo, sai sem gravar).
+- Sem alteração, sai direto. Depois de um sucesso, sai sem perguntar. Depois de um erro (§13.5), a alteração continua pendente e o `Alert` aparece.
+
+### 13.7 Fonte ampliada, teclado e leitor de tela
+
+<img src="images/edit-profile-light-large-font.png" width="240">
+
+- Até 200%: rótulo, ajuda, erro, e-mail e o texto sob o botão quebram linha; o campo cresce em altura; o conteúdo rola dentro do `FormScreen`; o avatar mantém 96 (círculo fixo). Nome longo no campo rola na horizontal (1 linha). Tablet: largura máxima `sizes.formMaxWidth`, centralizado (§10).
+- Com o teclado aberto, o `FormScreen` sobe o conteúdo e "Salvar" fica visível no iPhone SE.
+- Leitor de tela, ordem: título do header → campo "Nome" (rótulo; ajuda ou erro no `accessibilityHint`) → "E-mail da conta: {e-mail}. Não pode ser alterado." → mensagem de erro → "Salvar" (com estado e dica) → texto de ajuda. O avatar é ignorado. O erro de campo usa `accessibilityLiveRegion="polite"` e, no iOS, `announceForAccessibility` ao mover o foco (como §14.7). Sucesso: o Snackbar "Perfil atualizado." é anunciado na aba Conta.
+
+### 13.8 Temas e contraste (pares do README §4)
+
+- Campo e rótulo `onSurface` / `surface` 17,12 (claro) · 14,67 (escuro); e-mail `onSurface` / `background` 15,87 · 16,00.
+- Ajuda, texto sob o botão e ajuda do e-mail `onSurfaceVariant` / `background` 5,92 · 10,69.
+- Borda do campo `outline` / `surface` 4,47 · 5,16; foco `primary` / `background` 5,74 · 8,29.
+- Erro do campo `error` / `background` 5,37 · 10,94; `InlineMessage` `onErrorContainer` / `errorContainer` 7,74 · 10,23.
+- "Salvar" `onPrimary` / `primary` 6,19 · 7,34; "Editar perfil" tonal `onPrimaryContainer` / `primaryContainer` 10,34 · 8,17; linha "Editar perfil" `onSurface` / `surface` 17,12 · 14,67. Iniciais do avatar `avatarText` sobre a paleta de avatar ≥ 5,1:1 (D9). Snackbar 12,46 · 14,67.
+- Todos passam WCAG 2.2 AA. Erro nunca só por cor: ícone + texto + borda de 2 px. "Salvar" desabilitado: o motivo está em texto, não na cor.
+
+### 13.9 Nome nas outras telas (BR-PRF-003 e BR-PRF-005; sem mudança visual)
+
+Contatos (§5), Conversas (§4), Pedidos (§6) e o cabeçalho do chat (§8) **não mudam de layout**: só a fonte do nome. As regras de exibição:
+
+| Situação | Nome exibido | Avatar |
+|---|---|---|
+| Perfil público disponível (contato, ou pedido pendente nos dois sentidos) | `publicProfiles/{uid}/name` | iniciais desse nome, cor pelo uid |
+| Perfil público ainda carregando | a cópia antiga (`name` do contato, pedido ou resumo), **sem skeleton e sem spinner**; troca quando o perfil chega, sem animação | iniciais da cópia |
+| Perfil público não carrega ou não pode ser lido (§9 dos requisitos) | a cópia antiga, em silêncio (sem erro na tela) | iniciais da cópia |
+| Conversa somente leitura (não são mais contatos, BR-PRF-005; também com pedido pendente, §13.10, 2 = A) | o nome do resumo da conversa, no cabeçalho e no aviso ("Você bloqueou {nome}.") | iniciais do resumo, sem foto. Exemplo: Ana remove Bruno → "Bruno" com "B" |
+| Conta excluída | "Usuário excluído" (sem mudança, D22) | ícone genérico |
+
+- **Ao vivo:** quando um contato muda o nome, a lista e o cabeçalho do chat aberto atualizam sozinhos (meta: até 5 s), sem animação e sem anúncio ao leitor de tela. Em Contatos, o item muda de posição na ordem alfabética; a busca (SRC) usa o nome exibido.
+- **Textos com {nome}:** `Alert`s, Snackbars, `ActionSheet`s e rótulos acessíveis usam o nome exibido naquele momento.
+- **Usuários bloqueados (§21.6):** continua com o nome copiado no bloqueio (quem eu bloqueei não é mais contato, então não leio o perfil dele). Sem mudança.
+- Nenhum nome novo é truncado de outro jeito: os nomes seguem as regras de 1 linha com "…" de cada lista.
+
+### 13.10 Perguntas (respondidas em 2026-12-17: "1B 2A")
+
+1. **Sem resposta em 10 s ao salvar:** **B**, "Não foi possível confirmar a alteração. Se a conexão voltar, o novo nome será salvo." no `InlineMessage`, continuando na tela (§13.5). Sem internet no toque continua "Sem conexão com a internet.".
+2. **Conversa somente leitura com pedido pendente:** **A**, sempre o nome do resumo com iniciais (BR-PRF-005), também com "Ver pedido" ou "Pedido enviado" (§13.9).
+- As demais suposições desta §13 (avatar decorativo com prévia das iniciais, `AccountEmail`, regra de alteração sem espaços nas pontas, textos "Altere o nome para salvar." e "O novo nome não será salvo.", sem `autoFocus`, cópia do nome enquanto o perfil público carrega) foram aceitas pelo usuário.
+
+### 13.11 Foto (STEP-PRF-02; ainda não implementar)
+
 <img src="images/edit-profile-light.png" width="240"> <img src="images/edit-profile-dark.png" width="240"> <img src="images/edit-profile-light-photo-sheet.png" width="240">
 
-- **Ação principal:** "Salvar".
-- **Layout** (`FormScreen`, header "Editar perfil"):
-  - `ProfileHeader editable`;
-  - `TextField` "Nome" com a ajuda "Como seus contatos vão te ver.";
-  - o e-mail apenas como texto (`bodySmall`, `onSurfaceVariant`): "E-mail: {e-mail} (não pode ser alterado)";
-  - `Button filled` "Salvar", desabilitado enquanto nada mudar (D26), com a ajuda "Altere o nome ou a foto para salvar.".
-- **Foto:** "Alterar foto" abre um `ActionSheet` com "Tirar foto", "Escolher da galeria" e "Remover foto" (destrutivo, só quando há foto).
+- Estas imagens mostram a tela completa, com foto; valem para o STEP-PRF-02 (o texto do e-mail nelas é o antigo: vale o `AccountEmail` da §13.2).
+- O avatar vira `ProfileHeader editable`: "Alterar foto" abre um `ActionSheet` com "Tirar foto", "Escolher da galeria" e "Remover foto" (destrutivo, só quando há foto).
   - O seletor nativo recorta em quadrado (`allowsEditing`, `aspect: [1, 1]`). O app reduz para 128 px (BR-PRF-002) e mostra a prévia no avatar antes de salvar.
-- **Estados:**
+- **Estados da foto:**
 
   | Estado | Comportamento |
   |---|---|
-  | Salvando | Spinner no botão + "Salvando…". |
-  | Sucesso | Snackbar "Perfil atualizado." e volta para Conta. |
-  | Nome inválido | Erro no campo. |
   | Foto grande demais | `InlineMessage error`: "Não foi possível usar esta imagem. Escolha outra." |
   | Sem permissão | `InlineMessage warning` com a explicação ("Permita o acesso à câmera para tirar uma foto." / "Permita o acesso às fotos para escolher uma imagem.") e o `Button text sm` "Abrir ajustes" (`Linking.openSettings()`). |
   | Falha ao gravar | `InlineMessage error`: "Não foi possível salvar a foto. Tente novamente.". A foto anterior continua. |
 
-- **Sair com alterações não salvas:** `Alert` "Descartar alterações?", com os botões "Continuar editando" e "Descartar" (destrutivo).
+- O texto sob o "Salvar" passa a ser "Altere o nome ou a foto para salvar."; a regra de "Descartar alterações?" passa a considerar também a foto.
 
 ## 14. Trocar senha (ACS, FR-ACS-003; pronto para o STEP-ACS-03)
 

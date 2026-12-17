@@ -15,6 +15,7 @@ import { useIsOffline } from '../../hooks/useConnection';
 import { usePendingRequestsCount } from '../../hooks/useContactRequests';
 import { useUnreadConversationsCount } from '../../hooks/useConversations';
 import { useEmailVerificationChecks } from '../../hooks/useEmailVerification';
+import { useMyProfile } from '../../hooks/useMyProfile';
 import { useTheme } from '../../hooks/useTheme';
 import {
   pendingTabLabel,
@@ -87,6 +88,9 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
   const unreadConversations = useUnreadConversationsCount();
   const pendingRequests = usePendingRequestsCount();
   useEmailVerificationChecks();
+  // Mantém o cache do meu nome em dia durante a sessão (ex.: nome trocado em
+  // outro aparelho): os envios copiam o meu nome e as regras o comparam.
+  useMyProfile();
 
   const screenOptions = useMemo<BottomTabNavigationOptions>(
     () => ({

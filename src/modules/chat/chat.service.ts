@@ -34,6 +34,7 @@ import type { UserProfile } from '../auth/auth.schema';
 import {
   getCurrentUid,
   getMyProfile,
+  retryIfMyNameWasStale,
   requireUser,
   subscribeAuthState,
 } from '../auth/auth.service';
@@ -155,31 +156,38 @@ export async function writeTextMessage(
   message: OutgoingMessage,
   myProfile: { name: string; email: string },
 ): Promise<void> {
-  const write = update(
-    ref(db),
-    buildSendTextUpdate({
-      chatId: message.chatId,
-      messageId: message.id,
-      myUid: message.senderUid,
-      myProfile,
-      partnerUid: message.partnerUid,
-      text: message.text,
-    }),
-  );
+  const writeWith = (profile: { name: string; email: string }) =>
+    update(
+      ref(db),
+      buildSendTextUpdate({
+        chatId: message.chatId,
+        messageId: message.id,
+        myUid: message.senderUid,
+        myProfile: profile,
+        partnerUid: message.partnerUid,
+        text: message.text,
+      }),
+    );
+  const write = writeWith(myProfile);
   try {
     await write;
   } catch (error) {
-    // As regras negam o envio quando o contato não existe mais dos dois lados
-    // (removido durante a conversa, FR-CON-001/002): o balão mostra o motivo.
-    if (isPermissionDenied(error)) {
-      throw new AppError(
-        'message-not-allowed',
-        'Não foi possível enviar. Vocês não são mais contatos.',
-      );
+    try {
+      // Negado só porque o meu nome mudou em outro aparelho: tenta de novo.
+      await retryIfMyNameWasStale(error, myProfile, writeWith);
+    } catch (finalError) {
+      // As regras negam o envio quando o contato não existe mais dos dois
+      // lados (removido durante a conversa, FR-CON-001/002).
+      if (isPermissionDenied(finalError)) {
+        throw new AppError(
+          'message-not-allowed',
+          'Não foi possível enviar. Vocês não são mais contatos.',
+        );
+      }
+      // Inesperado: registra; a bolha mostra a falha com "Tentar de novo".
+      console.error(finalError);
+      throw finalError;
     }
-    // Inesperado: registra; a bolha mostra a falha com "Tentar de novo".
-    console.error(error);
-    throw error;
   }
 }
 

@@ -2,6 +2,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import React, { useLayoutEffect } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { ChatFooter } from '../../components/chat/ChatFooter';
+import { ChatHeaderTitle } from '../../components/chat/ChatHeaderTitle';
 import { ChatOptionsButton } from '../../components/chat/ChatOptionsButton';
 import { ChatSkeleton } from '../../components/chat/ChatSkeleton';
 import { ContactActionsSheet } from '../../components/contacts/ContactActionsSheet';
@@ -15,17 +16,20 @@ import { useChatAccess } from '../../hooks/useChatAccess';
 import { useChatContactMenu } from '../../hooks/useChatContactMenu';
 import { useComposerDraft } from '../../hooks/useComposerDraft';
 import { useChatMessages } from '../../hooks/useChatMessages';
+import { useChatPartnerCopy } from '../../hooks/useChatPartnerCopy';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
 import { useFailedMessageMenu, useSendMessage } from '../../hooks/useOutbox';
+import { usePublicNames } from '../../hooks/usePublicNames';
 import { useReadOnlyNotice } from '../../hooks/useReadOnlyNotice';
 import { useReturnedText } from '../../hooks/useReturnedText';
 import { useThemedStyles } from '../../hooks/useTheme';
+import { chatDisplayName } from '../../lib/public-names';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
 import type { RootScreenProps } from '../../navigation/types';
 
 export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
-  const { contactId, name } = route.params;
+  const { contactId, name: openedWith } = route.params;
   const styles = useThemedStyles(createStyles);
   const user = useCurrentUser();
   const headerHeight = useHeaderHeight();
@@ -38,6 +42,16 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   // carregando ou sem conexão, o campo continua e as regras decidem o envio.
   const access = useChatAccess(contactId);
   const isReadOnly = access === 'readOnly';
+  const summary = useChatPartnerCopy(contactId);
+  // Só com a conversa aberta confirmada: enquanto carrega, uma conversa
+  // somente leitura não pode mostrar o nome do perfil (BR-PRF-005).
+  const publicNames = usePublicNames(access === 'open' ? [contactId] : []);
+  const name = chatDisplayName({
+    isReadOnly,
+    openedWith,
+    summaryName: summary.status === 'ready' ? summary.data?.name : undefined,
+    publicName: publicNames.get(contactId),
+  });
   useReturnedText(contactId, access, draft.restore);
   const blockedUsers = useBlockedUsers();
   const contactMenu = useChatContactMenu(
@@ -55,11 +69,13 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
 
   useLayoutEffect(() => {
     navigation.setOptions({
+      title: name,
+      headerTitle: headerTitleFor(name, contactId),
       headerRight: hasMenu
         ? () => <ChatOptionsButton onPress={contactMenu.open} />
         : undefined,
     });
-  }, [navigation, hasMenu, contactMenu.open]);
+  }, [navigation, name, contactId, hasMenu, contactMenu.open]);
 
   const isNewChat = live.status === 'ready' && messages.length === 0;
   // Sem a página do servidor (ex.: abriu o chat sem internet), as minhas
@@ -127,6 +143,11 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
       />
     </KeyboardAvoidingView>
   );
+}
+
+/** Avatar + nome exibido no cabeçalho (o nome muda ao vivo, BR-PRF-003). */
+function headerTitleFor(name: string, uid: string) {
+  return () => <ChatHeaderTitle name={name} uid={uid} />;
 }
 
 const createStyles = (c: ColorTokens) =>

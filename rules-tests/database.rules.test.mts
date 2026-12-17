@@ -1888,3 +1888,326 @@ describe('bloqueios (blocks, STEP-CON-02)', () => {
     });
   });
 });
+
+describe('perfil público (publicProfiles, STEP-PRF-01)', () => {
+  const CAROL = { uid: 'carol', email: 'carol@example.com', name: 'Carol' };
+
+  const ppPath = (user: TestUser) => `publicProfiles/${user.uid}`;
+
+  /**
+   * W2 (editar nome) e W1b (criação tardia), exatamente como o app grava
+   * (write-sets): nome em `users` e no perfil público, `updatedAt` do servidor e
+   * o próprio índice de e-mail (conta antiga sem índice, data-model §11 passo 2).
+   */
+  const w2 = (
+    user: TestUser,
+    name: unknown = user.name,
+    overrides: Record<string, unknown> = {},
+  ): Record<string, unknown> => ({
+    [`users/${user.uid}/name`]: name,
+    [`${ppPath(user)}/name`]: name,
+    [`${ppPath(user)}/updatedAt`]: NOW,
+    [`userEmails/${emailKey(user.email)}`]: user.uid,
+    ...overrides,
+  });
+
+  /** W1 (cadastro / "Complete seu cadastro") com o perfil público. */
+  const w1 = (user: TestUser, publicName: string = user.name) => ({
+    [`users/${user.uid}`]: { name: user.name, email: user.email, createdAt: NOW },
+    [`userEmails/${emailKey(user.email)}`]: user.uid,
+    [`${ppPath(user)}/name`]: publicName,
+    [`${ppPath(user)}/updatedAt`]: NOW,
+  });
+
+  /** W8 (remover contato). */
+  const w8 = (me: TestUser, other: TestUser) => ({
+    [`contacts/${me.uid}/${other.uid}`]: null,
+    [`contacts/${other.uid}/${me.uid}`]: null,
+  });
+
+  /** W9 (bloquear): as 7 linhas de write-sets. */
+  const w9 = (me: TestUser, blocked: TestUser) => ({
+    [`blocks/${me.uid}/${blocked.uid}`]: { name: blocked.name, email: blocked.email, createdAt: NOW },
+    [`contacts/${me.uid}/${blocked.uid}`]: null,
+    [`contacts/${blocked.uid}/${me.uid}`]: null,
+    [`contactRequests/${me.uid}/${blocked.uid}`]: null,
+    [`sentRequests/${blocked.uid}/${me.uid}`]: null,
+    [`contactRequests/${blocked.uid}/${me.uid}`]: null,
+    [`sentRequests/${me.uid}/${blocked.uid}`]: null,
+  });
+
+  /** Perfis públicos já gravados (iguais a `users`), com `updatedAt` fixo. */
+  const seedPublicProfiles = () =>
+    seed(
+      Object.fromEntries(
+        [ALICE, BOB, EVE].map(user => [ppPath(user), { name: user.name, updatedAt: 1 }]),
+      ),
+    );
+
+  async function read(path: string): Promise<unknown> {
+    let value: unknown;
+    await env.withSecurityRulesDisabled(async ctx => {
+      value = (await ctx.database().ref(path).get()).val();
+    });
+    return value;
+  }
+
+  const canRead = (reader: TestUser, owner: TestUser) =>
+    assertSucceeds(db(reader).ref(ppPath(owner)).get());
+  const cannotRead = (reader: TestUser, owner: TestUser) =>
+    assertFails(db(reader).ref(ppPath(owner)).get());
+
+  describe('gravar (W1, W1b, W2)', () => {
+    it('should create profile, email index and public profile in one update (W1)', async () => {
+      await assertSucceeds(db(ALICE).ref().update(w1(ALICE)));
+      assert.equal(await read(`${ppPath(ALICE)}/name`), ALICE.name);
+      assert.equal(typeof (await read(`${ppPath(ALICE)}/updatedAt`)), 'number');
+    });
+
+    it('should reject W1 when the public name differs from users/name', async () => {
+      await assertFails(db(ALICE).ref().update(w1(ALICE, 'Outra')));
+    });
+
+    it('should create a missing public profile for an old account (W1b)', async () => {
+      await seedUsers();
+      await assertSucceeds(db(ALICE).ref().update(w2(ALICE)));
+      assert.equal(await read(`${ppPath(ALICE)}/name`), ALICE.name);
+    });
+
+    it('should allow W1b with only the public profile paths when the name matches users', async () => {
+      await seedUsers();
+      await assertSucceeds(
+        db(ALICE)
+          .ref()
+          .update({ [`${ppPath(ALICE)}/name`]: ALICE.name, [`${ppPath(ALICE)}/updatedAt`]: NOW }),
+      );
+      await assertFails(
+        db(BOB)
+          .ref()
+          .update({ [`${ppPath(BOB)}/name`]: 'Outro', [`${ppPath(BOB)}/updatedAt`]: NOW }),
+      );
+    });
+
+    it('should edit the name in users and publicProfiles together (W2)', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await assertSucceeds(db(ALICE).ref().update(w2(ALICE, 'Alice Souza')));
+      assert.equal(await read(`users/${ALICE.uid}/name`), 'Alice Souza');
+      assert.equal(await read(`${ppPath(ALICE)}/name`), 'Alice Souza');
+      assert.notEqual(await read(`${ppPath(ALICE)}/updatedAt`), 1);
+    });
+
+    it('should reject changing only one copy of the name when the public profile exists', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await assertFails(db(ALICE).ref(`users/${ALICE.uid}/name`).set('Alice Souza'));
+      await assertFails(
+        db(ALICE)
+          .ref()
+          .update({ [`${ppPath(ALICE)}/name`]: 'Alice Souza', [`${ppPath(ALICE)}/updatedAt`]: NOW }),
+      );
+    });
+
+    it('should require the email index in W2 for an old account without it (data-model §11 step 2)', async () => {
+      await seed({
+        [`users/${ALICE.uid}`]: profile(ALICE),
+        [ppPath(ALICE)]: { name: ALICE.name, updatedAt: 1 },
+      });
+      const withoutIndex = w2(ALICE, 'Alice Souza');
+      delete withoutIndex[`userEmails/${emailKey(ALICE.email)}`];
+      await assertFails(db(ALICE).ref().update(withoutIndex));
+      await assertSucceeds(db(ALICE).ref().update(w2(ALICE, 'Alice Souza')));
+      assert.equal(await read(`userEmails/${emailKey(ALICE.email)}`), ALICE.uid);
+    });
+
+    it('should reject W2 when the email index belongs to another uid', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await seed({ [`userEmails/${emailKey(ALICE.email)}`]: EVE.uid });
+      await assertFails(db(ALICE).ref().update(w2(ALICE, 'Alice Souza')));
+    });
+
+    it('should reject another user writing or deleting my public profile (BR-PRF-004)', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await assertFails(
+        db(EVE)
+          .ref()
+          .update({ [`${ppPath(ALICE)}/name`]: ALICE.name, [`${ppPath(ALICE)}/updatedAt`]: NOW }),
+      );
+      await assertFails(db(EVE).ref(ppPath(ALICE)).set({ name: ALICE.name, updatedAt: NOW }));
+      await assertFails(db(EVE).ref().update(w2(ALICE, 'Hackeada')));
+      await assertFails(db(EVE).ref(ppPath(ALICE)).remove());
+      await assertFails(anonDb().ref().update(w2(ALICE)));
+      assert.equal(await read(`${ppPath(ALICE)}/name`), ALICE.name);
+    });
+
+    it('should reject a name outside 1–60 characters or with spaces at the ends (BR-PRF-001)', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      for (const name of ['', ' ', 'a'.repeat(61), ' Alice', 'Alice ', 42, true]) {
+        await assertFails(db(ALICE).ref().update(w2(ALICE, name)));
+      }
+      for (const name of ['a'.repeat(60), 'r', 'Ana Maria']) {
+        await assertSucceeds(db(ALICE).ref().update(w2(ALICE, name)));
+      }
+    });
+
+    it('should reject a client updatedAt or a write without updatedAt', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      for (const updatedAt of [1, Date.now(), Date.now() + 60_000, '1', null]) {
+        await assertFails(
+          db(ALICE)
+            .ref()
+            .update(w2(ALICE, 'Alice Souza', { [`${ppPath(ALICE)}/updatedAt`]: updatedAt })),
+        );
+      }
+      const withoutUpdatedAt = w2(ALICE, 'Alice Souza');
+      delete withoutUpdatedAt[`${ppPath(ALICE)}/updatedAt`];
+      await assertFails(db(ALICE).ref().update(withoutUpdatedAt));
+    });
+
+    it('should reject a public profile missing the name', async () => {
+      await seedUsers();
+      await assertFails(db(ALICE).ref(ppPath(ALICE)).set({ updatedAt: NOW }));
+    });
+
+    it('should reject photo until STEP-PRF-02 and any extra field', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await assertFails(
+        db(ALICE)
+          .ref()
+          .update(w2(ALICE, ALICE.name, { [`${ppPath(ALICE)}/photo`]: 'data:image/jpeg;base64,AAAA' })),
+      );
+      await assertFails(
+        db(ALICE)
+          .ref()
+          .update(w2(ALICE, ALICE.name, { [`${ppPath(ALICE)}/email`]: ALICE.email })),
+      );
+    });
+
+    it('should reject creating the public profile from a deleted account and allow deleting it', async () => {
+      await seedUsers();
+      await seed({ [`deletedUsers/${ALICE.uid}`]: { deletedAt: 1 } });
+      await assertFails(db(ALICE).ref().update(w2(ALICE)));
+      await assertFails(
+        db(ALICE)
+          .ref()
+          .update({ [`${ppPath(ALICE)}/name`]: ALICE.name, [`${ppPath(ALICE)}/updatedAt`]: NOW }),
+      );
+      await seed({ [ppPath(ALICE)]: { name: ALICE.name, updatedAt: 1 } });
+      await assertSucceeds(db(ALICE).ref(ppPath(ALICE)).remove());
+    });
+  });
+
+  describe('ler (§3, BR-PRF-005)', () => {
+    it('should let the owner read their own public profile', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await canRead(ALICE, ALICE);
+    });
+
+    it('should let contacts read each other in both directions', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await seedContacts();
+      await canRead(ALICE, BOB);
+      await canRead(BOB, ALICE);
+    });
+
+    it('should deny a user without contact or pending request, anonymous users and the root', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await seedContacts();
+      await cannotRead(EVE, ALICE);
+      await assertFails(anonDb().ref(ppPath(ALICE)).get());
+      await assertFails(db(ALICE).ref('publicProfiles').get());
+      await assertFails(anonDb().ref('publicProfiles').get());
+    });
+
+    it('should deny reading through a contact entry on one side only', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await seed({ [`contacts/${EVE.uid}/${ALICE.uid}`]: { name: ALICE.name, email: ALICE.email, createdAt: 1 } });
+      await cannotRead(EVE, ALICE);
+      await cannotRead(ALICE, EVE);
+    });
+
+    it('should let both parties of a pending request read each other (sent through W3)', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await assertSucceeds(db(ALICE).ref().update(w3(ALICE, BOB)));
+      await canRead(ALICE, BOB); // remetente, pelo sentRequests (W3)
+      await canRead(BOB, ALICE); // destinatário, pelo contactRequests
+      await cannotRead(EVE, ALICE);
+      await cannotRead(EVE, BOB);
+    });
+
+    it('should keep the read for a 31-day-old pending request (no expiry in phase 2)', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await seedRequest(ALICE, BOB, Date.now() - 31 * DAY);
+      await canRead(ALICE, BOB);
+      await canRead(BOB, ALICE);
+    });
+
+    it('should end the read for both after cancel (W4) and after decline (W5)', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await seedRequest(ALICE, BOB);
+      await assertSucceeds(db(ALICE).ref().update(dropRequest(ALICE, BOB)));
+      await cannotRead(ALICE, BOB);
+      await cannotRead(BOB, ALICE);
+
+      await seedRequest(ALICE, BOB);
+      await assertSucceeds(db(BOB).ref().update(dropRequest(ALICE, BOB)));
+      await cannotRead(ALICE, BOB);
+      await cannotRead(BOB, ALICE);
+    });
+
+    it('should keep the read after accepting (W6), now as contacts', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await seedRequest(ALICE, BOB);
+      await assertSucceeds(db(BOB).ref().update(w6(ALICE, BOB)));
+      await canRead(ALICE, BOB);
+      await canRead(BOB, ALICE);
+    });
+
+    it('should end the read for both after removing the contact (W8, BR-PRF-005)', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await seedContacts();
+      await assertSucceeds(db(ALICE).ref().update(w8(ALICE, BOB)));
+      await cannotRead(ALICE, BOB);
+      await cannotRead(BOB, ALICE);
+    });
+
+    it('should end the read for both after blocking a contact or a pending request (W9)', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await seedContacts();
+      await assertSucceeds(db(ALICE).ref().update(w9(ALICE, BOB)));
+      await cannotRead(ALICE, BOB);
+      await cannotRead(BOB, ALICE);
+
+      await seedRequest(EVE, ALICE);
+      await assertSucceeds(db(ALICE).ref().update(w9(ALICE, EVE)));
+      await cannotRead(ALICE, EVE);
+      await cannotRead(EVE, ALICE);
+    });
+
+    it('should not let a third party read through a request or contact of others', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await seed({ [`users/${CAROL.uid}`]: profile(CAROL) });
+      await seedContacts();
+      await seedRequest(EVE, BOB);
+      // Eve tem pedido com Bob e Bob é contato de Alice: Eve não lê Alice.
+      await cannotRead(EVE, ALICE);
+      await cannotRead(CAROL, ALICE);
+    });
+  });
+});

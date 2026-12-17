@@ -19,6 +19,7 @@ export type AppErrorCode =
   | 'wrong-current-password'
   | 'weak-password'
   | 'password-change-unconfirmed'
+  | 'name-change-unconfirmed'
   | 'validation'
   | 'unexpected';
 

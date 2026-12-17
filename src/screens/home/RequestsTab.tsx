@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ReceivedRequestItem } from '../../components/requests/ReceivedRequestItem';
 import { SentRequestItem } from '../../components/requests/SentRequestItem';
@@ -15,11 +15,13 @@ import {
   useSentRequests,
 } from '../../hooks/useContactRequests';
 import { useNow } from '../../hooks/useNow';
+import { usePublicNames } from '../../hooks/usePublicNames';
 import { useRequestActions } from '../../hooks/useRequestActions';
 import type { SubscriptionResult } from '../../hooks/useSubscription';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { formatTimeAgo } from '../../lib/dates';
 import { countedLabel } from '../../lib/format';
+import { withPublicNames } from '../../lib/public-names';
 import type { ContactRequest } from '../../modules/contacts/contacts.schema';
 import type {
   HomeTabScreenProps,
@@ -35,8 +37,8 @@ export function RequestsTab({
   route,
 }: HomeTabScreenProps<'Requests'>) {
   const styles = useThemedStyles(createStyles);
-  const received = useContactRequests();
-  const sent = useSentRequests();
+  const received = useDisplayedRequests(useContactRequests());
+  const sent = useDisplayedRequests(useSentRequests());
   const { accept, decline, cancel, pendingAction } = useRequestActions();
   const { confirmBlock, isBlocking } = useBlockUser();
   // Pedido da folha "Mais opções" (screens.md §6). Fica guardado depois de
@@ -136,6 +138,30 @@ export function RequestsTab({
     </View>
   );
 }
+
+/**
+ * Pedidos com o nome do perfil público (BR-PRF-003): quem tem pedido pendente
+ * comigo, nos dois sentidos, pode ser lido. Sem ele, a cópia (ou o e-mail).
+ */
+function useDisplayedRequests<T extends { id: string; name?: string }>(
+  requests: SubscriptionResult<T[]>,
+): SubscriptionResult<T[]> {
+  const names = usePublicNames(
+    requests.status === 'ready' ? requests.data.map(requestUid) : [],
+  );
+  return useMemo(
+    () =>
+      requests.status === 'ready'
+        ? {
+            ...requests,
+            data: withPublicNames(requests.data, names, requestUid),
+          }
+        : requests,
+    [requests, names],
+  );
+}
+
+const requestUid = (request: { id: string }) => request.id;
 
 /** Tamanho da lista já carregada; `undefined` enquanto carrega ou com erro. */
 function readyCount<T>(state: SubscriptionResult<T[]>): number | undefined {
