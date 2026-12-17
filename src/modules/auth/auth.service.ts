@@ -2,6 +2,8 @@ import {
   createUserWithEmailAndPassword,
   deleteUser,
   onAuthStateChanged,
+  reload,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
@@ -73,6 +75,42 @@ async function createAccount({ name, email, password }: SignUpInput) {
       'Não foi possível concluir o cadastro. Tente criar a conta de novo.',
     );
   }
+  // BR-ACS-002: sem esperar; uma falha não desfaz o cadastro (o aviso tem
+  // "Reenviar e-mail").
+  sendVerificationTo(user).catch(error => console.error(error));
+}
+
+/** Tempo máximo das chamadas da verificação de e-mail (sem internet, desiste). */
+export const EMAIL_VERIFICATION_TIMEOUT_MS = 10000;
+
+function sendVerificationTo(user: User): Promise<void> {
+  // O texto do e-mail vem dos modelos do Firebase Auth, em português.
+  auth.languageCode = 'pt-BR';
+  return withTimeout(
+    sendEmailVerification(user),
+    EMAIL_VERIFICATION_TIMEOUT_MS,
+  );
+}
+
+/** "Reenviar e-mail" do aviso "Confirme seu e-mail" (FR-ACS-002). */
+export function resendVerificationEmail(): Promise<void> {
+  return sendVerificationTo(requireUser());
+}
+
+/**
+ * Recarrega o usuário no Firebase Auth e diz se o e-mail já foi confirmado
+ * (BR-ACS-006). Rejeita sem internet: quem chama decide se mostra o erro.
+ */
+export async function reloadEmailVerified(): Promise<boolean> {
+  const user = requireUser();
+  await withTimeout(reload(user), EMAIL_VERIFICATION_TIMEOUT_MS);
+  return user.emailVerified;
+}
+
+/** `emailVerified` guardado na sessão de `uid`, sem rede (usado quando a recarga falha). */
+export function isEmailVerifiedLocally(uid: string): boolean {
+  const user = auth.currentUser;
+  return user?.uid === uid && user.emailVerified;
 }
 
 /**

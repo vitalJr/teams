@@ -3,7 +3,12 @@
 
 export const mockData: Record<string, unknown> = {};
 export const mockAuth: {
-  currentUser: { uid: string; email: string | null } | null;
+  currentUser: {
+    uid: string;
+    email: string | null;
+    emailVerified?: boolean;
+  } | null;
+  languageCode?: string | null;
 } = { currentUser: null };
 
 export const databaseMock = {

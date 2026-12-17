@@ -163,10 +163,17 @@ const createStyles = (c: ColorTokens) =>
       left: 0,
       backgroundColor: c.pressedOverlay,
     },
-    label: { ...typography.label, textAlign: 'center', flexShrink: 1 },
+    // Números de largura fixa: contagens como "Reenviar em 9 s" não pulam.
+    label: {
+      ...typography.label,
+      textAlign: 'center',
+      flexShrink: 1,
+      fontVariant: ['tabular-nums'],
+    },
     labelSmall: {
       ...typography.labelSmall,
       textAlign: 'center',
       flexShrink: 1,
+      fontVariant: ['tabular-nums'],
     },
   });

@@ -1,7 +1,7 @@
 # Telas: especificação
 
 > Parte do [design-refresh](README.md). Componentes em [components.md](components.md); tokens em [tokens/theme.ts](tokens/theme.ts). Imagens em [images/](images/).
-> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
+> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03); aviso "Confirme seu e-mail" revisado (seção 11, STEP-ACS-02). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
 
 ## 0. Navegação
 
@@ -253,22 +253,85 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
   - a tab bar e os badges usam `maxFontScale.fixed` (1,5).
 - **Tema escuro:** todas as telas acima têm a variante escura (imagens `*-dark-*`). Sem sombras: a separação vem das superfícies (`surface` sobre `background`) e dos divisores.
 
-## 11. Aviso "Confirme seu e-mail" (ACS, Q9 = B)
+## 11. Aviso "Confirme seu e-mail" (ACS, Q9 = B; pronto para o STEP-ACS-02)
 
-<img src="images/conversations-light-unverified.png" width="240"> <img src="images/conversations-dark-unverified.png" width="240"> <img src="images/account-light-unverified.png" width="240">
+> Revisado em 2026-12-17 para o STEP-ACS-02 (FR-ACS-002, BR-ACS-002, BR-ACS-003, BR-ACS-006 e §9 de [account-security](../../requirements/account-security/README.md)). O `NoticeBanner` é novo no código; usa só tokens e componentes existentes (`Button text sm` com `isLoading`, `Snackbar`, `ConnectionBanner`). Perguntas respondidas: §11.8.
 
-- **Componente:** `NoticeBanner` com tom `info` e ícone `mail-unread-outline`, logo abaixo do cabeçalho de **Conversas** e de **Conta** (D18). Não bloqueia nada e não pode ser dispensado.
-- **Textos:** título "Confirme seu e-mail", texto "Enviamos um link para {e-mail}.", ações "Já confirmei" e "Reenviar e-mail".
-- **Comportamento:**
+<img src="images/conversations-light-unverified.png" width="240"> <img src="images/conversations-dark-unverified.png" width="240"> <img src="images/account-light-unverified.png" width="240"> <img src="images/account-dark-unverified.png" width="240">
 
-  | Ação | Resultado |
-  |---|---|
-  | "Já confirmei", e-mail confirmado | O banner some (com uma animação de altura). |
-  | "Já confirmei", ainda não confirmado | O texto muda para "Ainda não identificamos a confirmação. Abra o link enviado para seu e-mail." |
-  | "Reenviar e-mail" | Snackbar "E-mail reenviado."; o botão fica desabilitado com "Reenviar em {s} s" por 60 s (BR-ACS-003). |
-  | Rede ou erro genérico | Snackbar com o texto de `toUserMessage`. |
+### 11.1 Quando e onde aparece
 
-- O banner sai do lugar sem pular o layout: quando some, a lista sobe junto, com a altura animada.
+- Enquanto `emailVerified` for falso, em contas novas e antigas (BR-ACS-006). Não bloqueia nada e não pode ser dispensado.
+- Só nas abas **Conversas** e **Conta** (D18), dentro do `header` da aba (o mesmo lugar do `ConnectionBanner` hoje, em `HomeScreen`), nesta ordem, de cima para baixo:
+  1. `TabHeader` (título e botão);
+  2. `ConnectionBanner` (quando sem internet);
+  3. `NoticeBanner`;
+  4. conteúdo da aba: em Conversas, o `SearchField` e depois a lista; em Conta, o perfil e os grupos.
+- O banner é fixo (não rola) e **empurra** o conteúdo para baixo: nunca fica por cima da busca nem da lista. Ocupa toda a largura, sem raio.
+- Ao sumir (e-mail confirmado), a altura anima até 0 (`motion.duration.normal`) e a busca e a lista sobem juntas. Com "Reduzir movimento", some na hora.
+- O estado do aviso (texto, espera do reenvio, "Já confirmei" em andamento) é **um só** para as duas abas: o que acontece em Conversas aparece igual em Conta.
+
+### 11.2 Conteúdo
+
+- Fundo `primaryContainer`; ícone `mail-unread-outline` (`iconSize.md`) e textos em `onPrimaryContainer`.
+- Título "Confirme seu e-mail" (`labelSmall`); texto "Enviamos um link para {e-mail}." (`bodySmall`; o e-mail quebra linha, sem "…").
+- Ações: dois `Button text sm`, "Já confirmei" e "Reenviar e-mail", na cor `primary` (o `Button` atual, sem variação nova), alinhadas com o texto e com quebra de linha quando não cabem (`flexWrap`).
+- Padding `spacing.ms` (topo) × `spacing.md` (lados) e `spacing.xs` embaixo (os botões já têm a própria altura de 36 + `hitSlop` até 48).
+
+### 11.3 "Já confirmei"
+
+<img src="images/email-notice-light-checking.png" width="240"> <img src="images/email-notice-light-not-yet.png" width="240"> <img src="images/email-notice-dark-not-yet.png" width="240">
+
+| Momento | Comportamento |
+|---|---|
+| Ao tocar | O app recarrega o usuário no Firebase Auth. O botão mostra o spinner (`isLoading`, rótulo acessível "Verificando confirmação"); "Reenviar e-mail" fica desabilitado enquanto isso. |
+| Confirmado | O banner some (§11.1) nas duas abas (o mesmo vale para a conferência ao voltar para a frente, §11.7). Leitor de tela: `announceForAccessibility("E-mail confirmado.")`. Sem Snackbar. |
+| Ainda não confirmado | O **texto do banner** troca para "Ainda não identificamos a confirmação. Abra o link enviado para seu e-mail." (o título e as ações continuam). O texto tem `accessibilityLiveRegion="polite"` (Android) e, no iOS, é anunciado com `announceForAccessibility` (a live region não existe no iOS). Ele fica até o próximo "Já confirmei" ou até um reenvio com sucesso, quando volta a "Enviamos um link para {e-mail}.". |
+| Sem internet | Snackbar "Sem conexão com a internet."; nada muda. A conexão é conferida no toque (como nos outros fluxos). |
+| Muitas tentativas | Snackbar "Muitas tentativas. Tente novamente em alguns minutos." |
+| Outro erro | Snackbar com `toUserMessage`. |
+
+### 11.4 "Reenviar e-mail" e espera de 60 s
+
+<img src="images/email-notice-light-resent.png" width="240"> <img src="images/email-notice-light-countdown.png" width="240"> <img src="images/email-notice-dark-countdown.png" width="240"> <img src="images/email-notice-light-too-many.png" width="240">
+
+| Momento | Comportamento |
+|---|---|
+| Ao tocar | Spinner no botão (`isLoading`, rótulo "Reenviando e-mail"); "Já confirmei" continua livre. |
+| Sucesso | Snackbar "E-mail reenviado.". O botão fica desabilitado com o rótulo **"Reenviar em {s} s"** (60 → 1), atualizado a cada segundo, com números de largura fixa (`fontVariant: ['tabular-nums']`) para o texto não pular. Visual de desabilitado do `Button` (opacidade 0,38, isento pela WCAG 1.4.3). No fim, volta a "Reenviar e-mail". |
+| Leitor de tela durante a espera | O botão tem `accessibilityState={{ disabled: true }}` e o rótulo "Reenviar e-mail, disponível em {s} segundos" (lido quando o foco chega nele). A contagem **não** é anunciada a cada segundo. Anúncios: no início, o próprio Snackbar; no fim, `announceForAccessibility("Você já pode reenviar o e-mail.")`. |
+| Sem resposta em 10 s (resultado desconhecido: o e-mail pode ter saído) | A espera de 60 s **começa** (como no sucesso, para não arriscar dois envios seguidos); o texto do banner não muda. Snackbar sem ação: "O envio pode não ter sido concluído. Se o e-mail não chegar, tente novamente em 1 minuto." (evita "confirmar", que no banner significa confirmar o e-mail; "tente novamente em…" repete o tom de "Muitas tentativas"). |
+| Sem internet | Snackbar "Sem conexão com a internet."; a espera não começa. |
+| Muitas tentativas (§9) | Snackbar "Muitas tentativas. Tente novamente em alguns minutos."; a espera não começa e o botão continua habilitado (o limite do Firebase continua valendo). |
+| Outro erro | Snackbar com `toUserMessage`; a espera não começa. |
+
+- A espera vale nas duas abas e continua correndo se o usuário troca de aba ou sai e volta da Home (ela é calculada pelo horário do último envio, não por um contador local da tela). A espera fica só na memória: fechar e reabrir o app libera o botão (§11.8, 1 = A). Ela também não começa com o e-mail automático do cadastro (2 = A).
+
+### 11.5 Sem internet
+
+<img src="images/email-notice-light-offline.png" width="240"> <img src="images/email-notice-dark-offline.png" width="240">
+
+- O `ConnectionBanner` aparece **acima** do `NoticeBanner` (§11.1); os dois ficam visíveis.
+- As ações continuam habilitadas (o `ConnectionBanner` já explica a situação); tocar mostra "Sem conexão com a internet." e nada muda.
+
+### 11.6 Fonte ampliada, leitor de tela e temas
+
+<img src="images/email-notice-light-large-font.png" width="240">
+
+- **Fonte até 200%:** título, texto e e-mail quebram linha; as ações descem uma para cada linha quando não cabem. O ícone mantém o tamanho. O banner cresce e a lista rola abaixo dele (ele não é limitado em altura para não cortar texto).
+- **Leitor de tela:** ordem de leitura: título, texto, "Já confirmei", "Reenviar e-mail". O ícone é decorativo (`importantForAccessibility="no"` / `accessibilityElementsHidden`). Título e texto ficam num grupo (`accessible`) com o rótulo "Confirme seu e-mail. {texto}"; os botões ficam fora do grupo, cada um com `accessibilityRole="button"`. O banner não rouba o foco ao aparecer.
+- **Temas e contraste** (pares do README §4): `onPrimaryContainer` / `primaryContainer` 10,34 (claro) · 8,17 (escuro); ações `primary` / `primaryContainer` 4,89 · 4,59 (passam AA 4,5); `onWarningContainer` / `warningContainer` (`ConnectionBanner`) 9,22 · 10,77; Snackbar 12,46 · 14,67.
+
+### 11.7 Verificação na abertura
+
+- Ao abrir a Home (login ou app reaberto), o app usa o `emailVerified` atual do Auth (recarregado na abertura): se a pessoa confirmou com o app fechado, o aviso não aparece (BR-ACS-006). Enquanto esse valor não chega, o aviso não aparece (nunca piscar para quem já confirmou).
+- **Ao voltar para a frente** (`AppState` passa a `active`, por exemplo depois de abrir o link no app de e-mail; §11.8, 3 = B): o app recarrega o usuário em silêncio, sem spinner no banner. Se `emailVerified` virou verdadeiro, o banner some com o mesmo comportamento de um "Já confirmei" confirmado: altura animada até 0 (instantâneo com "Reduzir movimento"), anúncio "E-mail confirmado." ao leitor de tela, sem Snackbar. Se não, nada muda (o texto não troca para "Ainda não identificamos…"). Erros e falta de internet nessa conferência são ignorados (sem Snackbar). Se um "Já confirmei" já estiver em andamento, a conferência não é repetida.
+
+### 11.8 Perguntas (respondidas em 2026-12-17: "1A 2A 3B")
+
+1. **Espera de 60 s com o app fechado e reaberto:** **A**, só na memória. Fechar e reabrir o app libera o botão; o limite do Firebase continua valendo.
+2. **Espera depois do envio automático do cadastro:** **A**, não. A espera só começa depois de tocar em "Reenviar e-mail".
+3. **Conferir ao voltar para a frente:** **B**, sim (§11.7).
 
 ## 12. Perfil do contato (PRF, FR-PRF-003)
 

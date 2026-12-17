@@ -1,6 +1,6 @@
 # Prosa: renovação de design (design-refresh)
 
-> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
+> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16; aviso "Confirme seu e-mail" revisado, STEP-ACS-02: §3.8). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
 > Requisitos: [`docs/requirements/design-refresh`](../../requirements/design-refresh/README.md) (DSG), mais as telas de UNR, DLV, HIS, SRC, REQ e ACS.
 > Detalhes: [decisões](decisions.md) · [componentes](components.md) · [telas](screens.md) · [tokens (`theme.ts`)](tokens/theme.ts) · [protótipo HTML](prototype/index.html)
 
@@ -114,9 +114,9 @@ A especificação completa de cada tela (layout, componentes, estados e textos) 
 
 ### 3.8 Aviso "Confirme seu e-mail" (Q9 = B)
 
-<img src="images/conversations-light-unverified.png" alt="Aviso em Conversas" width="200"> <img src="images/conversations-dark-unverified.png" alt="Aviso, escuro" width="200">
+<img src="images/conversations-light-unverified.png" alt="Aviso em Conversas" width="200"> <img src="images/conversations-dark-unverified.png" alt="Aviso, escuro" width="200"> <img src="images/email-notice-light-not-yet.png" alt="Ainda não confirmado" width="200"> <img src="images/email-notice-light-countdown.png" alt="Espera para reenviar" width="200">
 
-- Faixa fixa abaixo do cabeçalho de Conversas e de Conta, com "Já confirmei" e "Reenviar e-mail" (este com espera de 60 s). Não bloqueia nada.
+- Faixa fixa abaixo do cabeçalho de Conversas e de Conta, com "Já confirmei" e "Reenviar e-mail" (este com espera de 60 s). Não bloqueia nada. Fica acima da busca e empurra a lista, sem cobrir nada. Detalhes: [screens.md §11](screens.md#11-aviso-confirme-seu-e-mail-acs-q9--b-pronto-para-o-step-acs-02).
 
 ### 3.9 Perfil do contato, Editar perfil, Trocar senha, Bloqueados
 
@@ -420,6 +420,7 @@ Registro completo, com o motivo de cada uma: [decisions.md](decisions.md).
   - Testar o teclado no Android (edge-to-edge) e no iOS.
 - **STEP-CON-02 (bloquear e desbloquear):** sem componente nem token novo. Acrescentar "Bloquear" ao `ContactActionsSheet` (e às `accessibilityActions` de Contatos), um `ActionSheet` no "Mais opções" do pedido recebido, o "…" também no chat somente leitura (só "Bloquear"; some se já bloqueei), a linha "Usuários bloqueados" (grupo Privacidade) na aba Conta e a tela de pilha `BlockedUsers` com `SubscriptionList`. Seguir o padrão do `useRemoveContact` (conexão conferida no toque, tempo esgotado, `toUserMessage`). O `Alert` de desbloquear não é destrutivo. Em Adicionar contato: quem foi bloqueado → "Não é possível enviar um pedido para esta pessoa agora."; quem bloqueou → "Você bloqueou esta pessoa. Desbloqueie para enviar um pedido.". O aviso "Você bloqueou {nome}." no chat (com `isLoading` no "Desbloquear") é do STEP-CON-03. Detalhes: [screens.md §21](screens.md#21-bloquear-e-desbloquear-con-step-con-02).
 - **STEP-CON-03 (variações do aviso de somente leitura):** sem token novo. `ReadOnlyNotice` ganha a prop `status` (ícone + texto, sem toque) e mantém `action` com `isLoading`. Uma função pura decide a variação pela ordem de [screens.md §22.1](screens.md#221-variações-e-ordem-de-prioridade) (com testes): entradas = contato, bloqueio, pedido recebido, pedido enviado, `email` do resumo, e "ainda carregando". A rota `AddContact` ganha `email?` (campo preenchido, sem `autoFocus`); a aba Pedidos ganha um segmento inicial (Recebidos). Rótulos acessíveis: "Enviar pedido para {nome}", "Ver pedido de {nome}". A primeira resolução do aviso não é anunciada.
+- **STEP-ACS-02 (aviso "Confirme seu e-mail"):** criar `NoticeBanner` (components.md §17) e colocá-lo no `header` das abas Conversas e Conta em `HomeScreen`, logo abaixo do `ConnectionBanner`. Um único estado compartilhado (contexto ou hook com store) para as duas abas: texto atual, "verificando", horário do último reenvio. "Já confirmei" e a volta do app para a frente (`AppState` `active`, em silêncio) = `reload()` do usuário + `emailVerified`; "Reenviar e-mail" = `sendEmailVerification`; conexão conferida no toque; erros via `toUserMessage` (já mapeia `auth/too-many-requests`). Rótulo da espera com `tabular-nums`; anúncios só no início e no fim. Detalhes: [screens.md §11](screens.md#11-aviso-confirme-seu-e-mail-acs-q9--b-pronto-para-o-step-acs-02).
 - **Imagens do documento:** geradas a partir de `prototype/index.html?s=<tela>&v=<estado>&t=<light|dark>`. A galeria completa abre sem parâmetros.
 
 ### Ordem de implementação sugerida
@@ -460,3 +461,6 @@ Perguntas em aberto para o `business-analyst-senior`:
 8. ~~**Passo da variante "Você bloqueou {nome}." + "Desbloquear" no chat.**~~ **Respondida (B, 2026-12-17):** STEP-CON-03. No STEP-CON-02 o chat mostra só "Vocês não são mais contatos." sem botão. Também decididas: Q-CON-3 = A e Q-CON-4 = A ([screens.md §21.10](screens.md#2110-perguntas-respondidas-em-2026-12-17)).
 9. ~~**Depois de enviar pelo atalho "Enviar pedido" (STEP-CON-03).**~~ **Respondida (A, 2026-12-17):** volta para o chat, que já mostra "Pedido enviado", com o Snackbar de sucesso sem "Ver enviados". [screens.md §22.7](screens.md#227-perguntas-respondidas-em-2026-12-17-1a-2a).
 10. ~~**"Pedido enviado" pode ser tocado? (STEP-CON-03).**~~ **Respondida (A, 2026-12-17):** só status, sem toque.
+11. ~~**Espera de 60 s com o app reaberto (STEP-ACS-02).**~~ **Respondida (A, 2026-12-17):** só na memória. [screens.md §11.8](screens.md#118-perguntas-respondidas-em-2026-12-17-1a-2a-3b).
+12. ~~**A espera começa no envio automático do cadastro?**~~ **Respondida (A):** não, só depois de "Reenviar e-mail".
+13. ~~**Conferir a confirmação quando o app volta para a frente?**~~ **Respondida (B):** sim; o banner some sozinho, como num "Já confirmei" confirmado (screens.md §11.7).

@@ -10,10 +10,14 @@ import { toUserMessage } from '../src/lib/errors';
 import {
   checkProfile,
   completeProfile,
+  EMAIL_VERIFICATION_TIMEOUT_MS,
   getMyProfile,
+  isEmailVerifiedLocally,
   PROFILE_READ_TIMEOUT_MS,
   PROFILE_WRITE_TIMEOUT_MS,
+  reloadEmailVerified,
   requestPasswordReset,
+  resendVerificationEmail,
   signIn,
   signOut,
   signUp,
@@ -28,6 +32,10 @@ jest.mock('firebase/database', () => ({
 let mockOnAccountCreated: (() => void) | undefined;
 const mockDeleteUser = jest.fn(async () => undefined);
 const mockSendPasswordResetEmail = jest.fn(async () => undefined);
+const mockSendEmailVerification = jest.fn<Promise<void>, [unknown]>(
+  async () => undefined,
+);
+const mockReload = jest.fn<Promise<void>, [unknown]>(async () => undefined);
 const mockCreateUser = jest.fn();
 const mockSignIn = jest.fn<Promise<void>, [string, string]>(
   async () => undefined,
@@ -37,6 +45,8 @@ jest.mock('firebase/auth', () => ({
   signOut: jest.fn(async () => undefined),
   deleteUser: () => mockDeleteUser(),
   sendPasswordResetEmail: () => mockSendPasswordResetEmail(),
+  sendEmailVerification: (user: unknown) => mockSendEmailVerification(user),
+  reload: (user: unknown) => mockReload(user),
   signInWithEmailAndPassword: (
     _auth: unknown,
     email: string,
@@ -441,6 +451,148 @@ describe('completeProfile', () => {
     );
     await expect(completeProfile({ name: 'Ana' })).rejects.toThrow(
       'Não foi possível concluir o cadastro. Fale com o suporte.',
+    );
+  });
+});
+
+describe('email verification on sign up (BR-ACS-002)', () => {
+  beforeEach(async () => {
+    await signOut();
+    resetMocks();
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('should send the verification email after creating the account', async () => {
+    await signUp({
+      name: 'Nova',
+      email: 'nova@example.com',
+      password: 'abc12345',
+    });
+    expect(mockSendEmailVerification).toHaveBeenCalledWith(
+      expect.objectContaining({ uid: 'nova' }),
+    );
+  });
+
+  it('should send the email in Portuguese', async () => {
+    await signUp({
+      name: 'Nova',
+      email: 'nova@example.com',
+      password: 'abc12345',
+    });
+    expect(mockAuth.languageCode).toBe('pt-BR');
+  });
+
+  it('should keep the account when the verification email fails', async () => {
+    mockSendEmailVerification.mockRejectedValueOnce(new Error('falhou'));
+
+    await expect(
+      signUp({ name: 'Nova', email: 'nova@example.com', password: 'abc12345' }),
+    ).resolves.toBeUndefined();
+    expect(mockDeleteUser).not.toHaveBeenCalled();
+  });
+
+  it('should not send the email when the profile write fails', async () => {
+    databaseMock.update.mockRejectedValueOnce(new Error('falhou'));
+
+    await expect(
+      signUp({ name: 'Nova', email: 'nova@example.com', password: 'abc12345' }),
+    ).rejects.toMatchObject({ code: 'sign-up-failed' });
+    expect(mockSendEmailVerification).not.toHaveBeenCalled();
+  });
+});
+
+describe('resendVerificationEmail (FR-ACS-002)', () => {
+  beforeEach(() => resetMocks());
+
+  it('should send the email to the signed in user', async () => {
+    const user = { uid: 'ana', email: ANA.email };
+    mockAuth.currentUser = user;
+
+    await resendVerificationEmail();
+    expect(mockSendEmailVerification).toHaveBeenCalledWith(user);
+  });
+
+  it('should pass Firebase errors to the caller', async () => {
+    mockAuth.currentUser = { uid: 'ana', email: ANA.email };
+    const tooMany = new Error('auth/too-many-requests');
+    mockSendEmailVerification.mockRejectedValueOnce(tooMany);
+
+    await expect(resendVerificationEmail()).rejects.toBe(tooMany);
+  });
+
+  it('should fail when the send never finishes (offline)', async () => {
+    jest.useFakeTimers();
+    try {
+      mockAuth.currentUser = { uid: 'ana', email: ANA.email };
+      mockSendEmailVerification.mockReturnValueOnce(
+        new Promise(() => undefined),
+      );
+      const sending = resendVerificationEmail();
+      jest.advanceTimersByTime(EMAIL_VERIFICATION_TIMEOUT_MS);
+      await expect(sending).rejects.toThrow('tempo limite');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('isEmailVerifiedLocally', () => {
+  beforeEach(() => resetMocks());
+
+  it('should use the saved value of the same account', () => {
+    mockAuth.currentUser = {
+      uid: 'ana',
+      email: ANA.email,
+      emailVerified: true,
+    };
+    expect(isEmailVerifiedLocally('ana')).toBe(true);
+  });
+
+  it('should not use the value of another account', () => {
+    mockAuth.currentUser = {
+      uid: 'bia',
+      email: BIA.email,
+      emailVerified: true,
+    };
+    expect(isEmailVerifiedLocally('ana')).toBe(false);
+  });
+});
+
+describe('reloadEmailVerified (BR-ACS-006)', () => {
+  beforeEach(() => resetMocks());
+
+  it('should report a confirmed email after reloading the user', async () => {
+    const user = { uid: 'ana', email: ANA.email, emailVerified: false };
+    mockAuth.currentUser = user;
+    mockReload.mockImplementationOnce(async () => {
+      user.emailVerified = true;
+    });
+
+    await expect(reloadEmailVerified()).resolves.toBe(true);
+    expect(mockReload).toHaveBeenCalledWith(user);
+  });
+
+  it('should report an email that is still not confirmed', async () => {
+    mockAuth.currentUser = {
+      uid: 'ana',
+      email: ANA.email,
+      emailVerified: false,
+    };
+
+    await expect(reloadEmailVerified()).resolves.toBe(false);
+  });
+
+  it('should fail when the reload fails', async () => {
+    mockAuth.currentUser = {
+      uid: 'ana',
+      email: ANA.email,
+      emailVerified: false,
+    };
+    mockReload.mockRejectedValueOnce(new Error('auth/network-request-failed'));
+
+    await expect(reloadEmailVerified()).rejects.toThrow(
+      'auth/network-request-failed',
     );
   });
 });

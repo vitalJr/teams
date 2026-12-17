@@ -169,7 +169,7 @@ svg.i.s20{width:20px;height:20px}svg.i.s16{width:16px;height:16px;stroke-width:2
 .sectionlabel{padding:24px 32px 8px;font-size:12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--onSurfaceVariant)}
 .hero{display:flex;flex-direction:column;align-items:center;gap:8px;padding:24px 16px}
 .notice{flex:none;background:var(--primaryContainer);color:var(--onPrimaryContainer);padding:12px 16px 4px;display:flex;gap:12px}
-.notice .acts{display:flex;gap:4px;margin-left:-12px}.notice .btn.text{color:var(--onPrimaryContainer);text-decoration:underline;text-underline-offset:3px}
+.notice .acts{display:flex;flex-wrap:wrap;gap:4px;margin-left:-12px}.notice .btn.text{color:var(--primary)}
 .readonly{flex:none;background:var(--surface);border-top:1px solid var(--outlineVariant);padding:12px 16px 0;color:var(--onSurfaceVariant)}
 .readonly .r{display:flex;align-items:center;gap:10px;font-size:14px;line-height:20px}
 .readonly .btn.text{margin-left:auto}
@@ -456,9 +456,31 @@ con03Notice:(v)=>{
 con03AddContactPrefilled:()=>S.addContact().replace('helena.costa@email.com','ana.souza@email.com').replace('<div class="input focus">','<div class="input">').replace('<div class="btn filled">Enviar pedido</div>','<div class="btn filled" style="outline:2px solid var(--primary);outline-offset:3px">Enviar pedido</div>'),
 con03AddContactNeutral:()=>S.addContact('error').replace('carla@email.com','ana.souza@email.com').replace('Este usuário já está nos seus contatos.','Não é possível enviar um pedido para esta pessoa agora.'),
 });
+
+/* ---------- STEP-ACS-02: NoticeBanner ---------- */
+const NB=({msg='Enviamos um link para ana.souza@email.com.',a1='Já confirmei',a2='Reenviar e-mail',d2=false,big=false}={})=>`<div class="notice" role="status" ${big?'style="font-size:200%"':''}>${ic('mailUnread','s20')}<div style="flex:1"><div class="labelSmall" ${big?'style="font-size:28px;line-height:36px"':''}>Confirme seu e-mail</div><div class="bodySmall" ${big?'style="font-size:28px;line-height:38px"':''}>${msg}</div><div class="acts"><span class="btn text sm" ${big?'style="font-size:28px;height:56px"':''}>${a1}</span><span class="btn text sm ${d2?'disabled':''}" style="font-variant-numeric:tabular-nums;${big?'font-size:28px;height:56px':''}">${a2}</span></div></div></div>`;
+const OFFB=`<div class="offline" role="status">${ic('offline','s20')}<span>Sem conexão. Tentando reconectar…</span></div>`;
+Object.assign(S,{
+acs02:(v)=>{
+ const base=S.conversations('unverified');
+ const old=NOTICE();
+ let nb=NB(),extra='';
+ if(v==='checking') nb=NB({a1:SPIN,d2:true});
+ if(v==='notyet') nb=NB({msg:'Ainda não identificamos a confirmação. Abra o link enviado para seu e-mail.'});
+ if(v==='countdown'){nb=NB({a2:'Reenviar em 52 s',d2:true});}
+ if(v==='resent'){nb=NB({a2:'Reenviar em 60 s',d2:true});extra=snk('E-mail reenviado.',96);}
+ if(v==='toomany'){extra=snk('Muitas tentativas. Tente novamente em alguns minutos.',96,'alert');}
+ if(v==='offline'){nb=OFFB+NB();extra=snk('Sem conexão com a internet.',96,'offline');}
+ if(v==='large') nb=NB({big:true});
+ let out=base.replace(old,nb);
+ const m=out.match(/<div class="search">[\s\S]*?<\/div>/);
+ if(m){out=out.replace(m[0],'');const k=out.indexOf('<div class="list">');out=out.slice(0,k)+`<div style="background:var(--surface);padding:8px 16px 4px">${m[0]}</div>`+out.slice(k);}
+ return out+extra;},
+acs02Account:(v)=>{const base=S.account('unverified');return v==='countdown'?base.replace(NOTICE(),NB({a2:'Reenviar em 52 s',d2:true})):base.replace(NOTICE(),NB());},
+});
 /* ---------- roteamento ---------- */
 const q=new URLSearchParams(location.search);
-const LIST=[['login'],['login','error'],['loginLoading'],['signup'],['signup','error'],['forgot'],['forgot','success'],['completeProfile'],['completeProfile','error'],['completeProfile','saving'],['completeProfile','taken'],['completeProfile','offline'],['completeProfile','loadfail'],['conversations'],['conversations','loading'],['conversations','empty'],['conversations','error'],['conversations','search'],['contacts'],['contactsEmpty'],['requests'],['requests','sent'],['account'],['account','confirm'],['chat'],['chat','empty'],['chat','failed'],['chatFailedSheet'],['chat','scroll'],['chat','long'],['addContact'],['addContact','error'],['addContact','success'],['conversations','unverified'],['account','unverified'],['chatMenu'],['chat','readonly'],['chat','blocked'],['chat','deleted'],['contactProfile'],['editProfile'],['editProfile','sheet'],['changePassword'],['blockedUsers'],['deleteAccount'],['deleteAccount','confirm'],['login','deleted'],['chat','images'],['imagePreview'],['imageViewer'],['newGroupSelect'],['newGroupName'],['chat','group'],['groupInfo'],['inAppNotice'],['con02ContactsSheet'],['con02ChatMenu'],['con02RequestSheet'],['con02BlockConfirm'],['con02BlockConfirm','request'],['con02RequestBusy'],['con02RequestDone'],['con02ChatBlocked'],['con02ChatBlocked','confirm'],['con02ChatBlocked','busy'],['con02ChatBlocked','unblocked'],['con02ChatBlocked','offline'],['con02Account'],['con02Blocked'],['con02Blocked','loading'],['con02Blocked','empty'],['con02Blocked','error'],['con02Blocked','offline'],['con02Blocked','confirm'],['con02Blocked','busy'],['con02Blocked','done'],['con02AddContactBlocked'],['con02ChatReadOnlyMenu'],['con02ChatAfterBlock'],['con02AddContactBlocker'],['con03Notice','removed'],['con03Notice','sent'],['con03Notice','sentSnack'],['con03Notice','received'],['con03Notice','blocked'],['con03Notice','loading'],['con03AddContactPrefilled'],['con03AddContactNeutral']];
+const LIST=[['login'],['login','error'],['loginLoading'],['signup'],['signup','error'],['forgot'],['forgot','success'],['completeProfile'],['completeProfile','error'],['completeProfile','saving'],['completeProfile','taken'],['completeProfile','offline'],['completeProfile','loadfail'],['conversations'],['conversations','loading'],['conversations','empty'],['conversations','error'],['conversations','search'],['contacts'],['contactsEmpty'],['requests'],['requests','sent'],['account'],['account','confirm'],['chat'],['chat','empty'],['chat','failed'],['chatFailedSheet'],['chat','scroll'],['chat','long'],['addContact'],['addContact','error'],['addContact','success'],['conversations','unverified'],['account','unverified'],['chatMenu'],['chat','readonly'],['chat','blocked'],['chat','deleted'],['contactProfile'],['editProfile'],['editProfile','sheet'],['changePassword'],['blockedUsers'],['deleteAccount'],['deleteAccount','confirm'],['login','deleted'],['chat','images'],['imagePreview'],['imageViewer'],['newGroupSelect'],['newGroupName'],['chat','group'],['groupInfo'],['inAppNotice'],['con02ContactsSheet'],['con02ChatMenu'],['con02RequestSheet'],['con02BlockConfirm'],['con02BlockConfirm','request'],['con02RequestBusy'],['con02RequestDone'],['con02ChatBlocked'],['con02ChatBlocked','confirm'],['con02ChatBlocked','busy'],['con02ChatBlocked','unblocked'],['con02ChatBlocked','offline'],['con02Account'],['con02Blocked'],['con02Blocked','loading'],['con02Blocked','empty'],['con02Blocked','error'],['con02Blocked','offline'],['con02Blocked','confirm'],['con02Blocked','busy'],['con02Blocked','done'],['con02AddContactBlocked'],['con02ChatReadOnlyMenu'],['con02ChatAfterBlock'],['con02AddContactBlocker'],['con03Notice','removed'],['con03Notice','sent'],['con03Notice','sentSnack'],['con03Notice','received'],['con03Notice','blocked'],['con03Notice','loading'],['con03AddContactPrefilled'],['con03AddContactNeutral'],['acs02'],['acs02','checking'],['acs02','notyet'],['acs02','resent'],['acs02','countdown'],['acs02','toomany'],['acs02','offline'],['acs02','large'],['acs02Account'],['acs02Account','countdown']];
 const render=(s,v,t)=>`<div class="phone" data-theme="${t}" id="${s}${v?'-'+v:''}-${t}">${S[s](v)}</div>`;
 const root=document.getElementById('root');
 if(q.get('s')){document.body.style.background='transparent';root.innerHTML=render(q.get('s'),q.get('v')||undefined,q.get('t')||'light');}

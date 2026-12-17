@@ -286,12 +286,11 @@
 
 ### NoticeBanner [novo]
 
-- Variação do `InlineMessage` com título e ações: `tone`, `icon`, `title`, `message?` e `actions` (até 2 `Button text sm`).
-- Fica encostado no cabeçalho, ocupa a largura toda, com padding `spacing.ms` × `spacing.md` e sem raio. Cores de `*Container`.
-- **Uso:** a verificação de e-mail (D18), com o título "Confirme seu e-mail", o texto "Enviamos um link para {e-mail}." e as ações "Já confirmei" / "Reenviar e-mail".
-  - Enquanto o reenvio espera: "Reenviar em {s} s" (desabilitado, atualiza a cada segundo; o leitor de tela só anuncia no início e no fim).
-  - "Já confirmei" sem confirmação: o texto do banner vira "Ainda não identificamos a confirmação. Abra o link enviado para seu e-mail." (anunciado).
-  - Reenvio com sucesso: Snackbar "E-mail reenviado.".
+- **Props:** `tone` (`info`, único usado hoje), `icon`, `title`, `message`, `actions` (até 2: `{ label, onPress, isLoading?, isDisabled?, accessibilityLabel? }`) e `isVisible` (anima a altura ao entrar e sair).
+- **Visual:** encostado no cabeçalho, largura toda, sem raio. Fundo `primaryContainer` (tom `info`); ícone `iconSize.md` e textos em `onPrimaryContainer`; título `labelSmall`, mensagem `bodySmall`. Ações = `Button text sm` (cor `primary`, sem variação nova), em linha com `flexWrap`, recuadas para alinhar o texto do botão com o texto do banner. Padding `spacing.ms` × `spacing.md`, `spacing.xs` embaixo.
+- **Acessibilidade:** ícone decorativo; título + mensagem num grupo lido junto; a mensagem tem `accessibilityLiveRegion="polite"` (anuncia quando muda); botões fora do grupo. Não rouba o foco. Saída sem animação com "Reduzir movimento".
+- **Lugar:** no `header` da aba, abaixo do `ConnectionBanner` (screens.md §11.1).
+- **Uso:** a verificação de e-mail (D18, STEP-ACS-02). Todos os estados ("Já confirmei" carregando, "Ainda não identificamos…", "Reenviar em {s} s", erros, sem internet, fonte ampliada): [screens.md §11](screens.md#11-aviso-confirme-seu-e-mail-acs-q9--b-pronto-para-o-step-acs-02).
 
 ### ReadOnlyNotice [novo]
 
