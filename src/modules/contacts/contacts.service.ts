@@ -8,7 +8,11 @@ import { subscribeList, type Unsubscribe } from '../../lib/realtime';
 import { withTimeout } from '../../lib/timeout';
 import { parseInput } from '../../lib/validation';
 import { EmailSchema } from '../auth/auth.schema';
-import { getMyProfile, requireUser } from '../auth/auth.service';
+import {
+  getMyProfile,
+  requireUser,
+  retryIfMyNameWasStale,
+} from '../auth/auth.service';
 import {
   BlockSchema,
   ContactRequestSchema,
@@ -50,12 +54,12 @@ export async function sendContactRequest(
     assertCanRequest(user.uid, targetUid.data),
   ]);
 
-  try {
-    // O par recebido + enviado nasce junto, com o mesmo horário do servidor.
-    await update(ref(db), {
+  // O par recebido + enviado nasce junto, com o mesmo horário do servidor.
+  const writeWith = (sender: { name: string; email: string }) =>
+    update(ref(db), {
       [`contactRequests/${targetUid.data}/${user.uid}`]: {
-        name: profile.name,
-        email: profile.email,
+        name: sender.name,
+        email: sender.email,
         createdAt: serverTimestamp(),
       },
       [`sentRequests/${user.uid}/${targetUid.data}`]: {
@@ -63,11 +67,17 @@ export async function sendContactRequest(
         createdAt: serverTimestamp(),
       },
     });
+  try {
+    await writeWith(profile);
   } catch (error) {
-    if (isPermissionDenied(error)) {
-      throw await explainDeniedRequest(user.uid, targetUid.data, error);
+    try {
+      await retryIfMyNameWasStale(error, profile, writeWith);
+    } catch (finalError) {
+      if (isPermissionDenied(finalError)) {
+        throw await explainDeniedRequest(user.uid, targetUid.data, finalError);
+      }
+      throw finalError;
     }
-    throw error;
   }
 }
 
@@ -152,19 +162,27 @@ async function pathExists(path: string): Promise<boolean> {
 /**
  * Grava a mudança atômica de um pedido. Se as regras negarem porque o pedido
  * mudou no meio do caminho (aceito, cancelado, recusado), explica isso (§9);
- * qualquer outro erro, inclusive na releitura, sobe como veio.
+ * qualquer outro erro, inclusive na releitura, sobe como veio. `retry` tem
+ * uma chance de refazer a gravação antes disso (ex.: meu nome estava velho).
  */
 async function updatePendingRequest(
   requestPath: string,
   changes: Record<string, unknown>,
+  retry: (error: unknown) => Promise<void> = async error => {
+    throw error;
+  },
 ): Promise<void> {
   try {
     await update(ref(db), changes);
   } catch (error) {
-    if (isPermissionDenied(error) && !(await pathExists(requestPath))) {
-      throw notPendingError();
+    try {
+      await retry(error);
+    } catch (finalError) {
+      if (isPermissionDenied(finalError) && !(await pathExists(requestPath))) {
+        throw notPendingError();
+      }
+      throw finalError;
     }
-    throw error;
   }
 }
 
@@ -177,21 +195,27 @@ export async function acceptContactRequest(
 ): Promise<void> {
   const user = requireUser();
   const profile = await getMyProfile();
-
-  await updatePendingRequest(`contactRequests/${user.uid}/${request.id}`, {
+  const requestPath = `contactRequests/${user.uid}/${request.id}`;
+  const changesWith = (me: { name: string; email: string }) => ({
     [`contacts/${user.uid}/${request.id}`]: {
       name: request.name,
       email: request.email,
       createdAt: serverTimestamp(),
     },
     [`contacts/${request.id}/${user.uid}`]: {
-      name: profile.name,
-      email: profile.email,
+      name: me.name,
+      email: me.email,
       createdAt: serverTimestamp(),
     },
-    [`contactRequests/${user.uid}/${request.id}`]: null,
+    [requestPath]: null,
     [`sentRequests/${request.id}/${user.uid}`]: null,
   });
+
+  await updatePendingRequest(requestPath, changesWith(profile), error =>
+    retryIfMyNameWasStale(error, profile, fresh =>
+      update(ref(db), changesWith(fresh)),
+    ),
+  );
 }
 
 /**

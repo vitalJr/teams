@@ -412,6 +412,12 @@ describe('isMessageOnServer', () => {
 });
 
 describe('isSendNotAllowed', () => {
+  beforeEach(async () => {
+    await signOut();
+    resetMocks();
+    mockAuth.currentUser = { uid: 'ana', email: 'ana@example.com' };
+  });
+
   it('should be a final rejection only for the rules denial', async () => {
     const denied = Object.assign(new Error('PERMISSION_DENIED'), {
       code: 'PERMISSION_DENIED',
@@ -481,6 +487,61 @@ describe('writeTextMessage', () => {
 
     expect(databaseMock.update).toHaveBeenCalledTimes(1);
     await write;
+  });
+
+  describe('when my name changed on another device (write-sets W2)', () => {
+    const denied = () =>
+      Object.assign(new Error('PERMISSION_DENIED'), {
+        code: 'PERMISSION_DENIED',
+      });
+
+    beforeEach(async () => {
+      await signOut();
+      resetMocks();
+      mockAuth.currentUser = { uid: 'ana', email: 'ana@example.com' };
+      jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('should re-read my profile and send once more with the new name', async () => {
+      mockData['users/ana'] = {
+        name: 'Ana Souza',
+        email: 'ana@example.com',
+        createdAt: 1,
+      };
+      databaseMock.update.mockRejectedValueOnce(denied());
+
+      await writeTextMessage(message, profile);
+
+      expect(databaseMock.update).toHaveBeenCalledTimes(2);
+      expect(databaseMock.update).toHaveBeenLastCalledWith(
+        '',
+        expect.objectContaining({
+          'conversations/bia/ana_bia/name': 'Ana Souza',
+        }),
+      );
+    });
+
+    it('should be a final rejection when the name did not change', async () => {
+      mockData['users/ana'] = { ...profile, createdAt: 1 };
+      databaseMock.update.mockRejectedValueOnce(denied());
+
+      const error = await writeTextMessage(message, profile).catch(
+        (writeError: unknown) => writeError,
+      );
+      expect(isSendNotAllowed(error)).toBe(true);
+      expect(databaseMock.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not lock the chat when the re-read fails', async () => {
+      databaseMock.update.mockRejectedValueOnce(denied());
+      databaseMock.get.mockRejectedValueOnce(new Error('offline'));
+
+      const error = await writeTextMessage(message, profile).catch(
+        (writeError: unknown) => writeError,
+      );
+      expect(isSendNotAllowed(error)).toBe(false);
+    });
   });
 
   it('should rethrow other send errors', async () => {

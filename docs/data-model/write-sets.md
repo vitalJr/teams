@@ -20,21 +20,46 @@ Os campos da prévia são gravados como caminhos separados (`conversations/u/c/l
 
 ## Conta e perfil
 
-**W1 — Cadastro / completar cadastro** (FR-SEC-004)
-```
-users/me                 = { name, email: auth.email, createdAt: TS }
-userEmails/key(email)    = me
-publicProfiles/me        = { name, updatedAt: TS }
-```
+> **STEP-PRF-01 (DM-6), fechado em 2026-12-17.** Os mapas W1, W1b e W2 abaixo são **exatamente** os que as regras de `database.rules.json` aceitam (testados em `rules-tests/database.rules.test.mts`, bloco "perfil público (publicProfiles, STEP-PRF-01)"). `n` = nome já passado por `NameSchema`/`EditProfileInputSchema` (trim, 1–60); `user` = `auth.currentUser`; `key` = `emailKey(user.email)` de `src/lib/keys.ts`; `user.email` exatamente como está no Auth (sem trim nem minúsculas). Sem `user.email`, não gravar.
+>
+> Invariante que a regra garante nos dois sentidos: **se `publicProfiles/me` existe, `users/me/name === publicProfiles/me/name`** no estado final de qualquer operação. Por isso o nome nunca é gravado só num dos lugares, e todo nó `publicProfiles/me` gravado leva `updatedAt: TS` (a regra exige `updatedAt === now` em **qualquer** alteração do nó, também quando só o nome muda; isso mantém o cache da foto por `updatedAt` correto no STEP-PRF-02).
+>
+> O perfil público é sempre gravado por **campos** (`publicProfiles/me/name`, `publicProfiles/me/updatedAt`), nunca como nó inteiro: assim a `photo` gravada no STEP-PRF-02 é preservada por versões que não a conhecem. No STEP-PRF-01 a regra **nega** `photo` (gancho do STEP-PRF-02, [rules-design](rules-design.md) §13).
 
-**W1b — Criação tardia do perfil público** (migração): `publicProfiles/me = { name: users/me/name, updatedAt: TS }`.
+**W1 — Cadastro / completar cadastro** (FR-SEC-004; `signUp` e `completeProfile` em `auth.service.ts`, função `writeProfile`)
+```
+users/me                    = { name: n, email: user.email, createdAt: TS }
+userEmails/key              = me
+publicProfiles/me/name      = n
+publicProfiles/me/updatedAt = TS
+```
+Nenhum outro caminho. Negado se o índice for de outro uid (mesmo tratamento de hoje: "Não foi possível concluir o cadastro. Fale com o suporte.").
 
-**W2 — Editar perfil** (FR-PRF-001/002). Antes: grupos ativos de `conversations/me` (chaves sem `_`).
+**W2 — Editar nome** (FR-PRF-001, BR-PRF-001, BR-PRF-003). Fase 2: **sem** `chatMembers` (fase 3).
 ```
-users/me/name                    = name
-publicProfiles/me                = { name, photo?, updatedAt: TS }   // photo omitido = removido
-chatMembers/{g}/me/name          = name        // para cada grupo em que sou membro (BR-PRF-006)
+users/me/name               = n
+publicProfiles/me/name      = n
+publicProfiles/me/updatedAt = TS
+userEmails/key              = me      // sempre (ver abaixo)
 ```
+- **Caso do índice de e-mail (README §11, passo 2):** a regra de `users/me` exige, no estado final, `userEmails/key === me`. Conta antiga com perfil e **sem** índice teria o W2 negado; por isso a linha do índice vai **sempre** (regravar o próprio índice com o mesmo uid é aceito e não muda nada). Se o índice for de outro uid, a operação inteira é negada e nada muda: mostrar o erro genérico de gravação (não revelar o motivo).
+- Não gravar quando `n` é igual ao nome atual ("Salvar" desabilitado, FR-PRF-001).
+- Fase 3 (BR-PRF-006): acrescentar `chatMembers/{g}/me/name = n` para cada grupo ativo (antes: grupos de `conversations/me`, chaves sem `_`).
+- Fase 2, STEP-PRF-02: acrescentar `publicProfiles/me/photo = <data URL>` ou `= null` (remover) só quando a foto mudar.
+- Depois de gravar, atualizar o cache do perfil em memória (`profileCache` de `auth.service.ts`), como o `completeProfile` já faz: `getMyProfile()` alimenta `name` em W3, W6 e W11, e as regras comparam esses campos com `users/me/name`. Um cache com o nome antigo faria esses envios serem negados. Outro aparelho da mesma conta continua com o nome antigo no cache até o listener `subscribeMyProfile` (que já atualiza o cache) disparar; se ele não estiver ativo durante toda a sessão, um envio negado deve reler `users/me` antes de mostrar erro.
+
+**W1b — Criação tardia do perfil público** (README §9; conta que nunca abriu esta versão). Quando: ao entrar, depois de o perfil `users/me` estar válido (fora do "Complete seu cadastro"). Antes: `get(publicProfiles/me)` (o dono pode ler).
+- Se existe: nada.
+- Se não existe: `r = NameSchema.safeParse(users/me/name)`.
+  - `r` válido → gravar **o mesmo mapa do W2** com `n = r.data`. Se o nome antigo tinha espaços nas pontas, o `users/me/name` sai sem eles (a regra do perfil público exige o nome sem espaços nas pontas e igual a `users`).
+  - `r` inválido (nome antigo vazio depois do trim ou com mais de 60 caracteres, dado de antes do STEP-SEC-02): não gravar; o app segue com as cópias (BR-PRF-003) até a pessoa salvar um nome válido em Editar perfil (o W2 cria o perfil público).
+- Falha (sem conexão, negado): ignorar em silêncio e tentar de novo na próxima entrada; o app usa as cópias enquanto isso.
+- Dois aparelhos ao mesmo tempo gravam o mesmo valor: sem conflito.
+
+**Leitura do perfil público (A4, BR-PRF-003, BR-PRF-005)**: um listener `onValue(publicProfiles/{uid})` por pessoa mostrada (contatos, pedidos recebidos, pedidos enviados, cabeçalho do chat), validado com `PublicProfileSchema` (`src/modules/profile/profile.schema.ts`). Nunca ler a raiz `publicProfiles` (negado).
+- Leitura negada (`permission_denied`) ou valor ausente/inválido → mostrar a cópia (`contacts/me/x/name`, `contactRequests/me/x/name`, `sentRequests/me/x/name` ou o e-mail, `conversations/me/c/name`) e as iniciais. No RTDB um listener negado é **cancelado** pelo SDK (chama o callback de erro uma vez e para): o app precisa assinar de novo quando a relação mudar (ex.: a pessoa entra em Contatos depois do aceite), em vez de contar com o mesmo listener.
+- Quem pode ler, pela regra: o dono; contato **nos dois lados** (`contacts/me/x` e `contacts/x/me`); quem me enviou pedido pendente (`contactRequests/me/x`); a quem eu enviei pedido pendente (`sentRequests/me/x`), sem limite de idade. Depois de W4, W5, W8 ou W9, nenhum dos dois lê o outro (testado).
+- Conversa somente leitura (ex-contato): a leitura é negada; mostrar `conversations/me/c/name` e as iniciais (exemplo da BR-PRF-005). Não tentar outra fonte.
 
 ## Pedidos
 

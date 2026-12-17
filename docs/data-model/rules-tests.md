@@ -30,20 +30,36 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 
 ## 2. Perfis
 
-| Caso | Esperado |
-|---|---|
-| Cadastro W1 completo (users + userEmails + publicProfiles) | ✅ |
-| `publicProfiles` com `name` diferente de `users/name` | ❌ |
-| Alterar `users/name` sem alterar `publicProfiles/name` | ❌ |
-| Eve grava `publicProfiles/alice` | ❌ |
-| Foto sem prefixo `data:image/jpeg;base64,`, com 20.001 caracteres ou com caracteres fora do base64 | ❌ |
-| `updatedAt` diferente de `now` | ❌ |
-| Bob (contato) lê `publicProfiles/alice` | ✅ |
-| Eve (sem relação) lê `publicProfiles/alice` | ❌ |
-| Quem recebeu pedido de Eve lê `publicProfiles/eve`; Eve (remetente, com `sentRequests`) lê o do destinatário | ✅ |
-| Remetente com `sentRequests` de 31 dias lê o perfil do destinatário (sem limite de idade) | ✅ |
-| Após a recusa (W5) ou o bloqueio (W9), o remetente lê o perfil do destinatário | ❌ |
-| Após remover o contato, ex-contato lê o perfil | ❌ |
+> **STEP-PRF-01 (DM-6): implementado em 2026-12-17** em `rules-tests/database.rules.test.mts`, bloco "perfil público (publicProfiles, STEP-PRF-01)" (25 testes; os 173 anteriores continuam passando). Helpers do bloco: `w1`, `w2` (também usado como W1b), `w8`, `w9`, `seedPublicProfiles`. Os casos da foto ficam para o STEP-PRF-02 (hoje `photo` é sempre negada; ver [rules-design](rules-design.md) §13).
+
+| Caso | Esperado | Status |
+|---|---|---|
+| Cadastro W1 completo (users + userEmails + publicProfiles) | ✅ | PRF-01 |
+| W1 com `publicProfiles/name` diferente de `users/name` | ❌ | PRF-01 |
+| W1b: conta com `users` e sem perfil público cria o perfil (mapa do W2; também só os dois campos do perfil, se o nome é igual) | ✅ | PRF-01 |
+| W2: nome novo em `users` e `publicProfiles` juntos, `updatedAt` renovado | ✅ | PRF-01 |
+| Alterar só `users/name` ou só `publicProfiles/name` com o perfil público existente | ❌ | PRF-01 |
+| W2 de conta antiga sem índice de e-mail: sem a linha do índice / com a linha | ❌ / ✅ | PRF-01 |
+| W2 com o índice de e-mail apontando para outro uid | ❌ | PRF-01 |
+| Eve grava ou apaga `publicProfiles/alice` (também pelo W2 de Alice); anônimo grava | ❌ | PRF-01 |
+| Nome vazio, só espaço, 61 caracteres, com espaço no início ou no fim, número, booleano / 60 caracteres, 1 caractere | ❌ / ✅ | PRF-01 |
+| `updatedAt` do cliente (passado, agora, futuro), texto, `null`, ou ausente na gravação (só o nome) | ❌ | PRF-01 |
+| Perfil público sem `name`; campo extra | ❌ | PRF-01 |
+| `photo` (qualquer valor) | ❌ | PRF-01 (gancho; o STEP-PRF-02 inverte) |
+| Conta com marcador em `deletedUsers` cria o perfil público / apaga o próprio | ❌ / ✅ | PRF-01 |
+| Foto sem prefixo `data:image/jpeg;base64,`, com 20.001 caracteres ou com caracteres fora do base64; foto gravada por outro usuário | ❌ | PRF-02 |
+| Foto válida (prefixo + base64, ≤ 20.000) / remover a foto com `updatedAt` | ✅ / ✅ | PRF-02 |
+| Dono lê o próprio perfil | ✅ | PRF-01 |
+| Contatos (dois lados) leem um ao outro | ✅ | PRF-01 |
+| Contato de um lado só lê (nos dois sentidos) | ❌ | PRF-01 |
+| Eve (sem relação) lê; anônimo lê; qualquer um lê a raiz `publicProfiles` | ❌ | PRF-01 |
+| Pedido pendente gravado pelo W3: remetente lê o destinatário (`sentRequests`) e destinatário lê o remetente (`contactRequests`); terceiro não lê nenhum | ✅ / ❌ | PRF-01 |
+| Pedido pendente de 31 dias: os dois leem (sem limite de idade) | ✅ | PRF-01 |
+| Após cancelar (W4) ou recusar (W5), nenhum dos dois lê o outro | ❌ | PRF-01 |
+| Após aceitar (W6), os dois leem (agora contatos) | ✅ | PRF-01 |
+| Após remover o contato (W8), nenhum dos dois lê o outro (BR-PRF-005) | ❌ | PRF-01 |
+| Após bloquear um contato ou um pedido pendente (W9), nenhum dos dois lê o outro | ❌ | PRF-01 |
+| Terceiro com pedido ou contato com um contato de Alice lê Alice | ❌ | PRF-01 |
 
 ## 3. Pedidos
 

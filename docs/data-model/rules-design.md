@@ -53,12 +53,12 @@ Toda regra de nó termina com `"$other": { ".validate": false }`.
   ".validate": "newData.val() === auth.uid && «NR(2)».child('users').child(auth.uid).exists()"   // STEP-SEC-02: índice exige o perfil
 }},
 
-"publicProfiles": { "$uid": {
-  ".read": "auth != null && (auth.uid === $uid || root.child('contacts').child(auth.uid).child($uid).exists() || root.child('contactRequests').child(auth.uid).child($uid).exists() || root.child('sentRequests').child(auth.uid).child($uid).exists())",   // sem limite de idade (expiração adiada, STEP-REQ-02)
+"publicProfiles": { "$uid": {             // implementado no STEP-PRF-01 (§13)
+  ".read": "auth != null && (auth.uid === $uid || (root.child('contacts').child(auth.uid).child($uid).exists() && root.child('contacts').child($uid).child(auth.uid).exists()) || root.child('contactRequests').child(auth.uid).child($uid).exists() || root.child('sentRequests').child(auth.uid).child($uid).exists())",   // contato nos dois lados; sem limite de idade (expiração adiada, STEP-REQ-02)
   ".write": "auth != null && auth.uid === $uid && (!newData.exists() || «ALIVE»)",
-  ".validate": "newData.hasChildren(['name','updatedAt'])",
-  "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60 && newData.val() === «NR(3)».child('users').child($uid).child('name').val()" },
-  "photo": { ".validate": "«JPEG(20000)»" },
+  ".validate": "newData.hasChildren(['name','updatedAt']) && newData.child('updatedAt').val() === now",   // toda alteração do nó renova updatedAt
+  "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60 && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ') && newData.val() === «NR(3)».child('users').child($uid).child('name').val()" },
+  "photo": { ".validate": false },        // STEP-PRF-01; o STEP-PRF-02 troca por "«JPEG(20000)»" (§13)
   "updatedAt": { ".validate": "newData.val() === now" },
   "$other": { ".validate": false }
 }}
@@ -542,3 +542,20 @@ O ramo do dono não muda (o bloqueador e o bloqueado continuam zerando contador,
 **Não mudam neste passo:** `contacts` (W8 já apaga os dois lados; o W9 usa o mesmo ramo), `sentRequests` (`«SENT_DELETE_OK»` já cobre o W9), `users`, `userEmails`, `deletedUsers`. Ainda não existem e já nascem com `blocks` quando chegarem: `publicProfiles` (não precisa: o W9 apaga contato e pedidos, que são as únicas cláusulas de leitura), `chatMembers` (`«ADD_OK»`), `typing` (`«CAN_SEND»`).
 
 **Publicação:** regras e app juntos (README §9). Rollback: publicar a versão anterior das regras; os registros em `blocks` ficam inertes.
+
+## 13. STEP-PRF-01 (DM-6): o que foi aplicado em `database.rules.json`
+
+Implementado em 2026-12-17 pelo `data-architect-nosql-senior` (regras + testes no emulador: 173 testes anteriores e 25 novos passam). Texto exato em `database.rules.json`; desenho com macros no §3.
+
+1. **`users/$uid/name`**: acrescentada a sincronização com o perfil público, `&& (!NR(3).publicProfiles/$uid.exists() || newData.val() === NR(3).publicProfiles/$uid/name)`. Junto com a cláusula simétrica em `publicProfiles/$uid/name`, garante `users/{uid}/name === publicProfiles/{uid}/name` sempre que o perfil público existe. Contas sem perfil público continuam podendo mudar `users/name` sozinho (nada muda para quem ainda não fez o W1b).
+2. **Nó novo `publicProfiles/$uid`** (depois de `users`), como no §3, com três ajustes ao rascunho:
+   - **Leitura por contato exige os dois lados** (`contacts/me/x` **e** `contacts/x/me`), como o `«CAN_SEND»`. Em estado válido os dois lados sempre andam juntos (W6, W8, W9); o ajuste só fecha a leitura por uma entrada de um lado só (dado anômalo), sem mudar nenhum caso real.
+   - **`name` com as mesmas regras de `users/name`** (1–60, sem espaço nas pontas), não só a igualdade: o perfil público é lido por terceiros e não deve depender de dados antigos de `users` gravados antes do STEP-SEC-02. Consequência: o W1b precisa tirar os espaços das pontas também de `users/name` (write-sets W1b).
+   - **`updatedAt === now` exigido no nó** (`$uid/.validate`), não só no campo: gravar só `publicProfiles/me/name` sem `updatedAt` é negado. Sem isso o `updatedAt` poderia ficar velho e o cache da foto por `updatedAt` (README §8) mostraria a foto antiga.
+3. **Gancho da foto (BR-PRF-002 é do STEP-PRF-02):** `"photo": { ".validate": false }`, explícito, com teste que nega `photo`. No STEP-PRF-02:
+   - trocar por `"photo": { ".validate": "newData.isString() && newData.val().length <= 20000 && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().matches(/^data:image\/jpeg;base64,[A-Za-z0-9+\/]+={0,2}$/)" }` (`«JPEG(20000)»` expandido; dentro do JSON cada `\` é escrito `\\`);
+   - inverter o teste "should reject photo until STEP-PRF-02 and any extra field" (a parte da foto) e acrescentar os casos de [rules-tests](rules-tests.md) §2 (sem prefixo, 20.001 caracteres, fora do base64, gravada por outro usuário);
+   - remover a foto (`publicProfiles/me/photo = null`) também precisa de `publicProfiles/me/updatedAt = TS` na mesma operação (regra do nó).
+4. **Não mudaram:** `userEmails`, `contactRequests`, `sentRequests`, `contacts`, `blocks`, `conversations`, `messages`, `deletedUsers`. As cópias de `name` (pedidos, contatos, resumos) continuam presas a `users/{uid}/name`, que agora é igual ao perfil público.
+
+**Publicação:** regras e app juntos (README §9). Versões antigas do app que fizerem "Complete seu cadastro" para uma conta que **já** tem perfil público seriam negadas (W1 antigo sem o perfil público); caso raro e aceitável em portfólio. Rollback: publicar a versão anterior das regras; `publicProfiles` fica inerte (o app antigo não lê).

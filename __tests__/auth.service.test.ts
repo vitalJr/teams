@@ -249,6 +249,29 @@ describe('signUp', () => {
   });
 });
 
+describe('signUp profile write (W1, STEP-PRF-01)', () => {
+  beforeEach(async () => {
+    await signOut();
+    resetMocks();
+  });
+
+  it('should write the public profile in the same update as the profile', async () => {
+    await signUp({
+      name: ' Nova ',
+      email: 'nova@example.com',
+      password: 'abc12345',
+    });
+
+    expect(databaseMock.update).toHaveBeenCalledTimes(1);
+    expect(databaseMock.update).toHaveBeenCalledWith('', {
+      'users/nova': { name: 'Nova', email: 'nova@example.com', createdAt: 0 },
+      'userEmails/nova@example,com': 'nova',
+      'publicProfiles/nova/name': 'Nova',
+      'publicProfiles/nova/updatedAt': 0,
+    });
+  });
+});
+
 describe('signUp password rule (BR-ACS-001)', () => {
   beforeEach(async () => {
     await signOut();
@@ -414,7 +437,7 @@ describe('completeProfile', () => {
     mockAuth.currentUser = { uid: 'ana', email: 'Ana.Souza@Example.com' };
   });
 
-  it('should write the profile and the email index in one update', async () => {
+  it('should write the profile, the email index and the public profile in one update (W1)', async () => {
     await completeProfile({ name: '  Ana  ' });
 
     expect(databaseMock.update).toHaveBeenCalledTimes(1);
@@ -425,6 +448,8 @@ describe('completeProfile', () => {
         createdAt: 0,
       },
       'userEmails/ana,souza@example,com': 'ana',
+      'publicProfiles/ana/name': 'Ana',
+      'publicProfiles/ana/updatedAt': 0,
     });
   });
 
@@ -721,9 +746,7 @@ describe('changePassword (FR-ACS-003)', () => {
       const changing = changePassword(input).catch((error: unknown) => error);
       await jest.advanceTimersByTimeAsync(PASSWORD_CHANGE_TIMEOUT_MS);
 
-      expect(toUserMessage(await changing)).toBe(
-        'Sem conexão com a internet.',
-      );
+      expect(toUserMessage(await changing)).toBe('Sem conexão com a internet.');
       expect(mockUpdatePassword).not.toHaveBeenCalled();
     } finally {
       jest.useRealTimers();

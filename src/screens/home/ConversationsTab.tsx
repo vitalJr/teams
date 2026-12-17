@@ -9,17 +9,35 @@ import {
   type EmptyStateProps,
 } from '../../components/ui';
 import { useCurrentUser } from '../../hooks/useAuth';
+import { useContacts } from '../../hooks/useContacts';
 import { useConversations } from '../../hooks/useConversations';
 import { useLoadedMessages } from '../../hooks/useLoadedMessages';
 import { useNow } from '../../hooks/useNow';
 import { useOpenChat } from '../../hooks/useOpenChat';
+import { usePublicNames } from '../../hooks/usePublicNames';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { conversationSearchFields } from '../../lib/format';
+import { withPublicNames } from '../../lib/public-names';
 import { filterBySearch, searchTerm } from '../../lib/search';
+import type { DirectConversation } from '../../modules/chat/chat.schema';
+
+const peerUid = (conversation: DirectConversation) => conversation.peerUid;
 
 export function ConversationsTab() {
   const styles = useThemedStyles(createStyles);
   const conversations = useConversations();
+  // Só quem tem conversa e é contato atual: a conversa somente leitura fica
+  // com o nome do resumo (BR-PRF-005), e assim nenhum listener é negado.
+  const contacts = useContacts();
+  const publicNames = usePublicNames(
+    conversations.status === 'ready' && contacts.status === 'ready'
+      ? conversations.data
+          .map(peerUid)
+          .filter(peerId =>
+            contacts.data.some(contact => contact.id === peerId),
+          )
+      : [],
+  );
   const loadedMessages = useLoadedMessages();
   const { uid } = useCurrentUser();
   const now = useNow();
@@ -37,7 +55,7 @@ export function ConversationsTab() {
         ? {
             ...conversations,
             data: filterBySearch(
-              conversations.data,
+              withPublicNames(conversations.data, publicNames, peerUid),
               query,
               conversationSearchFields,
               (conversation, needle) =>
@@ -45,7 +63,7 @@ export function ConversationsTab() {
             ),
           }
         : conversations,
-    [conversations, query, loadedMessages, uid],
+    [conversations, publicNames, query, loadedMessages, uid],
   );
 
   // A busca só aparece quando há conversas (não em carregando, vazio ou erro).

@@ -16,6 +16,7 @@ export type RootStackParamList = {
   AddContact: { email?: string } | undefined;
   BlockedUsers: undefined;
   ChangePassword: undefined;
+  EditProfile: undefined;
   Chat: { contactId: string; name: string };
 };
 
@@ -23,8 +24,11 @@ export type HomeTabParamList = {
   Conversations: undefined;
   Contacts: undefined;
   Requests: { segment?: RequestsSegment } | undefined;
-  /** `passwordChanged`: volta da tela Trocar senha com sucesso (FR-ACS-003). */
-  Account: { passwordChanged?: boolean } | undefined;
+  /**
+   * Volta com sucesso de Trocar senha (`passwordChanged`, FR-ACS-003) ou de
+   * Editar perfil (`profileUpdated`, FR-PRF-001): a aba mostra o Snackbar.
+   */
+  Account: { passwordChanged?: boolean; profileUpdated?: boolean } | undefined;
 };
 
 /** Abas internas de Pedidos (screens.md §6). */

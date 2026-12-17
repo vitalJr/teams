@@ -17,16 +17,22 @@ import {
 import { useBlockUser } from '../../hooks/useBlockUser';
 import { useContacts } from '../../hooks/useContacts';
 import { useOpenChat } from '../../hooks/useOpenChat';
+import { usePublicNames } from '../../hooks/usePublicNames';
 import { useRemoveContact } from '../../hooks/useRemoveContact';
 import { useThemedStyles } from '../../hooks/useTheme';
+import { sortByName, withPublicNames } from '../../lib/public-names';
 import { filterBySearch, searchTerm } from '../../lib/search';
 import type { Contact } from '../../modules/contacts/contacts.schema';
 
 const contactSearchFields = (contact: Contact) => [contact.name, contact.email];
+const contactUid = (contact: Contact) => contact.id;
 
 export function ContactsTab() {
   const styles = useThemedStyles(createStyles);
   const contacts = useContacts();
+  const publicNames = usePublicNames(
+    contacts.status === 'ready' ? contacts.data.map(contactUid) : [],
+  );
   const openChat = useOpenChat();
   const removeContact = useRemoveContact();
   const { confirmBlock } = useBlockUser();
@@ -37,15 +43,22 @@ export function ContactsTab() {
   const [query, setQuery] = useState('');
   const term = searchTerm(query);
 
+  // Ordem alfabética e busca pelo nome exibido (BR-PRF-003, SRC).
   const filtered = useMemo(
     () =>
       contacts.status === 'ready'
         ? {
             ...contacts,
-            data: filterBySearch(contacts.data, query, contactSearchFields),
+            data: filterBySearch(
+              sortByName(
+                withPublicNames(contacts.data, publicNames, contactUid),
+              ),
+              query,
+              contactSearchFields,
+            ),
           }
         : contacts,
-    [contacts, query],
+    [contacts, publicNames, query],
   );
 
   // A busca só aparece quando há contatos (não em carregando, vazio ou erro).

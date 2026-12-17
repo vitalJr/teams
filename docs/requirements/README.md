@@ -115,12 +115,12 @@ Independentes, a qualquer momento: SRC-01, UNR-03
 
 Cada documento da fase 2 tem a §13 com os passos em detalhe: [contact-requests](contact-requests/README.md#13-ordem-de-implementação) (REQ), [contact-management](contact-management/README.md#13-ordem-de-implementação) (CON), [account-security](account-security/README.md#13-ordem-de-implementação) (ACS), [profile](profile/README.md#13-ordem-de-implementação) (PRF) e o STEP-DSG-09 em [design-refresh](design-refresh/README.md#13-ordem-de-implementação). Mesmas regras da §4.1: cada passo deixa o app funcionando e pode ser publicado sozinho; regras do banco e app do mesmo passo são publicados juntos. Pré-requisito: fase 1 concluída (o STEP-DSG-08 não bloqueia a fase 2).
 
-**Simplificação de 2026-12-14 (decisão do usuário):** a expiração de 30 dias e o intervalo de 7 dias após recusa saíram da fase 2. O STEP-REQ-01 fica sem expiração e o STEP-REQ-02 passa a ser o passo adiado (backlog), com esse trabalho. Na mesma data: Q-REQ-2 = B (recusar apaga o pedido dos dois lados; o remetente pode reenviar na hora), Q-REQ-3 = A (some em silêncio) e Q-CON-2 = B (bloquear também apaga o pedido do bloqueado, como uma recusa). A fase 2 tem **10 passos** (mais o STEP-DSG-09): 7 concluídos (STEP-ACS-01, PR #45; STEP-REQ-01, PR #47; STEP-CON-01, 2026-12-14; STEP-CON-02, STEP-CON-03, STEP-ACS-02 e STEP-ACS-03, 2026-12-17) e **3 a fazer**.
+**Simplificação de 2026-12-14 (decisão do usuário):** a expiração de 30 dias e o intervalo de 7 dias após recusa saíram da fase 2. O STEP-REQ-01 fica sem expiração e o STEP-REQ-02 passa a ser o passo adiado (backlog), com esse trabalho. Na mesma data: Q-REQ-2 = B (recusar apaga o pedido dos dois lados; o remetente pode reenviar na hora), Q-REQ-3 = A (some em silêncio) e Q-CON-2 = B (bloquear também apaga o pedido do bloqueado, como uma recusa). A fase 2 tem **10 passos** (mais o STEP-DSG-09): 8 concluídos (STEP-ACS-01, PR #45; STEP-REQ-01, PR #47; STEP-CON-01, 2026-12-14; STEP-CON-02, STEP-CON-03, STEP-ACS-02, STEP-ACS-03 e STEP-PRF-01, 2026-12-17) e **2 a fazer**.
 
 | Onda | Passos (paralelos dentro da onda) | Depende de | Dados (DM) |
 |---|---|---|---|
 | 7 | ~~STEP-ACS-01~~ (concluído) · ~~STEP-REQ-01~~ (concluído) · ~~STEP-CON-01~~ (concluído) | fase 1 | DM-7 (só `sentRequests`, sem expiração) |
-| 8 | ~~STEP-ACS-02~~ (concluído) · ~~STEP-ACS-03~~ (concluído) · STEP-PRF-01 · ~~STEP-CON-02~~ (concluído) | STEP-ACS-01 (ACS-02, ACS-03, PRF-01); STEP-CON-01 e STEP-REQ-01 (CON-02) | DM-6, DM-8 |
+| 8 | ~~STEP-ACS-02~~ (concluído) · ~~STEP-ACS-03~~ (concluído) · ~~STEP-PRF-01~~ (concluído) · ~~STEP-CON-02~~ (concluído) | STEP-ACS-01 (ACS-02, ACS-03, PRF-01); STEP-CON-01 e STEP-REQ-01 (CON-02) | DM-6, DM-8 |
 | 9 | STEP-PRF-02 · ~~STEP-CON-03~~ (concluído) · STEP-PRF-03 | STEP-PRF-01 (PRF-02); STEP-CON-02 (CON-03); STEP-CON-02 e STEP-PRF-01 (PRF-03) | — |
 | — | STEP-DSG-09 (sem entrega isolada: concluído quando os passos de ACS, REQ, CON e PRF estiverem prontos) | ondas 7–9 | — |
 | backlog | STEP-REQ-02 (expiração e intervalo após recusa, **adiado**) | STEP-REQ-01, STEP-CON-02 | `declinedRequests` e regras de prazo |
@@ -130,14 +130,14 @@ Ficam para outras fases: FR-CON-004 "conta excluída", o perfil público apagado
 ```
 ACS-01 (concluído) ─┬─ ACS-02 (concluído)
                     ├─ ACS-03 (concluído)
-                    └─ PRF-01 ─┬─ PRF-02
-                               └─ PRF-03 (também depende de CON-02)
+                    └─ PRF-01 (concluído) ─┬─ PRF-02
+                                           └─ PRF-03 (também depende de CON-02)
 REQ-01 ─┐
 CON-01 ─┴─ CON-02 ── CON-03   (REQ-01, CON-01, CON-02 e CON-03 concluídos)
 Backlog: REQ-02 (depois de REQ-01 e CON-02)
 ```
 
-**Ordem sequencial recomendada** (um passo por vez, para quem trabalha sozinho): ~~ACS-01~~ → ~~REQ-01~~ → ~~CON-01~~ → ~~CON-02~~ → ~~CON-03~~ → ~~ACS-02~~ → ~~ACS-03~~ → PRF-01 → PRF-02 → PRF-03 (**3 passos restantes**). Motivo: primeiro as regras do banco de pedidos e contatos (G8, G9 e, pelo bloqueio, G3), na ordem em que uma depende da outra; depois o que só usa o Firebase Auth (ACS-02, ACS-03); por último o perfil, a maior mudança de telas, cujo PRF-03 precisa de remover e bloquear prontos. Até o PRF-01, "Enviados" mostra só o e-mail, como permite a FR-REQ-002.
+**Ordem sequencial recomendada** (um passo por vez, para quem trabalha sozinho): ~~ACS-01~~ → ~~REQ-01~~ → ~~CON-01~~ → ~~CON-02~~ → ~~CON-03~~ → ~~ACS-02~~ → ~~ACS-03~~ → ~~PRF-01~~ → PRF-02 → PRF-03 (**2 passos restantes**). Motivo: primeiro as regras do banco de pedidos e contatos (G8, G9 e, pelo bloqueio, G3), na ordem em que uma depende da outra; depois o que só usa o Firebase Auth (ACS-02, ACS-03); por último o perfil, a maior mudança de telas, cujo PRF-03 precisa de remover e bloquear prontos. Até o PRF-01, "Enviados" mostra só o e-mail, como permite a FR-REQ-002.
 
 **Cuidados no paralelismo:** passos da mesma onda tocam os mesmos arquivos:
 - `database.rules.json` e `rules-tests/`: REQ-01, CON-02 e PRF-01 (e testes no CON-01). CON-02 e PRF-01 estão na mesma onda: fazer em sequência. A cláusula do `sentRequests` na leitura de `publicProfiles` fica com quem vier depois entre REQ-01 e PRF-01.

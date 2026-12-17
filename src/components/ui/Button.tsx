@@ -41,6 +41,8 @@ type ButtonProps = {
   fullWidth?: boolean;
   /** Rótulo lido quando o texto visível não basta (ex.: "Desbloquear Ana"). */
   accessibilityLabel?: string;
+  /** Explica, no leitor de tela, por que o botão está desabilitado (D26). */
+  accessibilityHint?: string;
   /** Ex.: mover o foco do leitor de tela para o botão (screens.md §22.3). */
   ref?: Ref<ButtonRef>;
 };
@@ -63,6 +65,7 @@ export function Button({
   disabled = false,
   fullWidth,
   accessibilityLabel,
+  accessibilityHint,
   ref,
 }: ButtonProps) {
   const styles = useThemedStyles(createStyles);
@@ -76,6 +79,7 @@ export function Button({
       ref={ref}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? visibleTitle}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled, busy: isLoading }}
       disabled={disabled || isLoading}
       hitSlop={isSmall ? SMALL_HIT_SLOP : undefined}

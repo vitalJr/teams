@@ -328,7 +328,8 @@
 ### ProfileHeader [novo]
 
 - Bloco centralizado: `Avatar xl` (96), nome em `headline`, e-mail em `bodySmall` (`onSurfaceVariant`), padding `spacing.lg`.
-- Variante `editable` (Editar perfil): um `IconButton filled` de 36 visual (área de toque de 48) com o ícone `camera` sobreposto ao canto inferior direito do avatar, com o rótulo "Alterar foto". Tocar no avatar faz a mesma coisa.
+- **`action?: ReactNode` [muda, STEP-PRF-01]:** slot abaixo do e-mail para um botão (na aba Conta: `Button tonal sm` "Editar perfil", sem `fullWidth`, centralizado, `spacing.sm` acima). O bloco nome + e-mail continua um único elemento acessível; o `action` fica **fora** dele (irmão, não filho do `View accessible`), senão o leitor de tela não chega ao botão. Sem `action`, nada muda (Perfil do contato, Dados do grupo).
+- Variante `editable` (Editar perfil, **STEP-PRF-02**; no STEP-PRF-01 a tela usa só o `Avatar xl` decorativo, screens.md §13.2): um `IconButton filled` de 36 visual (área de toque de 48) com o ícone `camera` sobreposto ao canto inferior direito do avatar, com o rótulo "Alterar foto". Tocar no avatar faz a mesma coisa.
 
 ### ImageBubble [novo] (fase 3, ATT)
 
