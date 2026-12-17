@@ -64,6 +64,28 @@ export const SignInInputSchema = z.object({
 });
 export type SignInInput = z.infer<typeof SignInInputSchema>;
 
+/**
+ * "Senha atual" da tela Trocar senha (BR-ACS-007): só não pode estar vazia,
+ * para contas antigas com 6 ou 7 caracteres poderem trocar (S-ACS-2).
+ */
+export const CurrentPasswordSchema = z
+  .string()
+  .min(1, 'Digite sua senha atual.');
+
+export const SAME_PASSWORD_MESSAGE = 'A nova senha deve ser diferente da atual.';
+
+/** Troca de senha (FR-ACS-003): a nova segue a BR-ACS-001 e difere da atual. */
+export const ChangePasswordInputSchema = z
+  .object({
+    currentPassword: CurrentPasswordSchema,
+    newPassword: NewPasswordSchema,
+  })
+  .refine(input => input.newPassword !== input.currentPassword, {
+    message: SAME_PASSWORD_MESSAGE,
+    path: ['newPassword'],
+  });
+export type ChangePasswordInput = z.infer<typeof ChangePasswordInputSchema>;
+
 /** "Complete seu cadastro": o nome segue as regras do cadastro (BR-SEC-004). */
 export const CompleteProfileInputSchema = z.object({ name: NameSchema });
 export type CompleteProfileInput = z.infer<typeof CompleteProfileInputSchema>;

@@ -1,12 +1,15 @@
 import {
   createUserWithEmailAndPassword,
   deleteUser,
+  EmailAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   reload,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
+  updatePassword,
   type User,
 } from 'firebase/auth';
 import { get, onValue, ref, serverTimestamp, update } from 'firebase/database';
@@ -18,11 +21,13 @@ import {
 } from '../../lib/errors';
 import { emailKey } from '../../lib/keys';
 import type { Unsubscribe } from '../../lib/realtime';
-import { withTimeout } from '../../lib/timeout';
+import { TimeoutError, withTimeout } from '../../lib/timeout';
 import { parseInput } from '../../lib/validation';
 import {
+  ChangePasswordInputSchema,
   CompleteProfileInputSchema,
   EmailSchema,
+  PASSWORD_MIN_LENGTH,
   SignInInputSchema,
   SignUpInputSchema,
   UserProfileSchema,
@@ -177,6 +182,78 @@ export async function requestPasswordReset(email: unknown): Promise<void> {
     if (firebaseErrorCode(error) !== 'auth/user-not-found') {
       throw error;
     }
+  }
+}
+
+/** Tempo máximo de cada chamada da troca de senha (sem internet, desiste). */
+export const PASSWORD_CHANGE_TIMEOUT_MS = 10000;
+
+/**
+ * Troca a senha de quem está logado (FR-ACS-003): reautentica com a senha
+ * atual (BR-ACS-004) e só então troca. A sessão continua aberta.
+ */
+export async function changePassword(input: unknown): Promise<void> {
+  const { currentPassword, newPassword } = parseInput(
+    ChangePasswordInputSchema,
+    input,
+  );
+  const user = requireUser();
+  if (user.email === null) {
+    throw new AppError(
+      'unexpected',
+      'Ocorreu um erro inesperado. Tente novamente.',
+    );
+  }
+  await reauthenticate(user, user.email, currentPassword);
+  await updatePasswordOf(user, newPassword);
+}
+
+async function reauthenticate(user: User, email: string, password: string) {
+  try {
+    await withTimeout(
+      reauthenticateWithCredential(
+        user,
+        EmailAuthProvider.credential(email, password),
+      ),
+      PASSWORD_CHANGE_TIMEOUT_MS,
+    );
+  } catch (error) {
+    // Só aqui a senha errada vira "Senha atual incorreta.": o login continua
+    // com a mensagem neutra (FIREBASE_MESSAGES, PR #38). Sem internet e
+    // tempo esgotado seguem como "Sem conexão com a internet." (BR-ACS-008).
+    const code = firebaseErrorCode(error);
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
+      throw new AppError('wrong-current-password', 'Senha atual incorreta.');
+    }
+    throw error;
+  }
+}
+
+async function updatePasswordOf(user: User, newPassword: string) {
+  try {
+    await withTimeout(
+      updatePassword(user, newPassword),
+      PASSWORD_CHANGE_TIMEOUT_MS,
+    );
+  } catch (error) {
+    const code = firebaseErrorCode(error);
+    if (code === 'auth/weak-password') {
+      throw new AppError(
+        'weak-password',
+        `A senha precisa ter pelo menos ${PASSWORD_MIN_LENGTH} caracteres.`,
+      );
+    }
+    // A senha atual já foi aceita: a troca pode ter acontecido (BR-ACS-008).
+    if (
+      error instanceof TimeoutError ||
+      code === 'auth/network-request-failed'
+    ) {
+      throw new AppError(
+        'password-change-unconfirmed',
+        'Não foi possível confirmar a troca. Se a senha atual não funcionar mais, use a nova.',
+      );
+    }
+    throw error;
   }
 }
 

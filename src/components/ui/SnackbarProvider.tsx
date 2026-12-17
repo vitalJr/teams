@@ -8,11 +8,14 @@ import React, {
 } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { motion } from '../theme';
+import type { IconName } from './icons';
 import { Snackbar, type SnackbarAction } from './Snackbar';
 
 export type SnackbarOptions = {
   message: string;
   action?: SnackbarAction;
+  /** Ícone opcional antes do texto; sem ele, só o texto (padrão). */
+  icon?: IconName;
   /** Distância da base da tela (altura da tab bar, quando houver). */
   bottomOffset?: number;
 };
@@ -57,6 +60,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
             key={current.key}
             message={current.message}
             action={current.action}
+            icon={current.icon}
             bottomOffset={current.bottomOffset ?? 0}
             onDismiss={dismiss}
           />

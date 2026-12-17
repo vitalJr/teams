@@ -16,6 +16,9 @@ export type AppErrorCode =
   | 'profile-not-allowed'
   | 'profile-unavailable'
   | 'sign-up-failed'
+  | 'wrong-current-password'
+  | 'weak-password'
+  | 'password-change-unconfirmed'
   | 'validation'
   | 'unexpected';
 

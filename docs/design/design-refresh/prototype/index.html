@@ -478,9 +478,42 @@ acs02:(v)=>{
  return out+extra;},
 acs02Account:(v)=>{const base=S.account('unverified');return v==='countdown'?base.replace(NOTICE(),NB({a2:'Reenviar em 52 s',d2:true})):base.replace(NOTICE(),NB());},
 });
+/* ---------- STEP-ACS-03: Trocar senha ---------- */
+const eyeOffBtn=`<div class="iconbtn" style="color:var(--onSurfaceVariant)"><svg class="i s20" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16"/></svg></div>`;
+const CPF=({cur=['',''],nw=['',''],cf=['',''],msg='',btn='Alterar senha',busy=false,big=false,intro=true,vis=false}={})=>{
+ const f=(lab,[val,st],help,ph)=>field(lab,val||'',{state:st==='err'?'err':st,help:st==='err'?help:(ph||''),trail:(vis&&lab==='Nova senha')?eyeOffBtn:eyeBtn});
+ const sty=big?'<style>.cpbig .lab{font-size:28px!important;line-height:36px!important}.cpbig .help,.cpbig .bodySmall{font-size:28px!important;line-height:38px!important}.cpbig .input{min-height:72px;height:auto;font-size:32px}.cpbig .btn{font-size:32px;height:auto;min-height:64px}</style>':'';
+ return `${sty}${status()}${navh('Trocar senha')}<div class="auth ${big?'cpbig':''}" style="padding-top:20px;overflow:hidden">${intro?'<div class="bodySmall muted">Por segurança, confirme sua senha atual antes de criar a nova.</div>':''}
+ ${f('Senha atual',cur,cur[2])}
+ ${f('Nova senha',nw,nw[2],'Mínimo de 8 caracteres.')}
+ ${f('Confirmar nova senha',cf,cf[2])}
+ ${msg?`<div class="banner error" role="alert">${ic('alert','s20')}<span>${msg}</span></div>`:''}
+ <div class="btn filled ${busy?'':''}">${busy?SPIN+'Alterando senha…':btn}</div></div>${home()}`;};
+const D8='••••••••',D10='••••••••••',D11='•••••••••••';
+const acsAccount=(snack)=>`${status()}<div class="lt"><div class="row"><span class="headline">Conta</span></div></div>
+ <div style="flex:1;background:var(--background);overflow:hidden"><div class="hero" style="padding:16px">${av('AS',4,72)}<div class="title">Ana Souza</div><div class="bodySmall muted">ana.souza@email.com</div></div>
+ ${slabel('Conta')}<div class="group">${srow('key','Trocar senha')}</div>
+ ${slabel('Privacidade')}<div class="group">${srow('ban','Usuários bloqueados',{val:'2'})}</div>
+ ${slabel('Sessão')}<div class="group">${srow('logout','Sair',{d:true})}</div></div>
+ ${tabs(3,{conv:'2',req:'1'})}${snack?snk('Senha alterada.',96):''}`;
+Object.assign(S,{
+acs03:(v)=>{
+ if(v==='filled') return CPF({cur:[D8,''],nw:[D10,''],cf:[D10,'focus']});
+ if(v==='visible') return CPF({cur:[D8,''],nw:['lua-de-prata-42','focus'],cf:['',''],vis:true});
+ if(v==='errors') return CPF({cur:['','err','Digite sua senha atual.'],nw:['abc1234','err','A senha precisa ter pelo menos 8 caracteres.'],cf:[D11,'err','As senhas não conferem.'],vis:true}).replace('<span class="v">abc1234</span>','<span class="v">abc1234</span>');
+ if(v==='same') return CPF({cur:[D8,''],nw:[D8,'err','A nova senha deve ser diferente da atual.'],cf:[D8,'']});
+ if(v==='wrong') return CPF({cur:['','err','Senha atual incorreta.'],nw:[D10,''],cf:[D10,'']}).replace('<div class="input err">','<div class="input err" style="outline:2px solid var(--primary);outline-offset:3px">');
+ if(v==='busy') return CPF({cur:[D8,''],nw:[D10,''],cf:[D10,''],busy:true});
+ if(v==='offline') return CPF({cur:[D8,''],nw:[D10,''],cf:[D10,''],msg:'Sem conexão com a internet.'});
+ if(v==='unconfirmed') return CPF({cur:[D8,''],nw:[D10,''],cf:[D10,''],msg:'Não foi possível confirmar a troca. Se a senha atual não funcionar mais, use a nova.'});
+ if(v==='toomany') return CPF({cur:[D8,''],nw:[D10,''],cf:[D10,''],msg:'Muitas tentativas. Tente novamente em alguns minutos.'});
+ if(v==='large') return CPF({cur:['','focus'],nw:['',''],cf:['',''],big:true});
+ return CPF({cur:['','focus']});},
+acs03Account:(v)=>acsAccount(v==='done'),
+});
 /* ---------- roteamento ---------- */
 const q=new URLSearchParams(location.search);
-const LIST=[['login'],['login','error'],['loginLoading'],['signup'],['signup','error'],['forgot'],['forgot','success'],['completeProfile'],['completeProfile','error'],['completeProfile','saving'],['completeProfile','taken'],['completeProfile','offline'],['completeProfile','loadfail'],['conversations'],['conversations','loading'],['conversations','empty'],['conversations','error'],['conversations','search'],['contacts'],['contactsEmpty'],['requests'],['requests','sent'],['account'],['account','confirm'],['chat'],['chat','empty'],['chat','failed'],['chatFailedSheet'],['chat','scroll'],['chat','long'],['addContact'],['addContact','error'],['addContact','success'],['conversations','unverified'],['account','unverified'],['chatMenu'],['chat','readonly'],['chat','blocked'],['chat','deleted'],['contactProfile'],['editProfile'],['editProfile','sheet'],['changePassword'],['blockedUsers'],['deleteAccount'],['deleteAccount','confirm'],['login','deleted'],['chat','images'],['imagePreview'],['imageViewer'],['newGroupSelect'],['newGroupName'],['chat','group'],['groupInfo'],['inAppNotice'],['con02ContactsSheet'],['con02ChatMenu'],['con02RequestSheet'],['con02BlockConfirm'],['con02BlockConfirm','request'],['con02RequestBusy'],['con02RequestDone'],['con02ChatBlocked'],['con02ChatBlocked','confirm'],['con02ChatBlocked','busy'],['con02ChatBlocked','unblocked'],['con02ChatBlocked','offline'],['con02Account'],['con02Blocked'],['con02Blocked','loading'],['con02Blocked','empty'],['con02Blocked','error'],['con02Blocked','offline'],['con02Blocked','confirm'],['con02Blocked','busy'],['con02Blocked','done'],['con02AddContactBlocked'],['con02ChatReadOnlyMenu'],['con02ChatAfterBlock'],['con02AddContactBlocker'],['con03Notice','removed'],['con03Notice','sent'],['con03Notice','sentSnack'],['con03Notice','received'],['con03Notice','blocked'],['con03Notice','loading'],['con03AddContactPrefilled'],['con03AddContactNeutral'],['acs02'],['acs02','checking'],['acs02','notyet'],['acs02','resent'],['acs02','countdown'],['acs02','toomany'],['acs02','offline'],['acs02','large'],['acs02Account'],['acs02Account','countdown']];
+const LIST=[['login'],['login','error'],['loginLoading'],['signup'],['signup','error'],['forgot'],['forgot','success'],['completeProfile'],['completeProfile','error'],['completeProfile','saving'],['completeProfile','taken'],['completeProfile','offline'],['completeProfile','loadfail'],['conversations'],['conversations','loading'],['conversations','empty'],['conversations','error'],['conversations','search'],['contacts'],['contactsEmpty'],['requests'],['requests','sent'],['account'],['account','confirm'],['chat'],['chat','empty'],['chat','failed'],['chatFailedSheet'],['chat','scroll'],['chat','long'],['addContact'],['addContact','error'],['addContact','success'],['conversations','unverified'],['account','unverified'],['chatMenu'],['chat','readonly'],['chat','blocked'],['chat','deleted'],['contactProfile'],['editProfile'],['editProfile','sheet'],['changePassword'],['blockedUsers'],['deleteAccount'],['deleteAccount','confirm'],['login','deleted'],['chat','images'],['imagePreview'],['imageViewer'],['newGroupSelect'],['newGroupName'],['chat','group'],['groupInfo'],['inAppNotice'],['con02ContactsSheet'],['con02ChatMenu'],['con02RequestSheet'],['con02BlockConfirm'],['con02BlockConfirm','request'],['con02RequestBusy'],['con02RequestDone'],['con02ChatBlocked'],['con02ChatBlocked','confirm'],['con02ChatBlocked','busy'],['con02ChatBlocked','unblocked'],['con02ChatBlocked','offline'],['con02Account'],['con02Blocked'],['con02Blocked','loading'],['con02Blocked','empty'],['con02Blocked','error'],['con02Blocked','offline'],['con02Blocked','confirm'],['con02Blocked','busy'],['con02Blocked','done'],['con02AddContactBlocked'],['con02ChatReadOnlyMenu'],['con02ChatAfterBlock'],['con02AddContactBlocker'],['con03Notice','removed'],['con03Notice','sent'],['con03Notice','sentSnack'],['con03Notice','received'],['con03Notice','blocked'],['con03Notice','loading'],['con03AddContactPrefilled'],['con03AddContactNeutral'],['acs02'],['acs02','checking'],['acs02','notyet'],['acs02','resent'],['acs02','countdown'],['acs02','toomany'],['acs02','offline'],['acs02','large'],['acs02Account'],['acs02Account','countdown'],['acs03'],['acs03','filled'],['acs03','visible'],['acs03','errors'],['acs03','same'],['acs03','wrong'],['acs03','busy'],['acs03','offline'],['acs03','toomany'],['acs03','unconfirmed'],['acs03','large'],['acs03Account'],['acs03Account','done']];
 const render=(s,v,t)=>`<div class="phone" data-theme="${t}" id="${s}${v?'-'+v:''}-${t}">${S[s](v)}</div>`;
 const root=document.getElementById('root');
 if(q.get('s')){document.body.style.background='transparent';root.innerHTML=render(q.get('s'),q.get('v')||undefined,q.get('t')||'light');}
