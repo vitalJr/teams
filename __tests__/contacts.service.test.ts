@@ -123,6 +123,19 @@ describe('sendContactRequest', () => {
     expect(databaseMock.update).not.toHaveBeenCalled();
   });
 
+  it('should tell the blocker to unblock first and write nothing (BR-CON-008)', async () => {
+    mockData['blocks/ana/bia'] = {
+      name: 'Bia',
+      email: 'bia@example.com',
+      createdAt: 1,
+    };
+
+    await expect(sendContactRequest('bia@example.com')).rejects.toThrow(
+      'Você bloqueou esta pessoa. Desbloqueie para enviar um pedido.',
+    );
+    expect(databaseMock.update).not.toHaveBeenCalled();
+  });
+
   it('should allow sending again right after a decline removed the request', async () => {
     // A recusa apagou os dois lados: nada sobra em sentRequests/ana/bia.
     await sendContactRequest('bia@example.com');
@@ -175,13 +188,28 @@ describe('sendContactRequest', () => {
       );
     });
 
-    it('should show a neutral message when the cause cannot be seen', async () => {
+    it('should show the neutral message when the target blocked the user (S-CON-1)', async () => {
       databaseMock.update.mockImplementationOnce(async () => {
         throw permissionDenied();
       });
 
       await expect(sendContactRequest('bia@example.com')).rejects.toThrow(
-        'Não foi possível enviar o pedido para este usuário.',
+        'Não é possível enviar um pedido para esta pessoa agora.',
+      );
+    });
+
+    it('should explain that the user blocked the target in the meantime (BR-CON-008)', async () => {
+      databaseMock.update.mockImplementationOnce(async () => {
+        mockData['blocks/ana/bia'] = {
+          name: 'Bia',
+          email: 'bia@example.com',
+          createdAt: 1,
+        };
+        throw permissionDenied();
+      });
+
+      await expect(sendContactRequest('bia@example.com')).rejects.toThrow(
+        'Você bloqueou esta pessoa. Desbloqueie para enviar um pedido.',
       );
     });
 
@@ -218,8 +246,8 @@ describe('sendContactRequest', () => {
     });
 
     await expect(sendContactRequest('bia@example.com')).rejects.toBe(error);
-    // userEmails, o perfil e as três checagens: nenhuma releitura depois do erro.
-    expect(databaseMock.get).toHaveBeenCalledTimes(5);
+    // userEmails, o perfil e as quatro checagens: nenhuma releitura depois do erro.
+    expect(databaseMock.get).toHaveBeenCalledTimes(6);
   });
 });
 

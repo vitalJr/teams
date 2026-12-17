@@ -115,12 +115,12 @@ Independentes, a qualquer momento: SRC-01, UNR-03
 
 Cada documento da fase 2 tem a §13 com os passos em detalhe: [contact-requests](contact-requests/README.md#13-ordem-de-implementação) (REQ), [contact-management](contact-management/README.md#13-ordem-de-implementação) (CON), [account-security](account-security/README.md#13-ordem-de-implementação) (ACS), [profile](profile/README.md#13-ordem-de-implementação) (PRF) e o STEP-DSG-09 em [design-refresh](design-refresh/README.md#13-ordem-de-implementação). Mesmas regras da §4.1: cada passo deixa o app funcionando e pode ser publicado sozinho; regras do banco e app do mesmo passo são publicados juntos. Pré-requisito: fase 1 concluída (o STEP-DSG-08 não bloqueia a fase 2).
 
-**Simplificação de 2026-12-14 (decisão do usuário):** a expiração de 30 dias e o intervalo de 7 dias após recusa saíram da fase 2. O STEP-REQ-01 fica sem expiração e o STEP-REQ-02 passa a ser o passo adiado (backlog), com esse trabalho. Na mesma data: Q-REQ-2 = B (recusar apaga o pedido dos dois lados; o remetente pode reenviar na hora), Q-REQ-3 = A (some em silêncio) e Q-CON-2 = B (bloquear também apaga o pedido do bloqueado, como uma recusa). A fase 2 tem **10 passos** (mais o STEP-DSG-09): 1 concluído (STEP-ACS-01, PR #45) e **9 a fazer**.
+**Simplificação de 2026-12-14 (decisão do usuário):** a expiração de 30 dias e o intervalo de 7 dias após recusa saíram da fase 2. O STEP-REQ-01 fica sem expiração e o STEP-REQ-02 passa a ser o passo adiado (backlog), com esse trabalho. Na mesma data: Q-REQ-2 = B (recusar apaga o pedido dos dois lados; o remetente pode reenviar na hora), Q-REQ-3 = A (some em silêncio) e Q-CON-2 = B (bloquear também apaga o pedido do bloqueado, como uma recusa). A fase 2 tem **10 passos** (mais o STEP-DSG-09): 4 concluídos (STEP-ACS-01, PR #45; STEP-REQ-01, PR #47; STEP-CON-01, 2026-12-14; STEP-CON-02, 2026-12-17) e **6 a fazer**.
 
 | Onda | Passos (paralelos dentro da onda) | Depende de | Dados (DM) |
 |---|---|---|---|
-| 7 | ~~STEP-ACS-01~~ (concluído) · STEP-REQ-01 · STEP-CON-01 | fase 1 | DM-7 (só `sentRequests`, sem expiração) |
-| 8 | STEP-ACS-02 · STEP-ACS-03 · STEP-PRF-01 · STEP-CON-02 | STEP-ACS-01 (ACS-02, ACS-03, PRF-01); STEP-CON-01 e STEP-REQ-01 (CON-02) | DM-6, DM-8 |
+| 7 | ~~STEP-ACS-01~~ (concluído) · ~~STEP-REQ-01~~ (concluído) · ~~STEP-CON-01~~ (concluído) | fase 1 | DM-7 (só `sentRequests`, sem expiração) |
+| 8 | STEP-ACS-02 · STEP-ACS-03 · STEP-PRF-01 · ~~STEP-CON-02~~ (concluído) | STEP-ACS-01 (ACS-02, ACS-03, PRF-01); STEP-CON-01 e STEP-REQ-01 (CON-02) | DM-6, DM-8 |
 | 9 | STEP-PRF-02 · STEP-CON-03 · STEP-PRF-03 | STEP-PRF-01 (PRF-02); STEP-CON-02 (CON-03); STEP-CON-02 e STEP-PRF-01 (PRF-03) | — |
 | — | STEP-DSG-09 (sem entrega isolada: concluído quando os passos de ACS, REQ, CON e PRF estiverem prontos) | ondas 7–9 | — |
 | backlog | STEP-REQ-02 (expiração e intervalo após recusa, **adiado**) | STEP-REQ-01, STEP-CON-02 | `declinedRequests` e regras de prazo |
@@ -133,11 +133,11 @@ ACS-01 (concluído) ─┬─ ACS-02
                     └─ PRF-01 ─┬─ PRF-02
                                └─ PRF-03 (também depende de CON-02)
 REQ-01 ─┐
-CON-01 ─┴─ CON-02 ── CON-03
+CON-01 ─┴─ CON-02 ── CON-03   (REQ-01, CON-01 e CON-02 concluídos)
 Backlog: REQ-02 (depois de REQ-01 e CON-02)
 ```
 
-**Ordem sequencial recomendada** (um passo por vez, para quem trabalha sozinho): ~~ACS-01~~ → REQ-01 → CON-01 → CON-02 → CON-03 → ACS-02 → ACS-03 → PRF-01 → PRF-02 → PRF-03 (**9 passos restantes**). Motivo: primeiro as regras do banco de pedidos e contatos (G8, G9 e, pelo bloqueio, G3), na ordem em que uma depende da outra; depois o que só usa o Firebase Auth (ACS-02, ACS-03); por último o perfil, a maior mudança de telas, cujo PRF-03 precisa de remover e bloquear prontos. Até o PRF-01, "Enviados" mostra só o e-mail, como permite a FR-REQ-002.
+**Ordem sequencial recomendada** (um passo por vez, para quem trabalha sozinho): ~~ACS-01~~ → ~~REQ-01~~ → ~~CON-01~~ → ~~CON-02~~ → CON-03 → ACS-02 → ACS-03 → PRF-01 → PRF-02 → PRF-03 (**6 passos restantes**). Motivo: primeiro as regras do banco de pedidos e contatos (G8, G9 e, pelo bloqueio, G3), na ordem em que uma depende da outra; depois o que só usa o Firebase Auth (ACS-02, ACS-03); por último o perfil, a maior mudança de telas, cujo PRF-03 precisa de remover e bloquear prontos. Até o PRF-01, "Enviados" mostra só o e-mail, como permite a FR-REQ-002.
 
 **Cuidados no paralelismo:** passos da mesma onda tocam os mesmos arquivos:
 - `database.rules.json` e `rules-tests/`: REQ-01, CON-02 e PRF-01 (e testes no CON-01). CON-02 e PRF-01 estão na mesma onda: fazer em sequência. A cláusula do `sentRequests` na leitura de `publicProfiles` fica com quem vier depois entre REQ-01 e PRF-01.
@@ -188,7 +188,9 @@ As perguntas do STEP-DLV-03 e do STEP-SRC-03 foram respondidas em 2026-12-11 (se
 
 As quatro perguntas do planejamento da fase 2 (Q-REQ-1, Q-PRF-1, Q-CON-1, Q-ACS-1) foram respondidas em 2026-12-12 (seção 9).
 
-As perguntas abertas em 2026-12-14 (Q-REQ-2, Q-REQ-3, Q-CON-2) foram respondidas no mesmo dia (seção 9). **Nenhuma em aberto.**
+As perguntas abertas em 2026-12-14 (Q-REQ-2, Q-REQ-3, Q-CON-2) foram respondidas no mesmo dia (seção 9).
+
+As perguntas do STEP-CON-02 abertas em 2026-12-17 (Q-CON-3, Q-CON-4, Q-CON-5) foram respondidas no mesmo dia (seção 9). **Nenhuma em aberto.**
 
 ## 8. Suposições (todas confirmadas em 2026-12-10, Q16 = A)
 
@@ -253,3 +255,6 @@ Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora d
 | 2026-12-14 | **Simplificação de pedidos (REQ)** | Decisão do usuário: "Quero simplificar, quero remover os tempos de expiração por enquanto do STEP-REQ-01 e os 7 dias para esperar no banco após uma recusa do STEP-REQ-02." Expiração de 30 dias (FR-REQ-006, BR-REQ-007) e intervalo de 7 dias (BR-REQ-005, BR-REQ-009) adiados para o backlog (STEP-REQ-02), com os textos mantidos e marcados. STEP-CON-02 passa a depender do STEP-REQ-01 e cria a mensagem neutra. §4.2 refeita: ondas 7–9, 9 passos restantes. Ajustados contact-requests, contact-management, unread-and-timestamps (BR-UNR-003) e §1, §3, §5, §8 aqui. Q-REQ-1 = A mantida. Aberta a Q-REQ-2. |
 | 2026-12-14 | **Q-REQ-2 = B (REQ)** | Resposta do usuário: recusar apaga o pedido dos dois lados; o remetente vê que não está mais pendente e pode reenviar na hora. Substitui a Q6 = A na parte "a recusa não é revelada". Ajustados contact-requests e contact-management (BR-CON-007 em revisão). Abertas a Q-REQ-3 (o que o remetente vê) e a Q-CON-2 (efeito no bloqueio). Ondas e ordem da §4.2 não mudam. |
 | 2026-12-14 | **Q-REQ-3 = A e Q-CON-2 = B (REQ, CON)** | Respostas do usuário: o pedido recusado some em silêncio dos "Enviados" do remetente; bloquear também tira o pedido do bloqueado dos "Enviados" dele, e ao reenviar ele vê "Não é possível enviar um pedido para esta pessoa agora.". S-CON-1 e BR-CON-007 reescritas (o bloqueio não é anunciado, mas pode ser percebido ao reenviar); BA-7 substituída. STEP-REQ-01 e STEP-CON-02 desbloqueados. Nenhuma pergunta em aberto. |
+| 2026-12-17 | **Q-CON-3, Q-CON-4 e Q-CON-5 = A (CON)** | Respostas do usuário ("3A 4A 5A") às perguntas do modelo de dados e do design para o STEP-CON-02: quem bloqueou e tenta enviar pedido vê "Você bloqueou esta pessoa. Desbloqueie para enviar um pedido." (BR-CON-008); bloquear em qualquer conversa 1:1, inclusive somente leitura; se o pedido sumir com a confirmação aberta, bloqueia assim mesmo (BR-CON-009). A faixa "Você bloqueou {nome}." continua no STEP-CON-03. Ver [contact-management](contact-management/README.md). |
+| 2026-12-17 | **STEP-CON-02 concluído (CON)** | Bloquear e desbloquear implementado e verificado (typecheck, lint, 1205 testes unitários, 173 testes de regras; revisão de código corrigida; teste manual do usuário: "Funcionou, pode abrir o PR com esta feature."). `database.rules.json` publicado no projeto Firebase real em 2026-12-17, a pedido do usuário. §4.2 atualizada: 3 concluídos, 7 a fazer. Nenhuma regra alterada. |
+| 2026-12-17 | **STEP-REQ-01 concluído (REQ)** | PR #47 já mesclado; o usuário confirmou e pediu para marcar como pronto ("pode marcar como pronto e abrir o PR das alterações"). §4.2 atualizada: 4 concluídos, 6 a fazer. Nenhuma regra alterada. |

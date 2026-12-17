@@ -2,6 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import {
+  BLOCK_LABEL,
   ContactActionsSheet,
   REMOVE_CONTACT_LABEL,
 } from '../../components/contacts/ContactActionsSheet';
@@ -13,6 +14,7 @@ import {
   SubscriptionList,
   type EmptyStateProps,
 } from '../../components/ui';
+import { useBlockUser } from '../../hooks/useBlockUser';
 import { useContacts } from '../../hooks/useContacts';
 import { useOpenChat } from '../../hooks/useOpenChat';
 import { useRemoveContact } from '../../hooks/useRemoveContact';
@@ -27,6 +29,7 @@ export function ContactsTab() {
   const contacts = useContacts();
   const openChat = useOpenChat();
   const removeContact = useRemoveContact();
+  const { confirmBlock } = useBlockUser();
   const navigation = useNavigation();
   // Contato do toque longo (ActionSheet aberto), screens.md §5.
   const [selected, setSelected] = useState<Contact | null>(null);
@@ -92,6 +95,7 @@ export function ContactsTab() {
                 label: REMOVE_CONTACT_LABEL,
                 onActivate: () => removeContact(contact),
               },
+              { label: BLOCK_LABEL, onActivate: () => confirmBlock(contact) },
             ]}
           />
         )}
@@ -101,6 +105,11 @@ export function ContactsTab() {
         onRemove={() => {
           if (selected !== null) {
             removeContact(selected);
+          }
+        }}
+        onBlock={() => {
+          if (selected !== null) {
+            confirmBlock(selected);
           }
         }}
         onClose={() => setSelected(null)}

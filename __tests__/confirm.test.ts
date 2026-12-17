@@ -1,5 +1,5 @@
 import { Alert, type AlertButton } from 'react-native';
-import { confirmDestructive } from '../src/lib/confirm';
+import { confirmAction, confirmDestructive } from '../src/lib/confirm';
 
 describe('confirmDestructive', () => {
   const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -47,5 +47,42 @@ describe('confirmDestructive', () => {
     });
 
     expect(shownButtons()[0]?.text).toBe('Voltar');
+  });
+});
+
+describe('confirmAction', () => {
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+
+  beforeEach(() => alertSpy.mockClear());
+
+  it('should use the default style for the confirm button (unblock is not destructive)', () => {
+    confirmAction({
+      title: 'Desbloquear Bia?',
+      message:
+        'Esta pessoa não volta para seus contatos. Para conversar, envie um novo pedido.',
+      confirmLabel: 'Desbloquear',
+      onConfirm: jest.fn(),
+    });
+
+    const buttons: AlertButton[] = alertSpy.mock.calls[0]?.[2] ?? [];
+    expect(buttons.map(({ text, style }) => ({ text, style }))).toEqual([
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Desbloquear', style: 'default' },
+    ]);
+  });
+
+  it('should run the action only when the confirm button is pressed', () => {
+    const onConfirm = jest.fn();
+    confirmAction({
+      title: 'Desbloquear Bia?',
+      confirmLabel: 'Desbloquear',
+      onConfirm,
+    });
+
+    const buttons: AlertButton[] = alertSpy.mock.calls[0]?.[2] ?? [];
+    buttons[0]?.onPress?.();
+    expect(onConfirm).not.toHaveBeenCalled();
+    buttons[1]?.onPress?.();
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 });

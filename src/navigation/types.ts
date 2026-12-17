@@ -13,6 +13,7 @@ export type RootStackParamList = {
   ProfileError: undefined;
   Home: NavigatorScreenParams<HomeTabParamList> | undefined;
   AddContact: undefined;
+  BlockedUsers: undefined;
   Chat: { contactId: string; name: string };
 };
 

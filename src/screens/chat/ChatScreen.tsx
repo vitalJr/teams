@@ -10,6 +10,7 @@ import { MessageList } from '../../components/chat/MessageList';
 import type { ColorTokens } from '../../components/theme';
 import { ConnectionBanner, EmptyState, ErrorState } from '../../components/ui';
 import { useCurrentUser } from '../../hooks/useAuth';
+import { isInBlockedList, useBlockedUsers } from '../../hooks/useBlockedUsers';
 import { useChatAccess } from '../../hooks/useChatAccess';
 import { useChatContactMenu } from '../../hooks/useChatContactMenu';
 import { useComposerDraft } from '../../hooks/useComposerDraft';
@@ -37,15 +38,23 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   const access = useChatAccess(contactId);
   const isReadOnly = access === 'readOnly';
   useReturnedText(contactId, access, draft.restore);
-  const contactMenu = useChatContactMenu({ id: contactId, name }, !isReadOnly);
+  const blockedUsers = useBlockedUsers();
+  const contactMenu = useChatContactMenu(
+    { id: contactId, name },
+    {
+      canRemove: !isReadOnly,
+      canBlock: !isInBlockedList(blockedUsers, contactId),
+    },
+  );
+  const hasMenu = contactMenu.hasOptions;
 
   useLayoutEffect(() => {
     navigation.setOptions({
-      headerRight: isReadOnly
-        ? undefined
-        : () => <ChatOptionsButton onPress={contactMenu.open} />,
+      headerRight: hasMenu
+        ? () => <ChatOptionsButton onPress={contactMenu.open} />
+        : undefined,
     });
-  }, [navigation, isReadOnly, contactMenu.open]);
+  }, [navigation, hasMenu, contactMenu.open]);
 
   const isNewChat = live.status === 'ready' && messages.length === 0;
   // Sem a página do servidor (ex.: abriu o chat sem internet), as minhas

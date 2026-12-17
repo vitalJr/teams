@@ -85,7 +85,7 @@ Notas: o remetente lê o perfil do destinatário enquanto o próprio `sentReques
 
 > **Fase 1 (STEP-SEC-01, implementado em `database.rules.json`):** só as linhas de remetente, `«ALIVE»`, destinatário existe, `deletedUsers` do destinatário e contatos (nos dois sentidos), mais `!root.child('contactRequests').child($fromUid).child($toUid).exists()` **sem prazo**. Sem `sentRequests` no `.validate` e **sem** `!data.exists()`: hoje o remetente consegue sobrescrever o próprio pedido pendente (que ganha `createdAt = now`). Isso passa a ser negado no STEP-REQ-01.
 >
-> **Fase 2 (revisado em 2026-12-14):** STEP-REQ-01 acrescenta `!data.exists()`, o par com `sentRequests` (criação e exclusão) e a regra de `sentRequests`; STEP-CON-02 acrescenta as duas linhas de `blocks`. Prazos e `declinedRequests` ficam para o STEP-REQ-02 (§4.1).
+> **Fase 2 (revisado em 2026-12-14):** STEP-REQ-01 acrescenta `!data.exists()`, o par com `sentRequests` (criação e exclusão) e a regra de `sentRequests`; STEP-CON-02 acrescenta as duas linhas de `blocks` (texto exato em §12). Prazos e `declinedRequests` ficam para o STEP-REQ-02 (§4.1).
 >
 > **STEP-REQ-01 implementado em `database.rules.json` (2026-12-14):** `«REQ_CREATE_OK»` sem as linhas de `blocks`, o par nos dois `.validate` e nas duas exclusões, e `«SENT_DELETE_OK»` como abaixo. **Não** entraram os `.write` dos nós pai (`contactRequests/$toUid` e `sentRequests/$fromUid`, "limpar tudo"): são da exclusão de conta (fase 4). Limite conhecido: apagar um caminho que não existe é sempre aceito (`!data.exists()`, necessário para o W9), então cancelar depois de um aceite passa sem efeito; quem mostra "Este pedido não está mais pendente." é o app (write-sets W4/W5).
 
@@ -197,19 +197,43 @@ Ao retomar, rever o par na exclusão: a limpeza tardia de um pedido vencido prec
 ```jsonc
 "blocks": { "$uid": {
   ".read":  "auth != null && auth.uid === $uid",
-  ".write": "auth != null && auth.uid === $uid && !newData.exists()",
+  // ".write" do nó pai ("limpar tudo", W30) só na fase 4, como em contactRequests/sentRequests
   "$blockedUid": {
-    ".write": "auth != null && auth.uid === $uid && (!newData.exists() || («ALIVE» && $blockedUid !== $uid))",
+    ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (!data.exists() && $blockedUid !== $uid && «ALIVE» && root.child('users').child($blockedUid).exists() && «BLOCK_CLEAN»))",
     ".validate": "newData.hasChildren(['name','email','createdAt'])",
     "name":  { ".validate": "newData.isString() && newData.val().length <= 60" },
     "email": { ".validate": "newData.isString() && newData.val().length <= 254" },
-    "createdAt": { ".validate": "«CREATED_NOW»" },
+    "createdAt": { ".validate": "newData.val() === now" },
     "$other": { ".validate": false }
   }
 }}
 ```
 
-Bloqueio e "Enviados" do bloqueado (BR-CON-007, Q-CON-2 = B, 2026-12-14; substitui a BA-7 = A): o bloqueio (W9) apaga `blocks/me/x` (grava), `contactRequests/me/x` e `sentRequests/x/me` na mesma operação, como uma recusa. A garantia vem do par de §4: o bloqueador só apaga `sentRequests/x/me` junto com o próprio recebido (`«SENT_DELETE_OK»`), e apagar o recebido deixando o `sentRequests` do bloqueado é negado. A regra **não** depende de `declinedRequests` (adiado). Depois do W9, o reenvio do bloqueado é negado pelas linhas de `blocks` de `«REQ_CREATE_OK»`.
+`«BLOCK_CLEAN»` (FR-CON-002, BR-CON-007, §9 "Pedido pendente no momento do bloqueio"; `N = «NR(3)»`): no estado novo não sobra contato nem pedido em nenhum sentido.
+
+```
+!N.child('contacts').child($uid).child($blockedUid).exists()
+&& !N.child('contacts').child($blockedUid).child($uid).exists()
+&& !N.child('contactRequests').child($uid).child($blockedUid).exists()       // pedido dele para mim
+&& !N.child('sentRequests').child($blockedUid).child($uid).exists()          // o "Enviados" dele (Q-CON-2 = B)
+&& !N.child('contactRequests').child($blockedUid).child($uid).exists()       // pedido meu para ele
+&& !N.child('sentRequests').child($uid).child($blockedUid).exists()
+```
+
+Decisões (revisão de 2026-12-17, STEP-CON-02):
+- **Entrada imutável**: só criação (`!data.exists()`) e exclusão. Sem `«CREATED_NOW»`: regravar um bloqueio existente é negado, para a data da lista (FR-CON-003) não mudar. BR-CON-005 ("bloquear quem já está bloqueado não tem efeito e não gera erro") é feito pelo app: se `blocks/me/x` existe, não grava; se a gravação for negada e a releitura mostrar o bloqueio (outro aparelho), trata como sucesso (write-sets W9).
+- **`«BLOCK_CLEAN»` na criação**: sem ele, um `blocks/me/x` sozinho passaria e deixaria o contato e o pedido do bloqueado pendentes (BR-CON-007 violada, e o bloqueado veria o bloqueador em Contatos com envio recusado, o que denunciaria o bloqueio). As linhas de `sentRequests` repetem o que o par de §4 já garante; ficam explícitas para a BR-CON-007 não depender de mudanças futuras no par (STEP-REQ-02).
+- **Alvo precisa existir** (`users/$blockedUid`): evita chaves lixo; conta excluída (fase 4) não é bloqueável, e a UI não oferece o bloqueio nesse caso (FR-DEL-002).
+- `name`/`email` são cópias **livres** (só tipo e tamanho; `name` pode ser `''` quando a fonte não tem nome): só o próprio bloqueador lê a lista, então um valor falso só o prejudica. Fonte: `contacts/me/x`, `contactRequests/me/x` ou `conversations/me/{c}` (qualquer conversa 1:1, inclusive somente leitura, Q-CON-4 = A; write-sets W9).
+- Exclusão (W10) só pelo dono, sem `«ALIVE»` (a fase 4 e a limpeza tardia precisam apagar).
+
+Bloqueio e "Enviados" do bloqueado (BR-CON-007, Q-CON-2 = B, 2026-12-14; substitui a BA-7 = A): o bloqueio (W9) grava `blocks/me/x` e apaga `contactRequests/me/x` e `sentRequests/x/me` na mesma operação, como uma recusa. A garantia vem de `«BLOCK_CLEAN»` e do par de §4: o bloqueador só apaga `sentRequests/x/me` junto com o próprio recebido (`«SENT_DELETE_OK»`), e apagar o recebido deixando o `sentRequests` do bloqueado é negado. A regra **não** depende de `declinedRequests` (adiado). Depois do W9, o reenvio do bloqueado é negado pelas linhas de `blocks` de `«REQ_CREATE_OK»`.
+
+**Privacidade do bloqueio (S-CON-1, FR-REQ-001, §11 dos requisitos).** O que o bloqueado observa depois do W9 é idêntico ao de uma recusa (W5) seguida de uma remoção (W8): o pedido some dos "Enviados", o contato some, a conversa fica somente leitura e o envio falha com "Vocês não são mais contatos.". Para isso:
+- `messages/.read` e `$messageId/.read` **não** checam `blocks` (BR-CON-002): o bloqueado continua lendo o histórico, como um ex-contato. Acrescentar `blocks` na leitura denunciaria o bloqueio.
+- `blocks` só é lido pelo dono; nenhuma outra regra expõe o conteúdo.
+- Única diferença perceptível pelo app: a rejeição do reenvio de pedido, mostrada com a mensagem neutra "Não é possível enviar um pedido para esta pessoa agora.", a mesma usada para qualquer rejeição que o app não pode explicar (contato antigo de um lado só; conta excluída até a fase 4 ter mensagem própria).
+- Risco residual aceito: um cliente modificado distingue bloqueio de remoção ao tentar gravar `name`/`email` no resumo do bloqueador sem mensagem (permitido a ex-contatos, negado ao bloqueado, §8). Revela o mesmo que o reenvio de pedido já revela.
 
 ## 6. Grupos
 
@@ -333,7 +357,7 @@ Sem `.read` em `attachments/$chatId`: a imagem completa só é lida por id (nunc
   ".read":  "auth != null && auth.uid === $uid",
   ".write": "auth != null && auth.uid === $uid && !newData.exists()",
   "$chatId": {
-    ".write": "auth != null && «ALIVE» && (auth.uid === $uid || (newData.exists() && «WRITER_OK» && «TARGET_OK»))",
+    ".write": "auth != null && «ALIVE» && (auth.uid === $uid || (newData.exists() && «WRITER_OK» && «TARGET_OK» && «NO_BLOCK_OWNER»))",
     ".validate": "newData.hasChildren(['lastMessageId','lastMessage','lastMessageType','lastSenderUid','updatedAt','unreadCount']) && «PREVIEW_OK» && «UNREAD_OK» && «OWNER_ONLY_OK» && «NAME_KEEP_OK»",
     "lastMessageId":   { ".validate": "newData.isString() && newData.val().length <= 40" },
     "lastMessage":     { ".validate": "newData.isString() && newData.val().length <= 1000" },
@@ -356,6 +380,7 @@ Macros do resumo (`MSG = «NR(3)».child('messages').child($chatId).child(newDat
 
 - `«WRITER_OK»` (quem não é o dono): `(«DIRECT» ? «IN_DIRECT(auth.uid)» : «NR(3)».child('chatMembers').child($chatId).child(auth.uid).exists())`
 - `«TARGET_OK»` (o dono do resumo participa): `(«DIRECT» ? ($chatId === auth.uid + '_' + $uid || $chatId === $uid + '_' + auth.uid) : («NR(3)».child('chatMembers').child($chatId).child($uid).exists() && (!«NR(3)».child('chatMembers').child($chatId).child($uid).child('leftAt').exists() || «NR(3)».child('chatMembers').child($chatId).child($uid).child('leftAt').val() === now)))` — o removido recebe só a mensagem da própria remoção; depois disso ninguém escreve no resumo dele (não vaza prévia de mensagens que ele não pode ler).
+- `«NO_BLOCK_OWNER»` (BR-CON-003, STEP-CON-02): `(!root.child('blocks').child($uid).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child($uid).exists())` — quem não é o dono não grava no resumo de quem o bloqueou, nem no de quem ele bloqueou. Sem isso, o bloqueado ainda poderia regravar `name`/`email` no resumo do bloqueador sem mensagem (permitido a ex-contatos). Não afeta o dono. Vale também para grupos (fase 3): bloqueio não impede estar no mesmo grupo, mas o membro bloqueado gravaria a prévia no resumo do bloqueador ao enviar no grupo; **decidir na fase 3** se a macro fica só no ramo `«DIRECT»` (provável: o envio em grupo não deve falhar por bloqueio entre dois membros). **Fase 4:** a anonimização do W30 (o excluído apaga `name`/`email` do resumo 1:1 do outro) passa por este ramo; acrescentar a exceção `|| «NR(3)».child('deletedUsers').child(auth.uid).exists()` à macro, senão quem foi bloqueado não consegue excluir a conta.
 - `«PREVIEW_CHANGED»`: `!data.exists() || newData.child('lastMessageId').val() !== data.child('lastMessageId').val() || newData.child('lastMessage').val() !== data.child('lastMessage').val() || newData.child('lastMessageType').val() !== data.child('lastMessageType').val() || newData.child('lastSenderUid').val() !== data.child('lastSenderUid').val() || newData.child('updatedAt').val() !== data.child('updatedAt').val()`
 - `«PREVIEW_OK»` (BR-SEC-001/001a, espelho exato):
 
@@ -463,3 +488,57 @@ O marcador só pode ser gravado na mesma operação que apaga perfil, perfil pú
 | `messages/$chatId/$messageId`, `attachments/$chatId/$messageId` | 3 |
 | `conversations/$uid/$chatId` | 3 (filhos: 4) |
 | `deletedUsers/$uid` | 2 |
+
+## 12. STEP-CON-02 (DM-8): mudanças exatas em `database.rules.json`
+
+Revisão de 2026-12-17, conferida contra o `database.rules.json` atual (STEP-REQ-01 e STEP-CON-01 publicados). Expressões já expandidas, sem macros. Validado num **rascunho fora do repositório** (cópia das regras + 10 testes de sonda, emulador): os 116 testes atuais e os novos passam. `dev-mobile-senior` aplica as quatro mudanças e escreve os testes de [rules-tests](rules-tests.md) §4.1.
+
+Notação: `PEER` = `$chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '')` (o texto que já aparece no arquivo); `N` = `newData.parent().parent().parent()`.
+
+**1. `contactRequests/$toUid/$fromUid/.write`** (`«REQ_CREATE_OK»`, FR-REQ-001, BR-CON-003): no ramo `newData.exists() ? (…)`, logo depois de `!root.child('contactRequests').child($fromUid).child($toUid).exists()` e antes do `) :`, acrescentar:
+
+```
+ && !root.child('blocks').child($toUid).child($fromUid).exists() && !root.child('blocks').child($fromUid).child($toUid).exists()
+```
+
+O ramo de exclusão não muda (cancelar, recusar e o W9 continuam passando). `sentRequests` não muda: a criação já exige o `contactRequests` no estado novo.
+
+**2. `messages/$chatId/$messageId/.write`** (`«CAN_SEND»`, BR-CON-003): no fim da expressão, acrescentar:
+
+```
+ && !root.child('blocks').child(auth.uid).child(PEER).exists() && !root.child('blocks').child(PEER).child(auth.uid).exists()
+```
+
+Os dois `.read` de `messages` **não** mudam (BR-CON-002; privacidade, §5).
+
+**3. `conversations/$uid/$chatId/.write`** (`«NO_BLOCK_OWNER»`, BR-CON-003): no ramo de quem não é o dono, trocar o final `… === $uid))` por:
+
+```
+… === $uid && !root.child('blocks').child($uid).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child($uid).exists()))
+```
+
+O ramo do dono não muda (o bloqueador e o bloqueado continuam zerando contador, arquivando e apagando o próprio resumo).
+
+**4. Nó novo `blocks`** (depois de `contacts`):
+
+```json
+"blocks": {
+  "$uid": {
+    ".read": "auth != null && auth.uid === $uid",
+    "$blockedUid": {
+      ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (!data.exists() && $blockedUid !== $uid && !root.child('deletedUsers').child(auth.uid).exists() && root.child('users').child($blockedUid).exists() && !N.child('contacts').child($uid).child($blockedUid).exists() && !N.child('contacts').child($blockedUid).child($uid).exists() && !N.child('contactRequests').child($uid).child($blockedUid).exists() && !N.child('contactRequests').child($blockedUid).child($uid).exists() && !N.child('sentRequests').child($uid).child($blockedUid).exists() && !N.child('sentRequests').child($blockedUid).child($uid).exists()))",
+      ".validate": "newData.hasChildren(['name', 'email', 'createdAt'])",
+      "name": { ".validate": "newData.isString() && newData.val().length <= 60" },
+      "email": { ".validate": "newData.isString() && newData.val().length <= 254" },
+      "createdAt": { ".validate": "newData.val() === now" },
+      "$other": { ".validate": false }
+    }
+  }
+}
+```
+
+(`N` escrito por extenso: `newData.parent().parent().parent()`.) Sem `.write` em `blocks/$uid` (fase 4) e sem `.indexOn` (a lista é lida inteira e ordenada no app).
+
+**Não mudam neste passo:** `contacts` (W8 já apaga os dois lados; o W9 usa o mesmo ramo), `sentRequests` (`«SENT_DELETE_OK»` já cobre o W9), `users`, `userEmails`, `deletedUsers`. Ainda não existem e já nascem com `blocks` quando chegarem: `publicProfiles` (não precisa: o W9 apaga contato e pedidos, que são as únicas cláusulas de leitura), `chatMembers` (`«ADD_OK»`), `typing` (`«CAN_SEND»`).
+
+**Publicação:** regras e app juntos (README §9). Rollback: publicar a versão anterior das regras; os registros em `blocks` ficam inertes.

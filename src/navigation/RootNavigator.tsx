@@ -10,6 +10,7 @@ import { useAuthState } from '../hooks/useAuth';
 import { useProfile } from '../hooks/useProfile';
 import { useTheme } from '../hooks/useTheme';
 import { AddContactScreen } from '../screens/contacts/AddContactScreen';
+import { BlockedUsersScreen } from '../screens/contacts/BlockedUsersScreen';
 import { ChatScreen } from '../screens/chat/ChatScreen';
 import { CompleteProfileScreen } from '../screens/auth/CompleteProfileScreen';
 import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
@@ -84,6 +85,11 @@ export function RootNavigator() {
               name="AddContact"
               component={AddContactScreen}
               options={{ title: 'Adicionar contato' }}
+            />
+            <Stack.Screen
+              name="BlockedUsers"
+              component={BlockedUsersScreen}
+              options={{ title: 'Usuários bloqueados' }}
             />
             <Stack.Screen
               name="Chat"

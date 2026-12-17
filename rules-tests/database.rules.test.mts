@@ -1500,3 +1500,391 @@ describe('pedidos enviados (sentRequests): par, cancelar, recusar e aceitar', ()
     await assertFails(anonDb().ref().update(dropRequest(ALICE, BOB)));
   });
 });
+
+describe('bloqueios (blocks, STEP-CON-02)', () => {
+  type BlockCopy = { name: string; email: string };
+
+  /** W9 (write-sets): sempre as 7 linhas, mesmo sem contato nem pedido. */
+  const w9 = (
+    me: TestUser,
+    blocked: TestUser,
+    copy: BlockCopy = { name: blocked.name, email: blocked.email },
+  ): Record<string, unknown> => ({
+    [`blocks/${me.uid}/${blocked.uid}`]: { ...copy, createdAt: NOW },
+    [`contacts/${me.uid}/${blocked.uid}`]: null,
+    [`contacts/${blocked.uid}/${me.uid}`]: null,
+    [`contactRequests/${me.uid}/${blocked.uid}`]: null,
+    [`sentRequests/${blocked.uid}/${me.uid}`]: null,
+    [`contactRequests/${blocked.uid}/${me.uid}`]: null,
+    [`sentRequests/${me.uid}/${blocked.uid}`]: null,
+  });
+
+  /** W9 sem algumas linhas (para provar que «BLOCK_CLEAN» exige todas). */
+  const w9Without = (me: TestUser, blocked: TestUser, ...paths: string[]) => {
+    const changes = w9(me, blocked);
+    for (const path of paths) {
+      delete changes[path];
+    }
+    return changes;
+  };
+
+  /** Bloqueio já gravado, com `createdAt` fixo. */
+  const seedBlock = (me: TestUser, blocked: TestUser) =>
+    seed({
+      [`blocks/${me.uid}/${blocked.uid}`]: {
+        name: blocked.name,
+        email: blocked.email,
+        createdAt: 1,
+      },
+    });
+
+  async function read(path: string): Promise<unknown> {
+    let value: unknown;
+    await env.withSecurityRulesDisabled(async ctx => {
+      value = (await ctx.database().ref(path).get()).val();
+    });
+    return value;
+  }
+
+  const blockPath = `blocks/${ALICE.uid}/${BOB.uid}`;
+
+  describe('gravar, ler e desbloquear', () => {
+    it('should let Alice block a contact: both contact sides go and createdAt is the server time', async () => {
+      await seedUsers();
+      await seedContacts();
+      const startedAt = Date.now();
+      await assertSucceeds(db(ALICE).ref().update(w9(ALICE, BOB)));
+      assert.equal(await read(`contacts/${ALICE.uid}/${BOB.uid}`), null);
+      assert.equal(await read(`contacts/${BOB.uid}/${ALICE.uid}`), null);
+      const createdAt = await read(`${blockPath}/createdAt`);
+      assert.equal(typeof createdAt, 'number');
+      assert.ok((createdAt as number) >= startedAt - 60_000);
+    });
+
+    it('should allow blocking without a contact or a request (deleting missing paths)', async () => {
+      await seedUsers();
+      await assertSucceeds(db(ALICE).ref().update(w9(ALICE, BOB)));
+    });
+
+    it('should remove the blocked user pending request from both sides (BR-CON-007)', async () => {
+      await seedUsers();
+      await seedRequest(BOB, ALICE);
+      await assertSucceeds(db(ALICE).ref().update(w9(ALICE, BOB)));
+      assert.equal(await read(`contactRequests/${ALICE.uid}/${BOB.uid}`), null);
+      assert.equal(await read(`sentRequests/${BOB.uid}/${ALICE.uid}`), null);
+    });
+
+    it('should cancel my own pending request to the blocked user on both sides', async () => {
+      await seedUsers();
+      await seedRequest(ALICE, BOB);
+      await assertSucceeds(db(ALICE).ref().update(w9(ALICE, BOB)));
+      assert.equal(await read(`contactRequests/${BOB.uid}/${ALICE.uid}`), null);
+      assert.equal(await read(`sentRequests/${ALICE.uid}/${BOB.uid}`), null);
+    });
+
+    it('should reject a block alone that leaves the existing contact', async () => {
+      await seedUsers();
+      await seedContacts();
+      await assertFails(
+        db(ALICE)
+          .ref(blockPath)
+          .set({ name: BOB.name, email: BOB.email, createdAt: NOW }),
+      );
+    });
+
+    it('should reject a W9 without the other contact side', async () => {
+      await seedUsers();
+      await seedContacts();
+      await assertFails(
+        db(ALICE)
+          .ref()
+          .update(w9Without(ALICE, BOB, `contacts/${BOB.uid}/${ALICE.uid}`)),
+      );
+    });
+
+    it('should reject a W9 that keeps the blocked user pending request', async () => {
+      await seedUsers();
+      await seedRequest(BOB, ALICE);
+      await assertFails(
+        db(ALICE)
+          .ref()
+          .update(
+            w9Without(
+              ALICE,
+              BOB,
+              `contactRequests/${ALICE.uid}/${BOB.uid}`,
+              `sentRequests/${BOB.uid}/${ALICE.uid}`,
+            ),
+          ),
+      );
+      await assertFails(
+        db(ALICE)
+          .ref()
+          .update(w9Without(ALICE, BOB, `sentRequests/${BOB.uid}/${ALICE.uid}`)),
+      );
+    });
+
+    it('should reject deleting the blocked user sentRequests alone', async () => {
+      await seedUsers();
+      await seedRequest(BOB, ALICE);
+      await assertFails(
+        db(ALICE).ref(`sentRequests/${BOB.uid}/${ALICE.uid}`).remove(),
+      );
+    });
+
+    it('should reject a W9 that keeps my own pending request', async () => {
+      await seedUsers();
+      await seedRequest(ALICE, BOB);
+      await assertFails(
+        db(ALICE)
+          .ref()
+          .update(
+            w9Without(
+              ALICE,
+              BOB,
+              `contactRequests/${BOB.uid}/${ALICE.uid}`,
+              `sentRequests/${ALICE.uid}/${BOB.uid}`,
+            ),
+          ),
+      );
+    });
+
+    it('should reject a client createdAt, an extra field, long or non-string name and email', async () => {
+      await seedUsers();
+      const withBlock = (block: Record<string, unknown>) => ({
+        ...w9(ALICE, BOB),
+        [blockPath]: block,
+      });
+      const valid = { name: BOB.name, email: BOB.email };
+      await assertFails(
+        db(ALICE).ref().update(withBlock({ ...valid, createdAt: 1 })),
+      );
+      await assertFails(
+        db(ALICE)
+          .ref()
+          .update(withBlock({ ...valid, createdAt: NOW, extra: true })),
+      );
+      await assertFails(
+        db(ALICE)
+          .ref()
+          .update(withBlock({ ...valid, name: 'a'.repeat(61), createdAt: NOW })),
+      );
+      await assertFails(
+        db(ALICE)
+          .ref()
+          .update(
+            withBlock({ ...valid, email: 'a'.repeat(255), createdAt: NOW }),
+          ),
+      );
+      await assertFails(
+        db(ALICE).ref().update(withBlock({ ...valid, name: 1, createdAt: NOW })),
+      );
+      await assertFails(
+        db(ALICE)
+          .ref()
+          .update(withBlock({ ...valid, email: false, createdAt: NOW })),
+      );
+      await assertFails(
+        db(ALICE).ref().update(withBlock({ email: BOB.email, createdAt: NOW })),
+      );
+    });
+
+    it('should accept empty name and email (summary without a name)', async () => {
+      await seedUsers();
+      await assertSucceeds(
+        db(ALICE).ref().update(w9(ALICE, BOB, { name: '', email: '' })),
+      );
+    });
+
+    it('should reject blocking oneself or a uid without a profile', async () => {
+      await seedUsers();
+      await assertFails(db(ALICE).ref().update(w9(ALICE, ALICE)));
+      const ghost = { uid: 'ghost', email: 'ghost@example.com', name: 'Ghost' };
+      await assertFails(db(ALICE).ref().update(w9(ALICE, ghost)));
+    });
+
+    it('should reject writing an existing block again or changing its name', async () => {
+      await seedUsers();
+      await seedBlock(ALICE, BOB);
+      await assertFails(db(ALICE).ref().update(w9(ALICE, BOB)));
+      await assertFails(db(ALICE).ref(`${blockPath}/name`).set('Outro'));
+      assert.equal(await read(`${blockPath}/createdAt`), 1);
+    });
+
+    it('should let Alice read her own block list', async () => {
+      await seedUsers();
+      await seedBlock(ALICE, BOB);
+      const list = await assertSucceeds(db(ALICE).ref(`blocks/${ALICE.uid}`).get());
+      assert.equal(list.child(BOB.uid).child('name').val(), BOB.name);
+    });
+
+    it('should deny the blocked user and a third party reading the block list', async () => {
+      await seedUsers();
+      await seedBlock(ALICE, BOB);
+      await assertFails(db(BOB).ref(`blocks/${ALICE.uid}`).get());
+      await assertFails(db(BOB).ref(blockPath).get());
+      await assertFails(db(EVE).ref(`blocks/${ALICE.uid}`).get());
+      await assertFails(db(EVE).ref(blockPath).get());
+    });
+
+    it('should deny a third party writing or deleting another user blocks', async () => {
+      await seedUsers();
+      await seedBlock(ALICE, BOB);
+      await assertFails(
+        db(EVE)
+          .ref(`blocks/${ALICE.uid}/${EVE.uid}`)
+          .set({ name: EVE.name, email: EVE.email, createdAt: NOW }),
+      );
+      await assertFails(db(EVE).ref(blockPath).remove());
+      await assertFails(db(BOB).ref(blockPath).remove());
+    });
+
+    it('should deny anonymous users reading or writing blocks', async () => {
+      await seedUsers();
+      await seedBlock(ALICE, BOB);
+      await assertFails(anonDb().ref(`blocks/${ALICE.uid}`).get());
+      await assertFails(anonDb().ref(blockPath).remove());
+      await assertFails(
+        anonDb()
+          .ref(`blocks/${ALICE.uid}/${EVE.uid}`)
+          .set({ name: EVE.name, email: EVE.email, createdAt: NOW }),
+      );
+    });
+
+    it('should deny a deleted account creating a block but let it delete its own', async () => {
+      await seedUsers();
+      await seedBlock(ALICE, EVE);
+      await seed({ [`deletedUsers/${ALICE.uid}`]: { deletedAt: 1 } });
+      await assertFails(db(ALICE).ref().update(w9(ALICE, BOB)));
+      await assertSucceeds(db(ALICE).ref(`blocks/${ALICE.uid}/${EVE.uid}`).remove());
+    });
+
+    it('should let Alice unblock (W10) and then Bob send a request again (BR-CON-004)', async () => {
+      await seedUsers();
+      await seedBlock(ALICE, BOB);
+      await assertSucceeds(db(ALICE).ref().update({ [blockPath]: null }));
+      await assertSucceeds(db(BOB).ref().update(w3(BOB, ALICE)));
+    });
+
+    it('should not recreate the contact or a request when unblocking', async () => {
+      await seedUsers();
+      await seedContacts();
+      await assertSucceeds(db(ALICE).ref().update(w9(ALICE, BOB)));
+      await assertSucceeds(db(ALICE).ref().update({ [blockPath]: null }));
+      assert.equal(await read(blockPath), null);
+      assert.equal(await read(`contacts/${ALICE.uid}/${BOB.uid}`), null);
+      assert.equal(await read(`contacts/${BOB.uid}/${ALICE.uid}`), null);
+      assert.equal(await read(`contactRequests/${ALICE.uid}`), null);
+      assert.equal(await read(`contactRequests/${BOB.uid}`), null);
+    });
+
+    it('should accept unblocking a block that no longer exists', async () => {
+      await seedUsers();
+      await assertSucceeds(db(ALICE).ref().update({ [blockPath]: null }));
+    });
+  });
+
+  describe('pedidos com bloqueio («REQ_CREATE_OK»)', () => {
+    it('should deny the blocked user sending a request to the blocker', async () => {
+      await seedUsers();
+      await seedBlock(ALICE, BOB);
+      await assertFails(db(BOB).ref().update(w3(BOB, ALICE)));
+    });
+
+    it('should deny the blocker sending a request to the blocked user (BR-CON-008)', async () => {
+      await seedUsers();
+      await seedBlock(ALICE, BOB);
+      await assertFails(db(ALICE).ref().update(w3(ALICE, BOB)));
+    });
+
+    it('should still allow a request between users without a block', async () => {
+      await seedUsers();
+      await seedBlock(ALICE, BOB);
+      await assertSucceeds(db(BOB).ref().update(w3(BOB, EVE)));
+    });
+
+    it('should let both block each other and then deny requests both ways', async () => {
+      await seedUsers();
+      await seedContacts();
+      await assertSucceeds(db(ALICE).ref().update(w9(ALICE, BOB)));
+      await assertSucceeds(db(BOB).ref().update(w9(BOB, ALICE)));
+      await assertFails(db(ALICE).ref().update(w3(ALICE, BOB)));
+      await assertFails(db(BOB).ref().update(w3(BOB, ALICE)));
+    });
+
+    it('should deny resending after a block from the received request and write nothing (S-CON-1)', async () => {
+      await seedUsers();
+      await seedRequest(BOB, ALICE);
+      await assertSucceeds(db(ALICE).ref().update(w9(ALICE, BOB)));
+      await assertFails(db(BOB).ref().update(w3(BOB, ALICE)));
+      assert.equal(await read(`contactRequests/${ALICE.uid}/${BOB.uid}`), null);
+      assert.equal(await read(`sentRequests/${BOB.uid}/${ALICE.uid}`), null);
+    });
+  });
+
+  describe('mensagens e resumos com bloqueio («CAN_SEND», «NO_BLOCK_OWNER»)', () => {
+    const id = chatId(ALICE.uid, BOB.uid);
+    const aliceSummary = `conversations/${ALICE.uid}/${id}`;
+
+    /** Contato nos dois lados e o bloqueio: estado que o W9 não deixa existir. */
+    async function contactsAndBlock(blocker: TestUser, blocked: TestUser) {
+      await seedUsers();
+      await seedContacts();
+      await seedBlock(blocker, blocked);
+    }
+
+    it('should deny the blocked user and the blocker sending a message', async () => {
+      await contactsAndBlock(ALICE, BOB);
+      await assertFails(db(BOB).ref().update(w11(BOB, ALICE, 'm1')));
+      await assertFails(db(ALICE).ref().update(w11(ALICE, BOB, 'm2')));
+    });
+
+    it('should not let a block with someone else affect a chat between contacts', async () => {
+      await seedUsers();
+      await seedContacts();
+      await seedBlock(ALICE, EVE);
+      await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm1')));
+      await assertSucceeds(db(BOB).ref().update(w11(BOB, ALICE, 'm2', 'Oi', false)));
+    });
+
+    it('should let Bob write the name on Alice summary without a block and deny it with one', async () => {
+      await seedUsers();
+      await seedContacts();
+      await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm1')));
+      await assertSucceeds(db(BOB).ref(`${aliceSummary}/name`).set(BOB.name));
+      await seedBlock(ALICE, BOB);
+      await assertFails(db(BOB).ref(`${aliceSummary}/name`).set(BOB.name));
+      await env.clearDatabase();
+      await seedUsers();
+      await seedContacts();
+      await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm1')));
+      await seedBlock(BOB, ALICE);
+      await assertFails(db(BOB).ref(`${aliceSummary}/name`).set(BOB.name));
+    });
+
+    it('should let the blocker reset their own unreadCount with the block active', async () => {
+      await seedUsers();
+      await seedContacts();
+      await assertSucceeds(db(BOB).ref().update(w11(BOB, ALICE, 'm1')));
+      await seedBlock(ALICE, BOB);
+      await assertSucceeds(db(ALICE).ref(`${aliceSummary}/unreadCount`).set(0));
+    });
+
+    it('should let both read the history page and a message by id with the block active (BR-CON-002)', async () => {
+      await seedUsers();
+      await seedContacts();
+      await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm1')));
+      await assertSucceeds(db(ALICE).ref().update(w9(ALICE, BOB)));
+      for (const user of [ALICE, BOB]) {
+        await assertSucceeds(
+          db(user)
+            .ref(`messages/${id}`)
+            .orderByChild('createdAt')
+            .limitToLast(100)
+            .get(),
+        );
+        await assertSucceeds(db(user).ref(`messages/${id}/m1`).get());
+      }
+    });
+  });
+});

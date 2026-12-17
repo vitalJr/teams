@@ -1,6 +1,7 @@
 # Teams — modelo de dados (Realtime Database)
 
-> Responsável: `data-architect-nosql-senior`. Atualizado em 2026-12-14.
+> Responsável: `data-architect-nosql-senior`. Atualizado em 2026-12-17.
+> **Revisão de 2026-12-17 (DM-8, STEP-CON-02):** desenho de `blocks` fechado e conferido contra o código atual: entrada imutável, `«BLOCK_CLEAN»` (o bloqueio exige contato e pedidos apagados na mesma operação), bloqueio também no resumo da conversa do outro (`«NO_BLOCK_OWNER»`), mudanças exatas de `database.rules.json` ([rules-design](rules-design.md) §12) e testes a acrescentar ([rules-tests](rules-tests.md) §4.1), validados num rascunho no emulador. Afetados: §2 (A10), §3.1, §4, §11 (passo 8), §12 (Q-DM-2 e Q-DM-3, resolvidas no mesmo dia: Q-CON-3 = A, Q-CON-4 = A; e Q-CON-5 = A).
 > **Revisão de 2026-12-14 (decisões do usuário):** expiração de 30 dias e intervalo de 7 dias após recusa adiados (STEP-REQ-02, backlog; `declinedRequests` adiado); Q-REQ-2 = B (recusar apaga o pedido dos dois lados), Q-REQ-3 = A (some em silêncio), Q-CON-2 = B (bloquear apaga o `sentRequests` do bloqueado; substitui a BA-7 = A), Q-REQ-1 = A mantida. Afetados: A6/A7, §3.1, §4, §5, §7, §9, §11 (DM-7, DM-8), §12 e os três documentos de apoio.
 > Base: `docs/requirements/` (16 funcionalidades aprovadas, incluindo a rodada 1 das questões do design: BR-ATT-006, FR-GRP-006/BR-GRP-008, BR-GRP-009, BR-REQ-010, BR-CON-006).
 > Status: **desenho revisado; decisões do analista aplicadas (§12, todas resolvidas)**. Fase 1, passos 0 e 1 (DM-0/DM-1, STEP-GRP-01) feitos em 2026-12-10: premissas V1–V4 confirmadas e V6 substituída por igualdade no emulador (§10.1); macro `«ALIVE»` aplicada em `database.rules.json`. V5 e V7 ficam para a fase 3.
@@ -58,7 +59,7 @@ Legenda: L = leitura, E = escrita. "Atômica" = um único `update()` multi-camin
 | A7 | Enviar, cancelar, recusar, aceitar pedido (E) | Atômicas sobre o par `contactRequests` + `sentRequests` (+ `contacts` no aceite). Recusar apaga os dois lados (Q-REQ-2 = B) | FR-REQ-001..005 |
 | A8 | Listar contatos (L) | `contacts/{me}` (lista inteira, ordenada no app) | atual, FR-SRC-001 |
 | A9 | Remover contato (E) | Atômica: os dois lados de `contacts` | FR-CON-001 |
-| A10 | Bloquear / desbloquear / listar bloqueados (E/L) | `blocks/{me}/{x}` + remoções atômicas | FR-CON-002/003 |
+| A10 | Bloquear / desbloquear / listar bloqueados (E/L) | E: atômica W9 (`blocks/{me}/{x}` + contato dos dois lados + pedidos nos dois sentidos) e W10. L: `blocks/{me}` (lista inteira, ordenada por `createdAt` no app; a contagem vai na aba Conta) e `blocks/{me}/{x}` (faixa do STEP-CON-03). As regras de pedido, mensagem e resumo leem `blocks` nos dois sentidos | FR-CON-002/003, BR-CON-003/005/007, FR-REQ-001 |
 | A11 | Lista de conversas com não lidas e prévia (L) | `conversations/{me}` (lista inteira, ordenada por `updatedAt` no app) | FR-UNR-001/002/004, FR-SRC-002 |
 | A12 | Abrir chat: últimas mensagens em tempo real (L): 100 até o STEP-HIS-01, depois 50 (BR-HIS-001) | `messages/{chatId}` `orderByChild('createdAt')` `[startAt(joinedAt)]` `limitToLast(100)` → `limitToLast(50)` no STEP-HIS-01 | FR-HIS-001, BR-GRP-003 |
 | A13 | Paginar para trás (L) | mesma consulta + `endAt(cursorCreatedAt, cursorKey)` `limitToLast(51)`, descartando a repetida | FR-HIS-001 |
@@ -107,7 +108,7 @@ const JpegDataUrl = (max: number) =>
 | `sentRequests/{fromUid}/{toUid}` | `name?: Name`, `email: Email`, `createdAt: ServerTime` | email, createdAt | remetente cria (só junto com o pedido) e apaga (cancelar); destinatário apaga só junto com o próprio recebido (aceitar, recusar, bloquear) | remetente | Espelho de `contactRequests` (par). Some na recusa e no bloqueio (Q-REQ-2 = B, Q-CON-2 = B). |
 | `declinedRequests/{toUid}/{fromUid}` | `declinedAt: ServerTime` | todos | destinatário | destinatário | **Adiado em 2026-12-14 (STEP-REQ-02, backlog):** não existe na fase 2. Desenho mantido para o intervalo de 7 dias. |
 | `contacts/{uid}/{contactUid}` | `name: Name`, `email: Email`, `createdAt: ServerTime` | todos | criado no aceite; qualquer um dos dois apaga | dono | `name` é reserva; o app mostra `publicProfiles`. |
-| `blocks/{blockerUid}/{blockedUid}` | `name: z.string().max(60)`, `email: z.string().max(254)`, `createdAt: ServerTime` | todos | dono | dono | Cópia para a lista de bloqueados. |
+| `blocks/{blockerUid}/{blockedUid}` | `name: z.string().max(60)`, `email: z.string().max(254)`, `createdAt: ServerTime` | todos | dono: cria só no W9 (imutável, `createdAt === now`, sem contato nem pedido no estado final) e apaga (W10) | dono | Cópia para a lista de bloqueados (FR-CON-003), tirada de `contacts`, `contactRequests` ou `conversations` do bloqueador; `''` quando a fonte não tem o campo. Alvo precisa ter `users`. |
 | `chats/{groupId}` | `name: Name`, `createdAt: ServerTime`, `createdBy: Uid` | todos | criador cria; admins renomeiam | membros (ativos ou que saíram) | **Só grupos.** Sem foto (BR-GRP-009). |
 | `chatMembers/{groupId}/{uid}` | `role: z.enum(['admin','member'])`, `joinedAt: ServerTime`, `leftAt?: ServerTime`, `name?: Name` | role, joinedAt | criador, admins, o próprio (sair, nome) | membros (ativos ou que saíram) | `name` = cópia do nome do membro (BR-PRF-006); a regra exige igualdade com `users/{uid}/name` no estado novo, que por sua vez é igual a `publicProfiles/{uid}/name`. Atualizada pelo próprio membro na edição de perfil (W2). Apagada na exclusão de conta. |
 | `conversations/{uid}/{chatId}` | ver 3.2 | — | dono; outros participantes só nos campos de prévia e contador | dono | Resumo. |
@@ -213,7 +214,7 @@ erDiagram
 | Foto de perfil (rosto) | `publicProfiles/photo` | Pessoal (não usada para biometria) | Leitura só por contatos e contrapartes de pedido. |
 | Conteúdo de mensagens e imagens | `messages`, `attachments` | Pessoal, pode conter dado sensível | Só participantes; no grupo, só do período de participação. Mantido após exclusão de conta (Q8). |
 | Presença, visto por último, lido, digitando | `presence`, `chatReads`, `typing` | Comportamental | Só contatos/participantes, com a privacidade recíproca nas regras. |
-| Bloqueios (e recusas, quando o `declinedRequests` voltar) | `blocks` (`declinedRequests` adiado) | Pessoal, sensível socialmente | Só o dono lê. O bloqueio não é anunciado ao bloqueado, mas pode ser percebido quando ele tenta reenviar um pedido (S-CON-1, BR-CON-007). A recusa é visível ao remetente: o pedido some dos "Enviados" dele, em silêncio (Q-REQ-2 = B, Q-REQ-3 = A). |
+| Bloqueios (e recusas, quando o `declinedRequests` voltar) | `blocks` (`declinedRequests` adiado) | Pessoal, sensível socialmente | Só o dono lê. O bloqueio não é anunciado ao bloqueado, mas pode ser percebido quando ele tenta reenviar um pedido (S-CON-1, BR-CON-007). Para o bloqueado, o W9 é igual a uma recusa (W5) + remoção (W8): o histórico continua legível (as regras de leitura de `messages` não olham `blocks`) e a rejeição do reenvio usa a mensagem neutra, a mesma de outras rejeições não explicáveis ([rules-design](rules-design.md) §5). A recusa é visível ao remetente: o pedido some dos "Enviados" dele, em silêncio (Q-REQ-2 = B, Q-REQ-3 = A). Base legal: legítimo interesse (segurança do usuário); retenção até desbloquear ou até a limpeza tardia da fase 4. |
 | Senha | — | — | Nunca no banco (Firebase Auth). |
 
 - Criptografia: TLS do SDK em trânsito; criptografia em repouso do Google. Sem criptografia por campo (não há servidor para guardar chaves; ponta a ponta está fora do escopo).
@@ -404,6 +405,13 @@ Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.
 8. **Contatos (DM-8, STEP-CON-02; revisado em 2026-12-14):** `blocks` e as condições de bloqueio em `«REQ_CREATE_OK»` e `«CAN_SEND»` (W8–W10). Não depende de `declinedRequests`.
    - **W9 (Q-CON-2 = B, BR-CON-007):** grava `blocks/{me}/{x}`, remove o contato dos dois lados, apaga `contactRequests/{me}/{x}` **e** `sentRequests/{x}/{me}` (o pedido dele some dos "Enviados" dele, em silêncio, como uma recusa) e os dois lados do meu pedido para ele. A regra garante pelo par: o bloqueador só apaga `sentRequests/{x}/{me}` junto com o próprio recebido, e um bloqueio que deixe o `sentRequests` do bloqueado é negado.
    - O bloqueio não é anunciado, mas pode ser percebido quando o bloqueado tenta reenviar (S-CON-1): a regra nega e o app mostra "Não é possível enviar um pedido para esta pessoa agora." (mensagem criada neste passo).
+   - **Desenho fechado em 2026-12-17** (conferido contra `database.rules.json`, `rules-tests/` e `contacts.service.ts` depois do STEP-REQ-01 e do STEP-CON-01). Texto exato das quatro mudanças em [rules-design](rules-design.md) §12; testes em [rules-tests](rules-tests.md) §4.1; mapas e tratamento de erro em [write-sets](write-sets.md) W3, W9, W10. Resumo:
+     - **`blocks/$uid/$blockedUid`** novo: lê e grava só o dono; criação só se não existe (imutável; BR-CON-005 = o app não regrava), `«ALIVE»`, alvo ≠ eu e com `users`, e `«BLOCK_CLEAN»`: no estado final não existe contato (dois lados) nem pedido (`contactRequests` e `sentRequests`, dois sentidos). Assim o W9 é tudo ou nada; um bloqueio "solto" que deixasse o pedido do bloqueado nos "Enviados" dele é negado. Exclusão (W10) só pelo dono, sem `«ALIVE»`.
+     - **`«REQ_CREATE_OK»`**: as duas linhas de `blocks` (FR-REQ-001, BR-CON-003).
+     - **`«CAN_SEND»`** (`messages/$chatId/$messageId/.write`): as duas linhas de `blocks`. A leitura do histórico **não** muda (BR-CON-002, privacidade).
+     - **`conversations` (ramo de quem não é o dono)**: `«NO_BLOCK_OWNER»`, nega gravar no resumo de quem me bloqueou ou de quem eu bloqueei (BR-CON-003; sem isso o bloqueado ainda regravaria `name`/`email` sem mensagem). Ajustes previstos para a fase 3 (grupos) e a fase 4 (W30) anotados em rules-design §8.
+     - **App** (MOB): `BlockSchema` (Zod), `blockUser` (W9, 7 linhas sempre), `unblockUser` (W10), `subscribeBlocks`; `explainDeniedRequest()` passa a devolver a mensagem neutra para qualquer rejeição não explicada. Sem índice novo, sem migração, sem dados antigos a tratar.
+     - Q-DM-2/Q-DM-3 resolvidas (§12; BR-CON-008, BR-CON-009): só afetam o app (mensagem do bloqueador no W3, bloqueio a partir de conversa somente leitura, bloqueio mesmo se o pedido sumiu). As regras não mudam.
 
 ### Fase 3
 9. Grupos: `chats`, `chatMembers` (com `name`, BR-PRF-006), ramo de grupo em `messages`/`conversations`, mensagens de sistema (W20–W25), `newGroupId()`.
@@ -419,7 +427,7 @@ Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.
 
 ## 12. Decisões do analista sobre a revisão (resolvidas em 2026-12-10)
 
-Todas resolvidas pelo `business-analyst-senior` (registro em `docs/requirements/README.md` §9). Não há itens em aberto.
+Resolvidas pelo `business-analyst-senior` (registro em `docs/requirements/README.md` §9). Q-DM-2 e Q-DM-3 abertas e resolvidas em 2026-12-17 (afetam só o app do STEP-CON-02, não as regras).
 
 | ID | Tema | Decisão | Referência |
 |---|---|---|---|
@@ -442,3 +450,5 @@ Todas resolvidas pelo `business-analyst-senior` (registro em `docs/requirements/
 | BA-17 | ✓✓ em grupo com confirmação desligada | Confirmado | BR-PRS-006 |
 | BA-18 | `sentRequests.name` opcional | Confirmado | REQ §8 |
 | Q-DM-1 | Recusa (W5) no mesmo instante em que o remetente cancela (caminhos já apagados; a operação passa sem efeito) | **A** (resposta do usuário, 2026-12-14): sem mensagem ao destinatário; o pedido já some da lista em tempo real | FR-REQ-004, [rules-tests](rules-tests.md) §3 |
+| Q-DM-2 | Eu bloqueei a pessoa e tento enviar um pedido para ela: a regra nega (linhas de `blocks` nos dois sentidos). Que mensagem o app mostra? | **A** (Q-CON-3 = A, 2026-12-17): "Você bloqueou esta pessoa. Desbloqueie para enviar um pedido."; o app lê `blocks/me/to` para distinguir; o bloqueado continua com a mensagem neutra (write-sets W3) | FR-REQ-001, BR-CON-008 |
+| Q-DM-3 | O menu de uma conversa 1:1 somente leitura (ex-contato, sem pedido) oferece "Bloquear"? | **A** (Q-CON-4 = A, 2026-12-17): sim, em qualquer conversa 1:1; nome e e-mail vêm do resumo (write-sets W9). Junto: Q-CON-5 = A (BR-CON-009), o pedido que sumiu com a confirmação aberta não impede o bloqueio; o W9 passa igual | FR-CON-002, BR-CON-009 |

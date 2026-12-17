@@ -430,6 +430,34 @@ export async function loadOlderMessages(
   );
 }
 
+/** Nome e e-mail do outro guardados no meu resumo da conversa 1:1. */
+export type ChatPartnerCopy = { name?: string; email?: string };
+
+const ChatPartnerCopySchema = ConversationSchema.pick({
+  name: true,
+  email: true,
+});
+
+/**
+ * Escuta `name`/`email` do meu resumo da conversa com `partnerUid` (`null`
+ * sem resumo). Servido do cache quando a aba Conversas já escuta os resumos.
+ */
+export function subscribeChatPartnerCopy(
+  uid: string,
+  partnerUid: string,
+  onData: (copy: ChatPartnerCopy | null) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  return onValue(
+    ref(db, `conversations/${uid}/${chatIdFor(uid, partnerUid)}`),
+    snapshot => {
+      const copy = ChatPartnerCopySchema.safeParse(snapshot.val());
+      onData(copy.success ? copy.data : null);
+    },
+    onError,
+  );
+}
+
 /** Escuta o meu contador de não lidas de uma conversa (0 quando o resumo não existe). */
 export function subscribeUnreadCount(
   uid: string,

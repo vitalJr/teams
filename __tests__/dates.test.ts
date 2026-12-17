@@ -3,6 +3,7 @@ import {
   formatDate,
   formatDayLabel,
   formatListDate,
+  formatSpokenDate,
   formatSpokenListDate,
   formatTimeAgo,
   formatTime,
@@ -160,5 +161,15 @@ describe('formatTimeAgo', () => {
 
   it('should keep counting days for a request older than 30 days', () => {
     expect(formatTimeAgo(NOW - 31 * DAY, NOW)).toBe('há 31 dias');
+  });
+});
+
+describe('formatSpokenDate', () => {
+  it('should spell the month for the screen reader', () => {
+    expect(formatSpokenDate(at(2026, 11, 5))).toBe('5 de novembro de 2026');
+  });
+
+  it('should not pad the day', () => {
+    expect(formatSpokenDate(at(2027, 1, 1))).toBe('1 de janeiro de 2027');
   });
 });
