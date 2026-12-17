@@ -296,17 +296,20 @@
 ### ReadOnlyNotice [novo]
 
 - Ocupa o lugar do `MessageComposer` (D19): fundo `surface`, borda superior `outlineVariant`, padding `spacing.ms` × `spacing.md` + `insets.bottom`.
-- Conteúdo: ícone `iconSize.md` em `onSurfaceVariant`, texto `bodySmall` em `onSurfaceVariant` e um `Button text sm` opcional.
+- Conteúdo: ícone `iconSize.md` em `onSurfaceVariant`, texto `bodySmall` em `onSurfaceVariant` e, à direita, **ou** um `Button text sm` opcional (`action`) **ou** um status opcional (`status`, STEP-CON-03): ícone `iconSize.sm` + texto `labelSmall`, ambos `onSurfaceVariant`, sem toque, sem quebra de linha. Com fonte grande, a ação ou o status desce para baixo do texto (`flexWrap`).
 - **Variantes:**
 
   | Situação | Ícone | Texto | Ação |
   |---|---|---|---|
-  | Contato removido (por qualquer lado) ou eu fui bloqueado | `person-remove-outline` | "Vocês não são mais contatos." | "Enviar pedido" (abre Adicionar contato com o e-mail preenchido; FR-CON-004, BR-CON-006. Se a pessoa me bloqueou, o envio mostra "Não é possível enviar um pedido para esta pessoa agora.") |
+  | Contato removido (por qualquer lado) ou eu fui bloqueado | `person-remove-outline` | "Vocês não são mais contatos." | "Enviar pedido" (abre Adicionar contato com o e-mail preenchido; FR-CON-004, BR-CON-006. Se a pessoa me bloqueou, o envio mostra "Não é possível enviar um pedido para esta pessoa agora."). Sem e-mail no resumo, ou enquanto as leituras chegam: sem ação. |
+  | Pedido pendente dele para mim (STEP-CON-03) | `person-remove-outline` | "Vocês não são mais contatos." | "Ver pedido" (abre Pedidos → Recebidos) |
+  | Pedido pendente meu (STEP-CON-03) | `person-remove-outline` | "Vocês não são mais contatos." | `status`: `time-outline` + "Pedido enviado" (sem toque) |
   | Eu bloqueei | `ban-outline` | "Você bloqueou {nome}." | "Desbloquear" (`Alert` de confirmação) |
   | Conta excluída | `person-outline` | "Esta conta foi excluída." | — |
   | Saí ou fui removido do grupo | `exit-outline` | "Você não faz mais parte deste grupo." | — |
 
 - `accessibilityLiveRegion="polite"` quando o estado muda com o chat aberto.
+- **Ordem de prioridade, carregamento e mudanças ao vivo:** [screens.md §22](screens.md#22-conversa-somente-leitura-variações-do-aviso-con-step-con-03).
 - **STEP-CON-03** (decisão de 2026-12-17; desenhado junto com o STEP-CON-02): a ação aceita `isLoading` (repassado ao `Button`: spinner, desabilitado, rótulo acessível "Desbloqueando {nome}"). A escolha da variante e os estados do "Desbloquear" estão em [screens.md §21.5](screens.md#215-conversa-de-quem-bloqueou).
 
 ### SettingsGroup / SettingsRow [novo]

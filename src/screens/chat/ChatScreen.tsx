@@ -18,6 +18,7 @@ import { useChatMessages } from '../../hooks/useChatMessages';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
 import { useFailedMessageMenu, useSendMessage } from '../../hooks/useOutbox';
+import { useReadOnlyNotice } from '../../hooks/useReadOnlyNotice';
 import { useReturnedText } from '../../hooks/useReturnedText';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
@@ -47,6 +48,10 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
     },
   );
   const hasMenu = contactMenu.hasOptions;
+  const readOnlyNotice = useReadOnlyNotice(
+    { id: contactId, name },
+    blockedUsers,
+  );
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -101,6 +106,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
           aberto, o texto reaparece; sair da tela o perde (BR-DLV-006). */}
       <ChatFooter
         isReadOnly={isReadOnly}
+        readOnlyNotice={readOnlyNotice}
         sendError={send.error}
         composer={{
           text: draft.text,
