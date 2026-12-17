@@ -13,6 +13,8 @@ type SettingsRowProps = {
   isDestructive?: boolean;
   /** Mostra o chevron quando a linha abre outra tela. */
   isNavigation?: boolean;
+  /** Valor à direita (ex.: número de bloqueados). Vazio: não aparece. */
+  value?: string;
   /** Divisor abaixo da linha (quando não é a última do grupo). */
   hasDivider?: boolean;
 };
@@ -24,15 +26,18 @@ export function SettingsRow({
   onPress,
   isDestructive = false,
   isNavigation = false,
+  value,
   hasDivider = false,
 }: SettingsRowProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const contentColor = isDestructive ? colors.error : colors.onSurfaceVariant;
+  const hasValue = value !== undefined && value !== '';
 
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={hasValue ? `${title}, ${value}` : title}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
@@ -40,6 +45,7 @@ export function SettingsRow({
       <Text style={[styles.title, isDestructive && styles.destructive]}>
         {title}
       </Text>
+      {hasValue && <Text style={styles.value}>{value}</Text>}
       {isNavigation && !isDestructive && (
         <Ionicons
           name="chevron-forward"
@@ -76,4 +82,5 @@ const createStyles = (c: ColorTokens) =>
     pressed: { backgroundColor: c.pressedOverlay },
     title: { ...typography.body, color: c.onSurface, flex: 1 },
     destructive: { color: c.error },
+    value: { ...typography.body, color: c.onSurfaceVariant },
   });

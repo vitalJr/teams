@@ -38,7 +38,7 @@ chatMembers/{g}/me/name          = name        // para cada grupo em que sou mem
 
 ## Pedidos
 
-**W3 — Enviar pedido** (FR-REQ-001). Antes: `userEmails/key(e)` → `to`; `contacts/me/to`, `contactRequests/me/to` (cruzado), `sentRequests/me/to` (duplicado) para escolher a mensagem. Bloqueio e conta excluída só aparecem como rejeição da regra → "Não é possível enviar um pedido para esta pessoa agora." (mensagem criada no STEP-CON-02). A recusa há menos de 7 dias entra com o STEP-REQ-02 (adiado em 2026-12-14). Pedido meu pendente para `to`, **com qualquer idade**, não pode ser sobrescrito (BR-REQ-001/003): a regra nega e a data original não muda.
+**W3 — Enviar pedido** (FR-REQ-001). Antes: `userEmails/key(e)` → `to`; `contacts/me/to`, `contactRequests/me/to` (cruzado), `sentRequests/me/to` (duplicado) para escolher a mensagem. Bloqueio e conta excluída só aparecem como rejeição da regra → "Não é possível enviar um pedido para esta pessoa agora." (mensagem criada no STEP-CON-02). **STEP-CON-02, no app:** hoje `explainDeniedRequest()` (`src/modules/contacts/contacts.service.ts`) devolve `request-not-allowed` com "Não foi possível enviar o pedido para este usuário."; o texto passa a ser o neutro acima, para **toda** rejeição que a releitura não explica (ele me bloqueou, contato antigo só do lado dele, conta excluída), sem tentar distinguir o bloqueio (o app nem consegue ler `blocks/to`). Quando **eu** bloqueei `to`, a regra também nega: o app lê `blocks/me/to` (antes de gravar, junto das outras leituras de `assertCanRequest`, e de novo na releitura após uma negação) e, se existe, mostra "Você bloqueou esta pessoa. Desbloqueie para enviar um pedido." sem gravar (BR-CON-008, Q-CON-3 = A). Essa leitura só revela o meu próprio bloqueio; a mensagem neutra continua para todo o resto. A recusa há menos de 7 dias entra com o STEP-REQ-02 (adiado em 2026-12-14). Pedido meu pendente para `to`, **com qualquer idade**, não pode ser sobrescrito (BR-REQ-001/003): a regra nega e a data original não muda.
 ```
 contactRequests/to/me    = { name: myName, email: auth.email, createdAt: TS }
 sentRequests/me/to       = { email: e, createdAt: TS }
@@ -85,7 +85,9 @@ contacts/me/x = null
 contacts/x/me = null
 ```
 
-**W9 — Bloquear** (FR-CON-002, BR-CON-007, Q-CON-2 = B). O pedido dele para mim é tratado como uma recusa (W5): some dos meus Recebidos e dos Enviados dele, em silêncio.
+**W9 — Bloquear** (FR-CON-002, BR-CON-005, BR-CON-007, Q-CON-2 = B). O pedido dele para mim é tratado como uma recusa (W5): some dos meus Recebidos e dos Enviados dele, em silêncio. Pedido meu para ele: cancelado dos dois lados (§9 dos requisitos).
+
+Antes: se `blocks/me/x` já existe (lista em memória do listener de `blocks/me`, ou `get`), **não gravar** e tratar como sucesso (BR-CON-005; a regra nega regravar para a data não mudar).
 ```
 blocks/me/x             = { name, email, createdAt: TS }
 contacts/me/x           = null
@@ -95,9 +97,15 @@ sentRequests/x/me       = null     // o enviado dele (Q-CON-2 = B); a regra exig
 contactRequests/x/me    = null     // pedido meu para ele (cancelado dos dois lados)
 sentRequests/me/x       = null
 ```
-As linhas de pedido podem ir sempre, mesmo sem pedido pendente: apagar um caminho que não existe é aceito pela regra (cobre a corrida em que ele cancela no mesmo instante do bloqueio). O bloqueio não é anunciado; o bloqueado só pode percebê-lo ao reenviar ("Não é possível enviar um pedido para esta pessoa agora.", S-CON-1).
+- **As 7 linhas vão sempre**, mesmo sem contato ou pedido: apagar um caminho que não existe é aceito, e a regra de `blocks` (`«BLOCK_CLEAN»`) **nega** o bloqueio se sobrar contato ou pedido em qualquer sentido no estado final. Isso cobre as corridas: ele envia um pedido, aceita o meu ou cancela no mesmo instante; como as escritas são aplicadas em série, o W9 sempre encontra e apaga o que existir.
+- `name`/`email` (cópia para a lista de bloqueados, FR-CON-003): do ponto de entrada. Contato → `contacts/me/x`; pedido recebido → `contactRequests/me/x`; chat (qualquer conversa 1:1, inclusive somente leitura com ex-contato, Q-CON-4 = A) → `conversations/me/{chatIdFor(me,x)}` (`name`/`email` são opcionais no resumo: usar `''` quando faltar; a regra aceita, e a lista mostra o e-mail quando `name` for `''`). Nome atual de `publicProfiles/x`, quando o STEP-PRF existir e for legível, tem preferência sobre a cópia.
+- Erro: se a regra negar, reler `blocks/me/x`; se existe (outro aparelho bloqueou antes), sucesso. Senão, erro genérico. Sem conexão: "Sem conexão com a internet." e nada muda (mesmo tempo limite do W8).
+- Pedido que some com a confirmação aberta (o autor cancelou): bloquear assim mesmo (BR-CON-009, Q-CON-5 = A). O W9 passa igual (as linhas de pedido não têm efeito); usar a cópia `name`/`email` já carregada do pedido. Não ler `contactRequests/me/x` antes nem mostrar "Este pedido não está mais pendente.".
+- O bloqueio não é anunciado; o bloqueado só pode percebê-lo ao reenviar um pedido (W3, S-CON-1). Para ele, o W9 é indistinguível de W5 + W8 (rules-design §5).
 
-**W10 — Desbloquear**: `blocks/me/x = null`.
+**W10 — Desbloquear** (FR-CON-003, BR-CON-004): `blocks/me/x = null`. Não recria contato nem pedido. Apagar um bloqueio que já não existe é aceito (sem efeito).
+
+**Leitura da lista de bloqueados** (A10, FR-CON-003): listener em `blocks/me` (lista inteira, pequena), ordenada no app por `createdAt` decrescente (desempate pelo uid); o número de itens alimenta a linha da aba Conta. Zod de leitura: `BlockSchema = z.object({ name: z.string(), email: z.string(), createdAt: z.number() })`, id = uid do bloqueado (mesmo padrão de `ContactSchema`). Exibir o e-mail quando `name` for `''`. A faixa "Você bloqueou {nome}." do STEP-CON-03 lê `blocks/me/x` (permitido pela mesma regra).
 
 ## Mensagens
 

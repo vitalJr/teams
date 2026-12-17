@@ -1,7 +1,7 @@
 # Telas: especificação
 
 > Parte do [design-refresh](README.md). Componentes em [components.md](components.md); tokens em [tokens/theme.ts](tokens/theme.ts). Imagens em [images/](images/).
-> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
+> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
 
 ## 0. Navegação
 
@@ -143,7 +143,7 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
 - **Vazio:** ícone `people-outline`, "Você ainda não tem contatos", "Envie um pedido pelo e-mail da pessoa. Quando ela aceitar, vocês podem conversar." e o botão "Adicionar contato" (com ícone).
 - **Busca sem resultado:** "Nenhum contato encontrado para "{termo}"." (FR-SRC-001).
 - **Carregando, erro e sem internet:** iguais aos de Conversas.
-- **Toque longo** (CON): `ActionSheet` com o nome no título e os itens "Ver perfil", "Remover contato" (destrutivo) e "Bloquear" (destrutivo). As mesmas ações ficam em `accessibilityActions` no item, para quem usa leitor de tela. As confirmações estão na seção 8.
+- **Toque longo** (CON): `ActionSheet` com o nome no título e os itens "Ver perfil", "Remover contato" (destrutivo) e "Bloquear" (destrutivo). As mesmas ações ficam em `accessibilityActions` no item, para quem usa leitor de tela. As confirmações estão na seção 8; o bloqueio completo (STEP-CON-02), na §21.
 
 ## 6. Pedidos (aba)
 
@@ -151,7 +151,7 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
 
 - **Cabeçalho:** "Pedidos", o botão "Adicionar contato" e o `SegmentedControl` "Recebidos (n)" / "Enviados (n)" (FR-REQ-002).
 - **Item recebido:** avatar, nome, e-mail, meta "há 2 dias" (data relativa) e, na linha de ações, `Button filled sm` "Aceitar" e `Button outline sm` "Recusar". Do mais recente para o mais antigo (FR-UNR-005).
-- **Item recebido, mais opções:** um `IconButton` "Mais opções" (`ellipsis-horizontal`) depois de Recusar abre um `ActionSheet` com "Bloquear {nome}" (destrutivo), confirmado pelo `Alert` de bloqueio (seção 8).
+- **Item recebido, mais opções:** um `IconButton` "Mais opções" (`ellipsis-horizontal`) depois de Recusar abre um `ActionSheet` com "Bloquear {nome}" (destrutivo), confirmado pelo `Alert` de bloqueio (seção 8). Estados durante e depois do bloqueio: §21.3.
 - **Item enviado:** avatar, nome, e-mail, meta ("há 5 dias") e `Button text sm` "Cancelar". Não existe estado "recusado": quando o destinatário recusa o pedido, ou bloqueia o remetente, o item some de "Enviados" em silêncio, sem Snackbar nem aviso; só o contador "Enviados (n)" diminui (FR-REQ-004, Q-REQ-2 = B, Q-REQ-3 = A; BR-CON-007). O remetente pode enviar outro pedido na hora (depois de um bloqueio, o envio cai no erro da seção 9). **[Adiado em 2026-12-14]** Expiração: pedidos com mais de 30 dias deixariam de aparecer (BR-REQ-007, STEP-REQ-02, backlog).
 - **Comportamento:**
   - "Aceitar": spinner no próprio botão, e os dois botões daquele item ficam ocupados (os outros itens continuam livres). Ao terminar, o item sai com um fade e aparece o Snackbar "Agora você e {nome} são contatos." com a ação "Conversar", que abre o Chat.
@@ -187,9 +187,9 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
   - À direita, `IconButton` "Mais opções" (`ellipsis-horizontal`), que abre um `ActionSheet`:
     - conversa 1:1: "Ver perfil", "Remover contato" (destrutivo), "Bloquear" (destrutivo);
     - grupo: "Dados do grupo", "Sair do grupo" (destrutivo).
-    - Em conversa somente leitura, o menu mostra só "Ver perfil".
+    - Em conversa 1:1 somente leitura, o menu mostra "Ver perfil" (STEP-PRF-03) e "Bloquear" (Q-CON-4 = A; some se eu já bloqueei, §21.1).
   - **Remover:** `Alert` "Remover {nome} dos contatos?", com os botões "Cancelar" e "Remover" (destrutivo). Depois, o chat passa a somente leitura e aparece o Snackbar "{nome} foi removido dos contatos.".
-  - **Bloquear:** `Alert` "Bloquear {nome}?", com a mensagem "Esta pessoa não poderá te enviar pedidos nem mensagens. Ela não será avisada." e os botões "Cancelar" e "Bloquear" (destrutivo). Depois, o chat fica somente leitura (D20) e aparece o Snackbar "{nome} foi bloqueado.".
+  - **Bloquear:** `Alert` "Bloquear {nome}?", com a mensagem "Esta pessoa não poderá te enviar pedidos nem mensagens. Ela não será avisada." e os botões "Cancelar" e "Bloquear" (destrutivo). Depois, o Snackbar "Você bloqueou {nome}." e o chat fica somente leitura com "Vocês não são mais contatos." sem botão; "Você bloqueou {nome}." com "Desbloquear" chega no STEP-CON-03 (D20, D28). Estados e erros: §21.
   - Futuro (PRS): um subtítulo "online" / "visto por último".
 - **Lista de mensagens:**
   - `FlatList` **invertida** (`inverted`), com fundo `background` e padding horizontal `spacing.ms`;
@@ -208,7 +208,7 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
   | Envio | Otimista: o balão aparece na hora com o status `sending` → `sent`. Depois de 15 s sem confirmação, vira `failed` (FR-DLV-001 a 003). |
 
 - **Composer:** conforme o [MessageComposer](components.md#messagecomposer-muda). O campo é limpo ao enviar.
-- **Somente leitura** (CON, DEL, GRP; D19 e D20): o composer é trocado pelo `ReadOnlyNotice`. O histórico continua visível e rolável, e o menu "…" fica só com "Ver perfil".
+- **Somente leitura** (CON, DEL, GRP; D19 e D20): o composer é trocado pelo `ReadOnlyNotice`. O histórico continua visível e rolável, e o menu "…" fica com "Ver perfil" e, em 1:1, "Bloquear" (§21.1).
   - **Conta excluída** (Q13 = A): o cabeçalho mostra "Usuário excluído" com o avatar genérico e não abre perfil.
   - **Envio rejeitado** porque o outro removeu ou bloqueou durante a conversa: o balão fica `failed` com o motivo "Não foi possível enviar. Vocês não são mais contatos." e sem "Tentar de novo" (FR-CON-002, FR-DLV-003). Em seguida, o composer vira o `ReadOnlyNotice`.
 
@@ -237,6 +237,7 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
   | Erros de regra | Erro no campo: "Não é possível enviar um pedido para si mesmo.", "Este usuário já está nos seus contatos.", "Você já enviou um pedido para esta pessoa.", "Este usuário já te enviou um pedido. Veja na aba Pedidos." e similares (FR-REQ-001). A borda fica em `error` e o foco volta ao campo. |
   | Rede ou erro genérico | `InlineMessage error` acima do botão. |
   | Não cadastrado (Q4 = B) | Erro no campo: "Este usuário não está cadastrado na plataforma." |
+  | Eu bloqueei a pessoa (Q-CON-3 = A, STEP-CON-02) | Erro no campo: "Você bloqueou esta pessoa. Desbloqueie para enviar um pedido." |
   | A pessoa me bloqueou | Erro no campo: "Não é possível enviar um pedido para esta pessoa agora." (FR-REQ-001, FR-CON-002). Texto neutro: o bloqueio não é avisado (S-CON-1). |
   | **[Adiado em 2026-12-14]** Recusa há menos de 7 dias (BR-REQ-005, STEP-REQ-02) | Quando o intervalo voltar: o mesmo erro e o mesmo texto do bloqueio. Na fase 2 não existe: depois de uma recusa, o remetente pode reenviar na hora. |
   | Sucesso | O campo é limpo e o usuário continua na tela, para poder mandar outro pedido. Snackbar "Pedido enviado com sucesso! Aguarde até o usuário aceitar." (BR-REQ-006), com a ação "Ver enviados", que abre Pedidos → Enviados. |
@@ -322,9 +323,10 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
 <img src="images/blocked-users-light.png" width="240">
 
 - **Item:** avatar, nome, e-mail e a meta "Bloqueado em 05/11/2026", com `Button text sm` "Desbloquear". Do mais recente para o mais antigo.
-- **Desbloquear:** `Alert` "Desbloquear {nome}?", com a mensagem "Esta pessoa não volta para seus contatos. Para conversar, envie um novo pedido." e os botões "Cancelar" e "Desbloquear". Depois, o Snackbar "{nome} foi desbloqueado.".
+- **Desbloquear:** `Alert` "Desbloquear {nome}?", com a mensagem "Esta pessoa não volta para seus contatos. Para conversar, envie um novo pedido." e os botões "Cancelar" e "Desbloquear". Depois, o Snackbar "Você desbloqueou {nome}." (D27).
 - **Vazio:** ícone `ban-outline` + "Você não bloqueou ninguém.".
 - **Carregando e erro:** como nas outras listas.
+- **Especificação completa do STEP-CON-02** (estados, erros, acessibilidade, entrada pela aba Conta): §21.6.
 
 ## 16. Excluir conta e baixar meus dados (DEL)
 
@@ -445,3 +447,155 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
   - "Continuar" e "Sair" com `accessibilityRole="button"`; durante o carregamento o leitor lê "Salvando…"; "Sair" só é lido como indisponível enquanto a saída está em andamento;
   - fonte em 200%: título, ajuda e rodapé quebram linha; o rodapé usa `flexWrap` (como no Login).
 - **Contraste:** só pares já aprovados (seção 4 do README): `onSurface`/`background` 15,87 · 16,00; `onSurfaceVariant`/`background` 5,92 · 10,69; `onErrorContainer`/`errorContainer` 7,74 · 10,23; `onPrimary`/`primary` 6,19 · 7,34; `primary`/`background` (Sair) 5,74 · 8,29; `error`/`background` (erro no campo) 5,37 · 10,94. Todos passam AA.
+
+## 21. Bloquear e desbloquear (CON, STEP-CON-02)
+
+> Desenho pronto para o STEP-CON-02 (2026-12-17). Requisitos: FR-CON-002, FR-CON-003, BR-CON-002 a 005, BR-CON-007, §9 de [contact-management](../../requirements/contact-management/README.md) e FR-REQ-001 (mensagem neutra). Reusa só componentes e tokens que já existem: `ActionSheet`, `Alert` nativo (`confirmDestructive`), `ReadOnlyNotice`, `Snackbar`, `ListItem`, `SettingsGroup`/`SettingsRow`, `SubscriptionList` (`SkeletonList`, `ErrorState`, `EmptyState`), `ConnectionBanner`, `Button` com `isLoading`. Nenhum componente nem token novo. Decisões do usuário (2026-12-17): Q-CON-3 = A, Q-CON-4 = A, Q-CON-5 = A e "Você bloqueou {nome}." no chat só no STEP-CON-03 (§21.10).
+
+### 21.1 Onde bloquear
+
+<img src="images/contacts-light-actions.png" width="240"> <img src="images/contacts-dark-actions.png" width="240"> <img src="images/chat-light-menu-block.png" width="240"> <img src="images/chat-light-readonly-menu-block.png" width="240"> <img src="images/chat-dark-readonly-menu-block.png" width="240"> <img src="images/requests-light-block-sheet.png" width="240">
+
+| Lugar | Gatilho | Itens do `ActionSheet` neste passo |
+|---|---|---|
+| Contatos (§5) | Toque longo no item; ou `accessibilityActions` | Título "{nome}". "Remover contato" (`person-remove-outline`, destrutivo) e "Bloquear" (`ban-outline`, destrutivo). |
+| Chat 1:1 (§8), contato | `IconButton` "Mais opções" do cabeçalho | Os mesmos dois itens. |
+| Chat 1:1 somente leitura (ex-contato; Q-CON-4 = A) | `IconButton` "Mais opções" do cabeçalho, que passa a aparecer também em somente leitura | Título "{nome}". Só "Bloquear" (`ban-outline`, destrutivo). |
+| Pedidos → Recebidos (§6) | `IconButton` "Mais opções" (`ellipsis-horizontal`) depois de "Recusar", rótulo "Mais opções para {nome}" | Título "{nome}". "Bloquear {nome}" (`ban-outline`, destrutivo). |
+
+- "Ver perfil" e o Perfil do contato (§12) chegam no STEP-PRF-03 e reusam este mesmo fluxo.
+- "Bloquear" some quando eu já bloqueei a pessoa (`blocks/{eu}/{outro}` existe). Se o menu ficar sem itens, o "…" não aparece. Também não aparece na conversa de conta excluída ("Usuário excluído", fase 4).
+- Não existe "Bloquear" em Enviados nem por e-mail (§4 dos requisitos).
+
+### 21.2 Confirmação
+
+<img src="images/block-confirm-light.png" width="240"> <img src="images/block-confirm-dark.png" width="240"> <img src="images/block-confirm-light-request.png" width="240">
+
+- `Alert` nativo, igual nos três lugares:
+  - título: "Bloquear {nome}?";
+  - mensagem: "Esta pessoa não poderá te enviar pedidos nem mensagens. Ela não será avisada.";
+  - botões: "Cancelar" (`style: 'cancel'`) e "Bloquear" (`style: 'destructive'`).
+- `{nome}` é o nome mostrado no item que originou a ação.
+- Antes de gravar, o app confere a conexão **no momento do toque em "Bloquear"** (mesmo padrão do `useRemoveContact`).
+
+### 21.3 Depois de confirmar
+
+<img src="images/requests-light-blocking.png" width="240"> <img src="images/requests-light-blocked-snackbar.png" width="240"> <img src="images/chat-light-after-block.png" width="240"> <img src="images/chat-dark-after-block.png" width="240">
+
+| Origem | Durante a gravação | Sucesso |
+|---|---|---|
+| Contatos | Nada visível (gravação única e rápida, igual ao "Remover"). | O item sai da lista. Snackbar "Você bloqueou {nome}.". A conversa continua na aba Conversas, somente leitura. |
+| Chat | Nada visível. | Snackbar "Você bloqueou {nome}.". O composer (se ainda era contato) vira o `ReadOnlyNotice` "Vocês não são mais contatos." **sem botão** (STEP-CON-01). O "…" some, porque o menu fica sem itens. Neste passo o chat não mostra "Você bloqueou {nome}." (isso é do STEP-CON-03, §21.5). |
+| Pedido recebido | O item fica ocupado: "Aceitar" e "Recusar" desabilitados e o "…" vira um spinner (`accessibilityState={{ busy: true }}`). Os outros itens continuam livres. | O item sai, "Recebidos (n)" e o badge da aba diminuem. Snackbar "Você bloqueou {nome}.". |
+
+- O Snackbar usa "Você bloqueou {nome}." / "Você desbloqueou {nome}." em vez de "{nome} foi bloqueado." / "foi desbloqueado.": a frase fica certa para qualquer nome, sem gênero (decisão D27).
+- A saída do item usa um fade de `motion.duration.fast`; com "Reduzir movimento", o item só some.
+
+### 21.4 Erros e casos-limite do bloqueio
+
+| Caso | Comportamento |
+|---|---|
+| Sem internet no toque em "Bloquear" | Snackbar "Sem conexão com a internet." (ícone `cloud-offline-outline`). Nada muda (§9). |
+| A conexão cai no meio (tempo esgotado) | Snackbar "Você bloqueou {nome}. A mudança será enviada quando a conexão voltar." (mesmo padrão do STEP-CON-01). A tela já mostra o resultado. |
+| Erro do servidor ou da regra | Snackbar com o texto de `toUserMessage`. O item ou o composer volta ao estado anterior. |
+| Já estava bloqueado (outro aparelho, toque repetido; BR-CON-005) | Tratado como sucesso: o mesmo retorno da tabela acima, sem erro. |
+| O pedido sumiu com o `Alert` aberto (o autor cancelou) | Bloqueia mesmo assim e mostra o Snackbar normal "Você bloqueou {nome}." (Q-CON-5 = A). |
+| Os dois se bloqueiam (§9) | Cada um vê o outro na própria lista. No chat, "Vocês não são mais contatos." (a partir do STEP-CON-03, "Você bloqueou {nome}.", que tem prioridade). |
+
+### 21.5 Conversa de quem bloqueou: aviso "Você bloqueou {nome}." (**STEP-CON-03**)
+
+> **Não entra no STEP-CON-02** (decisão do usuário, 2026-12-17; FR-CON-004 e §13 dos requisitos). No STEP-CON-02, o chat com quem eu bloqueei mostra só "Vocês não são mais contatos.", sem botão, e o desbloqueio é feito só em Conta → Privacidade → Usuários bloqueados (§21.6). O desenho abaixo fica guardado para o STEP-CON-03.
+
+<img src="images/chat-light-blocked.png" width="240"> <img src="images/chat-light-unblock-confirm.png" width="240"> <img src="images/chat-light-unblocking.png" width="240"> <img src="images/chat-light-unblocked.png" width="240"> <img src="images/chat-light-blocked-offline.png" width="240">
+
+- **Aviso:** `ReadOnlyNotice` variante "Eu bloqueei" (components.md §17): ícone `ban-outline`, texto "Você bloqueou {nome}.", `Button text sm` "Desbloquear". Entra no STEP-CON-03.
+- **Qual aviso mostrar:** existe `blocks/{eu}/{outro}` → "Você bloqueou {nome}."; senão, se a conversa é somente leitura → "Vocês não são mais contatos." (STEP-CON-01). O aviso escuta o bloqueio em tempo real, então muda sozinho se eu desbloquear em outra tela ou aparelho.
+- **Cabeçalho:** nome e avatar continuam; o "…" não aparece (somente leitura). O histórico continua rolável (BR-CON-002).
+- **Desbloquear pelo chat:** o mesmo `Alert` da §15 ("Desbloquear {nome}?"). Durante a gravação, o botão mostra o spinner (`isLoading`), fica desabilitado e o rótulo acessível vira "Desbloqueando {nome}". No sucesso, o aviso vira "Vocês não são mais contatos." com "Enviar pedido" (STEP-CON-03) e aparece o Snackbar "Você desbloqueou {nome}.".
+- **Erros:** os mesmos da §21.4 (sem internet: "Sem conexão com a internet." e o aviso não muda; tempo esgotado: "Você desbloqueou {nome}. A mudança será enviada quando a conexão voltar."; erro: `toUserMessage`).
+
+### 21.6 Usuários bloqueados (Conta → Privacidade)
+
+<img src="images/account-light-blocked-row.png" width="240"> <img src="images/account-dark-blocked-row.png" width="240"> <img src="images/blocked-users-light.png" width="240"> <img src="images/blocked-users-dark.png" width="240">
+
+- **Entrada (aba Conta, §7):** neste passo entra o grupo `SettingsGroup` "Privacidade", entre o cabeçalho do perfil e "Sessão", com a `SettingsRow` "Usuários bloqueados" (`ban-outline`, chevron).
+  - `value` = número de bloqueados. Fica vazio enquanto carrega e quando é 0.
+  - Rótulo acessível: "Usuários bloqueados, 2" (só "Usuários bloqueados" quando 0).
+  - Abre a tela de pilha `BlockedUsers`, com o cabeçalho nativo "Usuários bloqueados" e voltar.
+- **Lista:** `SubscriptionList` sobre `blocks/{eu}`, do mais recente para o mais antigo (`createdAt`).
+- **Item** (`ListItem`, não é tocável):
+  - `Avatar md` com as iniciais e a cor do uid bloqueado (BR-DSG-001/002);
+  - título: nome (1 linha com "…"); subtítulo: e-mail (1 linha com "…");
+  - meta `caption` `onSurfaceVariant`: "Bloqueado em 05/11/2026" (dd/mm/aaaa);
+  - `trailing`: `Button text sm` "Desbloquear" (área de toque 48).
+  - Com fonte ≥ 1,3×, o botão desce para o slot `actions`, numa linha própria (como nos pedidos).
+- **Leitor de tela:** o item é um grupo com o rótulo "{nome}, {e-mail}, bloqueado em 5 de novembro de 2026"; o botão tem o rótulo "Desbloquear {nome}".
+
+<img src="images/blocked-users-light-loading.png" width="240"> <img src="images/blocked-users-light-empty.png" width="240"> <img src="images/blocked-users-dark-empty.png" width="240"> <img src="images/blocked-users-light-error.png" width="240"> <img src="images/blocked-users-light-offline.png" width="240">
+
+| Estado | Comportamento |
+|---|---|
+| Carregando | `SkeletonList` com 4 linhas. |
+| Vazio | `EmptyState` com o ícone `ban-outline` e "Você não bloqueou ninguém." (sem botão). |
+| Erro ao carregar | `ErrorState` "Não foi possível carregar" / "Verifique sua conexão e tente de novo." com "Tentar de novo". |
+| Sem internet | `ConnectionBanner` abaixo do cabeçalho; a lista do cache continua visível. Tocar em "Desbloquear" → `Alert` → Snackbar "Sem conexão com a internet." e nada muda. |
+
+<img src="images/blocked-users-light-unblock-confirm.png" width="240"> <img src="images/blocked-users-dark-unblock-confirm.png" width="240"> <img src="images/blocked-users-light-unblocking.png" width="240"> <img src="images/blocked-users-light-unblocked.png" width="240">
+
+- **No STEP-CON-02, este é o único lugar para desbloquear.**
+- **Desbloquear:** `Alert` "Desbloquear {nome}?", mensagem "Esta pessoa não volta para seus contatos. Para conversar, envie um novo pedido.", botões "Cancelar" e "Desbloquear" (estilo padrão, **não** destrutivo: desfazer um bloqueio não é perigoso e não apaga nada).
+- **Durante:** spinner no botão daquele item (`isLoading`, rótulo "Desbloqueando {nome}"); os outros itens continuam livres.
+- **Sucesso:** o item sai (fade `motion.duration.fast`), o número na aba Conta diminui e aparece o Snackbar "Você desbloqueou {nome}.". Se a lista ficar vazia, aparece o `EmptyState`. A pessoa **não** volta para Contatos e nenhum pedido é recriado (BR-CON-004).
+- **Erros:** iguais à §21.4 (tempo esgotado: "Você desbloqueou {nome}. A mudança será enviada quando a conexão voltar."). Já desbloqueado em outro aparelho: o item some pela escuta em tempo real; um toque que chegue junto é tratado como sucesso.
+
+### 21.7 Quem foi bloqueado (nunca é avisado, S-CON-1)
+
+<img src="images/add-contact-light-blocked.png" width="240"> <img src="images/add-contact-dark-blocked.png" width="240"> <img src="images/chat-light-readonly.png" width="240">
+
+- Nenhum banner, Snackbar, badge ou texto com a palavra "bloqueio" aparece para ele, em nenhuma tela.
+- **Contatos:** quem bloqueou some da lista, como numa remoção.
+- **Enviados:** o pedido dele some em silêncio; só "Enviados (n)" diminui (§6, BR-CON-007).
+- **Conversa:** "Vocês não são mais contatos." (STEP-CON-01), sem botão neste passo. Com o chat aberto, a mensagem enviada fica `failed` com "Não foi possível enviar. Vocês não são mais contatos." e sem "Tentar de novo" (STEP-CON-01).
+- **Adicionar contato (criado neste passo):** ao enviar para quem o bloqueou, erro no campo "Não é possível enviar um pedido para esta pessoa agora." Mesmo visual dos outros erros de regra (§9): borda `error`, ícone `alert-circle` + texto, foco volta ao campo, anunciado pelo leitor de tela. Nada é gravado. O texto é o mesmo em qualquer caminho (inclusive o atalho do STEP-CON-03).
+
+### 21.7a Quem bloqueou tenta enviar pedido (Q-CON-3 = A)
+
+<img src="images/add-contact-light-blocker.png" width="240"> <img src="images/add-contact-dark-blocker.png" width="240">
+
+- Em Adicionar contato, para alguém que **eu** bloqueei: erro no campo "Você bloqueou esta pessoa. Desbloqueie para enviar um pedido." Mesmo visual dos outros erros de regra (§9). Nada é gravado.
+- Sem botão nem link dentro do erro: o caminho para desbloquear é Conta → Privacidade → Usuários bloqueados (§21.6).
+- Quem foi bloqueado continua vendo só a mensagem neutra (§21.7).
+
+### 21.8 Acessibilidade
+
+- Confirmações pelo `Alert` nativo (foco e leitura do sistema). O botão destrutivo é identificado pelo texto ("Bloquear"), não só pela cor.
+- `accessibilityActions` no item de Contatos: "Remover contato" e "Bloquear" (o toque longo nunca é o único caminho).
+- Itens destrutivos do `ActionSheet`: ícone + texto em `error`; `accessibilityRole="button"`.
+- Estados ocupados: `accessibilityState={{ busy: true }}` e rótulo "Bloqueando {nome}" / "Desbloqueando {nome}".
+- O `ReadOnlyNotice` usa `accessibilityLiveRegion="polite"`: a troca do composer por "Vocês não são mais contatos." é anunciada (no STEP-CON-03, também "Você bloqueou {nome}."). Os Snackbars são anunciados (`announceForAccessibility`).
+- Áreas de toque ≥ 48 × 48 ("Mais opções", "Desbloquear" `text sm` com `hitSlop`).
+- Fonte até 200%: nomes e e-mails em 1 linha com "…" (o nome completo vai no rótulo); "Desbloquear" desce para a linha de ações.
+
+### 21.9 Contraste dos pares usados (WCAG 2.2 AA; valores da tabela de contraste do README §4)
+
+| Par | Onde | Claro | Escuro |
+|---|---|---|---|
+| `error` / `surface` | "Remover contato", "Bloquear" no `ActionSheet`; "Sair" | 5,80 | 10,03 |
+| `onSurface` / `surface` | "Cancelar" do `ActionSheet`, nomes | 17,12 | 14,67 |
+| `onSurfaceVariant` / `surface` | texto do `ReadOnlyNotice`, e-mail e "Bloqueado em" | 6,38 | 9,81 |
+| `primary` / `surface` | "Desbloquear" (`Button text`) | 6,19 | 7,60 |
+| `inverseOnSurface` / `inverseSurface` | Snackbar | 12,46 | 14,67 |
+| `onWarningContainer` / `warningContainer` | `ConnectionBanner` | 9,22 | 10,77 |
+| `error` / `background` | erro no campo (Adicionar contato) | 5,37 | 10,94 |
+| `onSurfaceVariant` / `background` | `EmptyState` | 5,92 | 10,69 |
+
+Todos passam. Nenhum par novo.
+
+### 21.10 Perguntas (respondidas em 2026-12-17)
+
+1. ~~Pedido que some com o `Alert` de bloqueio aberto.~~ **Q-CON-5 = A:** bloqueia mesmo assim, com o Snackbar normal (§21.4).
+2. ~~Em que passo entra "Você bloqueou {nome}." + "Desbloquear" no chat.~~ **B:** no STEP-CON-03 (§21.5). No STEP-CON-02, só "Vocês não são mais contatos." sem botão.
+3. **Q-CON-4 = A:** "Bloquear" no "…" de qualquer chat 1:1, inclusive somente leitura (§21.1).
+4. **Q-CON-3 = A:** quem bloqueou e tenta enviar pedido vê "Você bloqueou esta pessoa. Desbloqueie para enviar um pedido." (§21.7a).
+
+Nenhuma pergunta aberta.

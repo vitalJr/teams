@@ -35,6 +35,8 @@ type ButtonProps = {
   disabled?: boolean;
   /** Ocupa a largura toda. Padrão: `true` no `md`, `false` no `sm`. */
   fullWidth?: boolean;
+  /** Rótulo lido quando o texto visível não basta (ex.: "Desbloquear Ana"). */
+  accessibilityLabel?: string;
 };
 
 // O botão pequeno tem 36 de altura visual; o hitSlop completa os 48 de toque.
@@ -54,6 +56,7 @@ export function Button({
   isDestructive = false,
   disabled = false,
   fullWidth,
+  accessibilityLabel,
 }: ButtonProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -64,7 +67,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={visibleTitle}
+      accessibilityLabel={accessibilityLabel ?? visibleTitle}
       accessibilityState={{ disabled, busy: isLoading }}
       disabled={disabled || isLoading}
       hitSlop={isSmall ? SMALL_HIT_SLOP : undefined}

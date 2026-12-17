@@ -1,37 +1,53 @@
 import React from 'react';
-import { ActionSheet } from '../ui';
+import { ActionSheet, type ActionSheetItem } from '../ui';
 
-/** Rótulo da ação, também usado nas `accessibilityActions` do item de Contatos. */
+/** Rótulos das ações, também usados nas `accessibilityActions` de Contatos. */
 export const REMOVE_CONTACT_LABEL = 'Remover contato';
+export const BLOCK_LABEL = 'Bloquear';
 
 type ContactActionsSheetProps = {
-  /** Contato escolhido; `null` deixa a folha fechada. */
+  /** Pessoa escolhida; `null` deixa a folha fechada. */
   contactName: string | null;
-  onRemove: () => void;
+  /** Sem `onRemove` (ex.: conversa somente leitura), o item não aparece. */
+  onRemove?: () => void;
+  /** Sem `onBlock` (ex.: já bloqueado), o item não aparece. */
+  onBlock?: () => void;
   onClose: () => void;
 };
 
 /**
- * Ações de um contato: toque longo em Contatos e menu "…" do chat
- * (screens.md §5 e §8). "Ver perfil" e "Bloquear" chegam nos passos deles.
+ * Ações de uma pessoa: toque longo em Contatos e menu "…" do chat
+ * (screens.md §5, §8 e §21.1). "Ver perfil" chega no STEP-PRF-03.
  */
 export function ContactActionsSheet({
   contactName,
   onRemove,
+  onBlock,
   onClose,
 }: ContactActionsSheetProps) {
+  const items: ActionSheetItem[] = [];
+  if (onRemove !== undefined) {
+    items.push({
+      label: REMOVE_CONTACT_LABEL,
+      icon: 'person-remove-outline',
+      isDestructive: true,
+      onPress: onRemove,
+    });
+  }
+  if (onBlock !== undefined) {
+    items.push({
+      label: BLOCK_LABEL,
+      icon: 'ban-outline',
+      isDestructive: true,
+      onPress: onBlock,
+    });
+  }
+
   return (
     <ActionSheet
-      isVisible={contactName !== null}
+      isVisible={contactName !== null && items.length > 0}
       title={contactName ?? undefined}
-      items={[
-        {
-          label: REMOVE_CONTACT_LABEL,
-          icon: 'person-remove-outline',
-          isDestructive: true,
-          onPress: onRemove,
-        },
-      ]}
+      items={items}
       onClose={onClose}
     />
   );

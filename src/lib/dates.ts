@@ -16,6 +16,29 @@ export function formatDate(timestamp: number): string {
   )}/${date.getFullYear()}`;
 }
 
+const MONTHS = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+] as const;
+
+/** Data completa para o leitor de tela: "5 de novembro de 2026". */
+export function formatSpokenDate(timestamp: number): string {
+  const date = new Date(timestamp);
+  return `${date.getDate()} de ${
+    MONTHS[date.getMonth()]
+  } de ${date.getFullYear()}`;
+}
+
 /** `true` quando os dois instantes caem no mesmo dia do calendário local. */
 export function isSameDay(a: number, b: number): boolean {
   const dateA = new Date(a);

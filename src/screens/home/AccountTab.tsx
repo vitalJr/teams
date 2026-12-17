@@ -4,23 +4,35 @@ import type { ColorTokens } from '../../components/theme';
 import { AccountProfile } from '../../components/account/AccountProfile';
 import { SettingsGroup, SettingsRow } from '../../components/ui';
 import { useCurrentUser } from '../../hooks/useAuth';
+import { useBlockedUsers } from '../../hooks/useBlockedUsers';
 import { useMyProfile } from '../../hooks/useMyProfile';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { confirmDestructive } from '../../lib/confirm';
 import { toUserMessage } from '../../lib/errors';
 import { signOut } from '../../modules/auth/auth.service';
+import type { HomeTabScreenProps } from '../../navigation/types';
 
-// Minha conta (FR-ACS-005): cabeçalho com nome e e-mail + sessão. Os outros
-// itens (editar perfil, senha, bloqueados, excluir conta) aparecem quando cada
-// funcionalidade for entregue (screens.md §7).
-export function AccountTab() {
+// Minha conta (FR-ACS-005): cabeçalho com nome e e-mail, privacidade e
+// sessão. Os outros itens (editar perfil, senha, excluir conta) aparecem
+// quando cada funcionalidade for entregue (screens.md §7).
+export function AccountTab({ navigation }: HomeTabScreenProps<'Account'>) {
   const styles = useThemedStyles(createStyles);
   const { uid } = useCurrentUser();
   const profile = useMyProfile();
+  const blockedUsers = useBlockedUsers();
 
   return (
     <ScrollView style={styles.screen}>
       <AccountProfile uid={uid} profile={profile} />
+      <SettingsGroup label="Privacidade">
+        <SettingsRow
+          icon="ban-outline"
+          title="Usuários bloqueados"
+          value={blockedCountLabel(blockedUsers)}
+          isNavigation
+          onPress={() => navigation.navigate('BlockedUsers')}
+        />
+      </SettingsGroup>
       <SettingsGroup label="Sessão">
         <SettingsRow
           icon="log-out-outline"
@@ -31,6 +43,15 @@ export function AccountTab() {
       </SettingsGroup>
     </ScrollView>
   );
+}
+
+/** Número de bloqueados na linha; vazio enquanto carrega, com erro ou com 0 (§21.6). */
+function blockedCountLabel(
+  blockedUsers: ReturnType<typeof useBlockedUsers>,
+): string | undefined {
+  return blockedUsers.status === 'ready' && blockedUsers.data.length > 0
+    ? String(blockedUsers.data.length)
+    : undefined;
 }
 
 /** FR-ACS-004 / BR-DSG-004: sair pede confirmação. */

@@ -61,7 +61,7 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 | Pedido quando já são contatos | ❌ |
 | Pedido cruzado com o inverso pendente (FR-SEC-002), inclusive com 31 dias | ❌ |
 | Sobrescrever pedido próprio pendente (recente e com 31 dias); `createdAt` original não muda | ❌ (BR-REQ-001/003; hoje permitido, STEP-SEC-01) |
-| Pedido quando o destinatário bloqueou o remetente / o remetente bloqueou o destinatário | ❌ / ❌ (STEP-CON-02) |
+| Pedido quando o destinatário bloqueou o remetente / o remetente bloqueou o destinatário | ❌ / ❌ (STEP-CON-02, §4.1) |
 | Pedido para conta excluída; pedido feito por conta com marcador | ❌ / ❌ |
 | Eve lê `contactRequests/alice` ou `sentRequests/alice` | ❌ |
 | Remetente cancela (W4) | ✅ |
@@ -97,6 +97,53 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 | Eve lê ou grava `blocks/alice` | ❌ |
 | Bloquear a si mesmo | ❌ |
 
+### 4.1 STEP-CON-02 (DM-8): testes que `dev-mobile-senior` acrescenta
+
+Novo `describe('bloqueios (blocks, STEP-CON-02)', …)` em `rules-tests/database.rules.test.mts`, com um helper `w9(me, x, copy?)` que grava **exatamente as 7 linhas** de [write-sets](write-sets.md) W9 e um `seedBlock(me, x)` (`createdAt: 1`, regras desligadas). Usar `w3`, `seedRequest`, `seedContacts`, `w11` e `chatId` já existentes; Eve faz o papel de terceiro. Os casos da tabela de §4 acima entram aqui. Os casos centrais (W9 nas três situações, W9 incompleto, formato, regravar, leitura por terceiros, conta excluída, desbloquear e reenviar, pedidos, mensagens e resumos com bloqueio, leitura do histórico) foram exercitados num rascunho fora do repositório (2026-12-17) e passam com as regras de [rules-design](rules-design.md) §12; os 116 testes atuais continuam passando. `email` com 255 caracteres e tipos não string não foram exercitados.
+
+**`blocks`: gravar, ler, desbloquear**
+
+| Caso | Esperado |
+|---|---|
+| W9 de Alice sobre Bob contato: depois, `contacts/alice/bob` e `contacts/bob/alice` não existem e `blocks/alice/bob/createdAt` é número do servidor | ✅ |
+| W9 a partir do pedido recebido de Bob: `contactRequests/alice/bob` e `sentRequests/bob/alice` somem | ✅ (BR-CON-007) |
+| W9 com pedido de Alice para Bob pendente: `contactRequests/bob/alice` e `sentRequests/alice/bob` somem | ✅ (§9) |
+| Só `blocks/alice/bob`, sem apagar o contato (que existe) | ❌ (`«BLOCK_CLEAN»`) |
+| W9 sem a linha `contacts/bob/alice` | ❌ |
+| W9 sem as linhas do pedido recebido (com pedido de Bob pendente) / sem só `sentRequests/bob/alice` | ❌ / ❌ |
+| W9 sem as linhas do meu pedido (com pedido de Alice para Bob pendente) | ❌ |
+| `createdAt` do cliente; campo extra; `name` com 61 caracteres; `email` com 255; `name`/`email` não string | ❌ |
+| `name` e `email` vazios (`''`, resumo sem nome) | ✅ |
+| Bloquear a si mesmo; bloquear uid sem `users` | ❌ / ❌ |
+| Regravar um bloqueio existente (W9 de novo) / alterar `blocks/alice/bob/name` | ❌ / ❌ (BR-CON-005 é feito pelo app) |
+| Alice lê `blocks/alice` | ✅ |
+| Bob (bloqueado) lê `blocks/alice` ou `blocks/alice/bob`; Eve idem | ❌ |
+| Eve grava `blocks/alice/eve` ou apaga `blocks/alice/bob` | ❌ |
+| Anônimo lê ou grava `blocks/...` | ❌ |
+| Conta com marcador em `deletedUsers` cria bloqueio / apaga o próprio bloqueio | ❌ / ✅ |
+| Alice desbloqueia (W10); depois, Bob envia pedido para Alice (W3) | ✅ / ✅ (BR-CON-004) |
+| Desbloquear não recria contato nem pedido (estado após W10) | ✅ |
+
+**Pedidos com bloqueio** (`«REQ_CREATE_OK»`)
+
+| Caso | Esperado |
+|---|---|
+| Bob (bloqueado por Alice) envia W3 para Alice | ❌ |
+| Alice (bloqueadora) envia W3 para Bob | ❌ |
+| Bob envia W3 para Eve (sem bloqueio entre eles) | ✅ (caso permitido) |
+| Os dois se bloqueiam: o segundo W9 passa; nenhum dos dois envia W3 | ✅ / ❌ (§9 "Os dois se bloqueiam") |
+| W9 a partir do pedido de Bob, depois Bob reenvia: negado e nada é gravado (`contactRequests/alice/bob` e `sentRequests/bob/alice` continuam ausentes) | ❌ (S-CON-1) |
+
+**Mensagens e resumos com bloqueio** (`«CAN_SEND»`, `«NO_BLOCK_OWNER»`). Semear o contato nos dois lados **e** o bloqueio (estado que o W9 não deixa existir) para provar que a condição de `blocks` age sozinha, sem depender da remoção do contato.
+
+| Caso | Esperado |
+|---|---|
+| Bob (bloqueado) envia W11 para Alice / Alice (bloqueadora) envia W11 para Bob | ❌ / ❌ |
+| Bloqueio entre Alice e Eve não afeta o W11 entre Alice e Bob | ✅ (caso permitido) |
+| Bob grava `conversations/alice/alice_bob/name` (sem mensagem) sem bloqueio / com bloqueio | ✅ / ❌ (BR-CON-003) |
+| Alice (dona) zera o próprio `unreadCount` com o bloqueio ativo | ✅ |
+| Bob e Alice leem o histórico (`orderByChild('createdAt').limitToLast(100)`) e uma mensagem por id com o bloqueio ativo | ✅ (BR-CON-002; privacidade) |
+
 ## 5. Mensagens 1:1
 
 > Fase 1 (STEP-SEC-03): implementados em `database.rules.test.mts` ("mensagens 1:1: chave canônica, consulta e formato"), exceto W11 com resumos/`INC` (STEP-GRP-02) e bloqueio (fase 2). Também: `type` ausente, `image`, `system` ou `TEXT` negados; ids `_alice`, `alice_`, `alice__bob` e sem `_` negados; leitura por id permitida ao participante; mensagem antiga sem `type` legível; contato de um lado só não envia.
@@ -105,7 +152,8 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 |---|---|
 | Alice envia W11 (mensagem + 2 resumos + `INC`) | ✅ |
 | Envio sem ser contato dos dois lados (só um lado existe) | ❌ |
-| Envio com bloqueio em qualquer direção | ❌ |
+| Envio com bloqueio em qualquer direção | ❌ (STEP-CON-02, §4.1) |
+| Leitura do histórico com bloqueio em qualquer direção | ✅ (BR-CON-002, §4.1) |
 | Envio para conta excluída / por conta com marcador | ❌ |
 | Eve grava em `messages/alice_bob` | ❌ |
 | Alice ou Bob gravam em `messages/bob_alice` (id invertido), `messages/alice_bob_carol` ou `messages/alice_alice` | ❌ (DM-3; hoje o id invertido passa) |
@@ -138,6 +186,7 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 | Bob grava `name`/`email` corretos no resumo de Alice sem `publicProfiles/bob` existir (fase 1) | ✅ |
 | Bob apaga `name`/`email` do resumo de Alice (exclusão de conta) | ✅ |
 | Eve (não participante) grava em `conversations/alice/alice_bob` | ❌ |
+| Bob grava no resumo de Alice com bloqueio em qualquer direção | ❌ (BR-CON-003, STEP-CON-02, §4.1) |
 | Alice lê `conversations/bob` | ❌ |
 | Edição da última mensagem atualiza as prévias sem mudar `unreadCount` (W14) | ✅ |
 | Edição com `unreadCount` +1 | ❌ |

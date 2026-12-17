@@ -33,6 +33,7 @@ const FIELD_ERROR_CODES: ReadonlySet<AppErrorCode> = new Set([
   'request-already-received',
   'request-already-sent',
   'request-not-allowed',
+  'request-blocked-by-me',
 ]);
 
 export function AddContactScreen({

@@ -1,13 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ReceivedRequestItem } from '../../components/requests/ReceivedRequestItem';
 import { SentRequestItem } from '../../components/requests/SentRequestItem';
 import { spacing, type ColorTokens } from '../../components/theme';
 import {
+  ActionSheet,
   SegmentedControl,
   SubscriptionList,
   type EmptyStateProps,
 } from '../../components/ui';
+import { useBlockUser } from '../../hooks/useBlockUser';
 import {
   useContactRequests,
   useSentRequests,
@@ -18,6 +20,7 @@ import type { SubscriptionResult } from '../../hooks/useSubscription';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { formatTimeAgo } from '../../lib/dates';
 import { countedLabel } from '../../lib/format';
+import type { ContactRequest } from '../../modules/contacts/contacts.schema';
 import type {
   HomeTabScreenProps,
   RequestsSegment,
@@ -35,6 +38,11 @@ export function RequestsTab({
   const received = useContactRequests();
   const sent = useSentRequests();
   const { accept, decline, cancel, pendingAction } = useRequestActions();
+  const { confirmBlock, isBlocking } = useBlockUser();
+  // Pedido da folha "Mais opções" (screens.md §6). Fica guardado depois de
+  // fechar, para o título e o item continuarem durante a saída da folha.
+  const [optionsFor, setOptionsFor] = useState<ContactRequest | null>(null);
+  const [isOptionsOpen, setIsOptionsOpen] = useState(false);
   const now = useNow(TIME_AGO_REFRESH_MS);
   // A aba aberta fica nos parâmetros: "Ver enviados" (Adicionar contato) a escolhe.
   const segment: RequestsSegment =
@@ -76,9 +84,15 @@ export function RequestsTab({
               name={request.name}
               email={request.email}
               timeAgo={formatTimeAgo(request.createdAt, now)}
-              pendingAction={pendingAction(request.id)}
+              pendingAction={
+                isBlocking(request.id) ? 'block' : pendingAction(request.id)
+              }
               onAccept={() => accept(request)}
               onDecline={() => decline(request)}
+              onMoreOptions={() => {
+                setOptionsFor(request);
+                setIsOptionsOpen(true);
+              }}
             />
           )}
         />
@@ -99,6 +113,25 @@ export function RequestsTab({
           )}
         />
       )}
+      {/* A cópia do pedido aberto vale mesmo se ele sumir com a confirmação
+          aberta: o bloqueio é feito assim mesmo (BR-CON-009). */}
+      <ActionSheet
+        isVisible={isOptionsOpen && optionsFor !== null}
+        title={optionsFor?.name}
+        items={
+          optionsFor === null
+            ? []
+            : [
+                {
+                  label: `Bloquear ${optionsFor.name}`,
+                  icon: 'ban-outline',
+                  isDestructive: true,
+                  onPress: () => confirmBlock(optionsFor),
+                },
+              ]
+        }
+        onClose={() => setIsOptionsOpen(false)}
+      />
     </View>
   );
 }

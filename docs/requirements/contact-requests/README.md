@@ -145,7 +145,7 @@ Apenas o Realtime Database (plano Spark, custo zero). Sem processos agendados. *
 
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
-| STEP-REQ-01 | Enviados e cancelar | FR-REQ-001 (exceto recusa < 7 dias e bloqueio), FR-REQ-002, FR-REQ-003, FR-REQ-004 (sem o intervalo), FR-REQ-005; BR-REQ-001 a 004, 006, 008, 010 (sem expiração); fecha G8; DM-7 (só `sentRequests`) | fase 1 concluída | UI, DADOS, MOB | Em andamento (2026-12-14: app implementado; regras com DADOS; falta o teste nos emuladores Android e iOS) |
+| STEP-REQ-01 | Enviados e cancelar | FR-REQ-001 (exceto recusa < 7 dias e bloqueio), FR-REQ-002, FR-REQ-003, FR-REQ-004 (sem o intervalo), FR-REQ-005; BR-REQ-001 a 004, 006, 008, 010 (sem expiração); fecha G8; DM-7 (só `sentRequests`) | fase 1 concluída | UI, DADOS, MOB | **Pronto** (2026-12-17) |
 | STEP-REQ-02 | Expiração de 30 dias e intervalo de 7 dias após recusa | FR-REQ-006, FR-REQ-001 (recusa < 7 dias), BR-REQ-005, BR-REQ-007, BR-REQ-009, BR-REQ-010 (só não vencidos); `declinedRequests`; limpeza tardia | STEP-REQ-01, STEP-CON-02 | DADOS, MOB | **Adiado** (backlog, fora da fase 2; decisão de 2026-12-14) |
 | (STEP-CON-02) | Pedido para quem me bloqueou | FR-REQ-001 (critério do bloqueio) e a mensagem neutra "Não é possível enviar um pedido para esta pessoa agora." | STEP-REQ-01 | — | Entregue no [STEP-CON-02](../contact-management/README.md#13-ordem-de-implementação) |
 | (STEP-DEL) | Remetente excluiu a conta (§9) | §9, linha "Remetente excluiu a conta" | fase 4 | — | Entregue na fase 4 ([account-deletion](../account-deletion/README.md)) |
@@ -194,6 +194,7 @@ Sem a expiração e o intervalo, não sobra nada da antiga parte 2 do DM-7 na fa
 | 2026-12-14 | **Simplificação** (decisão do usuário): "Quero simplificar, quero remover os tempos de expiração por enquanto do STEP-REQ-01 e os 7 dias para esperar no banco após uma recusa do STEP-REQ-02." FR-REQ-006, BR-REQ-005, BR-REQ-007 e BR-REQ-009 adiados (textos mantidos, marcados); BR-REQ-010 conta todos os pendentes; STEP-REQ-01 sem expiração; STEP-REQ-02 vira o passo adiado (backlog); a mensagem neutra passa para o STEP-CON-02. Q-REQ-1 = A mantida (sem expiração, um pedido antigo sem `sentRequests` travaria o reenvio para sempre). Aberta a Q-REQ-2. |
 | 2026-12-14 | **Q-REQ-2 = B** (resposta do usuário): recusar apaga o pedido dos dois lados; o remetente vê que não está mais pendente e pode reenviar na hora. Substitui a Q6 = A na parte "a recusa não é revelada" (FR-REQ-003, FR-REQ-004, BR-REQ-010, §5, §8, STEP-REQ-01 ajustados). Abertas a Q-REQ-3 (o que o remetente vê) e, em contact-management, a Q-CON-2 (efeito no bloqueio). |
 | 2026-12-14 | **Q-REQ-3 = A** (resposta do usuário): o pedido recusado some em silêncio dos "Enviados" do remetente (o contador diminui, sem mensagem). §5, FR-REQ-004, §8 e STEP-REQ-01 ajustados. Q-CON-2 = B em contact-management: o bloqueio também apaga o pedido do bloqueado, como uma recusa. STEP-REQ-01 desbloqueado. |
+| 2026-12-17 | **STEP-REQ-01 concluído.** PR #47 já mesclado; o usuário confirmou o teste e pediu para marcar como pronto ("pode marcar como pronto e abrir o PR das alterações"). Nenhuma regra alterada. |
 
 ## 15. Perguntas em aberto
 

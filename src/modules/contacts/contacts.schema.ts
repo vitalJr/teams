@@ -27,3 +27,15 @@ export const SentRequestSchema = z.object({
   createdAt: z.number(),
 });
 export type SentRequest = WithId<z.infer<typeof SentRequestSchema>>;
+
+/**
+ * `/blocks/{blockerUid}/{blockedUid}` — o id do item é o uid do bloqueado.
+ * `name`/`email` são cópias tiradas de onde o bloqueio foi feito; podem ser
+ * `''` quando a fonte não tinha o campo (write-sets W9).
+ */
+export const BlockSchema = z.object({
+  name: z.string(),
+  email: z.string(),
+  createdAt: z.number(),
+});
+export type BlockedUser = WithId<z.infer<typeof BlockSchema>>;

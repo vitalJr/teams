@@ -25,6 +25,7 @@ import {
   MESSAGES_PAGE_SIZE,
   rememberShownMessages,
   sendMessage,
+  subscribeChatPartnerCopy,
   subscribeMessages,
   shouldResetUnread,
   subscribeUnreadConversationsCount,
@@ -823,6 +824,42 @@ describe('subscribeUnreadCount', () => {
   it('should deliver zero when the summary does not exist or is invalid', () => {
     expect(emit(null)).toHaveBeenCalledWith(0);
     expect(emit('3')).toHaveBeenCalledWith(0);
+  });
+});
+
+describe('subscribeChatPartnerCopy', () => {
+  const emit = (value: unknown) => {
+    const onData = jest.fn();
+    onValueMock.mockImplementationOnce((_query, onSnapshot) => {
+      onSnapshot(fakeSnapshot(value));
+      return () => undefined;
+    });
+    subscribeChatPartnerCopy('ana', 'bia', onData, jest.fn());
+    return onData;
+  };
+
+  it('should listen to my summary of the conversation', () => {
+    emit(null);
+
+    expect(onValue).toHaveBeenCalledWith(
+      'conversations/ana/ana_bia',
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('should deliver the name and email stored in the summary', () => {
+    expect(
+      emit({ name: 'Bia', email: 'bia@example.com', unreadCount: 0 }),
+    ).toHaveBeenCalledWith({ name: 'Bia', email: 'bia@example.com' });
+  });
+
+  it('should deliver an empty copy when the summary has no name or email', () => {
+    expect(emit({ unreadCount: 0 })).toHaveBeenCalledWith({});
+  });
+
+  it('should deliver null when there is no summary', () => {
+    expect(emit(null)).toHaveBeenCalledWith(null);
   });
 });
 

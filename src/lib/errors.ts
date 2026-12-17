@@ -9,6 +9,7 @@ export type AppErrorCode =
   | 'request-already-received'
   | 'request-already-sent'
   | 'request-not-allowed'
+  | 'request-blocked-by-me'
   | 'request-not-pending'
   | 'message-not-allowed'
   | 'profile-missing'

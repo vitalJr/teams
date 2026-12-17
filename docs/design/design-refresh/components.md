@@ -276,7 +276,7 @@
 - Fecha ao tocar no véu, com o gesto de voltar do Android ou ao escolher um item.
 - **Acessibilidade:** o foco vai para o primeiro item; cada item tem `accessibilityRole="button"`; o escape do iOS (`onAccessibilityEscape`) fecha a folha.
 - **Usos:**
-  - menu "…" do chat e toque longo em Contatos;
+  - menu "…" do chat e toque longo em Contatos (`ContactActionsSheet`; o STEP-CON-02 acrescenta "Bloquear", screens.md §21.1);
   - "Mais opções" de um pedido recebido;
   - foto do perfil;
   - anexar imagem;
@@ -307,6 +307,7 @@
   | Saí ou fui removido do grupo | `exit-outline` | "Você não faz mais parte deste grupo." | — |
 
 - `accessibilityLiveRegion="polite"` quando o estado muda com o chat aberto.
+- **STEP-CON-03** (decisão de 2026-12-17; desenhado junto com o STEP-CON-02): a ação aceita `isLoading` (repassado ao `Button`: spinner, desabilitado, rótulo acessível "Desbloqueando {nome}"). A escolha da variante e os estados do "Desbloquear" estão em [screens.md §21.5](screens.md#215-conversa-de-quem-bloqueou).
 
 ### SettingsGroup / SettingsRow [novo]
 

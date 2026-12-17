@@ -395,9 +395,54 @@ addContact:(v)=>`${status()}${navh('Adicionar contato')}<div class="auth" style=
  ${v==='success'?`<div class="snack" role="status" style="bottom:50px">${ic('checkCircle','s20')}<span style="flex:1">Pedido enviado com sucesso! Aguarde até o usuário aceitar.</span><b>Ver enviados</b></div>`:''}${home()}`,
 };
 
+
+/* ---------- STEP-CON-02: bloquear e desbloquear ---------- */
+const SPIN=`<svg width="20" height="20" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="40 20" stroke-linecap="round"/></svg>`;
+const dlg=(t,m,cancel,ok,destr)=>`<div class="scrim"><div class="dialog" role="alertdialog"><div class="title" style="font-size:20px;line-height:26px">${t}</div>${m?`<div class="bodySmall muted" style="margin-top:8px">${m}</div>`:''}<div class="acts"><div class="btn text">${cancel}</div><div class="btn text" style="${destr?'color:var(--error)':''}">${ok}</div></div></div></div>`;
+const snk=(t,bottom=96,icon='checkCircle')=>`<div class="snack" role="status" style="bottom:${bottom}px">${icon?ic(icon,'s20'):''}<span style="flex:1">${t}</span></div>`;
+const BLOCK_MSG='Esta pessoa não poderá te enviar pedidos nem mensagens. Ela não será avisada.';
+const BLOCKED=[['Kléber Nunes','kleber@email.com','KN',5,'05/11/2026'],['Lucas Prado','lucas.prado@email.com','LP',7,'12/10/2026']];
+const blockedItem=(c,busy)=>`<div class="li">${av(c[2],c[3])}<div class="txt"><div class="title ellip">${c[0]}</div><div class="bodySmall muted ellip">${c[1]}</div><div class="caption muted">Bloqueado em ${c[4]}</div></div><div class="btn text sm labelSmall ${busy?'disabled':''}" style="height:48px">${busy?SPIN:'Desbloquear'}</div></div>`;
+Object.assign(S,{
+con02ContactsSheet:()=>S.contacts()+sheetM('Ana Souza',[['personRemove','Remover contato',1],['ban','Bloquear',1]]),
+con02ChatMenu:()=>S.chat()+sheetM('Ana Souza',[['personRemove','Remover contato',1],['ban','Bloquear',1]]),
+con02RequestSheet:()=>S.requests()+sheetM('Helena Costa',[['ban','Bloquear Helena Costa',1]]),
+con02BlockConfirm:(v)=>(v==='request'?S.requests():S.chat())+dlg(`Bloquear ${v==='request'?'Helena Costa':'Ana Souza'}?`,BLOCK_MSG,'Cancelar','Bloquear',1),
+con02RequestBusy:()=>{const r=S.requests();return r.replace('<div class="btn filled sm">Aceitar</div><div class="btn outline sm">Recusar</div>','<div class="btn filled sm disabled">Aceitar</div><div class="btn outline sm disabled">Recusar</div>').replace(`title="Mais opções">${ic('more')}`,`title="Mais opções" style="color:var(--primary)">${SPIN}`);},
+con02RequestDone:()=>`${status()}${lt('Pedidos',{seg:`<div class="seg" role="tablist"><div class="on">Recebidos (0)</div><div>Enviados (2)</div></div>`})}<div class="state"><div class="ic">${ic('mail','s56')}</div><div class="bodySmall muted">Nenhum pedido recebido.</div><div class="btn filled">${ic('personAdd','s20')}Adicionar contato</div></div>${snk('Você bloqueou Helena Costa.',96)}${tabs(2,{conv:'2'})}`,
+con02ChatReadOnlyMenu:()=>S.chat('readonly').replace('<span class="btn text sm">Enviar pedido</span>','')+sheetM('Ana Souza',[['ban','Bloquear',1]]),
+con02ChatAfterBlock:()=>S.chat('readonly').replace('<span class="btn text sm">Enviar pedido</span>','').replace(`<div class="iconbtn">${ic('more')}</div>`,'<div style="width:48px"></div>')+snk('Você bloqueou Ana Souza.',92),
+con02AddContactBlocker:()=>S.addContact('error').replace('carla@email.com','kleber@email.com').replace('Este usuário já está nos seus contatos.','Você bloqueou esta pessoa. Desbloqueie para enviar um pedido.'),
+con02ChatBlocked:(v)=>{const noMenu=h=>h.replace(`<div class="iconbtn">${ic('more')}</div>`,'<div style="width:48px"></div>');
+ if(v==='unblocked') return noMenu(S.chat('readonly')).replace('<span class="btn text sm">Enviar pedido</span>','')+snk('Você desbloqueou Ana Souza.',92);
+ const base=noMenu(S.chat('blocked'));
+ if(v==='confirm') return base+dlg('Desbloquear Ana Souza?','Esta pessoa não volta para seus contatos. Para conversar, envie um novo pedido.','Cancelar','Desbloquear',0);
+ if(v==='offline') return base.replace('<div class="msgs">',`<div class="offline" role="status">${ic('offline','s20')}<span>Sem conexão. Tentando reconectar…</span></div><div class="msgs">`)+snk('Sem conexão com a internet.',92,'offline');
+ if(v==='busy') return base.replace('<span class="btn text sm">Desbloquear</span>',`<span class="btn text sm disabled">${SPIN}</span>`);
+ return base;},
+con02Account:()=>`${status()}<div class="lt"><div class="row"><span class="headline">Conta</span></div></div>
+ <div style="flex:1;background:var(--background);overflow:hidden"><div class="hero" style="padding:16px">${av('AS',4,72)}<div class="title">Ana Souza</div><div class="bodySmall muted">ana.souza@email.com</div></div>
+ ${slabel('Privacidade')}<div class="group">${srow('ban','Usuários bloqueados',{val:'2'})}</div>
+ ${slabel('Sessão')}<div class="group">${srow('logout','Sair',{d:true})}</div></div>${tabs(3,{conv:'2',req:'1'})}`,
+con02Blocked:(v)=>{
+ let body;
+ if(v==='loading') body=`<div class="list" aria-busy="true">${skel().split('<div class="li">').slice(0,4).join('<div class="li">')}</div>`;
+ else if(v==='empty') body=`<div class="state"><div class="ic">${ic('ban','s56')}</div><div class="bodySmall muted">Você não bloqueou ninguém.</div></div>`;
+ else if(v==='error') body=`<div class="state"><div class="ic err">${ic('alert','s56')}</div><div class="title">Não foi possível carregar</div><div class="bodySmall muted">Verifique sua conexão e tente de novo.</div><div class="btn tonal">${ic('refresh','s20')}Tentar de novo</div></div>`;
+ else if(v==='busy') body=`<div class="list">${blockedItem(BLOCKED[0],true)}${blockedItem(BLOCKED[1])}</div>`;
+ else if(v==='done') body=`<div class="list">${blockedItem(BLOCKED[1])}</div>`;
+ else body=`<div class="list">${BLOCKED.map(c=>blockedItem(c)).join('')}</div>`;
+ const off=v==='offline'?`<div class="offline" role="status">${ic('offline','s20')}<span>Sem conexão. Tentando reconectar…</span></div>`:'';
+ let over='';
+ if(v==='confirm') over=dlg('Desbloquear Kléber Nunes?','Esta pessoa não volta para seus contatos. Para conversar, envie um novo pedido.','Cancelar','Desbloquear',0);
+ if(v==='done') over=snk('Você desbloqueou Kléber Nunes.',40);
+ if(v==='offline') over=snk('Sem conexão com a internet.',40,'offline');
+ return `${status()}${navh('Usuários bloqueados')}${off}${body}${home()}${over}`;},
+con02AddContactBlocked:()=>S.addContact('error').replace('carla@email.com','bruno.lima@email.com').replace('Este usuário já está nos seus contatos.','Não é possível enviar um pedido para esta pessoa agora.'),
+});
 /* ---------- roteamento ---------- */
 const q=new URLSearchParams(location.search);
-const LIST=[['login'],['login','error'],['loginLoading'],['signup'],['signup','error'],['forgot'],['forgot','success'],['completeProfile'],['completeProfile','error'],['completeProfile','saving'],['completeProfile','taken'],['completeProfile','offline'],['completeProfile','loadfail'],['conversations'],['conversations','loading'],['conversations','empty'],['conversations','error'],['conversations','search'],['contacts'],['contactsEmpty'],['requests'],['requests','sent'],['account'],['account','confirm'],['chat'],['chat','empty'],['chat','failed'],['chatFailedSheet'],['chat','scroll'],['chat','long'],['addContact'],['addContact','error'],['addContact','success'],['conversations','unverified'],['account','unverified'],['chatMenu'],['chat','readonly'],['chat','blocked'],['chat','deleted'],['contactProfile'],['editProfile'],['editProfile','sheet'],['changePassword'],['blockedUsers'],['deleteAccount'],['deleteAccount','confirm'],['login','deleted'],['chat','images'],['imagePreview'],['imageViewer'],['newGroupSelect'],['newGroupName'],['chat','group'],['groupInfo'],['inAppNotice']];
+const LIST=[['login'],['login','error'],['loginLoading'],['signup'],['signup','error'],['forgot'],['forgot','success'],['completeProfile'],['completeProfile','error'],['completeProfile','saving'],['completeProfile','taken'],['completeProfile','offline'],['completeProfile','loadfail'],['conversations'],['conversations','loading'],['conversations','empty'],['conversations','error'],['conversations','search'],['contacts'],['contactsEmpty'],['requests'],['requests','sent'],['account'],['account','confirm'],['chat'],['chat','empty'],['chat','failed'],['chatFailedSheet'],['chat','scroll'],['chat','long'],['addContact'],['addContact','error'],['addContact','success'],['conversations','unverified'],['account','unverified'],['chatMenu'],['chat','readonly'],['chat','blocked'],['chat','deleted'],['contactProfile'],['editProfile'],['editProfile','sheet'],['changePassword'],['blockedUsers'],['deleteAccount'],['deleteAccount','confirm'],['login','deleted'],['chat','images'],['imagePreview'],['imageViewer'],['newGroupSelect'],['newGroupName'],['chat','group'],['groupInfo'],['inAppNotice'],['con02ContactsSheet'],['con02ChatMenu'],['con02RequestSheet'],['con02BlockConfirm'],['con02BlockConfirm','request'],['con02RequestBusy'],['con02RequestDone'],['con02ChatBlocked'],['con02ChatBlocked','confirm'],['con02ChatBlocked','busy'],['con02ChatBlocked','unblocked'],['con02ChatBlocked','offline'],['con02Account'],['con02Blocked'],['con02Blocked','loading'],['con02Blocked','empty'],['con02Blocked','error'],['con02Blocked','offline'],['con02Blocked','confirm'],['con02Blocked','busy'],['con02Blocked','done'],['con02AddContactBlocked'],['con02ChatReadOnlyMenu'],['con02ChatAfterBlock'],['con02AddContactBlocker']];
 const render=(s,v,t)=>`<div class="phone" data-theme="${t}" id="${s}${v?'-'+v:''}-${t}">${S[s](v)}</div>`;
 const root=document.getElementById('root');
 if(q.get('s')){document.body.style.background='transparent';root.innerHTML=render(q.get('s'),q.get('v')||undefined,q.get('t')||'light');}
