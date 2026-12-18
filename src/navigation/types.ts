@@ -21,8 +21,15 @@ export type RootStackParamList = {
   /**
    * Perfil do contato (screens.md §12.1). `name`: nome exibido na origem, só
    * como reserva; `from: 'chat'` faz "Enviar mensagem" voltar ao mesmo chat.
+   * `from: 'requests'` (§12.11.3): aberto de Pedidos, com os estados de
+   * pedido; `name` e `email` são os copiados no pedido.
    */
-  ContactProfile: { contactId: string; name: string; from?: 'chat' };
+  ContactProfile: {
+    contactId: string;
+    name: string;
+    from?: 'chat' | 'requests';
+    email?: string;
+  };
 };
 
 export type HomeTabParamList = {

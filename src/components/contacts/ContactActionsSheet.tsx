@@ -5,6 +5,8 @@ import { ActionSheet, type ActionSheetItem } from '../ui';
 export const VIEW_PROFILE_LABEL = 'Ver perfil';
 export const REMOVE_CONTACT_LABEL = 'Remover contato';
 export const BLOCK_LABEL = 'Bloquear';
+/** Dica do leitor de tela de quem abre o perfil (cabeçalho do chat, itens de Pedidos). */
+export const OPEN_PROFILE_HINT = 'Abre o perfil.';
 
 type ContactActionsSheetProps = {
   /** Pessoa escolhida; `null` deixa a folha fechada. */

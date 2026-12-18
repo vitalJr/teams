@@ -17,6 +17,8 @@ export const blockedMessage = (name: string) => `Você bloqueou ${name}.`;
  * `isBlocking(id)` deixa o item do pedido ocupado durante a gravação.
  * `displayName` (padrão: `target.name`) é o nome mostrado na confirmação e no
  * Snackbar; `target` leva a cópia guardada, que pode ter `name` vazio.
+ * `onDone` (perfil por pedido) roda quando o bloqueio vale no aparelho
+ * (sucesso ou tempo esgotado) e volta para Pedidos (screens.md §12.11.4).
  */
 export function useBlockUser() {
   const { run, isPending } = useContactChange();
@@ -28,7 +30,11 @@ export function useBlockUser() {
   }, [blockedUsers]);
 
   const confirmBlock = useCallback(
-    (target: BlockTarget, displayName: string = target.name) =>
+    (
+      target: BlockTarget,
+      displayName: string = target.name,
+      { onDone }: { onDone?: () => void } = {},
+    ) =>
       confirmDestructive({
         title: `Bloquear ${displayName}?`,
         message:
@@ -39,11 +45,22 @@ export function useBlockUser() {
             blockedUsersNow.current,
             target.id,
           );
-          run(target.id, blockedMessage(displayName), async () => {
-            if (!isAlreadyBlocked) {
-              await blockUser(target);
-            }
-          }).catch(error => console.error(error));
+          run(
+            target.id,
+            blockedMessage(displayName),
+            async () => {
+              if (!isAlreadyBlocked) {
+                await blockUser(target);
+              }
+            },
+            { isAboveTabBar: onDone !== undefined },
+          )
+            .then(isApplied => {
+              if (isApplied) {
+                onDone?.();
+              }
+            })
+            .catch(error => console.error(error));
         },
       }),
     [run],

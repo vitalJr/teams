@@ -37,8 +37,10 @@ export function RequestsTab({
   route,
 }: HomeTabScreenProps<'Requests'>) {
   const styles = useThemedStyles(createStyles);
-  const received = useDisplayedRequests(useContactRequests());
-  const sent = useDisplayedRequests(useSentRequests());
+  const receivedCopies = useContactRequests();
+  const sentCopies = useSentRequests();
+  const received = useDisplayedRequests(receivedCopies);
+  const sent = useDisplayedRequests(sentCopies);
   const { accept, decline, cancel, pendingAction } = useRequestActions();
   const { confirmBlock, isBlocking } = useBlockUser();
   // Pedido da folha "Mais opções" (screens.md §6). Fica guardado depois de
@@ -50,6 +52,24 @@ export function RequestsTab({
   // "Ver pedido" (conversa somente leitura) a escolhem.
   const segment: RequestsSegment =
     route.params?.segment === 'sent' ? 'sent' : 'received';
+
+  // Abre com o nome e o e-mail copiados no pedido, a reserva da tela
+  // (enviado antigo sem nome: o e-mail), screens.md §12.11.3.
+  const openProfile = (
+    copies: SubscriptionResult<{ id: string; name?: string; email: string }[]>,
+    id: string,
+  ) => {
+    const copy = findById(copies, id);
+    if (copy === undefined) {
+      return;
+    }
+    navigation.navigate('ContactProfile', {
+      contactId: id,
+      name: copy.name ?? copy.email,
+      email: copy.email,
+      from: 'requests',
+    });
+  };
 
   const emptyState = (title: string): EmptyStateProps => ({
     icon: 'mail-outline',
@@ -93,6 +113,7 @@ export function RequestsTab({
               }
               onAccept={() => accept(request)}
               onDecline={() => decline(request)}
+              onOpenProfile={() => openProfile(receivedCopies, request.id)}
               onMoreOptions={() => {
                 setOptionsFor(request);
                 setIsOptionsOpen(true);
@@ -114,6 +135,7 @@ export function RequestsTab({
               timeAgo={formatTimeAgo(request.createdAt, now)}
               isCancelling={pendingAction(request.id) === 'cancel'}
               onCancel={() => cancel(request)}
+              onOpenProfile={() => openProfile(sentCopies, request.id)}
             />
           )}
         />
@@ -164,6 +186,15 @@ function useDisplayedRequests<T extends { id: string; name?: string }>(
 }
 
 const requestUid = (request: { id: string }) => request.id;
+
+function findById<T extends { id: string }>(
+  state: SubscriptionResult<T[]>,
+  id: string,
+): T | undefined {
+  return state.status === 'ready'
+    ? state.data.find(item => item.id === id)
+    : undefined;
+}
 
 /** Tamanho da lista já carregada; `undefined` enquanto carrega ou com erro. */
 function readyCount<T>(state: SubscriptionResult<T[]>): number | undefined {

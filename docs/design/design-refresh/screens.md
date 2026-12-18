@@ -1,7 +1,7 @@
 # Telas: especificação
 
 > Parte do [design-refresh](README.md). Componentes em [components.md](components.md); tokens em [tokens/theme.ts](tokens/theme.ts). Imagens em [images/](images/).
-> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03); aviso "Confirme seu e-mail" revisado (seção 11, STEP-ACS-02); Trocar senha revisada (seção 14, STEP-ACS-03); Editar perfil e nome do perfil público revisados (seção 13, STEP-PRF-01); foto compacta (seção 13.11, STEP-PRF-02, 2026-12-18); Perfil do contato revisado (seção 12, STEP-PRF-03, 2026-12-18). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
+> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03); aviso "Confirme seu e-mail" revisado (seção 11, STEP-ACS-02); Trocar senha revisada (seção 14, STEP-ACS-03); Editar perfil e nome do perfil público revisados (seção 13, STEP-PRF-01); foto compacta (seção 13.11, STEP-PRF-02, 2026-12-18); Perfil do contato revisado (seção 12, STEP-PRF-03, 2026-12-18); perfil aberto a partir de um pedido (seção 12.11, STEP-PRF-04, 2026-12-18). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
 
 ## 0. Navegação
 
@@ -11,7 +11,7 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
   Login ──► Criar conta            Tabs (bottom)
      └───► Recuperar senha           ├─ Conversas ──► Chat
                                      ├─ Contatos  ──► Chat
-                                     ├─ Pedidos
+                                     ├─ Pedidos   ──► Perfil (pedido, §12.11)
                                      └─ Conta ──► Editar perfil · Trocar senha
                                      │          · Usuários bloqueados · Excluir conta
                                    Adicionar contato (de Contatos, Pedidos, "Nova conversa" e estados vazios)
@@ -152,6 +152,7 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
 - **Cabeçalho:** "Pedidos", o botão "Adicionar contato" e o `SegmentedControl` "Recebidos (n)" / "Enviados (n)" (FR-REQ-002).
 - **Item recebido:** avatar, nome, e-mail, meta "há 2 dias" (data relativa) e, na linha de ações, `Button filled sm` "Aceitar" e `Button outline sm` "Recusar". Do mais recente para o mais antigo (FR-UNR-005).
 - **Item recebido, mais opções:** um `IconButton` "Mais opções" (`ellipsis-horizontal`) depois de Recusar abre um `ActionSheet` com "Bloquear {nome}" (destrutivo), confirmado pelo `Alert` de bloqueio (seção 8). Estados durante e depois do bloqueio: §21.3.
+- **Abrir o perfil (STEP-PRF-04):** nos dois segmentos, a parte de cima do item (avatar, nome, e-mail e data) abre o perfil da pessoa; os botões da linha de ações não. Leitor de tela: ação "Ver perfil". Detalhes: §12.11.1.
 - **Item enviado:** avatar, nome, e-mail, meta ("há 5 dias") e `Button text sm` "Cancelar". Não existe estado "recusado": quando o destinatário recusa o pedido, ou bloqueia o remetente, o item some de "Enviados" em silêncio, sem Snackbar nem aviso; só o contador "Enviados (n)" diminui (FR-REQ-004, Q-REQ-2 = B, Q-REQ-3 = A; BR-CON-007). O remetente pode enviar outro pedido na hora (depois de um bloqueio, o envio cai no erro da seção 9). **[Adiado em 2026-12-14]** Expiração: pedidos com mais de 30 dias deixariam de aparecer (BR-REQ-007, STEP-REQ-02, backlog).
 - **Comportamento:**
   - "Aceitar": spinner no próprio botão, e os dois botões daquele item ficam ocupados (os outros itens continuam livres). Ao terminar, o item sai com um fade e aparece o Snackbar "Agora você e {nome} são contatos." com a ação "Conversar", que abre o Chat.
@@ -456,6 +457,129 @@ Todos passam WCAG 2.2 AA. Estado nunca só por cor: "não é mais contato" tem �
 22. **Depois de remover ou bloquear pela tela, onde a pessoa fica?** **Resposta: A.** A) Continua no perfil, que passa a "Vocês não são mais contatos.", com o Snackbar (**recomendado**: igual ao chat, que também fica aberto e muda de estado; a pessoa vê o resultado onde agiu). B) Volta para a tela anterior (chat ou Contatos) e o Snackbar aparece lá.
 23. **Quem não é mais contato: "Bloquear {nome}" continua na tela?** **Resposta: A.** A FR-PRF-003/STEP-PRF-03 diz que "as ações somem", mas no chat somente leitura o "…" ainda oferece "Bloquear" (Q-CON-4 = A). A) Some, como diz o requisito (**recomendado**: o bloqueio continua a um toque no "…" do chat, e a tela fica simples). B) Continua só "Bloquear {nome}" enquanto eu não bloqueei.
 24. **Texto quando eu bloqueei a pessoa.** **Resposta: A.** A) Sempre "Vocês não são mais contatos." (**recomendado**: texto do requisito; desbloquear continua no aviso do chat e em Usuários bloqueados). B) "Você bloqueou {nome}." (como o aviso do chat, §22.1, caso 1), sem botão.
+
+### 12.11 Perfil a partir de um pedido (STEP-PRF-04, FR-PRF-004)
+
+> 2026-12-18. FR-PRF-004, BR-PRF-015 e BR-PRF-016 de [profile](../../requirements/profile/README.md) (respostas "2B 3B 4A 5A 6A 7A 8A 9A 10B"). Estende a mesma tela e a mesma rota do §12, **sem mudar o que já vale para o chat e Contatos** (§12.1 a §12.10). Sem token novo, sem texto visível novo e sem dado novo: só as leituras que Pedidos já faz (`contactRequests/{eu}/{x}`, `sentRequests/{eu}/{x}`, `publicProfiles/{x}`) e as ações W4, W5, W6 e W9. Componentes reusados: `ListItem` (`onPress` e `accessibilityActions`, que já existem), `ProfileHeader`, `Button filled`/`outline`, `SettingsGroup`/`SettingsRow` destrutiva, `Alert` (`confirmDestructive`), `Snackbar`, `ConnectionBanner`, `LoadingView`, `ErrorState`. Perguntas respondidas: §12.11.9.
+
+<img src="images/request-profile-light.png" width="240"> <img src="images/request-profile-dark.png" width="240"> <img src="images/request-profile-sent-light.png" width="240"> <img src="images/request-profile-sent-dark.png" width="240">
+
+#### 12.11.1 Entrada pela aba Pedidos (Recebidos e Enviados)
+
+<img src="images/requests-light-profile-tap.png" width="240"> <img src="images/requests-dark-profile-tap.png" width="240"> <img src="images/requests-sent-light-profile-tap.png" width="240"> <img src="images/requests-sent-dark-profile-tap.png" width="240"> <img src="images/requests-light-view-profile-action.png" width="240">
+
+- **Área de toque:** a parte de cima do item, que já é o `Pressable` do `ListItem` (avatar, nome, e-mail e a data "há 2 dias"; pergunta 25). Recebe `onPress` = abrir o perfil. A linha de ações ("Aceitar", "Recusar", "Mais opções", "Cancelar") fica **fora** dessa área, como hoje, e mantém a própria ação. Layout, tamanhos e divisores do item não mudam.
+- **Pressionado:** `pressedOverlay` só na parte de cima (a linha de ações não escurece). Foco (teclado/leitor): anel `primary` interno na mesma área.
+- **Item ocupado** (aceitando, recusando, cancelando, bloqueando): a parte de cima continua tocável (é só navegação); o perfil abre no estado atual e segue §12.11.4.
+- **Leitor de tela:** o item vira `accessibilityRole="button"`, rótulo de hoje ("Pedido de {nome}, {e-mail}, há 2 dias" / "Pedido para {nome}, {e-mail}, há 1 hora"), dica "Abre o perfil." e `accessibilityActions` = ["Ver perfil"] (`VIEW_PROFILE_LABEL`, como em Contatos). Ativar o item ou a ação "Ver perfil" abre a mesma tela. Ordem de foco: item → "Aceitar" → "Recusar" → "Mais opções para {nome}" (enviado: item → "Cancelar").
+- **Navegação:** empilha `ContactProfile` sobre as abas (sem tab bar), com `from: 'requests'` (§12.11.3). Voltar (botão, gesto, voltar do Android) leva a Pedidos no mesmo segmento e na mesma posição da lista.
+
+#### 12.11.2 Layout por estado
+
+Header, fundo, `ProfileHeader` (`Avatar xl`, nome `headline`, e-mail `bodySmall`), largura máxima no tablet e espaçamentos são os do §12.2. Só muda o slot `action` e o `SettingsGroup`:
+
+| Estado (BR-PRF-015) | Slot `action` do `ProfileHeader` | `SettingsGroup` (mesmo espaçamento do §12.2) |
+|---|---|---|
+| **Pedido recebido pendente** | Linha centralizada com `spacing.ms` entre os botões e `flexWrap`: `Button filled md` "Aceitar" (**ação principal**) e `Button outline md` "Recusar", sem ícone (como no item), sem `fullWidth`, largura mínima igual nos dois (o maior dos dois). | `SettingsRow isDestructive` "Bloquear {nome}" (`ban-outline`), sem chevron. |
+| **Pedido enviado pendente** | Vazio (sem botão). | `SettingsRow isDestructive` "Cancelar pedido" (`close-outline`), sem chevron. |
+| **Pedido não está mais pendente** (aberta de Pedidos) | Linha centralizada: ícone `mail-outline` (`iconSize.sm`) + "Este pedido não está mais pendente." em `bodySmall` `onSurfaceVariant` (mesmo estilo de "Vocês não são mais contatos.", §12.5). | Nenhum. |
+| **Contato** | Igual ao §12.2 ("Enviar mensagem"). | Igual ao §12.2. |
+
+<img src="images/request-profile-light-initials.png" width="240"> <img src="images/request-profile-dark-initials.png" width="240"> <img src="images/request-profile-sent-light-email-only.png" width="240">
+
+- **Por que assim:** a ação principal ("Aceitar") fica no mesmo lugar de "Enviar mensagem" no perfil de contato, e as ações destrutivas ficam no cartão de baixo, como no §12.2; "Aceitar" e "Recusar" ficam lado a lado, como no item da lista, para a decisão ter o mesmo peso visual que já tem em Pedidos. "Cancelar pedido" vai para o cartão (e não para um botão no topo) porque é uma ação destrutiva e a única da tela.
+
+#### 12.11.3 Rota, estado e conteúdo
+
+- **Rota:** `ContactProfile: { contactId: string; name: string; from?: 'chat' | 'requests'; email?: string }`. Vindo de Pedidos: `name` = nome **copiado no pedido** (enviado antigo sem nome: o e-mail, FR-REQ-002) e `email` = e-mail copiado. As outras entradas (§12.1) não mudam.
+- **Escolha do estado** (BR-PRF-015, nesta prioridade, reavaliada ao vivo): 1) contato (`contacts/{eu}/{x}`) → Contato; 2) `contactRequests/{eu}/{x}` → recebido; 3) `sentRequests/{eu}/{x}` → enviado; 4) nenhum → "não está mais pendente" se `from === 'requests'`; para `from` chat ou Contatos, continua "Vocês não são mais contatos." (§12.5). Exceção da pergunta 26: aberta de Pedidos, depois de a tela já ter sido Contato, o estado 4 usa "Vocês não são mais contatos.".
+- **Carregando:** até as três leituras (contatos, recebidos, enviados) terem o primeiro valor. Normalmente já estão no cache (Pedidos acabou de mostrá-las).
+
+| Estado | Nome | Avatar | E-mail |
+|---|---|---|---|
+| Recebido / enviado | `publicProfiles/{x}/name`; reserva: `name` copiado no pedido (o mais recente); depois `route.params.name` | foto do perfil público (válida), senão iniciais com a cor do uid | `email` copiado no pedido; quando o nome exibido **é** o e-mail (enviado antigo sem nome e sem perfil público), a linha do e-mail não aparece |
+| Não está mais pendente | último `name` copiado visto na tela (ou `route.params.name`) | **sempre iniciais** (o perfil público deixa de ser lido) | último `email` copiado visto (ou `route.params.email`) |
+| Contato | como no §12.3 | como no §12.3 | como no §12.3 |
+
+- O perfil público é assinado só nos estados recebido, enviado e contato. Fora deles a assinatura é desligada **antes** de qualquer leitura falhar: uma recusa de permissão do `publicProfiles` nunca aparece como erro; a tela fica com nome copiado e iniciais (BR-PRF-015, risco do STEP-PRF-04).
+- Troca de nome ou foto chega ao vivo, sem animação (§12.3).
+
+#### 12.11.4 Ações (mesmos hooks, confirmações e textos de Pedidos, BR-PRF-016)
+
+<img src="images/request-profile-light-decline-confirm.png" width="240"> <img src="images/request-profile-dark-decline-confirm.png" width="240"> <img src="images/request-profile-light-block-confirm.png" width="240"> <img src="images/request-profile-sent-light-cancel-confirm.png" width="240"> <img src="images/request-profile-sent-dark-cancel-confirm.png" width="240">
+
+| Ação | Confirmação (já existe) | Durante a gravação | Sucesso |
+|---|---|---|---|
+| "Aceitar" | nenhuma | spinner no próprio botão; "Recusar" e a linha "Bloquear" desabilitados (`opacity` de desabilitado, `accessibilityState.disabled`) | **Fica na tela**, que passa a Contato (§12.2) sem animação, e Snackbar "Agora você e {nome} são contatos." **sem** "Conversar" (Q-PRF-7 = A). |
+| "Recusar" | `Alert` "Recusar pedido de {nome}?" ("Cancelar" / "Recusar" destrutivo) | spinner em "Recusar"; os outros desabilitados | **Volta para Pedidos** (`goBack()`), Snackbar "Pedido recusado." acima da tab bar; o item já saiu (Q-PRF-8 = A). |
+| "Bloquear {nome}" | `Alert` de bloqueio do §21.2 | nada visível na linha (como §12.6); "Aceitar" e "Recusar" desabilitados | Volta para Pedidos, Snackbar "Você bloqueou {nome}." |
+| "Cancelar pedido" | `Alert` "Cancelar pedido para {nome}?" ("Voltar" / "Cancelar pedido" destrutivo) | nada visível na linha; a linha fica desabilitada | Volta para Pedidos (Enviados), Snackbar "Pedido cancelado." |
+
+<img src="images/request-profile-light-accepting.png" width="240"> <img src="images/request-profile-light-accepted.png" width="240"> <img src="images/request-profile-dark-accepted.png" width="240"> <img src="images/request-profile-light-declining.png" width="240"> <img src="images/requests-light-declined.png" width="240"> <img src="images/requests-dark-declined.png" width="240"> <img src="images/requests-sent-light-cancelled.png" width="240">
+
+- `{nome}` nas confirmações e nos Snackbars = nome exibido na tela (o mesmo da lista). A cópia gravada no bloqueio (W9) é a do pedido, como em Pedidos.
+- **Cancelar a confirmação:** nada muda (sem Snackbar, mesmos botões habilitados, foco volta ao botão tocado).
+- **Sem estado intermediário:** durante a gravação e até a navegação (recusar, cancelar, bloquear) ou até o contato chegar (aceitar), a tela **mantém** o conteúdo e o estado em que estava, mesmo que o pedido já tenha sumido da leitura; não pisca "Este pedido não está mais pendente." nem troca foto por iniciais antes de sair.
+- **Sem internet / tempo esgotado / erro:** os mesmos retornos de Pedidos (`useRequestActions`, `useBlockUser`): Snackbar com `toUserMessage` ("Sem conexão com a internet.", ícone `cloud-offline-outline`) e a tela não muda; no bloqueio com tempo esgotado, "Você bloqueou {nome}. A mudança será enviada quando a conexão voltar." e volta para Pedidos (a gravação local já tirou o item).
+- **O pedido já mudou** (toque ou confirmação chegou depois da mudança): Snackbar "Este pedido não está mais pendente." e a tela segue o estado atual (contato, ou "não está mais pendente"). Bloquear com o `Alert` aberto e o pedido já sumido: bloqueia mesmo assim e volta para Pedidos com "Você bloqueou {nome}." (Q-CON-5 = A).
+- **"Enviar mensagem" depois de aceitar:** abre o Chat **no lugar** do perfil (como vindo de Contatos, §12.4): voltar do chat leva a Pedidos.
+- **Remover/bloquear depois de aceitar:** exatamente §12.6 (continua na tela, Snackbar do §12.6).
+
+#### 12.11.5 Mudanças ao vivo e casos-limite
+
+<img src="images/request-profile-light-not-pending.png" width="240"> <img src="images/request-profile-dark-not-pending.png" width="240"> <img src="images/request-profile-sent-light-not-pending.png" width="240"> <img src="images/request-profile-light-not-pending-snackbar.png" width="240">
+
+| Situação com a tela aberta | Resultado |
+|---|---|
+| O pedido vira contato (aceitei em outro aparelho; a pessoa aceitou o meu enviado) | Passa a Contato (§12.2), sem Snackbar e sem animação. |
+| O pedido some sem virar contato (cancelou, recusou, me bloqueou, ou agi em outro aparelho) | "Este pedido não está mais pendente.", sem ações, nome copiado e iniciais. O texto não diz o motivo (Q-REQ-3 = A). Um `Alert` aberto continua; ao confirmar, segue §12.11.4 ("O pedido já mudou"). |
+| Aberta quando o pedido já tinha sumido (corrida entre o toque e a mudança) | Abre direto em "não está mais pendente" (sem anúncio). |
+| O perfil público não carrega ou não existe | Nome copiado e iniciais (sem erro). |
+| Erro ao ler contatos, recebidos ou enviados | `ErrorState` padrão com "Tentar de novo" (como §12.5); sem ações enquanto não se sabe o estado. |
+| Carregando | `LoadingView` (spinner só depois de 150 ms), como §12.5. |
+| Sem internet | `ConnectionBanner` abaixo do header; último estado conhecido; ações tocáveis, falta de conexão tratada no toque (§12.11.4). |
+
+<img src="images/request-profile-light-offline.png" width="240"> <img src="images/request-profile-dark-offline-snackbar.png" width="240"> <img src="images/contact-profile-light-loading.png" width="240"> <img src="images/contact-profile-light-error.png" width="240">
+
+(Carregando e erro são idênticos aos do §12.5; as imagens são as mesmas.)
+
+#### 12.11.6 Fonte ampliada e telas maiores
+
+<img src="images/request-profile-light-large-font.png" width="240">
+
+- Até 200%: nome, e-mail e o texto de estado quebram linha; "Aceitar" e "Recusar" passam a um embaixo do outro, cada um com a largura da coluna (`flexWrap`), "Aceitar" primeiro; botões crescem em altura (mínimo 48); "Bloquear {nome}" quebra linha; a tela rola. Avatar e ícones com tamanho fixo.
+- Tablet: coluna centralizada com `sizes.formMaxWidth` (§12.7). Só retrato no celular (D6).
+
+#### 12.11.7 Leitor de tela
+
+- Ordem: voltar → bloco "{nome}, {e-mail}" (um elemento) → **recebido:** "Aceitar" (rótulo "Aceitar pedido de {nome}") → "Recusar" ("Recusar pedido de {nome}") → "Bloquear {nome}"; **enviado:** "Cancelar pedido" ("Cancelar pedido para {nome}"); **não pendente:** "Este pedido não está mais pendente." (`accessibilityRole="text"`).
+- Botões ocupados: `accessibilityState={{ busy: true }}`; os desabilitados com `disabled: true`.
+- A troca ao vivo para "Este pedido não está mais pendente." é anunciada uma vez (`accessibilityLiveRegion="polite"` no Android; `announceForAccessibility` no iOS), como a do §12.8; a primeira exibição não é anunciada. A troca para Contato depois de "Aceitar" é informada pelo Snackbar; a troca para Contato por mudança remota não é anunciada (como §12.5).
+- Depois de voltar para Pedidos, o foco vai para o segmento ativo (padrão da navegação) e o Snackbar é anunciado.
+- Áreas de toque: botões 48, linhas 56, item da lista ≥ `sizes.listItemMinHeight`. Destrutivos identificados pelo texto. "Reduzir movimento": nada muda.
+
+#### 12.11.8 Contraste (pares do README §4, sem par novo)
+
+| Par | Onde | Claro | Escuro |
+|---|---|---|---|
+| `onPrimary` / `primary` | "Aceitar" | 6,19 | 7,34 |
+| `primary` / `background` | texto de "Recusar" | 5,74 | 8,29 |
+| `outline` / `background` (componente) | borda de "Recusar" | 4,15 | 5,63 |
+| `error` / `surface` | "Bloquear {nome}", "Cancelar pedido" | 5,80 | 10,03 |
+| `onSurface` / `background` | nome | 15,87 | 16,00 |
+| `onSurfaceVariant` / `background` | e-mail, "Este pedido não está mais pendente." | 5,92 | 10,69 |
+| `onSurface` / `surface` + `pressedOverlay` | nome no item pressionado de Pedidos | 14,63 | 10,58 |
+| `onSurfaceVariant` / `surface` + `pressedOverlay` | e-mail e data no item pressionado | 5,45 | 7,07 |
+| `primary` / `surface` | anel de foco do item | 6,19 | 7,60 |
+| `inverseOnSurface` / `inverseSurface` | Snackbars | 12,46 | 14,67 |
+| `onWarningContainer` / `warningContainer` | `ConnectionBanner` | 9,22 | 10,77 |
+
+Todos passam WCAG 2.2 AA. Estado nunca só por cor: "não está mais pendente" tem ícone + texto; destrutivos têm texto; desabilitado também tem `accessibilityState`.
+
+#### 12.11.9 Perguntas (respondidas em 2026-12-18: "25A 26A")
+
+25. **A data "há 2 dias" também abre o perfil?** **Resposta: A.** A FR-PRF-004 cita avatar, nome e e-mail. A) Sim: a parte de cima inteira do item é uma área só, como já é o `Pressable` do `ListItem` (**recomendado**: área grande e previsível, sem buraco no meio do item, e sem mudar o componente). B) Não: só avatar, nome e e-mail; a data fica fora (exige dividir o `ListItem` e cria uma faixa morta no item).
+26. **Aberta de Pedidos, aceitei e depois a pessoa deixou de ser contato (eu removi/bloqueei pela tela, ou ela removeu): qual texto?** **Resposta: A.** A BR-PRF-015 diz que o estado 4 aberto de Pedidos é "Este pedido não está mais pendente.", mas a tela já virou Perfil do contato e o §12.6 (Q22 = A) mostra "Vocês não são mais contatos.". A) "Vocês não são mais contatos.", como no STEP-PRF-03 (**recomendado**: é o que aconteceu; o pedido deixou de existir quando foi aceito). B) "Este pedido não está mais pendente.", literal da BR-PRF-015. Pode precisar de ajuste no texto da BR-PRF-015 pelo `business-analyst-senior`.
 
 ## 13. Editar perfil (PRF)
 

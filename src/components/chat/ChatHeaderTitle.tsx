@@ -8,6 +8,7 @@ import {
   typography,
   type ColorTokens,
 } from '../theme';
+import { OPEN_PROFILE_HINT } from '../contacts/ContactActionsSheet';
 import { Avatar } from '../ui';
 
 type ChatHeaderTitleProps = {
@@ -53,7 +54,7 @@ export function ChatHeaderTitle({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={name}
-      accessibilityHint="Abre o perfil."
+      accessibilityHint={OPEN_PROFILE_HINT}
       onPress={onPress}
       style={({ pressed }) => [
         styles.container,

@@ -28,6 +28,8 @@ type ListItemProps = {
   accessibilityActions?: readonly ListItemAccessibilityAction[];
   /** Rótulo lido pelo leitor de tela. Padrão: título, subtítulo e meta. */
   accessibilityLabel?: string;
+  /** Dica do leitor de tela para o toque (ex.: "Abre o perfil."). */
+  accessibilityHint?: string;
 };
 
 export function ListItem({
@@ -42,6 +44,7 @@ export function ListItem({
   onLongPress,
   accessibilityActions = [],
   accessibilityLabel,
+  accessibilityHint,
 }: ListItemProps) {
   const styles = useThemedStyles(createStyles);
   const label =
@@ -53,6 +56,7 @@ export function ListItem({
       <Pressable
         accessible
         accessibilityLabel={label}
+        accessibilityHint={accessibilityHint}
         accessibilityRole={onPress ? 'button' : undefined}
         accessibilityActions={accessibilityActions.map(action => ({
           name: action.label,

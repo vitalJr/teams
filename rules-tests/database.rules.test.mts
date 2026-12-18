@@ -2384,6 +2384,81 @@ describe('perfil público (publicProfiles, STEP-PRF-01)', () => {
       await cannotRead(EVE, ALICE);
     });
 
+    // STEP-PRF-04 (FR-PRF-004): o que um listener já ligado na tela de perfil
+    // aberta por um pedido recebe quando a relação muda.
+    const listen = (viewer: TestUser, target: TestUser) => {
+      const events: { values: unknown[]; cancelled: Error | null } = { values: [], cancelled: null };
+      const query = db(viewer).ref(ppPath(target));
+      const done = new Promise<void>(resolve => {
+        query.on(
+          'value',
+          snapshot => {
+            events.values.push(snapshot.val());
+          },
+          (error: Error) => {
+            events.cancelled = error;
+            resolve();
+          },
+        );
+      });
+      return { events, done, stop: () => query.off() };
+    };
+    const waitFor = async (check: () => boolean) => {
+      for (let attempt = 0; attempt < 50 && !check(); attempt += 1) {
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+    };
+
+    it('should cancel a live public profile listener of both parties after decline (W5), cancel (W4) and block (W9) (STEP-PRF-04)', async () => {
+      for (const [actor, write] of [
+        [BOB, dropRequest(ALICE, BOB)], // W5: Bob recusa
+        [ALICE, dropRequest(ALICE, BOB)], // W4: Alice cancela
+        [BOB, w9(BOB, ALICE)], // W9: Bob bloqueia pelo pedido recebido
+      ] as const) {
+        await env.clearDatabase();
+        await seedUsers();
+        await seedPublicProfiles();
+        await seedRequest(ALICE, BOB);
+        const recipient = listen(BOB, ALICE);
+        const sender = listen(ALICE, BOB);
+        await waitFor(() => recipient.events.values.length > 0 && sender.events.values.length > 0);
+        assert.equal(recipient.events.values.length, 1);
+        assert.equal(sender.events.values.length, 1);
+
+        await assertSucceeds(db(actor).ref().update(write));
+        await Promise.all([recipient.done, sender.done]);
+        assert.match(String(recipient.events.cancelled), /permission/i);
+        assert.match(String(sender.events.cancelled), /permission/i);
+        recipient.stop();
+        sender.stop();
+      }
+    });
+
+    it('should keep a live public profile listener of both parties after accept (W6), now as contacts (STEP-PRF-04)', async () => {
+      await seedUsers();
+      await seedPublicProfiles();
+      await seedRequest(ALICE, BOB);
+      const recipient = listen(BOB, ALICE);
+      const sender = listen(ALICE, BOB);
+      await waitFor(() => recipient.events.values.length > 0 && sender.events.values.length > 0);
+
+      await assertSucceeds(db(BOB).ref().update(w6(ALICE, BOB)));
+      // Mudança do perfil depois do aceite ainda chega aos dois listeners.
+      await assertSucceeds(
+        db(ALICE).ref().update({
+          [`users/${ALICE.uid}/name`]: 'Alice Nova',
+          [`${ppPath(ALICE)}/name`]: 'Alice Nova',
+          [`${ppPath(ALICE)}/updatedAt`]: NOW,
+        }),
+      );
+      await waitFor(() => recipient.events.values.length > 1);
+      assert.equal(recipient.events.cancelled, null);
+      assert.equal(sender.events.cancelled, null);
+      assert.equal((recipient.events.values.at(-1) as { name: string }).name, 'Alice Nova');
+      recipient.stop();
+      sender.stop();
+    });
+
     it('should not let a third party read through a request or contact of others', async () => {
       await seedUsers();
       await seedPublicProfiles();

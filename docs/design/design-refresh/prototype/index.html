@@ -646,6 +646,75 @@ prf03Entry:(v)=>{
  return chatPh;},
 });
 const LIST_EXTRA=[['prf03'],['prf03','photo'],['prf03','readonly'],['prf03','readonlyNoEmail'],['prf03','loading'],['prf03','error'],['prf03','offline'],['prf03','offlineSnack'],['prf03','removeConfirm'],['prf03','blockConfirm'],['prf03','removed'],['prf03','blocked'],['prf03','longName'],['prf03','large'],['prf03Entry','chatHeader'],['prf03Entry','chatMenu'],['prf03Entry','chatMenuReadonly'],['prf03Entry','chatMenuBlocked'],['prf03Entry','contactsSheet']];
+/* ---------- STEP-PRF-04: perfil a partir de um pedido ---------- */
+const PRESS='background:rgba(27,27,34,.08)';
+const PRESS_D='background:rgba(237,237,242,.12)';
+const TAPRING='outline:2px solid var(--primary);outline-offset:-2px;border-radius:12px';
+const NOT_PENDING=`<div class="bodySmall muted" role="status" style="display:flex;gap:6px;align-items:center;justify-content:center;margin-top:8px;text-align:center">${ic('mail','s16')}<span>Este pedido não está mais pendente.</span></div>`;
+const RQ={rec:{name:'Helena Costa',email:'helena.costa@email.com',ini:'HC',c:0,k:1},sent:{name:'Igor Martins',email:'igor.m@email.com',ini:'IM',c:1,k:3}};
+const RP=({kind='rec',photo=true,busy='',over='',offline=false,big=false,emailOnly=false}={})=>{
+ const p=kind==='sent'||kind==='sentGone'?RQ.sent:RQ.rec;
+ const gone=kind==='gone'||kind==='sentGone';
+ const name=emailOnly?p.email:p.name, email=emailOnly?'':p.email;
+ const ini=emailOnly?p.email[0].toUpperCase():p.ini;
+ const sty=big?'<style>.rpbig .headline{font-size:44px!important;line-height:52px!important}.rpbig .bodySmall{font-size:28px!important;line-height:38px!important}.rpbig .btn{font-size:32px;height:auto;min-height:64px;padding:8px 20px!important;width:100%!important}.rpbig .row56{font-size:32px;line-height:40px;padding:10px 16px}</style>':'';
+ const off=offline?`<div class="offline" role="status">${ic('offline','s20')}<span>Sem conexão. Tentando reconectar…</span></div>`:'';
+ const avatar=photo&&!gone?avp(96,p.k):av(ini,p.c,96);
+ const dis='opacity:.38';
+ let action='',group='';
+ if(gone){action=NOT_PENDING;}
+ else if(kind==='rec'){
+  action=`<div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:8px;width:100%">`+
+   `<div class="btn filled" style="width:auto;min-width:132px;padding:0 24px;${busy&&busy!=='accept'?dis:''}">${busy==='accept'?SPIN:'Aceitar'}</div>`+
+   `<div class="btn outline" style="width:auto;min-width:132px;padding:0 24px;${busy&&busy!=='decline'?dis:''}">${busy==='decline'?SPIN:'Recusar'}</div></div>`;
+  group=`<div class="group" style="margin-top:24px;${busy?dis:''}">${srow('ban',`Bloquear ${name}`,{d:true})}</div>`;
+ } else {
+  group=`<div class="group" style="margin-top:24px;${busy?dis:''}">${srow('closeX','Cancelar pedido',{d:true})}</div>`;
+ }
+ const body=`<div class="${big?'rpbig':''}" style="flex:1;background:var(--background);overflow:hidden"><div class="hero"><div style="width:96px;height:96px">${avatar}</div><div class="headline center" style="word-break:break-word">${name}</div>${email?`<div class="bodySmall muted center" style="margin-top:-4px">${email}</div>`:''}${action}</div>${group}</div>`;
+ return `${sty}${status()}${navh('')}${off}${body}${home()}${over}`;};
+/* item de pedido com a área de toque marcada */
+const reqItem=({kind='rec',mark='',theme='light'})=>{
+ const p=kind==='sent'?RQ.sent:RQ.rec;
+ const ring=mark==='press'?`${theme==='dark'?PRESS_D:PRESS};${TAPRING}`:mark==='focus'?'outline:3px solid var(--onSurface);outline-offset:-3px;border-radius:8px':'';
+ const acts=kind==='rec'?`<div class="btn filled sm">Aceitar</div><div class="btn outline sm">Recusar</div><div class="iconbtn" style="margin:-6px 0 0 -4px" title="Mais opções">${ic('more')}</div>`:`<div class="btn text sm labelSmall" style="margin-left:-12px">Cancelar</div>`;
+ return `<div style="background:var(--surface);position:relative"><div style="display:flex;gap:12px;align-items:center;min-height:72px;padding:12px 16px;${ring}">${avp(48,p.k)}<div class="txt" style="flex:1;min-width:0"><div class="l1" style="display:flex;justify-content:space-between;gap:8px"><span class="title ellip">${p.name}</span><span class="caption muted">${kind==='rec'?'há 2 dias':'há 1 hora'}</span></div><div class="bodySmall muted ellip">${p.email}</div></div></div><div style="display:flex;gap:8px;padding:0 16px 12px 76px">${acts}</div></div>`;};
+const reqList=(kind,mark,theme,extra='')=>{
+ const seg=`<div class="seg" role="tablist"><div class="${kind==='rec'?'on':''}">Recebidos (1)</div><div class="${kind==='sent'?'on':''}">Enviados (2)</div></div>`;
+ const others=kind==='sent'?`<div class="li">${av('JR',4)}<div class="txt"><div class="l1"><span class="title ellip">Júlia Ramos</span><span class="caption muted">há 5 dias</span></div><div class="bodySmall muted ellip">julia.ramos@email.com</div><div class="btn text sm labelSmall" style="margin-left:-12px;width:fit-content">Cancelar</div></div></div>`:'';
+ return `${status()}${lt('Pedidos',{seg})}<div class="list">${reqItem({kind,mark,theme})}${others}</div>${extra}${tabs(2,{conv:'2',req:'1'})}`;};
+const SR=(t)=>`<div style="position:absolute;left:16px;right:16px;bottom:100px;background:#1B1B22;color:#fff;border-radius:14px;padding:12px 14px;font-size:13px;line-height:18px;box-shadow:var(--shadow2)"><div style="font-weight:600;margin-bottom:4px">Leitor de tela</div>${t}</div>`;
+Object.assign(S,{
+prf04Entry:(v)=>{
+ const theme=q.get('t')||'light';
+ if(v==='sent') return reqList('sent','press',theme);
+ if(v==='a11y') return reqList('rec','focus',theme,SR('“Pedido de Helena Costa, helena.costa@email.com, há 2 dias. Botão. Abre o perfil.”<br>Ações: <b>Ver perfil</b>'));
+ if(v==='declined') return `${status()}${lt('Pedidos',{seg:`<div class="seg" role="tablist"><div class="on">Recebidos (0)</div><div>Enviados (2)</div></div>`})}<div class="state"><div class="ic">${ic('mail','s56')}</div><div class="bodySmall muted">Nenhum pedido recebido.</div><div class="btn filled">${ic('personAdd','s20')}Adicionar contato</div></div>${snk('Pedido recusado.',96)}${tabs(2,{conv:'2'})}`;
+ if(v==='cancelled'){const seg=`<div class="seg" role="tablist"><div>Recebidos (1)</div><div class="on">Enviados (1)</div></div>`;
+  return `${status()}${lt('Pedidos',{seg})}<div class="list"><div class="li">${av('JR',4)}<div class="txt"><div class="l1"><span class="title ellip">Júlia Ramos</span><span class="caption muted">há 5 dias</span></div><div class="bodySmall muted ellip">julia.ramos@email.com</div><div class="btn text sm labelSmall" style="margin-left:-12px;width:fit-content">Cancelar</div></div></div></div>${snk('Pedido cancelado.',96)}${tabs(2,{conv:'2',req:'1'})}`;}
+ return reqList('rec','press',theme);},
+prf04:(v)=>{
+ const H='Helena Costa',I='Igor Martins';
+ switch(v){
+ case 'initials': return RP({photo:false});
+ case 'sent': return RP({kind:'sent',photo:false});
+ case 'sentPhoto': return RP({kind:'sent'});
+ case 'sentEmailOnly': return RP({kind:'sent',photo:false,emailOnly:true});
+ case 'accepting': return RP({busy:'accept'});
+ case 'declining': return RP({busy:'decline'});
+ case 'accepted': return CP({photo:true,name:H,email:'helena.costa@email.com',over:snk(`Agora você e ${H} são contatos.`,40)}).replace(avp(96,0),avp(96,1));
+ case 'declineConfirm': return RP({over:dlg(`Recusar pedido de ${H}?`,'','Cancelar','Recusar',1)});
+ case 'blockConfirm': return RP({over:dlg(`Bloquear ${H}?`,BLOCK_MSG,'Cancelar','Bloquear',1)});
+ case 'cancelConfirm': return RP({kind:'sent',photo:false,over:dlg(`Cancelar pedido para ${I}?`,'','Voltar','Cancelar pedido',1)});
+ case 'gone': return RP({kind:'gone'});
+ case 'sentGone': return RP({kind:'sentGone'});
+ case 'goneSnack': return RP({kind:'gone',over:snk('Este pedido não está mais pendente.',40,'info')});
+ case 'offline': return RP({offline:true});
+ case 'offlineSnack': return RP({offline:true,over:snk('Sem conexão com a internet.',40,'offline')});
+ case 'large': return RP({big:true});
+ default: return RP();}},
+});
+LIST_EXTRA.push(['prf04Entry'],['prf04Entry','sent'],['prf04Entry','a11y'],['prf04Entry','declined'],['prf04Entry','cancelled'],...['','initials','sent','sentPhoto','sentEmailOnly','accepting','declining','accepted','declineConfirm','blockConfirm','cancelConfirm','gone','sentGone','goneSnack','offline','offlineSnack','large'].map(v=>v?['prf04',v]:['prf04']));
 /* ---------- roteamento ---------- */
 const q=new URLSearchParams(location.search);
 const LIST=[['login'],['login','error'],['loginLoading'],['signup'],['signup','error'],['forgot'],['forgot','success'],['completeProfile'],['completeProfile','error'],['completeProfile','saving'],['completeProfile','taken'],['completeProfile','offline'],['completeProfile','loadfail'],['conversations'],['conversations','loading'],['conversations','empty'],['conversations','error'],['conversations','search'],['contacts'],['contactsEmpty'],['requests'],['requests','sent'],['account'],['account','confirm'],['chat'],['chat','empty'],['chat','failed'],['chatFailedSheet'],['chat','scroll'],['chat','long'],['addContact'],['addContact','error'],['addContact','success'],['conversations','unverified'],['account','unverified'],['chatMenu'],['chat','readonly'],['chat','blocked'],['chat','deleted'],['contactProfile'],['editProfile'],['editProfile','sheet'],['changePassword'],['blockedUsers'],['deleteAccount'],['deleteAccount','confirm'],['login','deleted'],['chat','images'],['imagePreview'],['imageViewer'],['newGroupSelect'],['newGroupName'],['chat','group'],['groupInfo'],['inAppNotice'],['con02ContactsSheet'],['con02ChatMenu'],['con02RequestSheet'],['con02BlockConfirm'],['con02BlockConfirm','request'],['con02RequestBusy'],['con02RequestDone'],['con02ChatBlocked'],['con02ChatBlocked','confirm'],['con02ChatBlocked','busy'],['con02ChatBlocked','unblocked'],['con02ChatBlocked','offline'],['con02Account'],['con02Blocked'],['con02Blocked','loading'],['con02Blocked','empty'],['con02Blocked','error'],['con02Blocked','offline'],['con02Blocked','confirm'],['con02Blocked','busy'],['con02Blocked','done'],['con02AddContactBlocked'],['con02ChatReadOnlyMenu'],['con02ChatAfterBlock'],['con02AddContactBlocker'],['con03Notice','removed'],['con03Notice','sent'],['con03Notice','sentSnack'],['con03Notice','received'],['con03Notice','blocked'],['con03Notice','loading'],['con03AddContactPrefilled'],['con03AddContactNeutral'],['acs02'],['acs02','checking'],['acs02','notyet'],['acs02','resent'],['acs02','countdown'],['acs02','toomany'],['acs02','offline'],['acs02','large'],['acs02Account'],['acs02Account','countdown'],['acs03'],['acs03','filled'],['acs03','visible'],['acs03','errors'],['acs03','same'],['acs03','wrong'],['acs03','busy'],['acs03','offline'],['acs03','toomany'],['acs03','unconfirmed'],['acs03','large'],['acs03Account'],['acs03Account','done'],['prf01'],['prf01','changed'],['prf01','empty'],['prf01','long'],['prf01','saving'],['prf01','offline'],['prf01','unconfirmed'],['prf01','discard'],['prf01','large'],['prf01Account'],['prf01Account','done'],['prf02'],['prf02','sheet'],['prf02','sheetNoPhoto'],['prf02','processing'],['prf02','newPhoto'],['prf02','removed'],['prf02','tooBig'],['prf02','noCamera'],['prf02','noGallery'],['prf02','saving'],['prf02','saveFail'],['prf02','discard'],['prf02','nameOkPhotoFail'],['prf02','photoOkNameFail'],['prf02','bothFail'],['prf02','timeoutPhoto'],['prf02','timeoutRemoval'],['prf02','timeoutBoth'],['prf02','nameOkPhotoTimeout'],['prf02','large'],['prf02Account'],['prf02Lists'],['prf02Lists','conversations'],['prf02Lists','requests'],['prf02Lists','chat']];

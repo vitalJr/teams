@@ -2,7 +2,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
-import { iconSize, spacing, typography, type ColorTokens } from '../theme';
+import {
+  iconSize,
+  spacing,
+  stateOpacity,
+  typography,
+  type ColorTokens,
+} from '../theme';
 import type { IconName } from './icons';
 
 type SettingsRowProps = {
@@ -17,6 +23,10 @@ type SettingsRowProps = {
   value?: string;
   /** Divisor abaixo da linha (quando não é a última do grupo). */
   hasDivider?: boolean;
+  /** Outra ação em andamento (ex.: perfil por pedido, screens.md §12.11.4). */
+  disabled?: boolean;
+  /** Rótulo lido quando o título não basta (ex.: "Cancelar pedido para Ana"). */
+  accessibilityLabel?: string;
 };
 
 /** Linha tocável de um `SettingsGroup`. */
@@ -28,6 +38,8 @@ export function SettingsRow({
   isNavigation = false,
   value,
   hasDivider = false,
+  disabled = false,
+  accessibilityLabel = title,
 }: SettingsRowProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -37,12 +49,27 @@ export function SettingsRow({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={hasValue ? `${title}, ${value}` : title}
+      accessibilityLabel={
+        hasValue ? `${accessibilityLabel}, ${value}` : accessibilityLabel
+      }
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
-      <Ionicons name={icon} size={iconSize.lg} color={contentColor} />
-      <Text style={[styles.title, isDestructive && styles.destructive]}>
+      <Ionicons
+        name={icon}
+        size={iconSize.lg}
+        color={contentColor}
+        style={disabled ? styles.disabled : undefined}
+      />
+      <Text
+        style={[
+          styles.title,
+          isDestructive && styles.destructive,
+          disabled && styles.disabled,
+        ]}
+      >
         {title}
       </Text>
       {hasValue && <Text style={styles.value}>{value}</Text>}
@@ -82,5 +109,6 @@ const createStyles = (c: ColorTokens) =>
     pressed: { backgroundColor: c.pressedOverlay },
     title: { ...typography.body, color: c.onSurface, flex: 1 },
     destructive: { color: c.error },
+    disabled: { opacity: stateOpacity.disabled },
     value: { ...typography.body, color: c.onSurfaceVariant },
   });
