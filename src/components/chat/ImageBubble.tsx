@@ -1,0 +1,191 @@
+import React, { useEffect, useRef } from 'react';
+import {
+  AccessibilityInfo,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { useThemedStyles } from '../../hooks/useTheme';
+import { bubbleCorners } from '../../lib/bubble-corners';
+import type { DeliveryStatus } from '../../lib/delivery-status';
+import {
+  IMAGE_LOAD_FAILED_SHORT_TEXT,
+  IMAGE_LOAD_FAILED_TEXT,
+  imageAccessibilityLabel,
+  imageFrameSize,
+  imageMaxSide,
+} from '../../lib/image-message';
+import type { BubblePosition } from '../../lib/message-groups';
+import {
+  radius,
+  sizes,
+  spacing,
+  stateOpacity,
+  typography,
+  type ColorTokens,
+} from '../theme';
+import { BubbleMeta } from './BubbleMeta';
+import { FailureLine } from './FailureLine';
+import { ImageFrame, type ImageBubbleState } from './ImageFrame';
+
+type ImageBubbleProps = {
+  /** Miniatura (data URL) gravada na mensagem. */
+  thumbnail: string;
+  /** Dimensões da imagem completa (1 a 1024), gravadas na mensagem. */
+  width: number;
+  height: number;
+  /** Legenda; vazia quando não há. */
+  caption: string;
+  /** Hora já formatada ("14:05"). */
+  time: string;
+  isMine: boolean;
+  /** Nome lido pelo leitor de tela ("você" nas minhas). */
+  authorName: string;
+  position: BubblePosition;
+  /** Só nas minhas. */
+  status?: DeliveryStatus;
+  state: ImageBubbleState;
+  /** Imagem completa desta sessão, quando `state` é `loaded`. */
+  fullImage?: string;
+  /** A imagem completa não pôde ser exibida: o balão volta a `error`. */
+  onFullImageError: () => void;
+  onPress: () => void;
+};
+
+const IMAGE_CORNER = radius.xl - 4;
+const IMAGE_CORNER_GROUPED = 2;
+
+const HINTS: Record<ImageBubbleState, string | undefined> = {
+  thumbnail: 'Abre a imagem.',
+  loaded: 'Abre a imagem.',
+  error: 'Tenta carregar de novo.',
+  loading: undefined,
+};
+
+/** Balão de imagem (components.md, ImageBubble): toque baixa e abre a foto. */
+export function ImageBubble({
+  thumbnail,
+  width,
+  height,
+  caption,
+  time,
+  isMine,
+  authorName,
+  position,
+  status,
+  state,
+  fullImage,
+  onFullImageError,
+  onPress,
+}: ImageBubbleProps) {
+  const styles = useThemedStyles(createStyles);
+  const window = useWindowDimensions();
+  // A lista tem 12 de margem dos dois lados (MessageList).
+  const maxSide = imageMaxSide(
+    sizes.chatImageMax,
+    window.width - 2 * spacing.ms,
+  );
+  const frame = imageFrameSize(width, height, maxSide);
+  const hasCaption = caption !== '';
+  useAnnounceLoadFailure(state);
+
+  const rowStyle = [
+    styles.row,
+    isMine ? styles.rowMine : styles.rowTheirs,
+    position === 'single' || position === 'first'
+      ? styles.groupStart
+      : styles.groupContinues,
+  ];
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={imageAccessibilityLabel({
+        author: authorName,
+        time,
+        caption,
+        status,
+        isLoading: state === 'loading',
+      })}
+      accessibilityHint={HINTS[state]}
+      accessibilityState={{ busy: state === 'loading' }}
+      onPress={onPress}
+      style={({ pressed }) => [rowStyle, pressed && styles.pressed]}
+    >
+      <View
+        style={[
+          styles.bubble,
+          isMine ? styles.mine : styles.theirs,
+          bubbleCorners(isMine, position, radius.xl, radius.xs),
+        ]}
+      >
+        <ImageFrame
+          thumbnail={thumbnail}
+          fullImage={fullImage}
+          onFullImageError={onFullImageError}
+          state={state}
+          size={frame}
+          corners={bubbleCorners(
+            isMine,
+            position,
+            IMAGE_CORNER,
+            IMAGE_CORNER_GROUPED,
+          )}
+          timePill={hasCaption ? undefined : { time, status }}
+        />
+        {hasCaption && (
+          <View style={{ width: frame.width }}>
+            <Text
+              selectable
+              style={[
+                styles.caption,
+                isMine ? styles.captionMine : styles.captionTheirs,
+              ]}
+            >
+              {caption}
+            </Text>
+            <View style={styles.meta}>
+              <BubbleMeta time={time} isMine={isMine} status={status} />
+            </View>
+          </View>
+        )}
+      </View>
+      {state === 'error' && <FailureLine text={IMAGE_LOAD_FAILED_TEXT} />}
+    </Pressable>
+  );
+}
+
+/** Anuncia a falha uma vez, quando o balão passa a `error` (screens.md §17.9). */
+function useAnnounceLoadFailure(state: ImageBubbleState) {
+  const previous = useRef(state);
+  useEffect(() => {
+    if (state === 'error' && previous.current !== 'error') {
+      AccessibilityInfo.announceForAccessibility(IMAGE_LOAD_FAILED_SHORT_TEXT);
+    }
+    previous.current = state;
+  }, [state]);
+}
+
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    row: { width: '100%' },
+    rowMine: { alignItems: 'flex-end' },
+    rowTheirs: { alignItems: 'flex-start' },
+    groupStart: { marginTop: spacing.sm },
+    groupContinues: { marginTop: spacing.xxs },
+    bubble: { padding: spacing.xs },
+    mine: { backgroundColor: c.bubbleMine },
+    theirs: { backgroundColor: c.bubbleTheirs },
+    caption: {
+      ...typography.body,
+      paddingTop: spacing.xs,
+      paddingHorizontal: spacing.sm,
+      paddingBottom: 2,
+    },
+    captionMine: { color: c.onBubbleMine },
+    captionTheirs: { color: c.onBubbleTheirs },
+    meta: { paddingHorizontal: spacing.sm, paddingBottom: 2 },
+    pressed: { opacity: stateOpacity.pressed },
+  });

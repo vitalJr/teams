@@ -1,7 +1,7 @@
 # Teams — índice de requisitos
 
-> Atualizado em 2026-12-14. Responsável: `business-analyst-senior`.
-> **Status: todas as perguntas foram respondidas. Os requisitos e a ordem da fase 2 estão prontos para design e desenvolvimento. Expiração de pedidos e intervalo após recusa adiados em 2026-12-14 (§4.2).**
+> Atualizado em 2026-12-18. Responsável: `business-analyst-senior`.
+> **Status: fases 1 e 2 concluídas. Fase 3 em planejamento parcial (§4.3): imagens (ATT) priorizadas pelo usuário em 2026-12-18; seletor de emojis cancelado no mesmo dia. STEP-ATT-01 concluído em 2026-12-18 (commit aprovado pelo usuário sem o teste manual no aparelho; o teste manual fica para depois do STEP-ATT-02); STEP-ATT-02 e 03 prontos para desenvolvimento.**
 
 ## 1. Contexto e restrições
 
@@ -17,7 +17,7 @@
 
 ## 2. Como está organizado
 
-Cada funcionalidade tem seu documento em `docs/requirements/<funcionalidade>/README.md`. Os documentos das fases 1 e 2 têm 15 seções, com a §13 "Ordem de implementação"; os das fases 3 e 4 ainda têm 14 e ganham essa seção quando a fase for planejada.
+Cada funcionalidade tem seu documento em `docs/requirements/<funcionalidade>/README.md`. Os documentos das fases 1 e 2 têm 15 seções, com a §13 "Ordem de implementação"; os das fases 3 e 4 ainda têm 14 e ganham essa seção quando forem planejados (já tem: attachments).
 Os IDs têm prefixo por funcionalidade (por exemplo, `FR-REQ-003`, `BR-DEL-002`), para serem citados por design e desenvolvimento.
 A linha de base do comportamento atual está em [`current/`](current/README.md) (as-is).
 
@@ -61,7 +61,8 @@ A linha de base do comportamento atual está em [`current/`](current/README.md) 
 | 3 | #13 | Online, digitando, lida | [presence-and-read-receipts](presence-and-read-receipts/README.md) | Pronto |
 | 3 | #14 | Editar/apagar mensagens, arquivar | [message-and-conversation-management](message-and-conversation-management/README.md) | Pronto |
 | 3 | #6 | Notificações dentro do app (reduzida) | [push-notifications](push-notifications/README.md) | Pronto |
-| 3 | #15 | Imagens comprimidas (reduzida) | [attachments](attachments/README.md) | Pronto |
+| 3 | #15 | Imagens comprimidas (reduzida) | [attachments](attachments/README.md) | STEP-ATT-01 concluído; STEP-ATT-02 e 03 prontos |
+| 3 | novo (2026-12-18) | Seletor de emojis no chat, como no WhatsApp | [emoji-picker](emoji-picker/README.md) | **Cancelado** em 2026-12-18 (emojis já vêm do teclado do aparelho; achados em L-DLV-4) |
 | 4 | #1 | Exclusão de conta | [account-deletion](account-deletion/README.md) | Pronto |
 
 **Por que esta ordem:**
@@ -109,7 +110,7 @@ Independentes, a qualquer momento: SRC-01, UNR-03
 
 **Comportamento aceito na publicação do STEP-GRP-02 (D-WIPE, substitui a abordagem da BA-13):** os dados de chat do projeto Firebase real são apagados e o app recomeça do zero; a aba Conversas começa vazia para todos. Não há limpeza tardia nem tratamento de resumos no formato antigo. Alcance confirmado pelo usuário em 2026-12-11: são apagados **`conversations` e `messages`** (o histórico anterior deixa de existir). Usuários, índice de e-mails, contatos e pedidos não são afetados.
 
-**Passos das fases 3 e 4:** serão definidos quando cada fase for planejada (incluindo STEP-GRP-03 em diante e STEP-DSG-10 a 12). A fase 2 está na §4.2.
+**Passos das fases 3 e 4:** a fase 3 está sendo planejada por partes (§4.3: imagens primeiro). Os demais passos (STEP-GRP-03 em diante, PRS, MSG, PSH e STEP-DSG-10 a 12) e a fase 4 serão definidos depois. A fase 2 está na §4.2.
 
 ### 4.2 Ordem de implementação da fase 2
 
@@ -154,6 +155,30 @@ Nesses casos, fazer em sequência ou combinar a ordem dos merges.
 
 **Publicação do STEP-REQ-01 (Q-REQ-1 = A, mantida em 2026-12-14):** os pedidos pendentes (`contactRequests`) do projeto Firebase real são apagados na publicação, como na D-WIPE. Sem expiração, um pedido antigo sem `sentRequests` travaria o reenvio para sempre, então a limpeza continua necessária. Usuários, índice de e-mails, contatos, conversas e mensagens não são afetados.
 
+### 4.3 Ordem de implementação da fase 3 (parcial)
+
+Pedido do usuário em 2026-12-18: "Gostaria de envio de emojis nas mensagens e gostaria tambem de envio de imagens". Imagens ([attachments](attachments/README.md#13-ordem-de-implementação)) vêm antes do restante da fase 3. O seletor de emojis foi cancelado no mesmo dia ("ja é possivel enviar pelo teclado do aparelho pode cancelar esta feature"; registro em [emoji-picker](emoji-picker/README.md)). Mesmas regras da §4.1. Pré-requisito: fase 2 concluída.
+
+| Onda | Passos (paralelos dentro da onda) | Depende de | Dados (DM) |
+|---|---|---|---|
+| 11 | ~~STEP-ATT-01~~ (concluído em 2026-12-18; commit aprovado pelo usuário sem o teste manual no aparelho; o teste manual fica para depois do STEP-ATT-02) | fase 2 | DM-12 (publicado em `teams-fc3ac`) |
+| 12 | STEP-ATT-02 (enviar imagem) · STEP-ATT-03 (salvar no aparelho) | STEP-ATT-01 | — |
+
+```
+ATT-01 (concluído) ─┬─ ATT-02
+                    └─ ATT-03
+```
+
+**Ordem sequencial recomendada:** ~~ATT-01~~ → ATT-02 → ATT-03. Motivo: o ATT-01 deixa quem recebe pronto antes de alguém enviar; o ATT-03 é independente do ATT-02.
+
+**Cuidados no paralelismo:** ATT-02 e ATT-03 tocam o `ImageViewer`/`ImageBubble` criados no ATT-01; `MessageComposer`/`ChatFooter`, `chat.service.ts` e outbox só no ATT-02. Combinar a ordem dos merges.
+
+**Dependências com o restante da fase 3 (ainda sem passos):**
+- MSG "apagar para todos" precisa apagar também `attachments` (BR-ATT-004): vem depois do STEP-ATT-01.
+- Grupos precisam estender o envio de imagem (W13) para até 20 membros: o passo de mensagens em grupo vem depois do STEP-ATT-02, ou o inclui.
+- Avisos dentro do app (PSH) mostram "Foto" ou a legenda: depois do STEP-ATT-01.
+- O planejamento desses itens pode ficar para depois sem mudar a ordem acima.
+
 ## 5. Funcionalidades reduzidas pelo custo zero
 
 | Prop. | Como ficou |
@@ -191,7 +216,9 @@ As quatro perguntas do planejamento da fase 2 (Q-REQ-1, Q-PRF-1, Q-CON-1, Q-ACS-
 
 As perguntas abertas em 2026-12-14 (Q-REQ-2, Q-REQ-3, Q-CON-2) foram respondidas no mesmo dia (seção 9).
 
-As perguntas do STEP-CON-02 abertas em 2026-12-17 (Q-CON-3, Q-CON-4, Q-CON-5) foram respondidas no mesmo dia (seção 9). **Nenhuma em aberto.**
+As perguntas do STEP-CON-02 abertas em 2026-12-17 (Q-CON-3, Q-CON-4, Q-CON-5) foram respondidas no mesmo dia (seção 9).
+
+As perguntas das imagens (Q-ATT-1, Q-ATT-2) foram respondidas em 2026-12-18 e as suposições S-ATT-2 a S-ATT-5 aceitas sem objeção ([attachments §14](attachments/README.md#14-registro-de-decisões)). As do seletor de emojis foram retiradas com o cancelamento. **Nenhuma em aberto.**
 
 ## 8. Suposições (todas confirmadas em 2026-12-10, Q16 = A)
 
@@ -217,6 +244,7 @@ As perguntas do STEP-CON-02 abertas em 2026-12-17 (Q-CON-3, Q-CON-4, Q-CON-5) fo
 | S-MSG-1 | Editar em até 15 min; apagar para todos em até 60 min. |
 | S-MSG-2 | "Apagar para todos" remove o texto do banco (exceção à Q8, por ação do autor). |
 | S-ATT-1 | Imagem completa de até 150 KB / 1024 px; miniatura de até 4 KB (alterada pela BA-9). |
+| S-ATT-2 a S-ATT-5 | Prazo de 15 s para imagem; sem edição na prévia; imagem baixada só na memória; legenda na busca. **Aceitas sem objeção em 2026-12-18** ([attachments §12](attachments/README.md#12-suposições)). |
 
 Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora do escopo).
 
@@ -263,3 +291,7 @@ Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora d
 | 2026-12-17 | **Perguntas do design do STEP-ACS-02 (ACS)** | Resposta do usuário: "1A 2A 3B". A espera de 60 s do reenvio fica só na memória (1A) e começa só ao tocar em "Reenviar e-mail" (2A) (BR-ACS-003); o app também verifica a confirmação ao voltar para o primeiro plano e esconde o aviso sozinho (3B, altera a BR-ACS-006). Ver [account-security](account-security/README.md). |
 | 2026-12-18 | **STEP-PRF-03 concluído (PRF); STEP-DSG-09 concluído** | Teste manual aprovado pelo usuário ("ja testei, pode abrir o PR das laterações"); ainda sem commit e sem PR. Os 10 passos originais da fase 2 estão concluídos, o que fecha o STEP-DSG-09. O STEP-PRF-04 (FR-PRF-004), criado depois, fica como o único passo a fazer da fase 2 e faz a própria revisão visual. Nenhuma regra de negócio alterada. |
 | 2026-12-18 | **STEP-PRF-04 concluído (PRF); fase 2 concluída** | Teste manual aprovado pelo usuário ("pode fazer o commit ja testei"); ainda sem commit e sem PR. Sem mudança de dados nem de regras. Com ele, os 11 passos da fase 2 estão concluídos (o STEP-REQ-02 continua adiado, no backlog). Nenhuma regra de negócio alterada. |
+| 2026-12-18 | **Fase 3: imagens e emojis primeiro (ATT, EMJ)** | Pedido do usuário: "Gostaria de envio de emojis nas mensagens e gostaria tambem de envio de imagens"; sobre emojis: "quero poder selecionar os emojis como seleciono no whatsapp" (seletor no app; reações e emoji grande ficam fora). attachments conferido contra o código e com §13 (STEP-ATT-01 a 03); BR-ATT-004 ajustada (apagar para todos ainda não existe). Criado [emoji-picker](emoji-picker/README.md) (EMJ). Adicionada a §4.3 (ondas 11–12). Abertas Q-ATT-1, Q-ATT-2 e Q-EMJ-1 a 6. Os demais itens da fase 3 serão planejados depois. |
+| 2026-12-18 | **Seletor de emojis cancelado (EMJ)** | Resposta do usuário: "ja é possivel enviar pelo teclado do aparelho pode cancelar esta feature". [emoji-picker](emoji-picker/README.md) mantido só como registro, marcado como cancelado; STEP-EMJ-01/02 e Q-EMJ-1 a 6 retirados da §4.3 e da §7; dependências do STEP-ATT-02 com EMJ retiradas. Achados sobre emojis no texto registrados como limitação L-DLV-4 em [message-delivery-status](message-delivery-status/README.md) §11, sem trabalho novo. Nenhuma regra de negócio alterada. |
+| 2026-12-18 | **Q-ATT-1 = A, Q-ATT-2 = B (ATT)** | Resposta do usuário: "ATT-1A ATT-2B". Imagem pendente descartada ao sair da conta, com a legenda devolvida ao campo se for a última pendente (BR-ATT-008); texto do campo vira legenda inicial e volta ao cancelar (BR-ATT-012). S-ATT-2 a S-ATT-5 aceitas sem objeção. STEP-ATT-02 desbloqueado; STEP-ATT-01 a 03 prontos. Nenhuma pergunta em aberto. |
+| 2026-12-18 | **STEP-ATT-01 concluído (ATT)** | Pedido do usuário: "pode comitar então para que eu possa fazer o merge." — commit aprovado pelo usuário sem o teste manual no aparelho; o teste manual fica para depois do STEP-ATT-02. Regras DM-12 já publicadas em `teams-fc3ac`. Verificações automáticas, revisão de código e limitações em [attachments §13](attachments/README.md#13-ordem-de-implementação). Ainda sem commit e sem PR. Nenhuma regra de negócio alterada. |

@@ -1,7 +1,7 @@
 # Status de envio das mensagens
 
 > Proposta aprovada: **#7**. Prefixo de IDs: `DLV`. Fase: **1**.
-> Status: STEP-DLV-01, STEP-DLV-02 e STEP-DLV-03 **prontos** (fase 1 de status de envio concluída). Limitações aceitas: L-DLV-1 a L-DLV-3 (§11).
+> Status: STEP-DLV-01, STEP-DLV-02 e STEP-DLV-03 **prontos** (fase 1 de status de envio concluída). Limitações aceitas: L-DLV-1 a L-DLV-3 (§11). Limitação conhecida L-DLV-4 (emojis no texto, 2026-12-18).
 
 ## 1. Visão geral
 
@@ -121,6 +121,7 @@ Realtime Database: a confirmação da escrita indica "enviada".
 - **L-DLV-1** (aceita em 2026-12-11, decisão 2 = A): no Android, um toque em enviar que chega enquanto o teclado ainda entrega letras pode dividir a mensagem em duas ou perder letras. Reproduzido só com digitação automatizada. Sem correção prevista (ver FR-DLV-001).
 - **L-DLV-2** (aceita em 2026-12-11, resposta "2A"): consequência da fila do app (BR-DLV-010). Sem conexão, a aba Conversas não mostra a mensagem ainda não enviada como última mensagem da conversa; o resumo (última mensagem, hora) e o contador de não lidas do contato só são atualizados quando a mensagem é de fato enviada. A bolha "enviando"/"falhou" continua aparecendo na hora dentro do chat. Exemplo: em modo avião, enviar "oi" → no chat aparece "oi" com relógio; em Conversas o resumo continua com a mensagem anterior; ao voltar a conexão, o resumo passa a "oi".
 - **L-DLV-3** (aceita em 2026-12-11, resposta "1A"): enquanto o modo somente leitura da conversa ("Vocês não são mais contatos.", sem campo de envio) não existir ([contact-management](../contact-management/README.md) FR-CON-001 e FR-CON-004, fase 2), a conversa com um contato removido continua mostrando o campo de texto. O texto devolvido já é descartado nesse caso (BR-DLV-006). Quando o modo somente leitura for implementado, o campo some, como pede a FR-CON-001; nenhuma mudança é necessária aqui.
+- **L-DLV-4** (registrada em 2026-12-18, sem correção prevista): emojis vêm do teclado do aparelho e são texto comum (não há filtro). O limite de 1000 é contado em unidades UTF-16 no campo (`maxLength`), no contador "962/1000" e na validação (`MessageTextSchema`): 😀 conta 2 e 👨‍👩‍👧 conta 8; a senha, ao contrário, conta um emoji como 1. Riscos não verificados no aparelho: (a) ao chegar a 1000, o campo pode cortar um emoji no meio; (b) a regra do banco pode contar o tamanho de outro jeito que o app (o app nunca é mais permissivo que a contagem UTF-16, mas um teste de regras com emojis perto de 1000 confirmaria). Busca: acentos e o seletor de variação U+FE0F são removidos dos dois lados, então buscar com emoji funciona. Se algum dia for corrigido, volta para a analista.
 
 ## 12. Suposições
 
@@ -199,6 +200,7 @@ Sem mudança no banco (§8): a leitura de uma mensagem por id, usada para confir
 | 2026-12-11 | **STEP-DLV-02 concluído e L-DLV-2 aceita.** Verificado no Android (Firebase Emulator) e no iOS pelo usuário ("ja testei no IOS e esta a funcionar"). Pergunta: com a fila do app, sem conexão a aba Conversas não mostra a mensagem não enviada como última mensagem; resumo e contador só mudam quando ela é enviada. Resposta do usuário: "2A" (A = "Aceitar assim (a mensagem aparece lá assim que for enviada)"). Registrada como limitação conhecida L-DLV-2 (§9, §11). STEP-DLV-02 = Pronto; STEP-DLV-03 pronto para desenvolvimento. |
 | 2026-12-11 | **Lacunas do STEP-DLV-03.** Resposta do usuário: "1A 2A". (1) = A: na conversa com contato removido, "nada devolvido" funciona, mas o campo de texto continua visível porque o modo somente leitura (contact-management, fase 2) ainda não existe; aceito por enquanto como L-DLV-3, o campo some quando esse modo existir. (2) = A: o descarte do texto devolvido na exclusão de conta (BR-DLV-005) fica adiado para a exclusão de conta (account-deletion, FR-DEL-001). Registrada a S-DLV-9 (somente leitura = o outro não está na minha lista de contatos). Critério "Pronto quando" do STEP-DLV-03 ajustado. STEP-DLV-03 continua em verificação (iOS a confirmar). |
 | 2026-12-11 | **STEP-DLV-03 concluído.** Android verificado pelo desenvolvimento; iOS pelo usuário ("IOS passou em tudo"). STEP-DLV-03 = Pronto. |
+| 2026-12-18 | **L-DLV-4 — emojis no texto.** Registrada como limitação conhecida a partir da análise do seletor de emojis, cancelado pelo usuário ("ja é possivel enviar pelo teclado do aparelho pode cancelar esta feature"). Sem trabalho novo; nenhuma regra alterada. |
 
 ## 15. Perguntas em aberto
 

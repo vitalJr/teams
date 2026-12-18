@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
+import type { ChatImage } from '../../hooks/useChatImages';
 import { useNewMessagesButton } from '../../hooks/useNewMessagesButton';
 import { formatDayLabel, formatTime } from '../../lib/dates';
 import {
@@ -7,11 +8,15 @@ import {
   type PendingDelivery,
 } from '../../lib/delivery-status';
 import { messageBodyText } from '../../lib/format';
+import { displayableImage } from '../../lib/image-message';
 import { groupMessages, type ChatRow } from '../../lib/message-groups';
 import type { HistoryEdgeStatus } from '../../lib/message-history';
+import type { SessionImage } from '../../lib/session-images';
+import type { MessageImage } from '../../modules/chat/chat.schema';
 import { spacing } from '../theme';
 import { DateSeparator } from './DateSeparator';
 import { HistoryEdge } from './HistoryEdge';
+import { ImageMessage } from './ImageMessage';
 import { MessageBubble } from './MessageBubble';
 import { NewMessagesButton } from './NewMessagesButton';
 
@@ -20,12 +25,15 @@ type ListMessage = {
   type: string;
   senderUid: string;
   text: string;
+  /** Só em `type: 'image'` válida; sem ela, o aviso de não suportada. */
+  image?: MessageImage;
   createdAt: number;
   /** Minha, ainda sem confirmação do servidor. */
   delivery?: PendingDelivery;
 };
 
 type MessageListProps = {
+  chatId: string;
   /** Mensagens em ordem cronológica. */
   messages: readonly ListMessage[];
   myUid: string;
@@ -36,6 +44,11 @@ type MessageListProps = {
   onLoadOlder: () => void;
   /** Toque numa mensagem minha com falha: abre o menu dela (FR-DLV-003). */
   onPressFailed: (messageId: string, delivery: PendingDelivery) => void;
+  /** Toque numa imagem: baixa e abre o visualizador (FR-ATT-002). */
+  onPressImage: (
+    image: ChatImage,
+    status: SessionImage['status'] | undefined,
+  ) => void;
 };
 
 /** Distância do topo, em telas, que já dispara a página anterior. */
@@ -51,12 +64,14 @@ const KEEP_READING_POSITION = { minIndexForVisible: 0 } as const;
 
 /** Lista invertida do chat: a mais recente fica embaixo, sem rolar na mão. */
 export function MessageList({
+  chatId,
   messages,
   myUid,
   partnerName,
   historyEdge,
   onLoadOlder,
   onPressFailed,
+  onPressImage,
 }: MessageListProps) {
   // A lista invertida desenha o primeiro item embaixo: a ordem dos dados se inverte.
   const rows = useMemo(() => groupMessages(messages).reverse(), [messages]);
@@ -71,6 +86,21 @@ export function MessageList({
       return <DateSeparator label={formatDayLabel(item.timestamp, now)} />;
     }
     const { delivery } = item.message;
+    const image = displayableImage(item.message);
+    if (image !== undefined) {
+      return (
+        <ImageMessage
+          chatId={chatId}
+          message={{ ...item.message, image }}
+          time={formatTime(item.message.createdAt)}
+          isMine={item.message.senderUid === myUid}
+          partnerName={partnerName}
+          position={item.position}
+          status={deliveryStatusOf(item.message, myUid)}
+          onPress={onPressImage}
+        />
+      );
+    }
     return (
       <MessageBubble
         text={messageBodyText(item.message)}

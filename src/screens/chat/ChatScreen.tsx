@@ -14,6 +14,7 @@ import { useCurrentUser } from '../../hooks/useAuth';
 import { isInBlockedList, useBlockedUsers } from '../../hooks/useBlockedUsers';
 import { useChatAccess } from '../../hooks/useChatAccess';
 import { useChatContactMenu } from '../../hooks/useChatContactMenu';
+import { useChatImages } from '../../hooks/useChatImages';
 import { useComposerDraft } from '../../hooks/useComposerDraft';
 import { useChatMessages } from '../../hooks/useChatMessages';
 import { useChatPartnerCopy } from '../../hooks/useChatPartnerCopy';
@@ -24,6 +25,7 @@ import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useReadOnlyNotice } from '../../hooks/useReadOnlyNotice';
 import { useReturnedText } from '../../hooks/useReturnedText';
 import { useThemedStyles } from '../../hooks/useTheme';
+import { chatIdFor } from '../../lib/keys';
 import { chatDisplayName } from '../../lib/public-profiles';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
 import type { RootScreenProps } from '../../navigation/types';
@@ -35,6 +37,8 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   const headerHeight = useHeaderHeight();
   const isOffline = useIsOffline();
   const { live, messages, edge, loadOlder } = useChatMessages(contactId);
+  const chatId = chatIdFor(user.uid, contactId);
+  const pressImage = useChatImages(chatId);
   const send = useSendMessage(contactId);
   const draft = useComposerDraft();
   const failedMenu = useFailedMessageMenu();
@@ -131,12 +135,14 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
         )}
         {showsList && (
           <MessageList
+            chatId={chatId}
             messages={messages}
             myUid={user.uid}
             partnerName={name}
             historyEdge={isPendingOnly ? 'loading' : edge}
             onLoadOlder={loadOlder}
             onPressFailed={failedMenu.open}
+            onPressImage={pressImage}
           />
         )}
       </View>

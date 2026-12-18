@@ -22,6 +22,8 @@ type IconButtonProps = {
   /** `sm`: círculo de 36 (ex.: câmera sobre o avatar); o toque continua 48. */
   size?: 'md' | 'sm';
   disabled?: boolean;
+  /** Cor do ícone `standard` sobre fundos fora do tema (ex.: foto em tela cheia). */
+  color?: string;
 };
 
 /** Botão só com ícone. A área de toque é sempre de 48 × 48. */
@@ -32,12 +34,13 @@ export function IconButton({
   variant = 'standard',
   size = 'md',
   disabled = false,
+  color,
 }: IconButtonProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const isFilledDisabled = variant === 'filled' && disabled;
 
-  let iconColor = colors.onSurface;
+  let iconColor = color ?? colors.onSurface;
   if (variant === 'tonal') {
     iconColor = colors.onPrimaryContainer;
   } else if (variant === 'filled') {

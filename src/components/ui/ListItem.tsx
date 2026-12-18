@@ -1,7 +1,15 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useThemedStyles } from '../../hooks/useTheme';
-import { sizes, spacing, typography, type ColorTokens } from '../theme';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
+import {
+  iconSize,
+  sizes,
+  spacing,
+  typography,
+  type ColorTokens,
+} from '../theme';
+import type { IconName } from './icons';
 
 /** Ação extra lida pelo leitor de tela (as mesmas do toque longo). */
 export type ListItemAccessibilityAction = {
@@ -12,6 +20,8 @@ export type ListItemAccessibilityAction = {
 type ListItemProps = {
   title: string;
   subtitle?: string;
+  /** Ícone antes do subtítulo, na cor dele (ex.: prévia de imagem); nunca é cortado. */
+  subtitleIcon?: IconName;
   /** Normalmente um `Avatar md`. */
   leading?: ReactNode;
   /** Canto superior direito (hora, data). */
@@ -35,6 +45,7 @@ type ListItemProps = {
 export function ListItem({
   title,
   subtitle,
+  subtitleIcon,
   leading,
   meta,
   trailing,
@@ -47,6 +58,7 @@ export function ListItem({
   accessibilityHint,
 }: ListItemProps) {
   const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const label =
     accessibilityLabel ??
     [title, subtitle, meta].filter(part => Boolean(part)).join(', ');
@@ -89,12 +101,24 @@ export function ListItem({
           </View>
           {(subtitle !== undefined || trailing !== undefined) && (
             <View style={styles.line}>
-              <Text
-                numberOfLines={1}
-                style={[styles.subtitle, isUnread && styles.subtitleUnread]}
-              >
-                {subtitle}
-              </Text>
+              <View style={styles.subtitleLine}>
+                {subtitleIcon !== undefined && (
+                  <Ionicons
+                    accessible={false}
+                    name={subtitleIcon}
+                    size={iconSize.sm}
+                    color={
+                      isUnread ? colors.onSurface : colors.onSurfaceVariant
+                    }
+                  />
+                )}
+                <Text
+                  numberOfLines={1}
+                  style={[styles.subtitle, isUnread && styles.subtitleUnread]}
+                >
+                  {subtitle}
+                </Text>
+              </View>
               {trailing}
             </View>
           )}
@@ -130,6 +154,12 @@ const createStyles = (c: ColorTokens) =>
     },
     title: { ...typography.title, color: c.onSurface, flex: 1 },
     titleUnread: { fontWeight: '700' },
+    subtitleLine: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
     subtitle: { ...typography.bodySmall, color: c.onSurfaceVariant, flex: 1 },
     subtitleUnread: { color: c.onSurface, fontWeight: '600' },
     meta: { ...typography.caption, color: c.onSurfaceVariant },

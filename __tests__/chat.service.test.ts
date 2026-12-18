@@ -7,13 +7,18 @@ import {
   resetMocks,
 } from '../test-utils/firebaseMocks';
 import { onValue } from 'firebase/database';
+import { TimeoutError } from '../src/lib/timeout';
 import { signOut } from '../src/modules/auth/auth.service';
 import type { Conversation } from '../src/modules/chat/chat.schema';
 import {
+  ATTACHMENT_TIMEOUT_MS,
   buildSendTextUpdate,
   chatAccess,
   countUnreadConversations,
   createTextMessage,
+  downloadImage,
+  forgetBrokenImage,
+  getSessionImage,
   getLoadedMessagesSnapshot,
   getSendRejectionsSnapshot,
   getOutboxState,
@@ -23,6 +28,7 @@ import {
   loadOlderMessages,
   markChatAsRead,
   MESSAGES_PAGE_SIZE,
+  readAttachment,
   rememberShownMessages,
   sendMessage,
   subscribeChatPartnerCopy,
@@ -362,6 +368,137 @@ describe('messages kept for the Conversas search (FR-SRC-004)', () => {
     rememberShownMessages('ana', 'bia', shown);
 
     expect(findsAna('ana')).toBe(false);
+  });
+});
+
+describe('readAttachment (A19)', () => {
+  const IMAGE = 'data:image/jpeg;base64,AAAA';
+
+  beforeEach(() => resetMocks());
+
+  it('should read the full image once, by id', async () => {
+    mockData['attachments/ana_bia/m1'] = IMAGE;
+
+    await expect(readAttachment('ana_bia', 'm1')).resolves.toBe(IMAGE);
+    expect(databaseMock.get).toHaveBeenCalledTimes(1);
+    expect(databaseMock.get).toHaveBeenCalledWith('attachments/ana_bia/m1');
+  });
+
+  it('should fail when the attachment is missing', async () => {
+    await expect(readAttachment('ana_bia', 'm1')).rejects.toMatchObject({
+      code: 'image-unavailable',
+    });
+  });
+
+  it('should fail when the attachment is out of format', async () => {
+    mockData['attachments/ana_bia/m1'] = 'data:image/png;base64,AAAA';
+
+    await expect(readAttachment('ana_bia', 'm1')).rejects.toMatchObject({
+      code: 'image-unavailable',
+    });
+  });
+
+  it('should give up after 15 s without an answer (question 28)', async () => {
+    jest.useFakeTimers();
+    try {
+      databaseMock.get.mockReturnValueOnce(new Promise(() => undefined));
+      const outcome = readAttachment('ana_bia', 'm1').catch(
+        (error: unknown) => error,
+      );
+
+      jest.advanceTimersByTime(ATTACHMENT_TIMEOUT_MS);
+
+      await expect(outcome).resolves.toBeInstanceOf(TimeoutError);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('downloadImage (FR-ATT-002, BR-ATT-010)', () => {
+  const IMAGE = 'data:image/jpeg;base64,AAAA';
+
+  beforeEach(() => {
+    resetMocks();
+    mockAuth.currentUser = { uid: 'ana', email: 'ana@example.com' };
+    mockAuthListener?.({ uid: 'ana' });
+    // Cada teste começa sem imagens da sessão.
+    mockAuthListener?.(null);
+    mockAuthListener?.({ uid: 'ana' });
+  });
+
+  it('should keep the downloaded image for the session', async () => {
+    mockData['attachments/ana_bia/m1'] = IMAGE;
+
+    await expect(downloadImage('ana_bia', 'm1', true)).resolves.toBe(true);
+
+    expect(getSessionImage('ana_bia', 'm1')).toEqual({
+      status: 'loaded',
+      uri: IMAGE,
+    });
+  });
+
+  it('should open the same image three times with a single download', async () => {
+    mockData['attachments/ana_bia/m1'] = IMAGE;
+
+    await downloadImage('ana_bia', 'm1', true);
+    await downloadImage('ana_bia', 'm1', true);
+    await downloadImage('ana_bia', 'm1', true);
+
+    expect(databaseMock.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('should fail at once without a connection, without reading', async () => {
+    await expect(downloadImage('ana_bia', 'm1', false)).resolves.toBe(false);
+
+    expect(databaseMock.get).not.toHaveBeenCalled();
+    expect(getSessionImage('ana_bia', 'm1')).toEqual({ status: 'error' });
+  });
+
+  it('should still open a downloaded image without a connection', async () => {
+    mockData['attachments/ana_bia/m1'] = IMAGE;
+    await downloadImage('ana_bia', 'm1', true);
+
+    await expect(downloadImage('ana_bia', 'm1', false)).resolves.toBe(true);
+  });
+
+  it('should show the error state when the attachment is missing, and retry on the next tap', async () => {
+    await expect(downloadImage('ana_bia', 'm1', true)).resolves.toBe(false);
+    expect(getSessionImage('ana_bia', 'm1')).toEqual({ status: 'error' });
+
+    mockData['attachments/ana_bia/m1'] = IMAGE;
+    await expect(downloadImage('ana_bia', 'm1', true)).resolves.toBe(true);
+  });
+
+  it('should show the error state when the read is denied, without logging it', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    databaseMock.get.mockRejectedValueOnce(
+      Object.assign(new Error('denied'), { code: 'PERMISSION_DENIED' }),
+    );
+
+    await expect(downloadImage('ana_bia', 'm1', true)).resolves.toBe(false);
+
+    expect(getSessionImage('ana_bia', 'm1')).toEqual({ status: 'error' });
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('should forget the downloaded images when signing out', async () => {
+    mockData['attachments/ana_bia/m1'] = IMAGE;
+    await downloadImage('ana_bia', 'm1', true);
+
+    mockAuthListener?.(null);
+
+    expect(getSessionImage('ana_bia', 'm1')).toBeUndefined();
+  });
+
+  it('should forget an image that could not be shown', async () => {
+    mockData['attachments/ana_bia/m1'] = IMAGE;
+    await downloadImage('ana_bia', 'm1', true);
+
+    forgetBrokenImage('ana_bia', 'm1');
+
+    expect(getSessionImage('ana_bia', 'm1')).toEqual({ status: 'error' });
   });
 });
 

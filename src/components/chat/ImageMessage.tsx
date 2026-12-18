@@ -1,0 +1,68 @@
+import React from 'react';
+import type { ChatImage } from '../../hooks/useChatImages';
+import { useMessageImage } from '../../hooks/useSessionImage';
+import type { DeliveryStatus } from '../../lib/delivery-status';
+import type { SessionImage } from '../../lib/session-images';
+import type { BubblePosition } from '../../lib/message-groups';
+import type { MessageImage } from '../../modules/chat/chat.schema';
+import { spokenAuthor } from '../../lib/image-message';
+import { ImageBubble } from './ImageBubble';
+
+type ImageMessageProps = {
+  chatId: string;
+  message: { id: string; text: string; createdAt: number; image: MessageImage };
+  time: string;
+  isMine: boolean;
+  /** Nome do outro participante. */
+  partnerName: string;
+  position: BubblePosition;
+  status?: DeliveryStatus;
+  onPress: (
+    image: ChatImage,
+    status: SessionImage['status'] | undefined,
+  ) => void;
+};
+
+/** `ImageBubble` ligado à imagem completa desta sessão (BR-ATT-010). */
+export function ImageMessage({
+  chatId,
+  message,
+  time,
+  isMine,
+  partnerName,
+  position,
+  status,
+  onPress,
+}: ImageMessageProps) {
+  const sessionImage = useMessageImage(chatId, message.id);
+  const state = sessionImage.status ?? 'thumbnail';
+
+  return (
+    <ImageBubble
+      thumbnail={message.image.thumbnail}
+      width={message.image.width}
+      height={message.image.height}
+      caption={message.text}
+      time={time}
+      isMine={isMine}
+      authorName={spokenAuthor(isMine, partnerName)}
+      position={position}
+      status={status}
+      state={state}
+      fullImage={sessionImage.uri}
+      onFullImageError={sessionImage.markBroken}
+      onPress={() =>
+        onPress(
+          {
+            id: message.id,
+            caption: message.text,
+            isMine,
+            authorName: partnerName,
+            createdAt: message.createdAt,
+          },
+          sessionImage.status,
+        )
+      }
+    />
+  );
+}

@@ -4,7 +4,9 @@ import {
   countedLabel,
   conversationPreview,
   conversationSearchFields,
+  IMAGE_PREVIEW_ICON,
   messageBodyText,
+  messagePreview,
   UNSUPPORTED_MESSAGE_TEXT,
   unreadMessagesLabel,
   pendingTabLabel,
@@ -43,27 +45,92 @@ describe('messageBodyText', () => {
   });
 });
 
+describe('messagePreview', () => {
+  it('should show the text of a text message, without an icon', () => {
+    expect(messagePreview({ type: 'text', text: 'oi' })).toEqual({
+      text: 'oi',
+      spokenText: 'oi',
+    });
+  });
+
+  it('should show "Foto" with the photo icon for an image without caption (FR-ATT-003)', () => {
+    expect(messagePreview({ type: 'image', text: '' })).toEqual({
+      text: 'Foto',
+      spokenText: 'Foto',
+      icon: IMAGE_PREVIEW_ICON,
+    });
+  });
+
+  it('should show the caption with the photo icon and say "Foto, {caption}"', () => {
+    expect(messagePreview({ type: 'image', text: 'Praia' })).toEqual({
+      text: 'Praia',
+      spokenText: 'Foto, Praia',
+      icon: 'image-outline',
+    });
+  });
+
+  it('should show the unsupported notice for an unknown type', () => {
+    expect(messagePreview({ type: 'system', text: '' }).text).toBe(
+      UNSUPPORTED_MESSAGE_TEXT,
+    );
+  });
+});
+
 describe('conversationPreview', () => {
   const text = (senderUid: string) => ({
     type: 'text',
     text: 'Combinado!',
     senderUid,
   });
+  const image = (senderUid: string, caption = '') => ({
+    type: 'image',
+    text: caption,
+    senderUid,
+  });
 
   it('should prefix "Você: " when the last message is mine', () => {
-    expect(conversationPreview(text('ana'), 'ana')).toBe('Você: Combinado!');
+    expect(conversationPreview(text('ana'), 'ana').text).toBe(
+      'Você: Combinado!',
+    );
   });
 
   it('should show only the text when the last message is from the other person', () => {
-    expect(conversationPreview(text('bia'), 'ana')).toBe('Combinado!');
+    expect(conversationPreview(text('bia'), 'ana')).toEqual({
+      text: 'Combinado!',
+      spokenText: 'Combinado!',
+    });
   });
 
   it('should prefix the unsupported message notice when it is mine', () => {
-    const message = { type: 'image', text: '', senderUid: 'ana' };
+    const message = { type: 'system', text: '', senderUid: 'ana' };
 
-    expect(conversationPreview(message, 'ana')).toBe(
+    expect(conversationPreview(message, 'ana').text).toBe(
       `Você: ${UNSUPPORTED_MESSAGE_TEXT}`,
     );
+  });
+
+  it('should show "Foto" with the icon for an image from the contact', () => {
+    expect(conversationPreview(image('bia'), 'ana')).toEqual({
+      text: 'Foto',
+      spokenText: 'Foto',
+      icon: IMAGE_PREVIEW_ICON,
+    });
+  });
+
+  it('should show "Você: Foto" for my image without caption', () => {
+    expect(conversationPreview(image('ana'), 'ana')).toEqual({
+      text: 'Você: Foto',
+      spokenText: 'Você: Foto',
+      icon: IMAGE_PREVIEW_ICON,
+    });
+  });
+
+  it('should show "Você: {caption}" for my image with a caption, keeping the icon', () => {
+    expect(conversationPreview(image('ana', 'Praia'), 'ana')).toEqual({
+      text: 'Você: Praia',
+      spokenText: 'Você: Foto, Praia',
+      icon: IMAGE_PREVIEW_ICON,
+    });
   });
 });
 
@@ -78,10 +145,14 @@ describe('conversationSearchFields', () => {
   const meeting = conversation('1', 'Ana', 'Reunião às 10h');
   const lunch = conversation('2', 'Bruno', 'Almoço?');
   const photo = conversation('3', 'Carla', '', 'image');
-  const list = [meeting, lunch, photo];
+  const beach = conversation('4', 'Davi', 'Praia de domingo', 'image');
+  const unknown = conversation('5', 'Eva', '', 'system');
+  const list = [meeting, lunch, photo, beach, unknown];
 
   const search = (term: string) =>
-    filterBySearch(list, term, conversationSearchFields).map(c => c.id);
+    filterBySearch(list, term, conversationSearchFields).map(
+      conversationItem => conversationItem.id,
+    );
 
   it('should find "reunião" in the preview when typing "reuniao"', () => {
     expect(search('reuniao')).toEqual(['1']);
@@ -92,7 +163,15 @@ describe('conversationSearchFields', () => {
   });
 
   it('should search the app label shown for unsupported messages', () => {
-    expect(search('não suportada')).toEqual(['3']);
+    expect(search('não suportada')).toEqual(['5']);
+  });
+
+  it('should find an image without caption by "foto" (BR-ATT-011)', () => {
+    expect(search('foto')).toEqual(['3']);
+  });
+
+  it('should find an image by its caption (BR-ATT-011)', () => {
+    expect(search('praia')).toEqual(['4']);
   });
 
   it('should not match the "Você:" prefix', () => {
@@ -100,7 +179,7 @@ describe('conversationSearchFields', () => {
   });
 
   it('should keep the original order when several conversations match', () => {
-    expect(search('a')).toEqual(['1', '2', '3']);
+    expect(search('a')).toEqual(['1', '2', '3', '4', '5']);
   });
 });
 

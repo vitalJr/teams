@@ -2471,3 +2471,276 @@ describe('perfil público (publicProfiles, STEP-PRF-01)', () => {
     });
   });
 });
+
+// STEP-ATT-01 / DM-12: mensagem de imagem (messages/{c}/{m}.image) + imagem
+// completa (attachments/{c}/{m}), gravadas juntas pelo autor (W13, BR-ATT-002,
+// BR-ATT-003, BR-ATT-006, BR-ATT-009). Prévia: lastMessageType 'image' e
+// lastMessage = legenda ou '' (FR-ATT-003). Só 1:1; grupos na fase 3.
+describe('imagens (messages.image + attachments, STEP-ATT-01)', () => {
+  const id = chatId(ALICE.uid, BOB.uid);
+  const PREFIX = 'data:image/jpeg;base64,';
+  /** Data URL JPEG com exatamente `length` caracteres. */
+  const jpeg = (length: number) => PREFIX + 'A'.repeat(length - PREFIX.length);
+  const THUMB = jpeg(200);
+  const FULL = jpeg(2000);
+
+  type ImageOptions = {
+    caption?: string;
+    thumbnail?: unknown;
+    width?: unknown;
+    height?: unknown;
+    attachment?: unknown;
+    preview?: string;
+  };
+
+  /** W13 (write-sets): W11 com `type: 'image'`, `image` e o anexo na mesma operação. */
+  function w13(sender: TestUser, other: TestUser, messageId: string, options: ImageOptions = {}) {
+    const caption = options.caption;
+    const changes = w11(sender, other, messageId, options.preview ?? caption ?? '');
+    for (const owner of [sender, other]) {
+      changes[`conversations/${owner.uid}/${id}/lastMessageType`] = 'image';
+    }
+    changes[`messages/${id}/${messageId}`] = {
+      senderUid: sender.uid,
+      type: 'image',
+      ...(caption === undefined ? {} : { text: caption }),
+      image: {
+        thumbnail: 'thumbnail' in options ? options.thumbnail : THUMB,
+        width: 'width' in options ? options.width : 1024,
+        height: 'height' in options ? options.height : 768,
+      },
+      createdAt: NOW,
+    };
+    changes[`attachments/${id}/${messageId}`] = 'attachment' in options ? options.attachment : FULL;
+    return changes;
+  }
+
+  const without = (changes: Record<string, unknown>, ...paths: string[]) => {
+    const copy = { ...changes };
+    for (const path of paths) {
+      delete copy[path];
+    }
+    return copy;
+  };
+
+  async function ready() {
+    await seedUsers();
+    await seedContacts();
+  }
+
+  /** Mensagem de imagem e anexo já gravados (estado que o STEP-ATT-01 lê). */
+  const seedImage = (messageId = 'm1', sender: TestUser = BOB) =>
+    seed({
+      [`messages/${id}/${messageId}`]: {
+        senderUid: sender.uid,
+        type: 'image',
+        image: { thumbnail: THUMB, width: 640, height: 480 },
+        createdAt: 1,
+      },
+      [`attachments/${id}/${messageId}`]: FULL,
+    });
+
+  it('should allow W13 with a caption, mirrored in both previews, and +1 unread', async () => {
+    await ready();
+    await assertSucceeds(db(ALICE).ref().update(w13(ALICE, BOB, 'm1', { caption: 'Praia de domingo' })));
+    await env.withSecurityRulesDisabled(async ctx => {
+      const summary = (await ctx.database().ref(`conversations/${BOB.uid}/${id}`).get()).val();
+      assert.equal(summary.lastMessage, 'Praia de domingo');
+      assert.equal(summary.lastMessageType, 'image');
+      assert.equal(summary.unreadCount, 1);
+    });
+  });
+
+  it('should allow W13 without a caption only with lastMessage empty', async () => {
+    await ready();
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm1', { preview: 'Foto' })));
+    await assertFails(
+      db(ALICE).ref().update({ ...w13(ALICE, BOB, 'm1'), [`conversations/${BOB.uid}/${id}/lastMessageType`]: 'text' }),
+    );
+    await assertSucceeds(db(ALICE).ref().update(w13(ALICE, BOB, 'm1')));
+  });
+
+  it('should reject a preview caption different from the message caption', async () => {
+    await ready();
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm1', { caption: 'oi', preview: '' })));
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm1', { caption: 'oi', preview: 'Foto' })));
+  });
+
+  it('should accept captions of 1 and 1000 characters and reject empty or 1001', async () => {
+    await ready();
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm1', { caption: '' })));
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm1', { caption: 'x'.repeat(1001) })));
+    await assertSucceeds(db(ALICE).ref().update(w13(ALICE, BOB, 'm1', { caption: 'x', preview: 'x' })));
+    await assertSucceeds(
+      db(ALICE).ref().update(w13(ALICE, BOB, 'm2', { caption: 'x'.repeat(1000), preview: 'x'.repeat(1000) })),
+    );
+  });
+
+  it('should reject an image message without the attachment and an attachment without the message (BR-ATT-003)', async () => {
+    await ready();
+    const full = w13(ALICE, BOB, 'm1');
+    await assertFails(db(ALICE).ref().update(without(full, `attachments/${id}/m1`)));
+    await assertFails(db(ALICE).ref(`attachments/${id}/m1`).set(FULL));
+    // anexo com id diferente do da mensagem
+    const otherId = { ...without(full, `attachments/${id}/m1`), [`attachments/${id}/m2`]: FULL };
+    await assertFails(db(ALICE).ref().update(otherId));
+    // mensagem de imagem sozinha (sem resumos) também exige o anexo
+    await assertFails(
+      db(ALICE).ref(`messages/${id}/m3`).set({
+        senderUid: ALICE.uid,
+        type: 'image',
+        image: { thumbnail: THUMB, width: 10, height: 10 },
+        createdAt: NOW,
+      }),
+    );
+  });
+
+  it('should reject an attachment next to a text message and an image field on a text message', async () => {
+    await ready();
+    await assertFails(db(ALICE).ref().update({ ...w11(ALICE, BOB, 'm1'), [`attachments/${id}/m1`]: FULL }));
+    const textWithImage = w11(ALICE, BOB, 'm2');
+    textWithImage[`messages/${id}/m2`] = {
+      senderUid: ALICE.uid,
+      type: 'text',
+      text: 'Oi!',
+      image: { thumbnail: THUMB, width: 10, height: 10 },
+      createdAt: NOW,
+    };
+    await assertFails(db(ALICE).ref().update({ ...textWithImage, [`attachments/${id}/m2`]: FULL }));
+    await assertFails(db(ALICE).ref().update(textWithImage));
+  });
+
+  it('should accept an attachment of 200,000 characters and reject 200,001, other formats or non-strings (BR-ATT-002)', async () => {
+    await ready();
+    await assertSucceeds(db(ALICE).ref().update(w13(ALICE, BOB, 'm1', { attachment: jpeg(200_000) })));
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm2', { attachment: jpeg(200_001) })));
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm3', { attachment: 'data:image/png;base64,AAAA' })));
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm4', { attachment: `${PREFIX}AA AA` })));
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm5', { attachment: PREFIX })));
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm6', { attachment: 12345 })));
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm7', { attachment: { data: FULL } })));
+  });
+
+  it('should accept a thumbnail of 6,000 characters and reject 6,001, other formats or a missing one', async () => {
+    await ready();
+    await assertSucceeds(db(ALICE).ref().update(w13(ALICE, BOB, 'm1', { thumbnail: jpeg(6000) })));
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm2', { thumbnail: jpeg(6001) })));
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm3', { thumbnail: 'data:image/png;base64,AAAA' })));
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm4', { thumbnail: `${PREFIX}AA*A` })));
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm5', { thumbnail: null })));
+  });
+
+  it('should accept width and height from 1 to 1024 and reject 0, 1025, fractions, strings or missing (BR-ATT-006)', async () => {
+    await ready();
+    await assertSucceeds(db(ALICE).ref().update(w13(ALICE, BOB, 'm1', { width: 1, height: 1024 })));
+    const invalid: Array<[unknown, unknown]> = [
+      [0, 10],
+      [1025, 10],
+      [12.5, 10],
+      ['100', 10],
+      [10, 0],
+      [10, 1025],
+      [10, null],
+      [null, 10],
+    ];
+    let n = 2;
+    for (const [width, height] of invalid) {
+      await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, `m${n++}`, { width, height })));
+    }
+  });
+
+  it('should reject extra fields inside image and in the image message', async () => {
+    await ready();
+    const extraInImage = w13(ALICE, BOB, 'm1');
+    const message = extraInImage[`messages/${id}/m1`] as Record<string, Record<string, unknown>>;
+    message.image = { ...message.image, url: 'https://example.com/a.jpg' };
+    await assertFails(db(ALICE).ref().update(extraInImage));
+    const extraInMessage = w13(ALICE, BOB, 'm2');
+    (extraInMessage[`messages/${id}/m2`] as Record<string, unknown>).extra = 1;
+    await assertFails(db(ALICE).ref().update(extraInMessage));
+  });
+
+  it('should reject overwriting or deleting an existing attachment, also by its author', async () => {
+    await ready();
+    await seedImage('m1', ALICE);
+    await assertFails(db(ALICE).ref(`attachments/${id}/m1`).set(jpeg(300)));
+    await assertFails(db(ALICE).ref(`attachments/${id}/m1`).remove());
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm1')));
+    await assertFails(db(BOB).ref(`attachments/${id}/m1`).set(jpeg(300)));
+  });
+
+  it('should reject an attachment written by someone other than the message author', async () => {
+    await ready();
+    // mensagem de Bob sem anexo (dado anômalo): Alice não completa
+    await seed({
+      [`messages/${id}/m1`]: {
+        senderUid: BOB.uid,
+        type: 'image',
+        image: { thumbnail: THUMB, width: 10, height: 10 },
+        createdAt: 1,
+      },
+    });
+    await assertFails(db(ALICE).ref(`attachments/${id}/m1`).set(FULL));
+    await assertFails(db(BOB).ref(`attachments/${id}/m1`).set(FULL));
+    // nem gravando a mensagem em nome de outro
+    await assertFails(db(ALICE).ref().update(w13(BOB, ALICE, 'm2')));
+  });
+
+  it('should let both participants read an attachment by id and deny lists, outsiders and anonymous', async () => {
+    await ready();
+    await seedImage();
+    const value = await assertSucceeds(db(ALICE).ref(`attachments/${id}/m1`).get());
+    assert.equal(value.val(), FULL);
+    await assertSucceeds(db(BOB).ref(`attachments/${id}/m1`).get());
+    await assertSucceeds(db(ALICE).ref(`attachments/${id}/missing`).get());
+    await assertFails(db(ALICE).ref(`attachments/${id}`).get());
+    await assertFails(db(ALICE).ref(`attachments/${id}`).orderByKey().limitToLast(1).get());
+    await assertFails(db(ALICE).ref('attachments').get());
+    await assertFails(db(EVE).ref(`attachments/${id}/m1`).get());
+    await assertFails(anonDb().ref(`attachments/${id}/m1`).get());
+    await assertFails(db(ALICE).ref(`attachments/bob_alice/m1`).get());
+  });
+
+  it('should return thumbnails, not attachments, in the history page', async () => {
+    await ready();
+    await seedImage();
+    const page = await assertSucceeds(
+      db(ALICE).ref(`messages/${id}`).orderByChild('createdAt').limitToLast(50).get(),
+    );
+    assert.equal(page.child('m1/image/thumbnail').val(), THUMB);
+    assert.equal(page.child('m1/image/width').val(), 640);
+  });
+
+  it('should reject W13 between non-contacts, with a block in either direction or to a deleted account (BR-ATT-009)', async () => {
+    await seedUsers();
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm1')));
+    await seedContacts();
+    await seed({ [`blocks/${BOB.uid}/${ALICE.uid}`]: { name: ALICE.name, email: ALICE.email, createdAt: 1 } });
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm2')));
+    await seed({ [`blocks/${BOB.uid}/${ALICE.uid}`]: null, [`blocks/${ALICE.uid}/${BOB.uid}`]: { name: BOB.name, email: BOB.email, createdAt: 1 } });
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm3')));
+    await seed({ [`blocks/${ALICE.uid}/${BOB.uid}`]: null, [`deletedUsers/${BOB.uid}`]: { deletedAt: 1 } });
+    await assertFails(db(ALICE).ref().update(w13(ALICE, BOB, 'm4')));
+    await assertFails(db(EVE).ref().update(w13(EVE, BOB, 'm5')));
+  });
+
+  it('should keep old images readable in read-only and blocked chats (FR-ATT-006)', async () => {
+    await seedUsers();
+    await seedImage();
+    // ex-contatos (sem contacts)
+    await assertSucceeds(db(ALICE).ref(`attachments/${id}/m1`).get());
+    await seed({ [`blocks/${ALICE.uid}/${BOB.uid}`]: { name: BOB.name, email: BOB.email, createdAt: 1 } });
+    await assertSucceeds(db(ALICE).ref(`attachments/${id}/m1`).get());
+    await assertSucceeds(db(BOB).ref(`attachments/${id}/m1`).get());
+  });
+
+  it('should keep the text send (W11) and its preview rules unchanged', async () => {
+    await ready();
+    await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm1', 'Oi!')));
+    await assertSucceeds(db(BOB).ref().update(w11(BOB, ALICE, 'm2', 'Tudo bem?', false)));
+    await assertFails(db(ALICE).ref().update(w11(ALICE, BOB, 'm3', '')));
+    const emptyPreview = w11(ALICE, BOB, 'm4', 'Oi!', false);
+    emptyPreview[`conversations/${BOB.uid}/${id}/lastMessage`] = '';
+    await assertFails(db(ALICE).ref().update(emptyPreview));
+  });
+});

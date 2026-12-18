@@ -1,21 +1,16 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useTheme, useThemedStyles } from '../../hooks/useTheme';
+import { useThemedStyles } from '../../hooks/useTheme';
+import { bubbleCorners } from '../../lib/bubble-corners';
 import {
   bubbleAccessibilityLabel,
   failureLineText,
   type DeliveryStatus,
 } from '../../lib/delivery-status';
 import type { BubblePosition } from '../../lib/message-groups';
-import {
-  iconSize,
-  radius,
-  sizes,
-  spacing,
-  typography,
-  type ColorTokens,
-} from '../theme';
+import { radius, sizes, spacing, typography, type ColorTokens } from '../theme';
+import { BubbleMeta } from './BubbleMeta';
+import { FailureLine } from './FailureLine';
 
 type MessageBubbleProps = {
   text: string;
@@ -33,12 +28,6 @@ type MessageBubbleProps = {
   onPressFailed?: () => void;
 };
 
-const STATUS_ICON = {
-  sending: 'time-outline',
-  sent: 'checkmark',
-  failed: 'alert-circle-outline',
-} as const;
-
 /** Balão de mensagem com a hora; mensagens seguidas formam um grupo (D13). */
 export function MessageBubble({
   text,
@@ -51,7 +40,6 @@ export function MessageBubble({
   onPressFailed,
 }: MessageBubbleProps) {
   const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
   const startsGroup = position === 'single' || position === 'first';
   const isFailed = status === 'failed';
   const accessibilityLabel = bubbleAccessibilityLabel(
@@ -71,7 +59,7 @@ export function MessageBubble({
       style={[
         styles.bubble,
         isMine ? styles.mine : styles.theirs,
-        cornerStyle(styles, isMine, position),
+        bubbleCorners(isMine, position, radius.xl, radius.xs),
       ]}
     >
       <Text
@@ -80,22 +68,7 @@ export function MessageBubble({
       >
         {text}
       </Text>
-      <View style={styles.meta}>
-        <Text
-          style={[styles.time, isMine ? styles.timeMine : styles.timeTheirs]}
-        >
-          {time}
-        </Text>
-        {status !== undefined && (
-          <Ionicons
-            name={STATUS_ICON[status]}
-            size={STATUS_ICON_SIZE}
-            color={
-              isMine ? colors.onBubbleMineMuted : colors.onBubbleTheirsMuted
-            }
-          />
-        )}
-      </View>
+      <BubbleMeta time={time} isMine={isMine} status={status} />
     </View>
   );
 
@@ -120,44 +93,7 @@ export function MessageBubble({
   );
 }
 
-/** Linha em `error` abaixo do balão com falha. */
-function FailureLine({ text }: { text: string }) {
-  const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
-  return (
-    <View style={styles.failure}>
-      <Ionicons
-        name="alert-circle-outline"
-        size={STATUS_ICON_SIZE}
-        color={colors.error}
-      />
-      <Text style={styles.failureText}>{text}</Text>
-    </View>
-  );
-}
-
-const STATUS_ICON_SIZE = iconSize.sm - 2;
 const PRESSED_OPACITY = 0.7;
-
-type Styles = ReturnType<typeof createStyles>;
-
-/** Cantos "colados" do lado do autor conforme a posição no grupo. */
-function cornerStyle(
-  styles: Styles,
-  isMine: boolean,
-  position: BubblePosition,
-) {
-  switch (position) {
-    case 'first':
-      return isMine ? styles.mineFirst : styles.theirsFirst;
-    case 'middle':
-      return isMine ? styles.mineMiddle : styles.theirsMiddle;
-    case 'last':
-      return isMine ? styles.mineLast : styles.theirsLast;
-    case 'single':
-      return undefined;
-  }
-}
 
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
@@ -175,38 +111,8 @@ const createStyles = (c: ColorTokens) =>
     },
     mine: { backgroundColor: c.bubbleMine },
     theirs: { backgroundColor: c.bubbleTheirs },
-    mineFirst: { borderBottomRightRadius: radius.xs },
-    mineMiddle: {
-      borderTopRightRadius: radius.xs,
-      borderBottomRightRadius: radius.xs,
-    },
-    mineLast: { borderTopRightRadius: radius.xs },
-    theirsFirst: { borderBottomLeftRadius: radius.xs },
-    theirsMiddle: {
-      borderTopLeftRadius: radius.xs,
-      borderBottomLeftRadius: radius.xs,
-    },
-    theirsLast: { borderTopLeftRadius: radius.xs },
     text: { ...typography.body },
     textMine: { color: c.onBubbleMine },
     textTheirs: { color: c.onBubbleTheirs },
-    meta: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      alignSelf: 'flex-end',
-      gap: spacing.xxs,
-      marginTop: 2,
-    },
-    time: { ...typography.caption },
-    failure: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
-      maxWidth: sizes.bubbleMaxWidth,
-      marginTop: spacing.xs,
-    },
-    failureText: { ...typography.caption, color: c.error, flexShrink: 1 },
     pressed: { opacity: PRESSED_OPACITY },
-    timeMine: { color: c.onBubbleMineMuted },
-    timeTheirs: { color: c.onBubbleTheirsMuted },
   });

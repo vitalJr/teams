@@ -21,8 +21,9 @@ export function messageBodyText(message: {
 }
 
 /**
- * Textos pesquisados de uma conversa (BR-SRC-001): o nome e a prévia exibida da
- * última mensagem (o texto ou o rótulo do app), sem o prefixo "Você: ".
+ * Textos pesquisados de uma conversa (BR-SRC-001, BR-ATT-011): o nome e a
+ * prévia exibida da última mensagem (o texto, "Foto", a legenda ou o rótulo do
+ * app), sem o prefixo "Você: ".
  */
 export function conversationSearchFields(conversation: {
   name: string;
@@ -31,10 +32,10 @@ export function conversationSearchFields(conversation: {
 }): string[] {
   return [
     conversation.name,
-    messageBodyText({
+    messagePreview({
       type: conversation.lastMessageType,
       text: conversation.lastMessage,
-    }),
+    }).text,
   ];
 }
 
@@ -44,15 +45,63 @@ export const UNKNOWN_CONTACT_NAME = 'Contato';
 /** Prefixo da prévia quando a última mensagem é minha (FR-UNR-004). */
 export const OWN_MESSAGE_PREFIX = 'Você: ';
 
-/** Prévia da última mensagem na lista: "Você: " + o texto quando fui eu que enviei. */
+/** Prévia de uma imagem sem legenda (FR-ATT-003). */
+export const IMAGE_PREVIEW_TEXT = 'Foto';
+
+/** Ícone antes da prévia de uma imagem (screens.md §17.5). */
+export const IMAGE_PREVIEW_ICON = 'image-outline';
+
+/** Prévia de uma mensagem: o texto exibido, o falado e o ícone, se houver. */
+export type MessagePreview = {
+  text: string;
+  spokenText: string;
+  icon?: typeof IMAGE_PREVIEW_ICON;
+};
+
+/**
+ * Prévia de uma mensagem, sem o "Você: ". Imagem (FR-ATT-003): a legenda ou
+ * "Foto" (`text` vazio = sem legenda), sempre com o ícone; falada "Foto" ou
+ * "Foto, {legenda}".
+ */
+export function messagePreview(message: {
+  type: string;
+  text: string;
+}): MessagePreview {
+  if (message.type !== 'image') {
+    const body = messageBodyText(message);
+    return { text: body, spokenText: body };
+  }
+  const caption = message.text;
+  return caption === ''
+    ? {
+        text: IMAGE_PREVIEW_TEXT,
+        spokenText: IMAGE_PREVIEW_TEXT,
+        icon: IMAGE_PREVIEW_ICON,
+      }
+    : {
+        text: caption,
+        spokenText: `${IMAGE_PREVIEW_TEXT}, ${caption}`,
+        icon: IMAGE_PREVIEW_ICON,
+      };
+}
+
+/**
+ * Prévia da última mensagem na lista de Conversas: a de `messagePreview`, com
+ * "Você: " antes do texto exibido e do falado quando fui eu que enviei.
+ */
 export function conversationPreview(
   lastMessage: { type: string; text: string; senderUid: string },
   myUid: string,
-): string {
-  const body = messageBodyText(lastMessage);
-  return lastMessage.senderUid === myUid
-    ? `${OWN_MESSAGE_PREFIX}${body}`
-    : body;
+): MessagePreview {
+  const preview = messagePreview(lastMessage);
+  if (lastMessage.senderUid !== myUid) {
+    return preview;
+  }
+  return {
+    ...preview,
+    text: `${OWN_MESSAGE_PREFIX}${preview.text}`,
+    spokenText: `${OWN_MESSAGE_PREFIX}${preview.spokenText}`,
+  };
 }
 
 /** Quantidade falada pelo leitor de tela: "3 mensagens não lidas" (`null` com 0). */

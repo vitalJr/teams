@@ -209,6 +209,40 @@ messages/c/m      = { senderUid: me, type: 'image', text?: legenda,
 attachments/c/m   = 'data:image/jpeg;base64,…'                               // ≤ 200.000 caracteres (1024 px / 150 KB, BR-ATT-002)
 ```
 
+> **DM-12 (STEP-ATT-01), fechado em 2026-12-18.** As regras já aceitam o W13 1:1 abaixo (testado em `rules-tests/database.rules.test.mts`, bloco "imagens (messages.image + attachments, STEP-ATT-01)"). O app do STEP-ATT-01 **não** grava este mapa; o STEP-ATT-02 usa exatamente ele, sem mudança de regras.
+
+Mapa 1:1 exato (um único `update(ref(db), …)`; `c = chatIdFor(me, x)`, `m` = id do aparelho, reaproveitado no reenvio):
+```
+messages/c/m                       = { senderUid: me, type: 'image', image: { thumbnail, width, height }, createdAt: TS }
+                                     // + text: legenda, SÓ se a legenda (com trim, BR-ATT-005) não for vazia; nunca text: ''
+attachments/c/m                    = imagem completa (data URL)
+conversations/me/c/lastMessageId   = m
+conversations/me/c/lastMessage     = legenda ?? ''        // P(m): nunca "Foto"; o rótulo é do app
+conversations/me/c/lastMessageType = 'image'
+conversations/me/c/lastSenderUid   = me
+conversations/me/c/updatedAt       = TS
+conversations/x/c/<os mesmos 5 campos>
+conversations/x/c/unreadCount      = INC
+conversations/x/c/name, email      = como no W11
+conversations/me/c/name, email     = como no W11 (opcional)
+conversations/me/c/unreadCount     = 0                     // como no W11
+```
+- Antes de gravar, o app valida com `MessageImageSchema` (miniatura e dimensões) e `AttachmentSchema` (imagem completa) de `src/modules/chat/chat.schema.ts`; são os mesmos limites e formato das regras (prefixo `data:image/jpeg;base64,`, só base64, miniatura ≤ 6.000 e completa ≤ 200.000 caracteres na data URL inteira, `width`/`height` inteiros 1–1024). Se a completa não couber, nova compressão com qualidade menor; se ainda não couber, "Não foi possível enviar esta imagem. Escolha outra." sem gravar (FR-ATT-001).
+- Mensagem e anexo **sempre** no mesmo `update`: a regra nega cada um sem o outro (BR-ATT-003). Nunca usar `push().set()` só da mensagem.
+- Reenvio ("Tentar de novo", fila sem conexão, BR-ATT-007): o mesmo mapa com o mesmo `m`. Se for negado porque `messages/c/m` já existe com `senderUid === me`, é sucesso (como no texto, A16): a mensagem só existe junto com o anexo. O anexo nunca é sobrescrito nem apagado (a regra nega).
+- Negado por bloqueio, contato desfeito ou conta excluída: mesmo tratamento do texto (FR-ATT-006, "falhou" com o motivo do texto).
+
+**A19 — Ver imagem completa** (FR-ATT-002, BR-ATT-010; leitura, STEP-ATT-01). O que o app trata:
+- **Leitura só por id:** `get(ref(db, 'attachments/' + c + '/' + m))`, uma vez, ao tocar na miniatura. Nunca `onValue` (o anexo é imutável), nunca a lista `attachments/c` nem `attachments` (a regra nega). Validar com `AttachmentSchema`.
+- **Falhas → "Não foi possível carregar a imagem. Tocar para tentar de novo."**: valor `null` (anexo ausente), fora do formato (`AttachmentSchema` falha), `permission_denied` ou erro de rede. Nova tentativa = nova leitura por id.
+- **Cache (BR-ATT-010):** em memória, chave `c/m`, com a data URL baixada ou a imagem que eu enviei; uma leitura em andamento por chave (dois toques não baixam duas vezes). Limpar ao sair da conta. Nada em disco.
+- **Miniatura e proporção:** vêm da própria mensagem (`MessageSchema.image`, já na página do histórico, A12/A13; sem leitura extra). Se `type === 'image'` e `image` é `undefined` (faltando ou fora do formato; o schema descarta sem perder a mensagem), mostrar "Mensagem não suportada nesta versão." (§9 de attachments). Legenda = `text` (`''` sem legenda).
+- **Conversa somente leitura ou bloqueada:** a leitura do anexo continua permitida (FR-ATT-006); não depender de ser contato.
+- **Prévia em Conversas (FR-ATT-003):** `lastMessageType === 'image'` → `lastMessage` (legenda) ou "Foto" quando `''`, com "Você: " quando `lastSenderUid === me`. Hoje `messageBodyText`/`conversationPreview` (`src/lib/format.ts`) devolvem "Mensagem não suportada nesta versão." para tudo que não é texto; trocar só para `image`.
+- **Busca (BR-ATT-011):** na lista de Conversas, sobre o texto exibido na prévia ("Foto" ou a legenda); nas mensagens carregadas (`src/lib/loaded-messages.ts` hoje só considera `type === 'text'`), incluir `type === 'image'` com `text !== ''`.
+- **`MessageTypeSchema`** ("tipos que este app grava") continua `['text']` no STEP-ATT-01; o STEP-ATT-02 acrescenta `'image'`.
+- **Teste manual sem envio no app:** gravar uma imagem no **emulador** com regras desligadas ou com o W13 acima por script de teste (dados falsos; nunca no projeto real).
+
 **W14 — Editar** (FR-MSG-002). Só `type: 'text'` (BR-MSG-007: imagem, legenda e sistema não são editáveis), até 15 min.
 ```
 messages/c/m/text       = novoTexto
