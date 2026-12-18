@@ -7,9 +7,15 @@ import { ChatOptionsButton } from '../../components/chat/ChatOptionsButton';
 import { ChatSkeleton } from '../../components/chat/ChatSkeleton';
 import { ContactActionsSheet } from '../../components/contacts/ContactActionsSheet';
 import { FailedMessageSheet } from '../../components/chat/FailedMessageSheet';
+import { ImageSendPreview } from '../../components/chat/ImageSendPreview';
 import { MessageList } from '../../components/chat/MessageList';
 import type { ColorTokens } from '../../components/theme';
-import { ConnectionBanner, EmptyState, ErrorState } from '../../components/ui';
+import {
+  ActionSheet,
+  ConnectionBanner,
+  EmptyState,
+  ErrorState,
+} from '../../components/ui';
 import { useCurrentUser } from '../../hooks/useAuth';
 import { isInBlockedList, useBlockedUsers } from '../../hooks/useBlockedUsers';
 import { useChatAccess } from '../../hooks/useChatAccess';
@@ -19,6 +25,7 @@ import { useComposerDraft } from '../../hooks/useComposerDraft';
 import { useChatMessages } from '../../hooks/useChatMessages';
 import { useChatPartnerCopy } from '../../hooks/useChatPartnerCopy';
 import { useIsOffline } from '../../hooks/useConnection';
+import { useImageSend } from '../../hooks/useImageSend';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
 import { useFailedMessageMenu, useSendMessage } from '../../hooks/useOutbox';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
@@ -41,6 +48,12 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   const pressImage = useChatImages(chatId);
   const send = useSendMessage(contactId);
   const draft = useComposerDraft();
+  // A prévia fica fora do rodapé: se a conversa virar somente leitura com ela
+  // aberta, o envio segue e falha com o motivo do texto (FR-ATT-006).
+  const imageSend = useImageSend(contactId, {
+    take: draft.take,
+    restore: draft.restore,
+  });
   const failedMenu = useFailedMessageMenu();
   // Só o "somente leitura" confirmado troca o campo pelo aviso (FR-CON-001):
   // carregando ou sem conexão, o campo continua e as regras decidem o envio.
@@ -159,8 +172,21 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
           onSend: handleSend,
           maxLength: MESSAGE_MAX_LENGTH,
           autoFocus: isNewChat,
+          onAttach: imageSend.openSheet,
         }}
       />
+      <ActionSheet {...imageSend.sheet} />
+      {imageSend.preview !== null && (
+        <ImageSendPreview
+          uri={imageSend.preview.image.uri}
+          caption={imageSend.preview.caption}
+          onChangeCaption={imageSend.setCaption}
+          maxLength={MESSAGE_MAX_LENGTH}
+          isSending={imageSend.isSending}
+          onCancel={imageSend.cancel}
+          onSend={imageSend.send}
+        />
+      )}
       <ContactActionsSheet {...contactMenu.sheet} />
       <FailedMessageSheet
         isVisible={failedMenu.selected !== null}

@@ -18,6 +18,8 @@ export type SessionImages = {
    * o estado `error`).
    */
   load: (key: string, read: () => Promise<string>) => Promise<boolean>;
+  /** Guarda uma imagem que já está no aparelho (a que eu enviei, FR-ATT-002). */
+  put: (key: string, uri: string) => void;
   /** Marca a imagem como não carregada (sem conexão ou ilegível) e a esquece. */
   fail: (key: string) => void;
   clear: () => void;
@@ -89,6 +91,7 @@ export function createSessionImages(): SessionImages {
       inFlight.set(key, loading);
       return loading;
     },
+    put: (key, uri) => set(key, { status: 'loaded', uri }),
     fail: key => set(key, { status: 'error' }),
     clear: () => {
       session += 1;

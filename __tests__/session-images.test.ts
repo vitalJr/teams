@@ -29,6 +29,17 @@ describe('createSessionImages (BR-ATT-010)', () => {
     expect(KEY).toBe('ana_bia/m1');
   });
 
+  it('should show an image I sent as loaded, without reading it (FR-ATT-002)', async () => {
+    const images = createSessionImages();
+    const read = jest.fn(async () => IMAGE);
+
+    images.put(KEY, IMAGE);
+
+    expect(images.get(KEY)).toEqual({ status: 'loaded', uri: IMAGE });
+    await expect(images.load(KEY, read)).resolves.toBe(true);
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it('should show "loading" while reading and keep the image once read', async () => {
     const images = createSessionImages();
     const pending = deferredRead();

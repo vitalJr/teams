@@ -1,12 +1,7 @@
-import React, { useEffect, useRef } from 'react';
-import {
-  AccessibilityInfo,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import React from 'react';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useCounterAnnouncements } from '../../hooks/useCounterAnnouncements';
 import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import { characterCounter } from '../../lib/composer';
@@ -19,15 +14,18 @@ type MessageComposerProps = {
   onSend: () => void;
   maxLength: number;
   autoFocus?: boolean;
+  /** "Anexar imagem" (STEP-ATT-02): abre "Câmera" / "Galeria". */
+  onAttach?: () => void;
 };
 
-/** Campo de mensagem + botão de enviar, no rodapé do chat. */
+/** Campo de mensagem + botões de anexar e enviar, no rodapé do chat. */
 export function MessageComposer({
   text,
   onChangeText,
   onSend,
   maxLength,
   autoFocus = false,
+  onAttach,
 }: MessageComposerProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -51,6 +49,13 @@ export function MessageComposer({
         </Text>
       )}
       <View style={styles.row}>
+        {onAttach !== undefined && (
+          <IconButton
+            icon="image-outline"
+            label="Anexar imagem"
+            onPress={onAttach}
+          />
+        )}
         <TextInput
           accessibilityLabel="Mensagem"
           style={styles.input}
@@ -73,21 +78,6 @@ export function MessageComposer({
       </View>
     </View>
   );
-}
-
-/** Anuncia o contador ao aparecer (900) e ao chegar ao limite (1000). */
-function useCounterAnnouncements(label: string | null, isAtLimit: boolean) {
-  const previous = useRef({ isVisible: false, isAtLimit: false });
-
-  useEffect(() => {
-    const isVisible = label !== null;
-    const crossedIn = isVisible && !previous.current.isVisible;
-    const reachedLimit = isAtLimit && !previous.current.isAtLimit;
-    if (label !== null && (crossedIn || reachedLimit)) {
-      AccessibilityInfo.announceForAccessibility(`${label} caracteres`);
-    }
-    previous.current = { isVisible, isAtLimit };
-  }, [label, isAtLimit]);
 }
 
 const INPUT_MIN_HEIGHT = 44;

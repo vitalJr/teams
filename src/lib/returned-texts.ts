@@ -54,15 +54,15 @@ type ResolveOptions<T> = {
 
 /**
  * Texto que vai para o campo, ou `null` quando não há nada a devolver: conversa
- * somente leitura (BR-DLV-006) ou mensagem que já chegou ao servidor
- * (BR-DLV-008). Sem conexão, ou sem resposta da conferência, o texto volta sem
- * conferir e o usuário decide (S-DLV-3).
+ * somente leitura (BR-DLV-006), imagem sem legenda (BR-ATT-008) ou mensagem que
+ * já chegou ao servidor (BR-DLV-008). Sem conexão, ou sem resposta da
+ * conferência, o texto volta sem conferir e o usuário decide (S-DLV-3).
  */
 export async function resolveReturnedText<T extends ReturnedMessage>(
   message: T | undefined,
   { isReadOnly, isConnected, isOnServer }: ResolveOptions<T>,
 ): Promise<string | null> {
-  if (message === undefined || isReadOnly) {
+  if (message === undefined || isReadOnly || message.text === '') {
     return null;
   }
   if (!isConnected) {

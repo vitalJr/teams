@@ -43,5 +43,13 @@ export function useComposerDraft() {
     }
   }, []);
 
-  return { text, onChangeText, submit, restore };
+  /** Tira o texto do campo, que fica vazio (legenda inicial da imagem, BR-ATT-012). */
+  const take = useCallback(() => {
+    const draft = latest.current;
+    echo.current = null;
+    update('');
+    return draft;
+  }, []);
+
+  return { text, onChangeText, submit, restore, take };
 }

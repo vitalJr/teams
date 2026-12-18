@@ -3,7 +3,9 @@ import { AccessibilityInfo } from 'react-native';
 import { AppError } from '../lib/errors';
 import {
   isPhotoPermissionGranted,
+  PHOTO_PERMISSION_MESSAGES,
   pickImage,
+  PICKER_UNAVAILABLE_MESSAGE,
   prepareProfilePhoto,
   type PhotoSource,
 } from '../modules/profile/photo-picker';
@@ -21,15 +23,6 @@ import { useIsAppActive } from './useIsAppActive';
 export type PhotoNotice =
   | { kind: 'error'; message: string }
   | { kind: 'permission'; source: PhotoSource; message: string };
-
-// Sem texto próprio no design (screens.md §13.11): o erro genérico do app.
-const PICKER_UNAVAILABLE_MESSAGE =
-  'Ocorreu um erro inesperado. Tente novamente.';
-
-const PERMISSION_MESSAGES: Record<PhotoSource, string> = {
-  camera: 'Permita o acesso à câmera para tirar uma foto.',
-  library: 'Permita o acesso às fotos para escolher uma imagem.',
-};
 
 /**
  * Foto pendente de Editar perfil (screens.md §13.11): escolher, preparar e
@@ -72,7 +65,7 @@ export function useProfilePhotoChoice(savedPhoto: string | undefined) {
         setNotice({
           kind: 'permission',
           source,
-          message: PERMISSION_MESSAGES[source],
+          message: PHOTO_PERMISSION_MESSAGES[source],
         });
         return;
       }

@@ -4,7 +4,7 @@ import type { WithId } from '../../lib/realtime';
 export const MESSAGE_MAX_LENGTH = 1000;
 
 /** Tipos que este app grava (as regras de criação aceitam só estes). */
-export const MessageTypeSchema = z.enum(['text']);
+export const MessageTypeSchema = z.enum(['text', 'image']);
 export type MessageType = z.infer<typeof MessageTypeSchema>;
 
 /** Prefixo obrigatório da miniatura e da imagem completa (BR-ATT-001/002). */
@@ -19,11 +19,7 @@ export const IMAGE_ATTACHMENT_MAX_LENGTH = 200000;
 /** Lado máximo da imagem completa, em px (BR-ATT-002, BR-ATT-006). */
 export const IMAGE_MAX_DIMENSION = 1024;
 
-const ImageDimensionSchema = z
-  .number()
-  .int()
-  .min(1)
-  .max(IMAGE_MAX_DIMENSION);
+const ImageDimensionSchema = z.number().int().min(1).max(IMAGE_MAX_DIMENSION);
 
 /**
  * `messages/{chatId}/{messageId}/image` (DM-12): miniatura e dimensões da
@@ -69,9 +65,17 @@ export type Message = WithId<z.infer<typeof MessageSchema>>;
 /**
  * Mensagem minha criada no aparelho, aguardando a confirmação do servidor
  * (FR-DLV-001). O `id` já é o da gravação (BR-DLV-001) e `createdAt` é a hora
- * local até o servidor devolver a dele (FR-DLV-002).
+ * local até o servidor devolver a dele (FR-DLV-002). Numa imagem,
+ * `attachment` é a imagem completa, gravada junto com a mensagem (W13).
  */
-export type OutgoingMessage = Message & { chatId: string; partnerUid: string };
+export type OutgoingMessage = Message & {
+  chatId: string;
+  partnerUid: string;
+  attachment?: string;
+};
+
+/** Imagem pronta para enviar: completa, miniatura e dimensões da completa (BR-ATT-002, BR-ATT-006). */
+export type PreparedImage = MessageImage & { fullImage: string };
 
 /**
  * `/conversations/{uid}/{chatId}` — resumo exibido na aba "Conversas"; o id do
@@ -103,4 +107,16 @@ export const MessageTextSchema = z
   .max(
     MESSAGE_MAX_LENGTH,
     `A mensagem pode ter no máximo ${MESSAGE_MAX_LENGTH} caracteres.`,
+  );
+
+/**
+ * Legenda da imagem (BR-ATT-005): espaços nas pontas removidos e até 1000
+ * caracteres; `''` (inclusive só espaços) = sem legenda.
+ */
+export const MessageCaptionSchema = z
+  .string()
+  .trim()
+  .max(
+    MESSAGE_MAX_LENGTH,
+    `A legenda pode ter no máximo ${MESSAGE_MAX_LENGTH} caracteres.`,
   );

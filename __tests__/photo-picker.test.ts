@@ -1,5 +1,8 @@
 import * as ImagePicker from 'expo-image-picker';
-import { pickImage } from '../src/modules/profile/photo-picker';
+import {
+  CHAT_PICKER_OPTIONS,
+  pickImage,
+} from '../src/modules/profile/photo-picker';
 
 jest.mock('expo-image-manipulator', () => ({
   ImageManipulator: { manipulate: jest.fn() },
@@ -104,5 +107,36 @@ describe('pickImage from the camera', () => {
     await expect(pickImage('camera')).resolves.toEqual({
       status: 'unavailable',
     });
+  });
+});
+
+describe('pickImage for the chat (S-ATT-3)', () => {
+  it('should open the gallery without the square crop of the profile photo', async () => {
+    picker.launchImageLibraryAsync.mockResolvedValueOnce(PICKED);
+
+    await pickImage('library', CHAT_PICKER_OPTIONS);
+
+    expect(picker.launchImageLibraryAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ allowsEditing: false, mediaTypes: ['images'] }),
+    );
+  });
+
+  it('should open the camera with the chat options', async () => {
+    picker.requestCameraPermissionsAsync.mockResolvedValueOnce(GRANTED);
+    picker.launchCameraAsync.mockResolvedValueOnce(PICKED);
+
+    await pickImage('camera', CHAT_PICKER_OPTIONS);
+
+    expect(picker.launchCameraAsync).toHaveBeenCalledWith(CHAT_PICKER_OPTIONS);
+  });
+
+  it('should keep the square crop for the profile photo by default', async () => {
+    picker.launchImageLibraryAsync.mockResolvedValueOnce(PICKED);
+
+    await pickImage('library');
+
+    expect(picker.launchImageLibraryAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ allowsEditing: true, aspect: [1, 1] }),
+    );
   });
 });

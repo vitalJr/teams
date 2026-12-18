@@ -31,6 +31,7 @@ import { parseList, subscribeList, type Unsubscribe } from '../../lib/realtime';
 import {
   createReturnedTexts,
   resolveReturnedText,
+  type ReturnedMessage,
 } from '../../lib/returned-texts';
 import { createSendRejections } from '../../lib/send-rejections';
 import { TimeoutError, withTimeout } from '../../lib/timeout';
@@ -49,6 +50,8 @@ import { subscribeContacts } from '../contacts/contacts.service';
 import {
   AttachmentSchema,
   ConversationSchema,
+  MessageCaptionSchema,
+  MessageImageSchema,
   MessageSchema,
   MessageTextSchema,
   type Conversation,
@@ -56,6 +59,7 @@ import {
   type Message,
   type MessageType,
   type OutgoingMessage,
+  type PreparedImage,
 } from './chat.schema';
 
 /**
@@ -77,48 +81,46 @@ export const ATTACHMENT_TIMEOUT_MS = 15000;
 export const MESSAGE_CHECK_TIMEOUT_MS = 10000;
 
 const TEXT_MESSAGE_TYPE: MessageType = 'text';
+const IMAGE_MESSAGE_TYPE: MessageType = 'image';
 
-type SendTextInput = {
+type SendInput = {
   chatId: string;
   messageId: string;
   myUid: string;
   myProfile: { name: string; email: string };
   partnerUid: string;
-  text: string;
+};
+
+type SendTextInput = SendInput & { text: string };
+
+type SendImageInput = SendInput & {
+  /** Legenda já sem espaços nas pontas; `''` = sem legenda (BR-ATT-005). */
+  caption: string;
+  image: PreparedImage;
 };
 
 /**
- * W11 (data-model/write-sets.md): a mensagem e os resumos dos dois lados, num
- * único `update`. Os campos do resumo vão como caminhos separados para não
- * apagar os demais campos do dono. No meu resumo não vão `name`/`email` do
- * outro: as regras os comparam com `users/{outro}`, que não posso ler; a lista
- * usa o que o outro grava no meu resumo ou, sem isso, a cópia em `contacts`.
+ * Os resumos dos dois lados (parte comum de W11 e W13). Os campos vão como
+ * caminhos separados para não apagar os demais campos do dono. No meu resumo
+ * não vão `name`/`email` do outro: as regras os comparam com `users/{outro}`,
+ * que não posso ler; a lista usa o que o outro grava no meu resumo ou, sem
+ * isso, a cópia em `contacts`.
  */
-export function buildSendTextUpdate({
-  chatId,
-  messageId,
-  myUid,
-  myProfile,
-  partnerUid,
-  text,
-}: SendTextInput): Record<string, unknown> {
+function buildSummariesUpdate(
+  { chatId, messageId, myUid, myProfile, partnerUid }: SendInput,
+  lastMessage: string,
+  lastMessageType: MessageType,
+): Record<string, unknown> {
   const mine = `conversations/${myUid}/${chatId}`;
   const theirs = `conversations/${partnerUid}/${chatId}`;
   const preview = (summary: string) => ({
     [`${summary}/lastMessageId`]: messageId,
-    [`${summary}/lastMessage`]: text,
-    [`${summary}/lastMessageType`]: TEXT_MESSAGE_TYPE,
+    [`${summary}/lastMessage`]: lastMessage,
+    [`${summary}/lastMessageType`]: lastMessageType,
     [`${summary}/lastSenderUid`]: myUid,
     [`${summary}/updatedAt`]: serverTimestamp(),
   });
-
   return {
-    [`messages/${chatId}/${messageId}`]: {
-      type: TEXT_MESSAGE_TYPE,
-      senderUid: myUid,
-      text,
-      createdAt: serverTimestamp(),
-    },
     ...preview(mine),
     // Quem envia leu a conversa; também completa o resumo na 1ª mensagem.
     [`${mine}/unreadCount`]: 0,
@@ -127,6 +129,56 @@ export function buildSendTextUpdate({
     [`${theirs}/name`]: myProfile.name,
     [`${theirs}/email`]: myProfile.email,
   };
+}
+
+/**
+ * W11 (data-model/write-sets.md): a mensagem e os resumos dos dois lados, num
+ * único `update`.
+ */
+export function buildSendTextUpdate(
+  input: SendTextInput,
+): Record<string, unknown> {
+  return {
+    [`messages/${input.chatId}/${input.messageId}`]: {
+      type: TEXT_MESSAGE_TYPE,
+      senderUid: input.myUid,
+      text: input.text,
+      createdAt: serverTimestamp(),
+    },
+    ...buildSummariesUpdate(input, input.text, TEXT_MESSAGE_TYPE),
+  };
+}
+
+/**
+ * W13 (data-model/write-sets.md): a mensagem de imagem, a imagem completa e
+ * os resumos dos dois lados, num único `update` (BR-ATT-003). `text` só vai
+ * com legenda (nunca `text: ''`); no resumo, `lastMessage` é a legenda ou
+ * `''` (o rótulo "Foto" é do app).
+ */
+export function buildSendImageUpdate(
+  input: SendImageInput,
+): Record<string, unknown> {
+  const { thumbnail, width, height, fullImage } = input.image;
+  return {
+    [`messages/${input.chatId}/${input.messageId}`]: {
+      type: IMAGE_MESSAGE_TYPE,
+      senderUid: input.myUid,
+      ...(input.caption === '' ? {} : { text: input.caption }),
+      image: { thumbnail, width, height },
+      createdAt: serverTimestamp(),
+    },
+    [`attachments/${input.chatId}/${input.messageId}`]: fullImage,
+    ...buildSummariesUpdate(input, input.caption, IMAGE_MESSAGE_TYPE),
+  };
+}
+
+/** Gera no aparelho o id definitivo da mensagem, com `push().key` (BR-DLV-001). */
+function newMessageId(chatId: string): string {
+  const messageId = push(ref(db, `messages/${chatId}`)).key;
+  if (messageId === null) {
+    throw new AppError('unexpected', 'Não foi possível enviar a mensagem.');
+  }
+  return messageId;
 }
 
 /**
@@ -140,12 +192,8 @@ export function createTextMessage(
   const text = parseInput(MessageTextSchema, textInput);
   const user = requireUser();
   const chatId = chatIdFor(user.uid, partnerUid);
-  const messageId = push(ref(db, `messages/${chatId}`)).key;
-  if (messageId === null) {
-    throw new AppError('unexpected', 'Não foi possível enviar a mensagem.');
-  }
   return {
-    id: messageId,
+    id: newMessageId(chatId),
     chatId,
     partnerUid,
     type: TEXT_MESSAGE_TYPE,
@@ -156,27 +204,72 @@ export function createTextMessage(
 }
 
 /**
- * Grava a mensagem e o resumo dos dois lados (W11). O `update` começa na hora
- * (sem `await` antes), para que as gravações sigam a ordem da fila; sem
- * conexão, o SDK guarda a gravação e a envia quando a conexão volta. Resolve
- * com a confirmação do servidor.
+ * Mensagem de imagem criada no aparelho, sem rede (FR-ATT-001): legenda sem
+ * espaços nas pontas (só espaços = sem legenda, BR-ATT-005), miniatura,
+ * dimensões e imagem completa conferidas com os limites das regras.
  */
-export async function writeTextMessage(
+export function createImageMessage(
+  partnerUid: string,
+  image: PreparedImage,
+  captionInput: unknown,
+): OutgoingMessage {
+  const caption = parseInput(MessageCaptionSchema, captionInput);
+  const { thumbnail, width, height } = parseInput(MessageImageSchema, image);
+  const fullImage = parseInput(AttachmentSchema, image.fullImage);
+  const user = requireUser();
+  const chatId = chatIdFor(user.uid, partnerUid);
+  return {
+    id: newMessageId(chatId),
+    chatId,
+    partnerUid,
+    type: IMAGE_MESSAGE_TYPE,
+    senderUid: user.uid,
+    text: caption,
+    image: { thumbnail, width, height },
+    attachment: fullImage,
+    createdAt: Date.now(),
+  };
+}
+
+/** O `update` da mensagem: W13 para imagem, W11 para texto. */
+function buildSendUpdate(
+  message: OutgoingMessage,
+  myProfile: { name: string; email: string },
+): Record<string, unknown> {
+  const input: SendInput = {
+    chatId: message.chatId,
+    messageId: message.id,
+    myUid: message.senderUid,
+    myProfile,
+    partnerUid: message.partnerUid,
+  };
+  if (
+    message.type === IMAGE_MESSAGE_TYPE &&
+    message.image !== undefined &&
+    message.attachment !== undefined
+  ) {
+    return buildSendImageUpdate({
+      ...input,
+      caption: message.text,
+      image: { ...message.image, fullImage: message.attachment },
+    });
+  }
+  return buildSendTextUpdate({ ...input, text: message.text });
+}
+
+/**
+ * Grava a mensagem e o resumo dos dois lados (W11 ou W13). O `update` começa
+ * na hora (sem `await` antes), para que as gravações sigam a ordem da fila,
+ * com textos e imagens juntos (BR-ATT-007); sem conexão, o SDK guarda a
+ * gravação e a envia quando a conexão volta. Resolve com a confirmação do
+ * servidor.
+ */
+export async function writeMessage(
   message: OutgoingMessage,
   myProfile: { name: string; email: string },
 ): Promise<void> {
   const writeWith = (profile: { name: string; email: string }) =>
-    update(
-      ref(db),
-      buildSendTextUpdate({
-        chatId: message.chatId,
-        messageId: message.id,
-        myUid: message.senderUid,
-        myProfile: profile,
-        partnerUid: message.partnerUid,
-        text: message.text,
-      }),
-    );
+    update(ref(db), buildSendUpdate(message, profile));
   const write = writeWith(myProfile);
   try {
     await write;
@@ -240,7 +333,7 @@ export function isMessageBy(value: unknown, senderUid: string): boolean {
  * cópia local (S-DLV-7).
  */
 export async function isMessageOnServer(
-  message: OutgoingMessage,
+  message: Pick<OutgoingMessage, 'id' | 'chatId' | 'senderUid'>,
 ): Promise<boolean> {
   const snapshot = await withTimeout(
     get(ref(db, `messages/${message.chatId}/${message.id}`)),
@@ -281,7 +374,7 @@ export const getSendRejectionsSnapshot = sendRejections.getSnapshot;
 /** Mensagens minhas aguardando confirmação, de todas as conversas (BR-DLV-004). */
 const outbox = createOutbox<OutgoingMessage, UserProfile>({
   prepare: () => getMyProfile(),
-  write: writeTextMessage,
+  write: writeMessage,
   isOnServer: isMessageOnServer,
   isFinalRejection: isSendNotAllowed,
   onFinalRejection: message => {
@@ -299,6 +392,26 @@ export function sendMessage(partnerUid: string, textInput: unknown): void {
   const message = createTextMessage(partnerUid, textInput);
   clearWhenSessionChanges(message.senderUid);
   watchConnection();
+  outbox.enqueue(message);
+}
+
+/**
+ * Envio otimista de uma imagem (FR-ATT-001, FR-ATT-004): entra na mesma fila
+ * dos textos e aparece na hora já carregada, com a imagem local (BR-ATT-010).
+ * Lança erro só quando a legenda ou a imagem são inválidas ou não há sessão.
+ */
+export function sendImage(
+  partnerUid: string,
+  image: PreparedImage,
+  captionInput: unknown,
+): void {
+  const message = createImageMessage(partnerUid, image, captionInput);
+  clearWhenSessionChanges(message.senderUid);
+  watchConnection();
+  sessionImages.put(
+    sessionImageKey(message.chatId, message.id),
+    image.fullImage,
+  );
   outbox.enqueue(message);
 }
 
@@ -326,7 +439,18 @@ function watchConnection() {
 }
 
 /** Texto da última pendente de cada conversa de quem saiu da conta (FR-DLV-005). */
-const returnedTexts = createReturnedTexts<OutgoingMessage>();
+const returnedTexts = createReturnedTexts<ReturnedMessage>();
+
+/**
+ * Só o texto (ou a legenda) e o id: a imagem pendente nunca é guardada para
+ * depois (BR-ATT-008).
+ */
+const toReturnedMessage = ({
+  id,
+  chatId,
+  senderUid,
+  text,
+}: OutgoingMessage): ReturnedMessage => ({ id, chatId, senderUid, text });
 
 /** Mensagens que o chat mostrou nesta sessão, para a busca de Conversas (FR-SRC-004). */
 const loadedMessages = createLoadedMessages();
@@ -356,7 +480,9 @@ function clearWhenSessionChanges(uid: string) {
     const currentUid = user?.uid ?? null;
     if (currentUid !== sessionUid) {
       sessionUid = currentUid;
-      returnedTexts.keep(outbox.getState().entries.map(entry => entry.item));
+      returnedTexts.keep(
+        outbox.getState().entries.map(entry => toReturnedMessage(entry.item)),
+      );
       outbox.clear();
       loadedMessages.clear();
       sendRejections.clear();

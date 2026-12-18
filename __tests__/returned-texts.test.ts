@@ -65,6 +65,16 @@ describe('resolveReturnedText', () => {
     ).resolves.toBeNull();
   });
 
+  it('should return nothing for an image without caption (BR-ATT-008)', async () => {
+    await expect(
+      resolveReturnedText(pending('m1', 'ana_bia', ''), {
+        isReadOnly: false,
+        isConnected: true,
+        isOnServer: neverOnServer,
+      }),
+    ).resolves.toBeNull();
+  });
+
   it('should discard the text in a read-only conversation', async () => {
     await expect(
       resolveReturnedText(pending('m1', 'ana_bia', 'oi'), {

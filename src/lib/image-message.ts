@@ -67,6 +67,17 @@ export const spokenAuthor = (isMine: boolean, partnerName: string) =>
 export const shownAuthor = (isMine: boolean, partnerName: string) =>
   isMine ? 'Você' : partnerName;
 
+/** Status falado: o da entrega ou, na recusa definitiva, o motivo. */
+function spokenStatus(
+  status: DeliveryStatus | undefined,
+  failureReason: string | null,
+): string | null {
+  if (status === 'failed' && failureReason !== null) {
+    return `Falha no envio: ${failureReason}`;
+  }
+  return status === undefined ? null : DELIVERY_STATUS_LABEL[status];
+}
+
 /**
  * Rótulo do balão de imagem (screens.md §17.9): "Foto enviada por {autor},
  * {hora}[: {legenda}][. {status}][. Carregando]." Ex.: "Foto enviada por você,
@@ -77,13 +88,15 @@ export function imageAccessibilityLabel(parts: {
   time: string;
   caption: string;
   status?: DeliveryStatus;
+  /** Envio recusado sem nova tentativa: "Falha no envio: {motivo}". */
+  failureReason?: string | null;
   isLoading?: boolean;
 }): string {
   const base = `Foto enviada por ${parts.author}, ${parts.time}${
     parts.caption === '' ? '' : `: ${parts.caption}`
   }`;
   const suffixes = [
-    parts.status === undefined ? null : DELIVERY_STATUS_LABEL[parts.status],
+    spokenStatus(parts.status, parts.failureReason ?? null),
     parts.isLoading === true ? 'Carregando' : null,
   ].filter(suffix => suffix !== null);
   return suffixes.length === 0
