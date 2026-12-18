@@ -56,6 +56,17 @@ export function usePendingMessages(
   );
 }
 
+/** Estado de envio da minha mensagem `messageId`, ou `undefined` fora da fila (já confirmada). */
+export function usePendingDelivery(
+  messageId: string,
+): PendingDelivery | undefined {
+  const { entries } = useOutboxState();
+  return useMemo(() => {
+    const entry = entries.find(candidate => candidate.item.id === messageId);
+    return entry === undefined ? undefined : toPendingDelivery(entry);
+  }, [entries, messageId]);
+}
+
 /**
  * Envio otimista: `send` põe a mensagem na fila na hora e devolve `false` só
  * se o texto for inválido; `error` é o motivo, pronto para exibir. Falhas do

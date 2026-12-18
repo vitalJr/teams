@@ -1,4 +1,8 @@
-import { DELIVERY_STATUS_LABEL, type DeliveryStatus } from './delivery-status';
+import {
+  DELIVERY_STATUS_LABEL,
+  type DeliveryStatus,
+  type PendingDelivery,
+} from './delivery-status';
 
 export type FrameSize = { width: number; height: number };
 
@@ -102,6 +106,27 @@ export function imageAccessibilityLabel(parts: {
   return suffixes.length === 0
     ? base
     : `${base}${suffixes.map(suffix => `. ${suffix}`).join('')}.`;
+}
+
+/**
+ * Rótulo da imagem no visualizador: o mesmo do balão, com o status real das
+ * minhas ("enviando", "falhou" com o motivo, ou "enviada" depois da
+ * confirmação). `delivery` só existe enquanto a minha mensagem está na fila.
+ */
+export function imageViewerAccessibilityLabel(parts: {
+  author: string;
+  time: string;
+  caption: string;
+  isMine: boolean;
+  delivery?: Pick<PendingDelivery, 'status' | 'failureReason'>;
+}): string {
+  return imageAccessibilityLabel({
+    author: parts.author,
+    time: parts.time,
+    caption: parts.caption,
+    status: parts.isMine ? parts.delivery?.status ?? 'sent' : undefined,
+    failureReason: parts.delivery?.failureReason ?? null,
+  });
 }
 
 /** Linha de baixo do visualizador: "Ana Souza · Hoje, 13:41". */

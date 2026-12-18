@@ -1,5 +1,6 @@
 module.exports = {
   preset: 'jest-expo',
   // Os testes das Security Rules rodam no Firebase Emulator: `npm run test:rules`.
-  testPathIgnorePatterns: ['/node_modules/', '/rules-tests/'],
+  // Cópias do projeto dos agentes (`.claude/worktrees`) não são deste checkout.
+  testPathIgnorePatterns: ['/node_modules/', '/rules-tests/', '/.claude/'],
 };

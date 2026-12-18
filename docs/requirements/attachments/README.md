@@ -1,7 +1,7 @@
 # Envio de imagens
 
 > Proposta aprovada: **#15**, **reduzida** pela Q2 = B (sem Storage). Prefixo de IDs: `ATT`. Fase: **3**.
-> Status: **STEP-ATT-01 concluído e no `master` (PR #59, commit cc04f9a); teste manual do dono feito em 2026-12-18, aprovado. STEP-ATT-02 implementado e testado manualmente pelo dono em 2026-12-18 (funciona); commit a seguir. STEP-ATT-03 implementado, aguardando o teste manual do dono e o commit.** Q-ATT-1 = A e Q-ATT-2 = B respondidas em 2026-12-18; S-ATT-2 a S-ATT-5 aceitas sem objeção.
+> Status: **Funcionalidade concluída: todos os passos (STEP-ATT-01 a 03) no `master`. STEP-ATT-01: PR #59, commit cc04f9a. STEP-ATT-02 e STEP-ATT-03: juntos no PR #60 (commit 7b64aeb, merge 17c4520); teste manual do dono aprovado em 2026-12-18.** Q-ATT-1 = A e Q-ATT-2 = B respondidas em 2026-12-18; S-ATT-2 a S-ATT-5 aceitas sem objeção.
 > **2026-12-18:** documento conferido contra o código atual (fases 1 e 2 concluídas). Acrescentados: §13 "Ordem de implementação" (STEP-ATT-01 a 03; seções renumeradas para 15), FR-ATT-004 a FR-ATT-006, BR-ATT-007 a BR-ATT-012, S-ATT-2 a S-ATT-5 e as perguntas Q-ATT-1 e Q-ATT-2. BR-ATT-004 ajustada (a parte de "apagar para todos" só vale quando a MSG existir).
 
 ## 1. Visão geral
@@ -167,8 +167,8 @@ Detalhes técnicos: [data-model](../../data-model/README.md) (passo 12, W13 em [
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
 | STEP-ATT-01 | Receber e ver imagens (banco pronto, envio ainda oculto) | FR-ATT-002, FR-ATT-003, FR-ATT-006 (ver), BR-ATT-002 a BR-ATT-004, BR-ATT-006, BR-ATT-010, BR-ATT-011; DM-12 | Fase 2 concluída | DADOS, UI, MOB | **Concluído** (2026-12-18; PR #59, commit cc04f9a, no `master`; teste manual do dono aprovado em 2026-12-18) |
-| STEP-ATT-02 | Enviar imagem | FR-ATT-001, FR-ATT-004, FR-ATT-006 (enviar), BR-ATT-001, BR-ATT-005, BR-ATT-007 a BR-ATT-009, BR-ATT-012 | STEP-ATT-01 | UI, MOB (sem mudança de dados: Q-ATT-1 = A não grava nada novo) | **Implementado** (2026-12-18; teste manual do dono aprovado; commit a seguir) |
-| STEP-ATT-03 | Salvar no aparelho | FR-ATT-005 | STEP-ATT-01 (pode correr em paralelo ao STEP-ATT-02) | UI, MOB | Implementado (2026-12-18); aguarda o teste manual do dono e o commit |
+| STEP-ATT-02 | Enviar imagem | FR-ATT-001, FR-ATT-004, FR-ATT-006 (enviar), BR-ATT-001, BR-ATT-005, BR-ATT-007 a BR-ATT-009, BR-ATT-012 | STEP-ATT-01 | UI, MOB (sem mudança de dados: Q-ATT-1 = A não grava nada novo) | **Concluído** (2026-12-18; PR #60, commit 7b64aeb, merge 17c4520, no `master`; teste manual do dono aprovado em 2026-12-18) |
+| STEP-ATT-03 | Salvar no aparelho | FR-ATT-005 | STEP-ATT-01 (pode correr em paralelo ao STEP-ATT-02) | UI, MOB | **Concluído** (2026-12-18; PR #60 junto com o STEP-ATT-02, commit 7b64aeb, merge 17c4520, no `master`; teste manual do dono aprovado em 2026-12-18) |
 | (fase 3) | Imagens em grupos | W13 para até 20 membros | STEP-ATT-02 e passos de grupos | — | Entra no planejamento dos grupos |
 | (fase 3) | Imagem em "apagar para todos" | BR-ATT-004 | STEP-ATT-01 e passo de apagar da MSG | — | Entra no planejamento da MSG |
 
@@ -195,7 +195,7 @@ Detalhes técnicos: [data-model](../../data-model/README.md) (passo 12, W13 em [
 - **O que deve continuar funcionando:** tudo do STEP-ATT-01; composer de texto, contador de 900/1000, eco do Android (L-DLV-1); foto de perfil (mesmas bibliotecas do STEP-PRF-02).
 - **Como verificar:** testes unitários de compressão (limites), do mapa W13, do status e da fila mista texto/imagem; teste manual no Android e no iOS: câmera, galeria, permissões negadas, foto grande (12 MP), legenda vazia e com 1000 caracteres, sem conexão com texto e imagem na fila, "Apagar" antes de sair, contato removido durante a prévia, sair da conta com imagem pendente (com e sem legenda; imagem como última e não última pendente), texto do campo levado à legenda e devolvido ao cancelar.
 - **Riscos e rollback:** consumo de memória com várias imagens na fila sem conexão; rollback = reverter o commit (as regras do STEP-ATT-01 continuam válidas sem o envio).
-- **Situação (2026-12-18): implementado.** Teste manual do dono feito em 2026-12-18: funciona. Commit e PR a seguir.
+- **Situação (2026-12-18): concluído.** Teste manual do dono (junto com o STEP-ATT-03) aprovado antes do commit. Commit 7b64aeb na branch `feat/attachments-steps-att-02-att-03`, PR #60 (um só PR para os dois passos, a pedido do usuário), merge 17c4520 no `master`. Textos de permissão do iOS (galeria e câmera) atualizados para incluir as imagens do chat.
 
 ### STEP-ATT-03 — Salvar no aparelho
 
@@ -204,7 +204,7 @@ Detalhes técnicos: [data-model](../../data-model/README.md) (passo 12, W13 em [
 - **O que deve continuar funcionando:** tudo do STEP-ATT-01.
 - **Como verificar:** testes unitários dos estados; teste manual no Android (Expo Go) e no iOS: salvar, negar permissão, voltar dos ajustes com a permissão dada.
 - **Riscos e rollback:** permissão do Expo Go no Android diferente do esperado (a documentação diz que a biblioteca vem no Expo Go e aceita permissão só de gravação); rollback = reverter o commit (só app).
-- **Situação (2026-12-18): implementado.** Aguarda o teste manual do dono e o commit.
+- **Situação (2026-12-18): concluído.** Teste manual do dono (junto com o STEP-ATT-02) aprovado antes do commit. Commit 7b64aeb, PR #60 (junto com o STEP-ATT-02), merge 17c4520 no `master`.
 
 ## 14. Registro de decisões
 
@@ -222,6 +222,7 @@ Detalhes técnicos: [data-model](../../data-model/README.md) (passo 12, W13 em [
 | 2026-12-18 | **STEP-ATT-01 concluído.** Pedido do usuário: "pode comitar então para que eu possa fazer o merge." — commit aprovado pelo usuário sem o teste manual no aparelho; o teste manual fica para depois do STEP-ATT-02. Verificações: typecheck, lint, 1620/1620 testes unitários (897 do projeto), 232/232 de regras, export Android/iOS; revisão de código (regras OK; 2 importantes + 3 menores do app corrigidos); design 27A/28A. Limitações: gestos e desfoque não verificados no aparelho; cache sem limite de tamanho (aceito, BR-ATT-010); "Foto" na prévia para imagem inválida (só com dados recusados pelas regras); sem salvar até o STEP-ATT-03. Commit e PR feitos depois (PR #59, commit cc04f9a). Nenhuma regra de negócio alterada. |
 | 2026-12-18 | Atualização de status: STEP-ATT-01 no `master` (PR #59, commit cc04f9a); teste manual do dono do STEP-ATT-01 (adiado para depois do STEP-ATT-02) feito e aprovado. STEP-ATT-02 implementado e testado manualmente pelo dono (funciona); commit a seguir. §10 corrigida: zoom feito com `Animated` e `PanResponder` do React Native, sem bibliotecas novas. Nenhuma regra ou ID alterado. |
 | 2026-12-18 | STEP-ATT-03, decisões do usuário: (1) texto de permissão negada ao salvar = "Permita o acesso às fotos para salvar a imagem.", com a ação "Abrir ajustes"; (2) avisos num Snackbar dentro do `ImageViewer`: o de permissão negada fica até ser fechado; "Imagem salva." e "Não foi possível salvar a imagem. Tente novamente." somem depois de cerca de 4 s; voltar dos ajustes com a permissão dada só tira o aviso, nada é salvo sozinho (o usuário toca de novo). Detalham FR-ATT-005 e §9. STEP-ATT-03 implementado, aguardando o teste manual do dono e o commit. |
+| 2026-12-18 | **STEP-ATT-02 e STEP-ATT-03 concluídos; funcionalidade de anexos concluída.** A pedido do usuário, os dois passos foram para uma só branch (`feat/attachments-steps-att-02-att-03`) e um só PR: commit 7b64aeb, PR #60, merge 17c4520 no `master`. Teste manual do dono dos dois passos, feito junto, aprovado antes do commit. Textos de permissão do iOS para galeria e câmera atualizados para cobrir também as imagens do chat. Nenhuma regra ou ID alterado. |
 
 ## 15. Perguntas em aberto
 
