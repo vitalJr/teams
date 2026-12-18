@@ -1,7 +1,7 @@
 # Telas: especificação
 
 > Parte do [design-refresh](README.md). Componentes em [components.md](components.md); tokens em [tokens/theme.ts](tokens/theme.ts). Imagens em [images/](images/).
-> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03); aviso "Confirme seu e-mail" revisado (seção 11, STEP-ACS-02); Trocar senha revisada (seção 14, STEP-ACS-03); Editar perfil e nome do perfil público revisados (seção 13, STEP-PRF-01); foto compacta (seção 13.11, STEP-PRF-02, 2026-12-18). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
+> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03); aviso "Confirme seu e-mail" revisado (seção 11, STEP-ACS-02); Trocar senha revisada (seção 14, STEP-ACS-03); Editar perfil e nome do perfil público revisados (seção 13, STEP-PRF-01); foto compacta (seção 13.11, STEP-PRF-02, 2026-12-18); Perfil do contato revisado (seção 12, STEP-PRF-03, 2026-12-18). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
 
 ## 0. Navegação
 
@@ -335,11 +335,127 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
 
 ## 12. Perfil do contato (PRF, FR-PRF-003)
 
-<img src="images/contact-profile-light.png" width="240"> <img src="images/contact-profile-dark.png" width="240">
+> Revisado em 2026-12-18 para o STEP-PRF-03 (FR-PRF-003, BR-PRF-003, BR-PRF-005 de [profile](../../requirements/profile/README.md); FR-CON-001 e FR-CON-002 de [contact-management](../../requirements/contact-management/README.md)), parte do STEP-DSG-09. Sem token novo e sem mudança de dados ou de regras: só leituras que o app já faz (contatos, resumo da conversa, perfil público, bloqueios). Componentes reusados: `ProfileHeader` (com `subtitle` opcional, components.md §17), `Button tonal`, `SettingsGroup`/`SettingsRow` destrutiva, `ContactActionsSheet` (ganha "Ver perfil"), `ChatHeaderTitle` (ganha `onPress`), `LoadingView`, `ErrorState`, `ConnectionBanner`, `Snackbar`, `Alert` (`confirmDestructive`) e os hooks `useRemoveContact` e `useBlockUser` **sem mudança**. Perguntas respondidas: §12.10.
 
-- **Abre** ao tocar no cabeçalho do chat, em "Ver perfil" ou no toque longo em Contatos. Header nativo sem título.
-- **Layout:** `ProfileHeader` (avatar `xl`, nome completo, que pode quebrar em várias linhas, e e-mail) + `Button tonal` "Enviar mensagem" (`chatbubble-outline`, volta para o chat ou o abre) + `SettingsGroup` com "Remover contato" e "Bloquear {nome}" (destrutivos, com os mesmos `Alert`s da seção 8).
-- **Se não for mais contato:** as ações somem e aparece o texto "Vocês não são mais contatos." (`bodySmall`).
+<img src="images/contact-profile-light.png" width="240"> <img src="images/contact-profile-dark.png" width="240"> <img src="images/contact-profile-light-photo.png" width="240"> <img src="images/contact-profile-dark-photo.png" width="240">
+
+### 12.1 Entradas (as três abrem a mesma rota)
+
+<img src="images/chat-light-header-profile-tap.png" width="240"> <img src="images/chat-light-menu-view-profile.png" width="240"> <img src="images/chat-dark-menu-view-profile.png" width="240"> <img src="images/chat-light-readonly-menu-view-profile.png" width="240"> <img src="images/chat-light-blocked-menu-view-profile.png" width="240"> <img src="images/contacts-light-sheet-view-profile.png" width="240"> <img src="images/contacts-dark-sheet-view-profile.png" width="240">
+
+- **Rota de pilha** `ContactProfile: { contactId: string; name: string; from?: 'chat' }`. `name` é o nome exibido na origem (usado só como reserva, §12.3); `from: 'chat'` quando aberta a partir do chat (decide "Enviar mensagem", §12.4).
+
+| Entrada | Gatilho | Detalhe |
+|---|---|---|
+| Cabeçalho do chat 1:1 | Toque no avatar **ou** no nome (`ChatHeaderTitle` inteiro é uma área só) | Vale para conversa aberta e somente leitura. **Não** vale para "Usuário excluído" (fase 4, §8) nem para grupo (abre Dados do grupo, §18). Pressionado: opacidade `stateOpacity.pressed`. Área de toque: largura do título × altura ≥ `sizes.touchTarget`. |
+| Menu "…" do chat 1:1 | Item **"Ver perfil"** (`person-outline`, não destrutivo), **primeiro** item | Conversa aberta: "Ver perfil", "Remover contato", "Bloquear". Somente leitura: "Ver perfil", "Bloquear". Somente leitura e eu bloqueei: só "Ver perfil". |
+| Contatos, toque longo | Item **"Ver perfil"**, primeiro item do `ActionSheet` (título "{nome}") | Também em `accessibilityActions` do item, antes de "Remover contato" e "Bloquear" (§21.8). |
+
+- O toque num item do `ActionSheet` fecha a folha e então navega (mesmo padrão dos outros itens).
+- **Mudança na §21.1/§21.5:** como "Ver perfil" está sempre no menu de um chat 1:1, o "…" **não some mais** quando eu bloqueio ou quando "Bloquear" não se aplica; ele só não aparece na conversa de conta excluída. O `ContactActionsSheet` ganha `onViewProfile` (components.md §17).
+
+### 12.2 Layout
+
+- **Objetivo:** ver quem é a pessoa e agir sobre o contato. **Ação principal:** "Enviar mensagem".
+- Header nativo **sem título visível** (`headerTitle: ''`, `title: 'Perfil do contato'` para o histórico e o botão voltar do iOS), voltar padrão.
+- Conteúdo num `ScrollView` com fundo `background`; no tablet, largura máxima `sizes.formMaxWidth`, centralizado (§10). De cima para baixo:
+  1. `ProfileHeader` (padding `spacing.lg`): `Avatar xl` (96) com foto ou iniciais; nome em `headline`, **sem limite de linhas** (quebra; 60 caracteres cabem em até 2 linhas a 100%); e-mail em `bodySmall` `onSurfaceVariant`, que também quebra (sem "…").
+  2. Slot `action` do `ProfileHeader`: `Button tonal` (tamanho `md`, 48 de altura) "Enviar mensagem" com ícone `chatbubble-outline`, `fullWidth={false}`, centralizado, com a margem do slot já existente (`spacing.md` acima).
+  3. `SettingsGroup` sem rótulo, com os espaços já existentes (padding inferior `spacing.lg` do `ProfileHeader` + `paddingTop` `spacing.lg` do grupo, como na aba Conta; decidido em 2026-12-18: a separação maior afasta a ação principal das destrutivas), margem horizontal `spacing.md`: `SettingsRow isDestructive` "Remover contato" (`person-remove-outline`, `hasDivider`) e `SettingsRow isDestructive` "Bloquear {nome}" (`ban-outline`). Sem chevron. O título da linha quebra linha com nome longo.
+- Sem item "Bloquear {nome}" quando eu já bloqueei a pessoa (só acontece se o bloqueio chegou e o contato ainda não sumiu; na prática o bloqueio já remove o contato e a tela vai para §12.5).
+
+<img src="images/contact-profile-light-long-name.png" width="240">
+
+### 12.3 Nome, foto e e-mail (BR-PRF-003, BR-PRF-005)
+
+A tela usa o mesmo critério de "contato" do chat: `useChatAccess(contactId)` (`open` = contato; `readOnly` = não é mais contato; `unknown` = carregando).
+
+| Estado | Nome | Avatar | E-mail |
+|---|---|---|---|
+| Contato (`open`) | `publicProfiles/{uid}/name`; reserva: `name` do contato; depois `route.params.name` | foto do perfil público, ou iniciais com a cor do uid | `contacts/{eu}/{uid}/email` |
+| Não é mais contato (`readOnly`) | `name` do resumo da conversa (`chatDisplayName` com `isReadOnly`, §13.9); reserva: `route.params.name` | **sempre iniciais**, sem foto (Q17 = A) | `email` do resumo da conversa; sem resumo ou sem `email`: a linha não aparece |
+
+- Troca de nome ou de foto chega ao vivo, sem animação e sem anúncio (§13.9). O perfil público só é assinado no estado `open` (como no chat), para não mostrar a foto a quem não é mais contato.
+- Consequência aceita da BR-PRF-005: ao remover ou bloquear pela tela, o nome pode trocar do nome atual para o nome do resumo e a foto vira iniciais.
+
+### 12.4 "Enviar mensagem"
+
+- `from: 'chat'` → volta para o mesmo chat (`goBack()`), sem empilhar outro Chat.
+- Vindo de Contatos → abre o Chat (`contactId`, nome exibido) **no lugar** do perfil (`popTo`/`replace`): voltar do chat leva a Contatos, sem ciclo Perfil ↔ Chat. Sem conversa ainda, o chat abre em "Início da conversa" (§8).
+- Funciona sem internet (é só navegação).
+
+### 12.5 Estados
+
+<img src="images/contact-profile-light-not-contact.png" width="240"> <img src="images/contact-profile-dark-not-contact.png" width="240"> <img src="images/contact-profile-light-not-contact-no-email.png" width="240">
+
+| Estado | Comportamento |
+|---|---|
+| Carregando (`unknown`: contatos ainda não chegaram) | `LoadingView` na tela toda (spinner só depois de 150 ms, D15). Normalmente não aparece: os contatos já estão no cache. |
+| Erro ao ler os contatos | `ErrorState` padrão ("Não foi possível carregar", texto de `toUserMessage`) com "Tentar de novo" (`retry` da assinatura). Não mostra ações sem saber se é contato. |
+| Contato | Layout completo (§12.2). |
+| **Não é mais contato** | Sem "Enviar mensagem", sem "Remover contato", sem "Bloquear". No lugar do botão, uma linha centralizada: ícone `person-remove-outline` (`iconSize.sm`) + "Vocês não são mais contatos." em `bodySmall` `onSurfaceVariant`. Nome e avatar conforme §12.3. Vale também com pedido pendente e quando eu bloqueei (§12.10, perguntas 23 e 24). |
+| Sem internet | `ConnectionBanner` logo abaixo do header; a tela mostra o último estado do cache. Ações continuam tocáveis; a falta de conexão é tratada no toque de confirmação (§12.6). |
+| Muda ao vivo | Contato → não contato (o outro removeu ou bloqueou, ou eu agi em outro aparelho): a tela troca para "Não é mais contato" sem animação; um `Alert` de remover/bloquear aberto continua e segue §21.4 / BR-CON-005. Não contato → contato (pedido aceito): ações, nome atual e foto aparecem. |
+
+<img src="images/contact-profile-light-loading.png" width="240"> <img src="images/contact-profile-light-error.png" width="240"> <img src="images/contact-profile-dark-error.png" width="240"> <img src="images/contact-profile-light-offline.png" width="240"> <img src="images/contact-profile-dark-offline-snackbar.png" width="240">
+
+### 12.6 Remover e bloquear pela tela
+
+<img src="images/contact-profile-light-remove-confirm.png" width="240"> <img src="images/contact-profile-dark-remove-confirm.png" width="240"> <img src="images/contact-profile-light-block-confirm.png" width="240"> <img src="images/contact-profile-dark-block-confirm.png" width="240">
+
+- **Mesmas confirmações e mesmo código** dos STEP-CON-01/02, sem texto novo: `useRemoveContact()` → `Alert` "Remover {nome} dos contatos?" ("Cancelar" / "Remover" destrutivo); `useBlockUser().confirmBlock(target, nome)` → `Alert` "Bloquear {nome}?" com "Esta pessoa não poderá te enviar pedidos nem mensagens. Ela não será avisada." ("Cancelar" / "Bloquear" destrutivo). `{nome}` = nome exibido na tela.
+- **Cópia do bloqueio (W9):** o `target` leva `name`/`email` como no chat (`useChatBlockCopy`: resumo da conversa, senão o contato). Nenhum dado novo.
+- **Durante a gravação:** nada visível (gravação única e rápida, como em Contatos e no chat, §21.3).
+
+<img src="images/contact-profile-light-removed.png" width="240"> <img src="images/contact-profile-dark-removed.png" width="240"> <img src="images/contact-profile-light-blocked.png" width="240"> <img src="images/contact-profile-dark-blocked.png" width="240">
+
+| Resultado | Tela | Snackbar (acima do indicador de início, sem tab bar) |
+|---|---|---|
+| Removido | **Continua no perfil** (§12.10, pergunta 22), que passa a "Não é mais contato" (§12.5). Ao voltar: o chat já está somente leitura; em Contatos o item já saiu. | "{nome} foi removido dos contatos." |
+| Bloqueado | Igual: continua no perfil, em "Não é mais contato". O chat de origem já mostra "Você bloqueou {nome}." (§22). | "Você bloqueou {nome}." |
+| Sem internet no toque de confirmação | Nada muda. | "Sem conexão com a internet." (`cloud-offline-outline`) |
+| Tempo esgotado | A tela já mostra o resultado (gravação local). | "{texto de sucesso} A mudança será enviada quando a conexão voltar." (`changeFailureMessage`, igual §21.4) |
+| Erro do servidor ou da regra | Nada muda. | `toUserMessage` |
+| Já estava bloqueado (BR-CON-005) | Como sucesso. | "Você bloqueou {nome}." |
+
+- O Snackbar é o global (`SnackbarProvider`), então continua visível se a pessoa voltar logo em seguida.
+
+### 12.7 Fonte ampliada e telas maiores
+
+<img src="images/contact-profile-light-large-font.png" width="240">
+
+- Até 200%: nome, e-mail, a linha "Vocês não são mais contatos." e as linhas de ação quebram; o botão cresce em altura; a tela rola. Avatar com 96 fixos; ícones com tamanho fixo.
+- Tablet: coluna centralizada com `sizes.formMaxWidth` (§10). Só retrato no celular (D6).
+
+### 12.8 Leitor de tela
+
+- Ordem: voltar → bloco "{nome}, {e-mail}" (um elemento; só "{nome}" sem e-mail) → "Enviar mensagem" (rótulo "Enviar mensagem para {nome}") → "Remover contato" → "Bloquear {nome}". Não contato: bloco → "Vocês não são mais contatos." (`accessibilityRole="text"`).
+- A foto é decorativa (não é lida).
+- A troca ao vivo para "Não é mais contato" é anunciada uma vez (`accessibilityLiveRegion="polite"` no Android; `announceForAccessibility("Vocês não são mais contatos.")` no iOS). A primeira exibição não é anunciada (§22.2). Snackbars são anunciados como hoje.
+- Cabeçalho do chat: o `ChatHeaderTitle` tocável vira `accessibilityRole="button"`, rótulo "{nome}", dica "Abre o perfil." (deixa de ser `header`). "Ver perfil" no menu: `accessibilityRole="button"` como os outros itens.
+- Destrutivos identificados pelo texto ("Remover", "Bloquear"), não só pela cor. Áreas de toque: linhas 56, botão 48, "…" 48.
+- "Reduzir movimento": nada muda (sem animação própria).
+
+### 12.9 Contraste (pares do README §4, sem par novo)
+
+| Par | Onde | Claro | Escuro |
+|---|---|---|---|
+| `onSurface` / `background` | nome | 15,87 | 16,00 |
+| `onSurfaceVariant` / `background` | e-mail, "Vocês não são mais contatos." | 5,92 | 10,69 |
+| `onPrimaryContainer` / `primaryContainer` | "Enviar mensagem" | 10,34 | 8,17 |
+| `error` / `surface` | "Remover contato", "Bloquear {nome}" (texto e ícone) | 5,80 | 10,03 |
+| `onSurface` / `surface` | nome no cabeçalho do chat, itens do `ActionSheet` | 17,12 | 14,67 |
+| `inverseOnSurface` / `inverseSurface` | Snackbar | 12,46 | 14,67 |
+| `onWarningContainer` / `warningContainer` | `ConnectionBanner` | 9,22 | 10,77 |
+| `avatarText` / paleta de avatar | iniciais | ≥ 5,1 | ≥ 5,1 |
+
+Todos passam WCAG 2.2 AA. Estado nunca só por cor: "não é mais contato" tem ícone + texto; destrutivos têm texto.
+
+### 12.10 Perguntas (respondidas em 2026-12-18: "22A 23A 24A")
+
+22. **Depois de remover ou bloquear pela tela, onde a pessoa fica?** **Resposta: A.** A) Continua no perfil, que passa a "Vocês não são mais contatos.", com o Snackbar (**recomendado**: igual ao chat, que também fica aberto e muda de estado; a pessoa vê o resultado onde agiu). B) Volta para a tela anterior (chat ou Contatos) e o Snackbar aparece lá.
+23. **Quem não é mais contato: "Bloquear {nome}" continua na tela?** **Resposta: A.** A FR-PRF-003/STEP-PRF-03 diz que "as ações somem", mas no chat somente leitura o "…" ainda oferece "Bloquear" (Q-CON-4 = A). A) Some, como diz o requisito (**recomendado**: o bloqueio continua a um toque no "…" do chat, e a tela fica simples). B) Continua só "Bloquear {nome}" enquanto eu não bloqueei.
+24. **Texto quando eu bloqueei a pessoa.** **Resposta: A.** A) Sempre "Vocês não são mais contatos." (**recomendado**: texto do requisito; desbloquear continua no aviso do chat e em Usuários bloqueados). B) "Você bloqueou {nome}." (como o aviso do chat, §22.1, caso 1), sem botão.
 
 ## 13. Editar perfil (PRF)
 
@@ -824,13 +940,13 @@ Contatos (§5), Conversas (§4), Pedidos (§6) e o cabeçalho do chat (§8) **n�
 
 | Lugar | Gatilho | Itens do `ActionSheet` neste passo |
 |---|---|---|
-| Contatos (§5) | Toque longo no item; ou `accessibilityActions` | Título "{nome}". "Remover contato" (`person-remove-outline`, destrutivo) e "Bloquear" (`ban-outline`, destrutivo). |
+| Contatos (§5) | Toque longo no item; ou `accessibilityActions` | Título "{nome}". "Remover contato" (`person-remove-outline`, destrutivo) e "Bloquear" (`ban-outline`, destrutivo). A partir do STEP-PRF-03, "Ver perfil" vem antes (§12.1). |
 | Chat 1:1 (§8), contato | `IconButton` "Mais opções" do cabeçalho | Os mesmos dois itens. |
 | Chat 1:1 somente leitura (ex-contato; Q-CON-4 = A) | `IconButton` "Mais opções" do cabeçalho, que passa a aparecer também em somente leitura | Título "{nome}". Só "Bloquear" (`ban-outline`, destrutivo). |
 | Pedidos → Recebidos (§6) | `IconButton` "Mais opções" (`ellipsis-horizontal`) depois de "Recusar", rótulo "Mais opções para {nome}" | Título "{nome}". "Bloquear {nome}" (`ban-outline`, destrutivo). |
 
 - "Ver perfil" e o Perfil do contato (§12) chegam no STEP-PRF-03 e reusam este mesmo fluxo.
-- "Bloquear" some quando eu já bloqueei a pessoa (`blocks/{eu}/{outro}` existe). Se o menu ficar sem itens, o "…" não aparece. Também não aparece na conversa de conta excluída ("Usuário excluído", fase 4).
+- "Bloquear" some quando eu já bloqueei a pessoa (`blocks/{eu}/{outro}` existe). Se o menu ficar sem itens, o "…" não aparece. **A partir do STEP-PRF-03** o menu 1:1 tem sempre "Ver perfil" (primeiro item), então o "…" só some na conversa de conta excluída (§12.1). Também não aparece na conversa de conta excluída ("Usuário excluído", fase 4).
 - Não existe "Bloquear" em Enviados nem por e-mail (§4 dos requisitos).
 
 ### 21.2 Confirmação
@@ -851,7 +967,7 @@ Contatos (§5), Conversas (§4), Pedidos (§6) e o cabeçalho do chat (§8) **n�
 | Origem | Durante a gravação | Sucesso |
 |---|---|---|
 | Contatos | Nada visível (gravação única e rápida, igual ao "Remover"). | O item sai da lista. Snackbar "Você bloqueou {nome}.". A conversa continua na aba Conversas, somente leitura. |
-| Chat | Nada visível. | Snackbar "Você bloqueou {nome}.". O composer (se ainda era contato) vira o `ReadOnlyNotice` "Vocês não são mais contatos." **sem botão** (STEP-CON-01). O "…" some, porque o menu fica sem itens. Neste passo o chat não mostra "Você bloqueou {nome}." (isso é do STEP-CON-03, §21.5). |
+| Chat | Nada visível. | Snackbar "Você bloqueou {nome}.". O composer (se ainda era contato) vira o `ReadOnlyNotice` "Vocês não são mais contatos." **sem botão** (STEP-CON-01). O "…" some, porque o menu fica sem itens (a partir do STEP-PRF-03 fica, só com "Ver perfil", §12.1). Neste passo o chat não mostra "Você bloqueou {nome}." (isso é do STEP-CON-03, §21.5). |
 | Pedido recebido | O item fica ocupado: "Aceitar" e "Recusar" desabilitados e o "…" vira um spinner (`accessibilityState={{ busy: true }}`). Os outros itens continuam livres. | O item sai, "Recebidos (n)" e o badge da aba diminuem. Snackbar "Você bloqueou {nome}.". |
 
 - O Snackbar usa "Você bloqueou {nome}." / "Você desbloqueou {nome}." em vez de "{nome} foi bloqueado." / "foi desbloqueado.": a frase fica certa para qualquer nome, sem gênero (decisão D27).
@@ -878,7 +994,7 @@ Contatos (§5), Conversas (§4), Pedidos (§6) e o cabeçalho do chat (§8) **n�
 
 - **Aviso:** `ReadOnlyNotice` variante "Eu bloqueei" (components.md §17): ícone `ban-outline`, texto "Você bloqueou {nome}.", `Button text sm` "Desbloquear". Entra no STEP-CON-03.
 - **Qual aviso mostrar:** existe `blocks/{eu}/{outro}` → "Você bloqueou {nome}."; senão, se a conversa é somente leitura → "Vocês não são mais contatos." (STEP-CON-01). O aviso escuta o bloqueio em tempo real, então muda sozinho se eu desbloquear em outra tela ou aparelho.
-- **Cabeçalho:** nome e avatar continuam; o "…" não aparece (somente leitura). O histórico continua rolável (BR-CON-002).
+- **Cabeçalho:** nome e avatar continuam; o "…" não aparece (somente leitura; a partir do STEP-PRF-03 aparece só com "Ver perfil", §12.1). O histórico continua rolável (BR-CON-002).
 - **Desbloquear pelo chat:** o mesmo `Alert` da §15 ("Desbloquear {nome}?"). Durante a gravação, o botão mostra o spinner (`isLoading`), fica desabilitado e o rótulo acessível vira "Desbloqueando {nome}". No sucesso, o aviso vira "Vocês não são mais contatos." com "Enviar pedido" (STEP-CON-03) e aparece o Snackbar "Você desbloqueou {nome}.".
 - **Erros:** os mesmos da §21.4 (sem internet: "Sem conexão com a internet." e o aviso não muda; tempo esgotado: "Você desbloqueou {nome}. A mudança será enviada quando a conexão voltar."; erro: `toUserMessage`).
 
@@ -937,7 +1053,7 @@ Contatos (§5), Conversas (§4), Pedidos (§6) e o cabeçalho do chat (§8) **n�
 ### 21.8 Acessibilidade
 
 - Confirmações pelo `Alert` nativo (foco e leitura do sistema). O botão destrutivo é identificado pelo texto ("Bloquear"), não só pela cor.
-- `accessibilityActions` no item de Contatos: "Remover contato" e "Bloquear" (o toque longo nunca é o único caminho).
+- `accessibilityActions` no item de Contatos: "Remover contato" e "Bloquear" (o toque longo nunca é o único caminho); a partir do STEP-PRF-03, "Ver perfil" antes deles.
 - Itens destrutivos do `ActionSheet`: ícone + texto em `error`; `accessibilityRole="button"`.
 - Estados ocupados: `accessibilityState={{ busy: true }}` e rótulo "Bloqueando {nome}" / "Desbloqueando {nome}".
 - O `ReadOnlyNotice` usa `accessibilityLiveRegion="polite"`: a troca do composer por "Vocês não são mais contatos." é anunciada (no STEP-CON-03, também "Você bloqueou {nome}."). Os Snackbars são anunciados (`announceForAccessibility`).
@@ -991,7 +1107,7 @@ A primeira linha que vale decide o aviso:
 
 - Os casos 2 e 3 não acontecem juntos (pedido cruzado é recusado, FR-REQ-001). Se acontecerem, vale o 2.
 - Se a outra pessoa me bloqueou, eu não sei (S-CON-1): cai no caso 4, e o envio mostra a mensagem neutra (§22.3).
-- O "…" do cabeçalho segue a §21.1: "Bloquear" em todos os casos, menos o 1 (aí o "…" some).
+- O "…" do cabeçalho segue a §21.1: "Bloquear" em todos os casos, menos o 1 (aí o "…" some; a partir do STEP-PRF-03 fica só "Ver perfil", §12.1).
 
 ### 22.2 Carregamento e mudanças ao vivo
 

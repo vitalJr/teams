@@ -69,6 +69,7 @@ Como usuário, quero enviar um pedido de contato pelo e-mail, para conversar com
 **FR-REQ-002 — Ver pedidos enviados e recebidos**
 - Dado que tenho pedidos, quando abro Pedidos, então vejo as abas internas "Recebidos (n)" e "Enviados (n)", contadas pela BR-REQ-010. Cada item mostra nome, e-mail e a data relativa ("há 2 dias"), do mais recente para o mais antigo. Em "Enviados", o nome vem do perfil público do destinatário; enquanto ele não carrega (ou se o pedido é anterior a esta versão), aparece o e-mail.
 - Dado que não tenho pedidos em uma aba, então vejo "Nenhum pedido recebido." ou "Nenhum pedido enviado."
+- Tocar no avatar, no nome ou no e-mail de um pedido (recebido ou enviado) abre o perfil da pessoa: ver [FR-PRF-004](../profile/README.md#6-requisitos-funcionais) (2026-12-18).
 
 **FR-REQ-003 — Cancelar pedido enviado**
 - Dado um pedido em Enviados, quando confirmo o cancelamento, então ele some de Enviados e de Recebidos do destinatário, sem aviso a ninguém.

@@ -1,5 +1,5 @@
 import { useHeaderHeight } from '@react-navigation/elements';
-import React, { useLayoutEffect } from 'react';
+import React, { useCallback, useLayoutEffect } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { ChatFooter } from '../../components/chat/ChatFooter';
 import { ChatHeaderTitle } from '../../components/chat/ChatHeaderTitle';
@@ -57,14 +57,24 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   });
   useReturnedText(contactId, access, draft.restore);
   const blockedUsers = useBlockedUsers();
+  // As três entradas abrem a mesma rota (screens.md §12.1).
+  const openProfile = useCallback(
+    () =>
+      navigation.navigate('ContactProfile', {
+        contactId,
+        name,
+        from: 'chat',
+      }),
+    [navigation, contactId, name],
+  );
   const contactMenu = useChatContactMenu(
     { id: contactId, name },
     {
       canRemove: !isReadOnly,
       canBlock: !isInBlockedList(blockedUsers, contactId),
+      onViewProfile: openProfile,
     },
   );
-  const hasMenu = contactMenu.hasOptions;
   const readOnlyNotice = useReadOnlyNotice(
     { id: contactId, name },
     blockedUsers,
@@ -73,17 +83,20 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   useLayoutEffect(() => {
     navigation.setOptions({
       title: name,
-      headerTitle: headerTitleFor(name, contactId, publicPerson?.photo),
-      headerRight: hasMenu
-        ? () => <ChatOptionsButton onPress={contactMenu.open} />
-        : undefined,
+      headerTitle: headerTitleFor(
+        name,
+        contactId,
+        publicPerson?.photo,
+        openProfile,
+      ),
+      headerRight: optionsButtonFor(contactMenu.open),
     });
   }, [
     navigation,
     name,
     contactId,
     publicPerson?.photo,
-    hasMenu,
+    openProfile,
     contactMenu.open,
   ]);
 
@@ -155,9 +168,24 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   );
 }
 
-/** Avatar + nome exibido no cabeçalho (o nome muda ao vivo, BR-PRF-003). */
-function headerTitleFor(name: string, uid: string, photo?: string) {
-  return () => <ChatHeaderTitle name={name} uid={uid} photo={photo} />;
+/**
+ * Avatar + nome exibido no cabeçalho (o nome muda ao vivo, BR-PRF-003); o
+ * toque abre o Perfil do contato.
+ */
+function headerTitleFor(
+  name: string,
+  uid: string,
+  photo: string | undefined,
+  onPress: () => void,
+) {
+  return () => (
+    <ChatHeaderTitle name={name} uid={uid} photo={photo} onPress={onPress} />
+  );
+}
+
+/** "Mais opções": sempre presente no 1:1, com pelo menos "Ver perfil" (§12.1). */
+function optionsButtonFor(onPress: () => void) {
+  return () => <ChatOptionsButton onPress={onPress} />;
 }
 
 const createStyles = (c: ColorTokens) =>

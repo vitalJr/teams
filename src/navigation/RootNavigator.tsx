@@ -14,6 +14,7 @@ import { ChangePasswordScreen } from '../screens/account/ChangePasswordScreen';
 import { EditProfileScreen } from '../screens/account/EditProfileScreen';
 import { BlockedUsersScreen } from '../screens/contacts/BlockedUsersScreen';
 import { ChatScreen } from '../screens/chat/ChatScreen';
+import { ContactProfileScreen } from '../screens/contacts/ContactProfileScreen';
 import { CompleteProfileScreen } from '../screens/auth/CompleteProfileScreen';
 import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
 import { HomeScreen } from '../screens/home/HomeScreen';
@@ -107,6 +108,12 @@ export function RootNavigator() {
               name="Chat"
               component={ChatScreen}
               options={chatOptions}
+            />
+            <Stack.Screen
+              name="ContactProfile"
+              component={ContactProfileScreen}
+              // Sem título visível; o texto serve ao histórico e ao voltar do iOS.
+              options={{ title: 'Perfil do contato', headerTitle: '' }}
             />
           </>
         )}

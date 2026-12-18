@@ -280,7 +280,7 @@
 - Fecha ao tocar no véu, com o gesto de voltar do Android ou ao escolher um item.
 - **Acessibilidade:** o foco vai para o primeiro item; cada item tem `accessibilityRole="button"`; o escape do iOS (`onAccessibilityEscape`) fecha a folha.
 - **Usos:**
-  - menu "…" do chat e toque longo em Contatos (`ContactActionsSheet`; o STEP-CON-02 acrescenta "Bloquear", screens.md §21.1);
+  - menu "…" do chat e toque longo em Contatos (`ContactActionsSheet`; o STEP-CON-02 acrescenta "Bloquear", screens.md §21.1). **[muda, STEP-PRF-03]** prop `onViewProfile?`: item "Ver perfil" (`person-outline`, não destrutivo), sempre o **primeiro**; os rótulos exportados ganham `VIEW_PROFILE_LABEL = 'Ver perfil'` (também nas `accessibilityActions` de Contatos). Com `onViewProfile`, o menu 1:1 nunca fica vazio (screens.md §12.1);
   - "Mais opções" de um pedido recebido;
   - foto do perfil;
   - anexar imagem;
@@ -330,8 +330,13 @@
 ### ProfileHeader [novo]
 
 - Bloco centralizado: `Avatar xl` (96), nome em `headline`, e-mail em `bodySmall` (`onSurfaceVariant`), padding `spacing.lg`.
-- **`action?: ReactNode` [muda, STEP-PRF-01]:** slot abaixo do e-mail para um botão (na aba Conta: `Button tonal sm` "Editar perfil", sem `fullWidth`, centralizado, `spacing.sm` acima). O bloco nome + e-mail continua um único elemento acessível; o `action` fica **fora** dele (irmão, não filho do `View accessible`), senão o leitor de tela não chega ao botão. Sem `action`, nada muda (Perfil do contato, Dados do grupo).
+- **`action?: ReactNode` [muda, STEP-PRF-01]:** slot abaixo do e-mail para um botão (na aba Conta: `Button tonal sm` "Editar perfil", sem `fullWidth`, centralizado, `spacing.md` acima, valor do componente). O bloco nome + e-mail continua um único elemento acessível; o `action` fica **fora** dele (irmão, não filho do `View accessible`), senão o leitor de tela não chega ao botão. Sem `action`, nada muda (Dados do grupo). No Perfil do contato o `action` é "Enviar mensagem" (`Button tonal` `md`, sem `fullWidth`) ou, quando não é mais contato, a linha "Vocês não são mais contatos." (screens.md §12.2 e §12.5).
 - **`photo?` [muda, STEP-PRF-02]:** repassado ao `Avatar`.
+- **`subtitle` opcional [muda, STEP-PRF-03]:** sem e-mail (ex-contato sem e-mail no resumo da conversa), a linha não aparece e o rótulo acessível fica só "{nome}". Nome e e-mail sem limite de linhas (quebram).
+
+### ChatHeaderTitle [muda, STEP-PRF-03]
+
+- Prop `onPress?`: com ela, o título (avatar + nome) vira um `Pressable` só, `accessibilityRole="button"`, rótulo "{nome}", dica "Abre o perfil.", opacidade `stateOpacity.pressed` ao pressionar, altura mínima `sizes.touchTarget`. Sem `onPress` (conta excluída), continua `accessibilityRole="header"` e não é tocável. Detalhes: screens.md §12.1 e §12.8.
 - Variante `editable` (Editar perfil, **STEP-PRF-02**; no STEP-PRF-01 a tela usa só o `Avatar xl` decorativo, screens.md §13.2). Um `IconButton filled` de 36 visual (área de toque de 48), rótulo "Alterar foto", sobreposto ao canto inferior direito do avatar; tocar no avatar faz o mesmo. Em Editar perfil mostra só o avatar (sem nome e e-mail). Props: `onEditPhoto`, `isPhotoBusy` (spinner sobre `scrim` circular depois de 150 ms; botão de câmera desabilitado). Ícone `camera-outline`, anel de 3 px em `background`. Detalhes: screens.md §13.11.1–2.
 
 ### ImageBubble [novo] (fase 3, ATT)

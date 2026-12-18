@@ -18,6 +18,11 @@ export type RootStackParamList = {
   ChangePassword: undefined;
   EditProfile: undefined;
   Chat: { contactId: string; name: string };
+  /**
+   * Perfil do contato (screens.md §12.1). `name`: nome exibido na origem, só
+   * como reserva; `from: 'chat'` faz "Enviar mensagem" voltar ao mesmo chat.
+   */
+  ContactProfile: { contactId: string; name: string; from?: 'chat' };
 };
 
 export type HomeTabParamList = {

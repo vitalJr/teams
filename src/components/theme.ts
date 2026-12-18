@@ -372,4 +372,6 @@ export const motion = {
 export const stateOpacity = {
   /** Conteúdo desabilitado (isento de contraste pela WCAG, mas legível). */
   disabled: 0.38,
+  /** Área tocável sem fundo próprio, pressionada (ex.: título do chat). */
+  pressed: 0.6,
 } as const;
