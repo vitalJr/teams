@@ -1,8 +1,24 @@
 import React, { type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useDelayedVisibility } from '../../hooks/useDelayedVisibility';
 import { useThemedStyles } from '../../hooks/useTheme';
-import { spacing, typography, type ColorTokens } from '../theme';
+import {
+  avatarText,
+  motion,
+  radius,
+  sizes,
+  spacing,
+  typography,
+  type ColorTokens,
+} from '../theme';
 import { Avatar } from './Avatar';
+import { IconButton } from './IconButton';
 
 type ProfileHeaderProps = {
   name: string;
@@ -10,6 +26,8 @@ type ProfileHeaderProps = {
   uid: string;
   /** Linha abaixo do nome (e-mail, ou "{n} membros" num grupo). */
   subtitle: string;
+  /** Foto compacta do perfil público (STEP-PRF-02). */
+  photo?: string;
   /** Ação abaixo do e-mail (ex.: "Editar perfil"), fora do bloco lido junto. */
   action?: ReactNode;
 };
@@ -19,6 +37,7 @@ export function ProfileHeader({
   name,
   uid,
   subtitle,
+  photo,
   action,
 }: ProfileHeaderProps) {
   const styles = useThemedStyles(createStyles);
@@ -30,7 +49,7 @@ export function ProfileHeader({
         accessibilityLabel={`${name}, ${subtitle}`}
         style={styles.identity}
       >
-        <Avatar name={name} uid={uid} size="xl" />
+        <Avatar name={name} uid={uid} size="xl" photo={photo} />
         <Text style={styles.name}>{name}</Text>
         <Text style={styles.subtitle}>{subtitle}</Text>
       </View>
@@ -38,6 +57,77 @@ export function ProfileHeader({
     </View>
   );
 }
+
+type EditableAvatarProps = {
+  name: string;
+  uid: string;
+  photo?: string;
+  onEditPhoto: () => void;
+  /** Preparando a foto: spinner sobre o avatar e câmera desabilitada. */
+  isPreparingPhoto: boolean;
+  /** Salvando: só desabilita a câmera e o toque no avatar, sem spinner. */
+  isDisabled: boolean;
+};
+
+/**
+ * Variante `editable` do `ProfileHeader` (Editar perfil, screens.md §13.11.1):
+ * só o avatar, com o botão "Alterar foto". Tocar no avatar faz o mesmo, mas ele
+ * não é focável, para o leitor de tela não ouvir dois botões iguais.
+ */
+export function EditableProfileAvatar({
+  name,
+  uid,
+  photo,
+  onEditPhoto,
+  isPreparingPhoto,
+  isDisabled,
+}: EditableAvatarProps) {
+  const styles = useThemedStyles(createStyles);
+  const isCameraDisabled = isPreparingPhoto || isDisabled;
+
+  return (
+    <View style={styles.editable}>
+      <Pressable
+        accessible={false}
+        importantForAccessibility="no"
+        disabled={isCameraDisabled}
+        onPress={onEditPhoto}
+      >
+        <Avatar name={name} uid={uid} size="xl" photo={photo} />
+        {isPreparingPhoto && <BusyOverlay />}
+      </Pressable>
+      <View style={styles.cameraButton}>
+        <View style={styles.cameraRing} />
+        <IconButton
+          icon="camera-outline"
+          label="Alterar foto"
+          variant="filled"
+          size="sm"
+          disabled={isCameraDisabled}
+          onPress={onEditPhoto}
+        />
+      </View>
+    </View>
+  );
+}
+
+/** Spinner sobre o avatar, só depois de 150 ms (D15). */
+function BusyOverlay() {
+  const styles = useThemedStyles(createStyles);
+  const isVisible = useDelayedVisibility(motion.skeletonDelayMs);
+  if (!isVisible) {
+    return null;
+  }
+  return (
+    <View style={styles.busy}>
+      <ActivityIndicator color={avatarText} />
+    </View>
+  );
+}
+
+const CAMERA_SIZE = 36;
+const CAMERA_RING = 3;
+const RING_SIZE = CAMERA_SIZE + CAMERA_RING * 2;
 
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
@@ -54,5 +144,36 @@ const createStyles = (c: ColorTokens) =>
       ...typography.bodySmall,
       color: c.onSurfaceVariant,
       textAlign: 'center',
+    },
+    editable: {
+      alignSelf: 'center',
+      width: sizes.avatar.xl,
+      height: sizes.avatar.xl,
+    },
+    busy: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      borderRadius: radius.pill,
+      backgroundColor: c.scrim,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    // Toque de 48; o círculo de 36 fica no canto, com um anel na cor do fundo.
+    cameraButton: {
+      position: 'absolute',
+      right: -(sizes.touchTarget - RING_SIZE) / 2,
+      bottom: -(sizes.touchTarget - RING_SIZE) / 2,
+    },
+    cameraRing: {
+      position: 'absolute',
+      top: (sizes.touchTarget - RING_SIZE) / 2,
+      left: (sizes.touchTarget - RING_SIZE) / 2,
+      width: RING_SIZE,
+      height: RING_SIZE,
+      borderRadius: radius.pill,
+      backgroundColor: c.background,
     },
   });

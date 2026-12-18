@@ -1,10 +1,11 @@
 import {
   chatDisplayName,
-  createPublicNamesTracker,
+  createPublicProfilesTracker,
   sortByName,
-  withPublicNames,
-  type PublicNames,
-} from '../src/lib/public-names';
+  withPublicProfiles,
+  type PublicPeople,
+  type PublicPerson,
+} from '../src/lib/public-profiles';
 
 const contacts = [
   { id: 'bia', name: 'Bia' },
@@ -12,33 +13,46 @@ const contacts = [
 ];
 const idOf = (item: { id: string }) => item.id;
 
-describe('withPublicNames (BR-PRF-003)', () => {
+describe('withPublicProfiles (BR-PRF-003)', () => {
   it('should show the public profile name when it arrived', () => {
-    const names = new Map([['bia', 'Beatriz']]);
-    expect(withPublicNames(contacts, names, idOf)).toEqual([
-      { id: 'bia', name: 'Beatriz' },
+    const names = new Map([['bia', { name: 'Beatriz' }]]);
+    expect(withPublicProfiles(contacts, names, idOf)).toEqual([
+      { id: 'bia', name: 'Beatriz', photo: undefined },
       { id: 'caio', name: 'Caio' },
     ]);
   });
 
+  it('should add the photo of the public profile (STEP-PRF-02)', () => {
+    const people = new Map([
+      ['bia', { name: 'Bia', photo: 'data:image/jpeg;base64,AAAA' }],
+    ]);
+    expect(withPublicProfiles(contacts, people, idOf)[0]?.photo).toBe(
+      'data:image/jpeg;base64,AAAA',
+    );
+  });
+
   it('should keep the copy while loading or when it cannot be read', () => {
-    expect(withPublicNames(contacts, new Map(), idOf)).toEqual(contacts);
+    expect(withPublicProfiles(contacts, new Map(), idOf)).toEqual(contacts);
   });
 
   it('should fill a sent request that has no copied name', () => {
     const sent = [
       { id: 'bia', email: 'bia@example.com' } as { id: string; name?: string },
     ];
-    const [request] = withPublicNames(sent, new Map([['bia', 'Bia']]), idOf);
+    const [request] = withPublicProfiles(
+      sent,
+      new Map([['bia', { name: 'Bia' }]]),
+      idOf,
+    );
     expect(request?.name).toBe('Bia');
   });
 });
 
 describe('sortByName', () => {
   it('should sort by the displayed name, so a renamed contact moves', () => {
-    const names = new Map([['bia', 'Zélia']]);
+    const names = new Map([['bia', { name: 'Zélia' }]]);
     expect(
-      sortByName(withPublicNames(contacts, names, idOf)).map(idOf),
+      sortByName(withPublicProfiles(contacts, names, idOf)).map(idOf),
     ).toEqual(['caio', 'bia']);
   });
 });
@@ -73,9 +87,9 @@ describe('chatDisplayName', () => {
   });
 });
 
-describe('createPublicNamesTracker', () => {
+describe('createPublicProfilesTracker', () => {
   type Handlers = {
-    onName: (name: string | null) => void;
+    onName: (person: PublicPerson | null) => void;
     onError: (error: Error) => void;
     stop: jest.Mock;
   };
@@ -96,9 +110,9 @@ describe('createPublicNamesTracker', () => {
         return stop;
       },
     );
-    let latest: PublicNames = new Map();
-    const tracker = createPublicNamesTracker(subscribe, names => {
-      latest = names;
+    let latest: PublicPeople = new Map();
+    const tracker = createPublicProfilesTracker(subscribe, people => {
+      latest = people;
     });
     const last = (uid: string) => listeners.get(uid)?.at(-1) as Handlers;
     return { tracker, subscribe, last, names: () => latest };
@@ -114,16 +128,27 @@ describe('createPublicNamesTracker', () => {
   it('should publish the names as they arrive and change', () => {
     const { tracker, last, names } = setUp();
     tracker.track(['bia']);
-    last('bia').onName('Bia');
-    expect(names().get('bia')).toBe('Bia');
-    last('bia').onName('Beatriz');
-    expect(names().get('bia')).toBe('Beatriz');
+    last('bia').onName({ name: 'Bia' });
+    expect(names().get('bia')?.name).toBe('Bia');
+    last('bia').onName({ name: 'Beatriz' });
+    expect(names().get('bia')?.name).toBe('Beatriz');
+  });
+
+  it('should publish a new photo of the same person (BR-PRF-014)', () => {
+    const { tracker, last, names } = setUp();
+    tracker.track(['bia']);
+    last('bia').onName({ name: 'Bia' });
+    const before = names();
+    last('bia').onName({ name: 'Bia' });
+    expect(names()).toBe(before);
+    last('bia').onName({ name: 'Bia', photo: 'data:image/jpeg;base64,AAAA' });
+    expect(names().get('bia')?.photo).toBe('data:image/jpeg;base64,AAAA');
   });
 
   it('should stop listening to who left the list and forget the name', () => {
     const { tracker, last, names } = setUp();
     tracker.track(['bia']);
-    last('bia').onName('Bia');
+    last('bia').onName({ name: 'Bia' });
     tracker.track([]);
     expect(last('bia').stop).toHaveBeenCalled();
     expect(names().has('bia')).toBe(false);

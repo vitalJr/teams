@@ -1,6 +1,8 @@
 import {
   EditProfileInputSchema,
+  PHOTO_UNUSABLE_MESSAGE,
   PROFILE_PHOTO_PREFIX,
+  ProfilePhotoSchema,
   PublicProfileSchema,
 } from '../src/modules/profile/profile.schema';
 
@@ -16,18 +18,16 @@ describe('PublicProfileSchema', () => {
     expect(PublicProfileSchema.parse({ ...profile, photo }).photo).toBe(photo);
   });
 
-  it('should reject a photo without the JPEG prefix or over 20000 characters', () => {
-    expect(
-      PublicProfileSchema.safeParse({
-        ...profile,
-        photo: 'data:image/png;base64,AAAA',
-      }).success,
-    ).toBe(false);
-    const tooLong =
-      PROFILE_PHOTO_PREFIX + 'A'.repeat(20001 - PROFILE_PHOTO_PREFIX.length);
-    expect(
-      PublicProfileSchema.safeParse({ ...profile, photo: tooLong }).success,
-    ).toBe(false);
+  it('should drop an invalid photo but keep the name', () => {
+    for (const photo of [
+      'data:image/png;base64,AAAA',
+      PROFILE_PHOTO_PREFIX + 'A'.repeat(20504 - PROFILE_PHOTO_PREFIX.length),
+      42,
+    ]) {
+      const parsed = PublicProfileSchema.parse({ ...profile, photo });
+      expect(parsed.photo).toBeUndefined();
+      expect(parsed.name).toBe('Ana');
+    }
   });
 
   it('should reject an empty name or a name over 60 characters', () => {
@@ -73,5 +73,41 @@ describe('EditProfileInputSchema', () => {
     expect(result.error?.issues[0]?.message).toBe(
       'O nome pode ter no máximo 60 caracteres.',
     );
+  });
+});
+
+describe('ProfilePhotoSchema', () => {
+  const jpeg = (length: number) =>
+    PROFILE_PHOTO_PREFIX + 'A'.repeat(length - PROFILE_PHOTO_PREFIX.length);
+
+  it('should accept a base64 JPEG data URL up to 20503 characters', () => {
+    expect(ProfilePhotoSchema.safeParse(jpeg(20503)).success).toBe(true);
+    expect(
+      ProfilePhotoSchema.safeParse(`${PROFILE_PHOTO_PREFIX}/9j/4A+Q==`).success,
+    ).toBe(true);
+  });
+
+  it('should accept the data URL of a 15 KiB JPEG (Q-DM-4 = B)', () => {
+    // 15.360 bytes (múltiplo de 3) viram 4 × 15.360 / 3 = 20.480 caracteres base64.
+    const photo = PROFILE_PHOTO_PREFIX + '/w8A'.repeat(15360 / 3);
+    expect(photo.length).toBe(20503);
+    expect(ProfilePhotoSchema.safeParse(photo).success).toBe(true);
+  });
+
+  it('should reject over 20503 characters with the FR-PRF-002 message', () => {
+    const result = ProfilePhotoSchema.safeParse(jpeg(20504));
+    expect(result.error?.issues[0]?.message).toBe(PHOTO_UNUSABLE_MESSAGE);
+  });
+
+  it('should reject a wrong prefix, empty data, invalid characters or padding', () => {
+    for (const photo of [
+      'data:image/png;base64,AAAA',
+      PROFILE_PHOTO_PREFIX,
+      `${PROFILE_PHOTO_PREFIX}AA AA`,
+      `${PROFILE_PHOTO_PREFIX}AAAA===`,
+      '',
+    ]) {
+      expect(ProfilePhotoSchema.safeParse(photo).success).toBe(false);
+    }
   });
 });

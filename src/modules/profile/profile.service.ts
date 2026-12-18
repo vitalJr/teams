@@ -1,13 +1,23 @@
 import { get, onValue, ref, update } from 'firebase/database';
 import { auth, db } from '../../config/firebase';
-import { AppError, isPermissionDenied } from '../../lib/errors';
+import { AppError, isPermissionDenied, toUserMessage } from '../../lib/errors';
+import type { PublicPerson } from '../../lib/public-profiles';
 import type { Unsubscribe } from '../../lib/realtime';
 import { TimeoutError, withTimeout } from '../../lib/timeout';
 import { parseInput } from '../../lib/validation';
 import { NameSchema } from '../auth/auth.schema';
 import { rememberMyName, requireUser } from '../auth/auth.service';
-import { EditProfileInputSchema, PublicProfileSchema } from './profile.schema';
-import { nameChangeWrite } from './profile.writes';
+import type { PartOutcome, PhotoChange, SaveResult } from './profile-save';
+import {
+  EditProfileInputSchema,
+  ProfilePhotoSchema,
+  PublicProfileSchema,
+} from './profile.schema';
+import {
+  nameChangeWrite,
+  photoChangeWrite,
+  photoWithPublicProfileWrite,
+} from './profile.writes';
 
 /** Tempo máximo para confirmar a gravação do nome (BR-PRF-008). */
 export const NAME_SAVE_TIMEOUT_MS = 10000;
@@ -46,6 +56,174 @@ export async function updateMyName(input: unknown): Promise<void> {
     throw error;
   }
   rememberMyName(user.uid, name);
+}
+
+/** Tempo máximo para confirmar a gravação da foto (BR-PRF-013). */
+export const PHOTO_SAVE_TIMEOUT_MS = 10000;
+
+const PHOTO_FAILED_MESSAGE = 'Não foi possível salvar a foto. Tente novamente.';
+
+const photoFailed = () => new AppError('unexpected', PHOTO_FAILED_MESSAGE);
+
+/** Prazo único de uma parte: leituras e espera somadas não passam de 10 s. */
+function startDeadline(ms: number) {
+  const endsAt = Date.now() + ms;
+  return { remainingMs: () => Math.max(0, endsAt - Date.now()) };
+}
+
+type Deadline = ReturnType<typeof startDeadline>;
+
+/** Espera uma parte e a resume em salva, falhou ou não confirmada. */
+async function settle(
+  saving: Promise<void>,
+  unconfirmedCode: 'name-change-unconfirmed' | 'photo-change-unconfirmed',
+): Promise<PartOutcome> {
+  try {
+    await saving;
+    return { status: 'saved' };
+  } catch (error) {
+    if (error instanceof AppError && error.code === unconfirmedCode) {
+      return { status: 'unconfirmed' };
+    }
+    return { status: 'failed', message: toUserMessage(error) };
+  }
+}
+
+/**
+ * "Salvar" de Editar perfil (BR-PRF-010): nome (W2) e foto (W2f) em gravações
+ * separadas, começadas no mesmo toque, o nome primeiro, cada uma com 10 s.
+ * `isPublicProfileConfirmed` falso quer dizer ausente ou ainda não carregado
+ * na tela: a foto confere no banco (write-sets W2f, W2f-c).
+ */
+export async function saveProfileChanges({
+  name,
+  photo,
+  isPublicProfileConfirmed,
+}: {
+  name?: string;
+  photo?: PhotoChange;
+  isPublicProfileConfirmed: boolean;
+}): Promise<SaveResult> {
+  const uidAtTap = auth.currentUser?.uid;
+  const savingName =
+    name === undefined
+      ? undefined
+      : settle(updateMyName({ name }), 'name-change-unconfirmed');
+  const savingPhoto =
+    photo === undefined
+      ? undefined
+      : settle(
+          savePhoto({
+            photo,
+            uid: uidAtTap,
+            isPublicProfileConfirmed,
+            savingName,
+          }),
+          'photo-change-unconfirmed',
+        );
+  const [nameResult, photoResult] = await Promise.all([
+    savingName,
+    savingPhoto,
+  ]);
+  return { name: nameResult, photo: photoResult };
+}
+
+/**
+ * A foto, com um prazo de 10 s para tudo. Nada é gravado se outra conta
+ * entrou desde o toque (`uid`).
+ * - Perfil confirmado: W2f na hora.
+ * - Só a foto, perfil não confirmado: W2f-c (cria o perfil com o nome guardado).
+ * - Nome e foto, perfil não confirmado: lê se o perfil existe; existe → W2f na
+ *   hora; não existe → espera o W2 criá-lo e só então o W2f.
+ */
+async function savePhoto({
+  photo,
+  uid,
+  isPublicProfileConfirmed,
+  savingName,
+}: {
+  photo: PhotoChange;
+  uid: string | undefined;
+  isPublicProfileConfirmed: boolean;
+  savingName: Promise<PartOutcome> | undefined;
+}): Promise<void> {
+  const deadline = startDeadline(PHOTO_SAVE_TIMEOUT_MS);
+  const photoValue = validPhoto(photo);
+  if (uid === undefined) {
+    throw photoFailed();
+  }
+  if (!isPublicProfileConfirmed && savingName === undefined) {
+    return writePhotoCreatingProfile(uid, photoValue, deadline);
+  }
+  const profileExists =
+    isPublicProfileConfirmed ||
+    (await readBefore(`publicProfiles/${uid}`, deadline)).exists();
+  if (!profileExists && (await savingName)?.status !== 'saved') {
+    throw photoFailed();
+  }
+  if (!isSignedInAs(uid)) {
+    throw photoFailed();
+  }
+  await writePhoto(photoChangeWrite(uid, photoValue), deadline);
+}
+
+/**
+ * W2f-c: cria o perfil com o nome guardado em `users`, relido logo antes.
+ * Nome guardado que não serve como está (BR-PRF-009, ou espaços nas pontas)
+ * não grava nada: a foto fica para depois de um nome válido.
+ */
+async function writePhotoCreatingProfile(
+  uid: string,
+  photo: string | null,
+  deadline: Deadline,
+): Promise<void> {
+  const storedName: unknown = (
+    await readBefore(`users/${uid}/name`, deadline)
+  ).val();
+  const name = NameSchema.safeParse(storedName);
+  if (!name.success || name.data !== storedName || !isSignedInAs(uid)) {
+    throw photoFailed();
+  }
+  await writePhoto(
+    photoWithPublicProfileWrite(uid, name.data, photo),
+    deadline,
+  );
+}
+
+const validPhoto = (change: PhotoChange) =>
+  change.kind === 'set' ? parseInput(ProfilePhotoSchema, change.photo) : null;
+
+/** Leitura antes de gravar: passar do prazo é falha, nada foi gravado. */
+async function readBefore(path: string, deadline: Deadline) {
+  try {
+    return await withTimeout(get(ref(db, path)), deadline.remainingMs());
+  } catch (error) {
+    if (error instanceof TimeoutError) {
+      throw photoFailed();
+    }
+    throw error;
+  }
+}
+
+/** Gravação dentro do prazo: passar dele é "não confirmada" (fica na fila). */
+async function writePhoto(
+  writeMap: Record<string, unknown>,
+  deadline: Deadline,
+): Promise<void> {
+  if (deadline.remainingMs() === 0) {
+    throw photoFailed();
+  }
+  try {
+    await withTimeout(update(ref(db), writeMap), deadline.remainingMs());
+  } catch (error) {
+    if (error instanceof TimeoutError) {
+      throw new AppError(
+        'photo-change-unconfirmed',
+        'A gravação da foto não foi confirmada.',
+      );
+    }
+    throw error;
+  }
 }
 
 /**
@@ -89,20 +267,25 @@ const readWithTimeout = (path: string) =>
   withTimeout(get(ref(db, path)), PUBLIC_PROFILE_READ_TIMEOUT_MS);
 
 /**
- * Escuta o nome do perfil público de `uid` (A4). `null` quando não existe ou
- * é inválido. Leitura negada chama `onError` uma vez e o listener é cancelado
- * pelo SDK: quem chama assina de novo quando a relação mudar.
+ * Escuta nome e foto do perfil público de `uid` (A4). `null` quando não existe
+ * ou é inválido; uma foto fora do formato fica de fora (iniciais). Leitura
+ * negada chama `onError` uma vez e o listener é cancelado pelo SDK: quem
+ * chama assina de novo quando a relação mudar.
  */
-export function subscribePublicName(
+export function subscribePublicPerson(
   uid: string,
-  onName: (name: string | null) => void,
+  onPerson: (person: PublicPerson | null) => void,
   onError: (error: Error) => void,
 ): Unsubscribe {
   return onValue(
     ref(db, `publicProfiles/${uid}`),
     snapshot => {
       const profile = PublicProfileSchema.safeParse(snapshot.val());
-      onName(profile.success ? profile.data.name : null);
+      onPerson(
+        profile.success
+          ? { name: profile.data.name, photo: profile.data.photo }
+          : null,
+      );
     },
     onError,
   );

@@ -17,10 +17,10 @@ import {
 import { useBlockUser } from '../../hooks/useBlockUser';
 import { useContacts } from '../../hooks/useContacts';
 import { useOpenChat } from '../../hooks/useOpenChat';
-import { usePublicNames } from '../../hooks/usePublicNames';
+import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useRemoveContact } from '../../hooks/useRemoveContact';
 import { useThemedStyles } from '../../hooks/useTheme';
-import { sortByName, withPublicNames } from '../../lib/public-names';
+import { sortByName, withPublicProfiles } from '../../lib/public-profiles';
 import { filterBySearch, searchTerm } from '../../lib/search';
 import type { Contact } from '../../modules/contacts/contacts.schema';
 
@@ -30,7 +30,7 @@ const contactUid = (contact: Contact) => contact.id;
 export function ContactsTab() {
   const styles = useThemedStyles(createStyles);
   const contacts = useContacts();
-  const publicNames = usePublicNames(
+  const publicProfiles = usePublicProfiles(
     contacts.status === 'ready' ? contacts.data.map(contactUid) : [],
   );
   const openChat = useOpenChat();
@@ -51,14 +51,14 @@ export function ContactsTab() {
             ...contacts,
             data: filterBySearch(
               sortByName(
-                withPublicNames(contacts.data, publicNames, contactUid),
+                withPublicProfiles(contacts.data, publicProfiles, contactUid),
               ),
               query,
               contactSearchFields,
             ),
           }
         : contacts,
-    [contacts, publicNames, query],
+    [contacts, publicProfiles, query],
   );
 
   // A busca só aparece quando há contatos (não em carregando, vazio ou erro).
@@ -98,7 +98,13 @@ export function ContactsTab() {
         empty={empty}
         renderItem={contact => (
           <ListItem
-            leading={<Avatar name={contact.name} uid={contact.id} />}
+            leading={
+              <Avatar
+                name={contact.name}
+                uid={contact.id}
+                photo={contact.photo}
+              />
+            }
             title={contact.name}
             subtitle={contact.email}
             onPress={() => openChat(contact)}

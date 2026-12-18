@@ -225,6 +225,7 @@ const P={
  refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/>',
  more:'<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>',
  key:'<circle cx="8" cy="14" r="4"/><path d="m11 11 9-9M16 6l3 3"/>',
+ lock:'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
  trash:'<path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13"/>',
  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>',
  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r=".6" fill="currentColor"/>',
@@ -545,9 +546,67 @@ prf01:(v)=>{
  return EPF();},
 prf01Account:(v)=>prfAccount(v==='done'),
 });
+/* ---------- STEP-PRF-02: foto compacta ---------- */
+const PH=['','filter:hue-rotate(140deg)','filter:hue-rotate(250deg) saturate(.8)','filter:hue-rotate(60deg)','filter:grayscale(.3) hue-rotate(310deg)'];
+const avp=(s=48,k=0)=>`<div class="av av${s} photo" style="${PH[k]}" aria-hidden="true"></div>`;
+const camfab=(dis)=>`<div class="camfab" title="Alterar foto" style="${dis?'opacity:.38':''}">${ic('camera','s20')}</div>`;
+const EP2=({photo=true,proc=false,name='Ana Souza',ini='AS',changed=false,nearMsg='',nearTone='error',nearAct='',msg='',busy=false,big=false,discard='',sheet=null}={})=>{
+ const sty=big?'<style>.epbig .lab{font-size:28px!important;line-height:36px!important}.epbig .help,.epbig .bodySmall,.epbig .banner{font-size:28px!important;line-height:38px!important}.epbig .body{font-size:32px!important;line-height:40px!important}.epbig .input{min-height:72px;height:auto;font-size:32px}.epbig .btn{font-size:32px;height:auto;min-height:64px}</style>':'';
+ const base=photo?avp(96,photo===2?1:0):av(ini,4,96);
+ const over=proc?`<div style="position:absolute;inset:0;border-radius:999px;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;color:#fff">${SPIN}</div>`:'';
+ const tones={error:['error','alert'],warning:['warning','lock']};
+ const near=nearMsg?`<div class="banner ${tones[nearTone][0]}" role="${nearTone==='error'?'alert':'status'}">${ic(tones[nearTone][1],'s20')}<div style="flex:1"><span>${nearMsg}</span>${nearAct?`<div style="margin-top:4px"><span class="btn text sm" style="color:inherit;font-weight:700;padding:0;height:36px;justify-content:flex-start">${nearAct}</span></div>`:''}</div></div>`:'';
+ const btn=busy?`<div class="btn filled">${SPIN}Salvando…</div>`:`<div class="btn filled ${changed&&!proc?'':'disabled'}">Salvar</div>`;
+ const dlg=discard?`<div class="scrim"><div class="dialog" role="alertdialog"><div class="title" style="font-size:20px;line-height:26px">Descartar alterações?</div><div class="bodySmall muted" style="margin-top:8px">${discard}</div><div class="acts"><div class="btn text">Continuar editando</div><div class="btn text" style="color:var(--error)">Descartar</div></div></div></div>`:'';
+ return `${sty}${status()}${navh('Editar perfil')}<div class="auth ${big?'epbig':''}" style="padding-top:16px;overflow:hidden">
+ <div style="display:flex;justify-content:center"><div style="position:relative">${base}${over}${camfab(proc||busy)}</div></div>
+ ${near}
+ ${field('Nome',name,{help:'Como seus contatos vão te ver.'})}
+ <div class="field"><span class="lab">E-mail</span><span class="body">ana.souza@email.com</span><span class="bodySmall muted">É o e-mail da sua conta e não pode ser alterado.</span></div>
+ ${msg?`<div class="banner error" role="alert">${ic('alert','s20')}<span>${msg}</span></div>`:''}
+ ${btn}${!changed&&!busy?'<div class="bodySmall muted center" style="margin-top:-8px">Altere o nome ou a foto para salvar.</div>':''}
+ </div>${sheet?sheetM('Foto do perfil',sheet):home()}${dlg}`;};
+const SHEET_P=[['camera','Tirar foto'],['image','Escolher da galeria'],['trash','Remover foto',1]];
+const prf2Account=()=>`${status()}<div class="lt"><div class="row"><span class="headline">Conta</span></div></div>
+ <div style="flex:1;background:var(--background);overflow:hidden"><div class="hero" style="padding:20px 16px 8px">${avp(96)}<div class="headline center">Ana Souza</div><div class="bodySmall muted">ana.souza@email.com</div><div class="btn tonal sm" style="margin-top:4px">Editar perfil</div></div>
+ ${slabel('Conta')}<div class="group">${srow('person','Editar perfil')}${srow('key','Trocar senha')}</div>
+ ${slabel('Privacidade')}<div class="group">${srow('ban','Usuários bloqueados',{val:'2'})}</div>
+ ${slabel('Sessão')}<div class="group">${srow('logout','Sair',{d:true})}</div></div>
+ ${tabs(3,{conv:'2',req:'1'})}`;
+// fotos nas listas: Ana (4), Carla (2), Fernanda (3) e Bruno (1) com foto
+const withPhotos=(html)=>html.replace(av('AS',4),avp(48,0)).replace(av('CM',2),avp(48,2)).replace(av('FA',3),avp(48,3)).replace(av('BL',1),avp(48,4));
+Object.assign(S,{
+prf02:(v)=>{
+ if(v==='sheet') return EP2({sheet:SHEET_P});
+ if(v==='sheetNoPhoto') return EP2({photo:false,sheet:SHEET_P.slice(0,2)});
+ if(v==='processing') return EP2({proc:true});
+ if(v==='newPhoto') return EP2({photo:2,changed:true});
+ if(v==='removed') return EP2({photo:false,changed:true});
+ if(v==='tooBig') return EP2({nearMsg:'Não foi possível usar esta imagem. Escolha outra.'});
+ if(v==='noCamera') return EP2({nearTone:'warning',nearMsg:'Permita o acesso à câmera para tirar uma foto.',nearAct:'Abrir ajustes'});
+ if(v==='noGallery') return EP2({nearTone:'warning',nearMsg:'Permita o acesso às fotos para escolher uma imagem.',nearAct:'Abrir ajustes'});
+ if(v==='saving') return EP2({photo:2,changed:true,busy:true});
+ if(v==='saveFail') return EP2({photo:2,changed:true,msg:'Não foi possível salvar a foto. Tente novamente.'});
+ if(v==='discard') return EP2({photo:2,changed:true,discard:'A nova foto não será salva.'});
+ if(v==='nameOkPhotoFail') return EP2({photo:2,name:'Ana Souza Lima',changed:true,msg:'Nome salvo. Não foi possível salvar a foto. Tente novamente.'});
+ if(v==='photoOkNameFail') return EP2({photo:2,name:'Ana Souza Lima',changed:true,msg:'Foto salva. Não foi possível salvar o nome. Tente novamente.'});
+ if(v==='bothFail') return EP2({photo:2,name:'Ana Souza Lima',changed:true,msg:'Não foi possível salvar o nome nem a foto. Tente novamente.'});
+ if(v==='timeoutPhoto') return EP2({photo:2,changed:true,msg:'Não foi possível confirmar a alteração. Se a conexão voltar, a nova foto será salva.'});
+ if(v==='timeoutRemoval') return EP2({photo:false,changed:true,msg:'Não foi possível confirmar a alteração. Se a conexão voltar, a foto será removida.'});
+ if(v==='timeoutBoth') return EP2({photo:2,name:'Ana Souza Lima',changed:true,msg:'Não foi possível confirmar as alterações. Se a conexão voltar, elas serão salvas.'});
+ if(v==='nameOkPhotoTimeout') return EP2({photo:2,name:'Ana Souza Lima',changed:true,msg:'Nome salvo. Não foi possível confirmar a foto. Se a conexão voltar, a nova foto será salva.'});
+ if(v==='large') return EP2({big:true});
+ return EP2();},
+prf02Account:()=>prf2Account(),
+prf02Lists:(v)=>{
+ if(v==='conversations') return withPhotos(S.conversations());
+ if(v==='requests') return S.requests().replace(av('HC',0),avp(48,1));
+ if(v==='chat') return S.chat().replace(av('AS',4,32),avp(32,0));
+ return withPhotos(S.contacts());},
+});
 /* ---------- roteamento ---------- */
 const q=new URLSearchParams(location.search);
-const LIST=[['login'],['login','error'],['loginLoading'],['signup'],['signup','error'],['forgot'],['forgot','success'],['completeProfile'],['completeProfile','error'],['completeProfile','saving'],['completeProfile','taken'],['completeProfile','offline'],['completeProfile','loadfail'],['conversations'],['conversations','loading'],['conversations','empty'],['conversations','error'],['conversations','search'],['contacts'],['contactsEmpty'],['requests'],['requests','sent'],['account'],['account','confirm'],['chat'],['chat','empty'],['chat','failed'],['chatFailedSheet'],['chat','scroll'],['chat','long'],['addContact'],['addContact','error'],['addContact','success'],['conversations','unverified'],['account','unverified'],['chatMenu'],['chat','readonly'],['chat','blocked'],['chat','deleted'],['contactProfile'],['editProfile'],['editProfile','sheet'],['changePassword'],['blockedUsers'],['deleteAccount'],['deleteAccount','confirm'],['login','deleted'],['chat','images'],['imagePreview'],['imageViewer'],['newGroupSelect'],['newGroupName'],['chat','group'],['groupInfo'],['inAppNotice'],['con02ContactsSheet'],['con02ChatMenu'],['con02RequestSheet'],['con02BlockConfirm'],['con02BlockConfirm','request'],['con02RequestBusy'],['con02RequestDone'],['con02ChatBlocked'],['con02ChatBlocked','confirm'],['con02ChatBlocked','busy'],['con02ChatBlocked','unblocked'],['con02ChatBlocked','offline'],['con02Account'],['con02Blocked'],['con02Blocked','loading'],['con02Blocked','empty'],['con02Blocked','error'],['con02Blocked','offline'],['con02Blocked','confirm'],['con02Blocked','busy'],['con02Blocked','done'],['con02AddContactBlocked'],['con02ChatReadOnlyMenu'],['con02ChatAfterBlock'],['con02AddContactBlocker'],['con03Notice','removed'],['con03Notice','sent'],['con03Notice','sentSnack'],['con03Notice','received'],['con03Notice','blocked'],['con03Notice','loading'],['con03AddContactPrefilled'],['con03AddContactNeutral'],['acs02'],['acs02','checking'],['acs02','notyet'],['acs02','resent'],['acs02','countdown'],['acs02','toomany'],['acs02','offline'],['acs02','large'],['acs02Account'],['acs02Account','countdown'],['acs03'],['acs03','filled'],['acs03','visible'],['acs03','errors'],['acs03','same'],['acs03','wrong'],['acs03','busy'],['acs03','offline'],['acs03','toomany'],['acs03','unconfirmed'],['acs03','large'],['acs03Account'],['acs03Account','done'],['prf01'],['prf01','changed'],['prf01','empty'],['prf01','long'],['prf01','saving'],['prf01','offline'],['prf01','unconfirmed'],['prf01','discard'],['prf01','large'],['prf01Account'],['prf01Account','done']];
+const LIST=[['login'],['login','error'],['loginLoading'],['signup'],['signup','error'],['forgot'],['forgot','success'],['completeProfile'],['completeProfile','error'],['completeProfile','saving'],['completeProfile','taken'],['completeProfile','offline'],['completeProfile','loadfail'],['conversations'],['conversations','loading'],['conversations','empty'],['conversations','error'],['conversations','search'],['contacts'],['contactsEmpty'],['requests'],['requests','sent'],['account'],['account','confirm'],['chat'],['chat','empty'],['chat','failed'],['chatFailedSheet'],['chat','scroll'],['chat','long'],['addContact'],['addContact','error'],['addContact','success'],['conversations','unverified'],['account','unverified'],['chatMenu'],['chat','readonly'],['chat','blocked'],['chat','deleted'],['contactProfile'],['editProfile'],['editProfile','sheet'],['changePassword'],['blockedUsers'],['deleteAccount'],['deleteAccount','confirm'],['login','deleted'],['chat','images'],['imagePreview'],['imageViewer'],['newGroupSelect'],['newGroupName'],['chat','group'],['groupInfo'],['inAppNotice'],['con02ContactsSheet'],['con02ChatMenu'],['con02RequestSheet'],['con02BlockConfirm'],['con02BlockConfirm','request'],['con02RequestBusy'],['con02RequestDone'],['con02ChatBlocked'],['con02ChatBlocked','confirm'],['con02ChatBlocked','busy'],['con02ChatBlocked','unblocked'],['con02ChatBlocked','offline'],['con02Account'],['con02Blocked'],['con02Blocked','loading'],['con02Blocked','empty'],['con02Blocked','error'],['con02Blocked','offline'],['con02Blocked','confirm'],['con02Blocked','busy'],['con02Blocked','done'],['con02AddContactBlocked'],['con02ChatReadOnlyMenu'],['con02ChatAfterBlock'],['con02AddContactBlocker'],['con03Notice','removed'],['con03Notice','sent'],['con03Notice','sentSnack'],['con03Notice','received'],['con03Notice','blocked'],['con03Notice','loading'],['con03AddContactPrefilled'],['con03AddContactNeutral'],['acs02'],['acs02','checking'],['acs02','notyet'],['acs02','resent'],['acs02','countdown'],['acs02','toomany'],['acs02','offline'],['acs02','large'],['acs02Account'],['acs02Account','countdown'],['acs03'],['acs03','filled'],['acs03','visible'],['acs03','errors'],['acs03','same'],['acs03','wrong'],['acs03','busy'],['acs03','offline'],['acs03','toomany'],['acs03','unconfirmed'],['acs03','large'],['acs03Account'],['acs03Account','done'],['prf01'],['prf01','changed'],['prf01','empty'],['prf01','long'],['prf01','saving'],['prf01','offline'],['prf01','unconfirmed'],['prf01','discard'],['prf01','large'],['prf01Account'],['prf01Account','done'],['prf02'],['prf02','sheet'],['prf02','sheetNoPhoto'],['prf02','processing'],['prf02','newPhoto'],['prf02','removed'],['prf02','tooBig'],['prf02','noCamera'],['prf02','noGallery'],['prf02','saving'],['prf02','saveFail'],['prf02','discard'],['prf02','nameOkPhotoFail'],['prf02','photoOkNameFail'],['prf02','bothFail'],['prf02','timeoutPhoto'],['prf02','timeoutRemoval'],['prf02','timeoutBoth'],['prf02','nameOkPhotoTimeout'],['prf02','large'],['prf02Account'],['prf02Lists'],['prf02Lists','conversations'],['prf02Lists','requests'],['prf02Lists','chat']];
 const render=(s,v,t)=>`<div class="phone" data-theme="${t}" id="${s}${v?'-'+v:''}-${t}">${S[s](v)}</div>`;
 const root=document.getElementById('root');
 if(q.get('s')){document.body.style.background='transparent';root.innerHTML=render(q.get('s'),q.get('v')||undefined,q.get('t')||'light');}

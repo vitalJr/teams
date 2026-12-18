@@ -15,7 +15,15 @@
     },
     "plugins": [
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O Prosa usa suas fotos para você escolher a foto do perfil.",
+          "cameraPermission": "O Prosa usa a câmera para você tirar a foto do perfil.",
+          "microphonePermission": false
+        }
+      ]
     ]
   }
 }

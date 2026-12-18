@@ -2073,19 +2073,204 @@ describe('perfil público (publicProfiles, STEP-PRF-01)', () => {
       await assertFails(db(ALICE).ref(ppPath(ALICE)).set({ updatedAt: NOW }));
     });
 
-    it('should reject photo until STEP-PRF-02 and any extra field', async () => {
+    it('should reject any extra field in the public profile', async () => {
       await seedUsers();
       await seedPublicProfiles();
       await assertFails(
         db(ALICE)
           .ref()
-          .update(w2(ALICE, ALICE.name, { [`${ppPath(ALICE)}/photo`]: 'data:image/jpeg;base64,AAAA' })),
-      );
-      await assertFails(
-        db(ALICE)
-          .ref()
           .update(w2(ALICE, ALICE.name, { [`${ppPath(ALICE)}/email`]: ALICE.email })),
       );
+    });
+
+    describe('foto compacta (STEP-PRF-02, BR-PRF-002)', () => {
+      const PREFIX = 'data:image/jpeg;base64,';
+      /** Data URL válida com exatamente `length` caracteres. */
+      const jpeg = (length: number) => PREFIX + 'A'.repeat(length - PREFIX.length);
+      const VALID = `${PREFIX}/9j/4AAQSkZJRgABAQ+/w==`;
+
+      /** Definir a foto (write-sets "Foto"): campo a campo, com updatedAt. */
+      const setPhoto = (user: TestUser, photo: unknown) => ({
+        [`${ppPath(user)}/photo`]: photo,
+        [`${ppPath(user)}/updatedAt`]: NOW,
+      });
+
+      const seedPhoto = (user: TestUser, photo = VALID) =>
+        seed({ [ppPath(user)]: { name: user.name, photo, updatedAt: 1 } });
+
+      it('should accept a valid photo, including exactly 20503 characters, and renew updatedAt', async () => {
+        await seedUsers();
+        await seedPublicProfiles();
+        await assertSucceeds(db(ALICE).ref().update(setPhoto(ALICE, VALID)));
+        assert.equal(await read(`${ppPath(ALICE)}/photo`), VALID);
+        assert.notEqual(await read(`${ppPath(ALICE)}/updatedAt`), 1);
+        await assertSucceeds(db(ALICE).ref().update(setPhoto(ALICE, jpeg(20503))));
+        assert.equal(await read(`${ppPath(ALICE)}/name`), ALICE.name);
+      });
+
+      it('should accept the photo together with a name change (W2) and on creation (W1)', async () => {
+        await seedUsers();
+        await seedPublicProfiles();
+        await assertSucceeds(
+          db(ALICE).ref().update(w2(ALICE, 'Alice Souza', { [`${ppPath(ALICE)}/photo`]: VALID })),
+        );
+        await env.clearDatabase();
+        await assertSucceeds(
+          db(BOB).ref().update({ ...w1(BOB), [`${ppPath(BOB)}/photo`]: VALID }),
+        );
+      });
+
+      it('should reject a wrong prefix, non-base64 characters, non-strings, empty data and over 20503 characters', async () => {
+        await seedUsers();
+        await seedPublicProfiles();
+        for (const photo of [
+          'data:image/png;base64,AAAA',
+          'DATA:IMAGE/JPEG;BASE64,AAAA',
+          '/9j/4AAQSkZJRg==',
+          `${PREFIX}AA AA`,
+          `${PREFIX}AA<script>`,
+          `${PREFIX}AAAA===`,
+          PREFIX,
+          '',
+          jpeg(20504),
+          42,
+          true,
+          { data: VALID },
+        ]) {
+          await assertFails(db(ALICE).ref().update(setPhoto(ALICE, photo)));
+        }
+      });
+
+      it('should reject setting or removing the photo without a server updatedAt', async () => {
+        await seedUsers();
+        await seedPhoto(ALICE);
+        await assertFails(db(ALICE).ref(`${ppPath(ALICE)}/photo`).set(jpeg(100)));
+        await assertFails(
+          db(ALICE).ref().update({ ...setPhoto(ALICE, jpeg(100)), [`${ppPath(ALICE)}/updatedAt`]: 1 }),
+        );
+        await assertFails(db(ALICE).ref(`${ppPath(ALICE)}/photo`).remove());
+        assert.equal(await read(`${ppPath(ALICE)}/photo`), VALID);
+      });
+
+      it('should let the owner remove the photo with updatedAt, keeping the name', async () => {
+        await seedUsers();
+        await seedPhoto(ALICE);
+        await assertSucceeds(db(ALICE).ref().update(setPhoto(ALICE, null)));
+        assert.equal(await read(`${ppPath(ALICE)}/photo`), null);
+        assert.equal(await read(`${ppPath(ALICE)}/name`), ALICE.name);
+      });
+
+      it('should accept the data URL of a 15 KiB JPEG (Q-DM-4 = B)', async () => {
+        await seedUsers();
+        await seedPublicProfiles();
+        const photo = PREFIX + Buffer.alloc(15360, 0xff).toString('base64');
+        assert.equal(photo.length, 20503);
+        await assertSucceeds(db(ALICE).ref().update(setPhoto(ALICE, photo)));
+      });
+
+      it('should accept name and photo as two separate writes, each on its own', async () => {
+        await seedUsers();
+        await seedPublicProfiles();
+        // 1ª gravação: só o nome (W2), sem tocar na foto.
+        await assertSucceeds(db(ALICE).ref().update(w2(ALICE, 'Alice Souza')));
+        // 2ª gravação: só a foto (W2f), sem tocar no nome.
+        await assertSucceeds(db(ALICE).ref().update(setPhoto(ALICE, VALID)));
+        assert.equal(await read(`${ppPath(ALICE)}/name`), 'Alice Souza');
+        assert.equal(await read(`users/${ALICE.uid}/name`), 'Alice Souza');
+        assert.equal(await read(`${ppPath(ALICE)}/photo`), VALID);
+      });
+
+      it('should save the photo alone when the name write of the same Save was denied', async () => {
+        await seedUsers();
+        await seedPublicProfiles();
+        // O W2 é negado (índice de e-mail de outro uid); o W2f do mesmo toque passa sozinho.
+        await seed({ [`userEmails/${emailKey(ALICE.email)}`]: EVE.uid });
+        await assertFails(db(ALICE).ref().update(w2(ALICE, 'Alice Souza')));
+        await assertSucceeds(db(ALICE).ref().update(setPhoto(ALICE, VALID)));
+        assert.equal(await read(`${ppPath(ALICE)}/name`), ALICE.name);
+        assert.equal(await read(`${ppPath(ALICE)}/photo`), VALID);
+        // Também com o nome inválido (negado pela regra do nome).
+        await assertFails(db(ALICE).ref().update(w2(ALICE, ' ')));
+        await assertSucceeds(db(ALICE).ref().update(setPhoto(ALICE, null)));
+      });
+
+      it('should deny a photo-only write while the public profile does not exist yet', async () => {
+        await seedUsers();
+        await assertFails(db(ALICE).ref().update(setPhoto(ALICE, VALID)));
+        await assertSucceeds(db(ALICE).ref().update(w2(ALICE)));
+        await assertSucceeds(db(ALICE).ref().update(setPhoto(ALICE, VALID)));
+      });
+
+      /** W2f-c (write-sets): cria o perfil público com o nome de `users` e grava a foto. */
+      const createWithPhoto = (user: TestUser, name: string, photo: unknown) => ({
+        [`${ppPath(user)}/name`]: name,
+        ...setPhoto(user, photo),
+      });
+
+      it('should create the missing public profile together with the photo (W2f-c)', async () => {
+        await seedUsers();
+        await assertSucceeds(db(ALICE).ref().update(createWithPhoto(ALICE, ALICE.name, VALID)));
+        assert.equal(await read(`${ppPath(ALICE)}/name`), ALICE.name);
+        assert.equal(await read(`${ppPath(ALICE)}/photo`), VALID);
+        // O mesmo mapa passa quando o perfil já existe (listener ainda não carregado).
+        await assertSucceeds(db(ALICE).ref().update(createWithPhoto(ALICE, ALICE.name, null)));
+      });
+
+      it('should deny W2f-c with a stale name after a concurrent rename, without clobbering it', async () => {
+        await seedUsers();
+        await seed({ [`users/${ALICE.uid}/name`]: 'Alice Souza' }); // outro aparelho trocou antes
+        await assertFails(db(ALICE).ref().update(createWithPhoto(ALICE, ALICE.name, VALID)));
+        assert.equal(await read(`users/${ALICE.uid}/name`), 'Alice Souza');
+        assert.equal(await read(ppPath(ALICE)), null);
+        await assertFails(db(EVE).ref().update(createWithPhoto(ALICE, 'Alice Souza', VALID)));
+      });
+
+      it('should keep the saved name when the separate photo write is denied', async () => {
+        await seedUsers();
+        await seedPhoto(ALICE);
+        await assertSucceeds(db(ALICE).ref().update(w2(ALICE, 'Alice Souza')));
+        await assertFails(db(ALICE).ref().update(setPhoto(ALICE, jpeg(20504))));
+        assert.equal(await read(`${ppPath(ALICE)}/name`), 'Alice Souza');
+        assert.equal(await read(`${ppPath(ALICE)}/photo`), VALID);
+      });
+
+      it('should keep the photo when only the name changes (W2 field by field)', async () => {
+        await seedUsers();
+        await seedPhoto(ALICE);
+        await assertSucceeds(db(ALICE).ref().update(w2(ALICE, 'Alice Souza')));
+        assert.equal(await read(`${ppPath(ALICE)}/photo`), VALID);
+      });
+
+      it('should reject another user or anonymous setting or removing my photo (BR-PRF-004)', async () => {
+        await seedUsers();
+        await seedPhoto(ALICE);
+        await seedContacts();
+        for (const user of [EVE, BOB]) {
+          await assertFails(db(user).ref().update(setPhoto(ALICE, jpeg(100))));
+          await assertFails(db(user).ref().update(setPhoto(ALICE, null)));
+        }
+        await assertFails(anonDb().ref().update(setPhoto(ALICE, jpeg(100))));
+        assert.equal(await read(`${ppPath(ALICE)}/photo`), VALID);
+      });
+
+      it('should show the photo only to the owner, contacts and pending-request parties', async () => {
+        await seedUsers();
+        await seedPhoto(ALICE);
+        await seedContacts();
+        for (const user of [ALICE, BOB]) {
+          const snap = await assertSucceeds(db(user).ref(ppPath(ALICE)).get());
+          assert.equal(snap.child('photo').val(), VALID);
+        }
+        await assertFails(db(EVE).ref(ppPath(ALICE)).get());
+        await assertFails(db(EVE).ref(`${ppPath(ALICE)}/photo`).get());
+        await assertFails(anonDb().ref(`${ppPath(ALICE)}/photo`).get());
+        await seedRequest(EVE, ALICE);
+        await assertSucceeds(db(EVE).ref(`${ppPath(ALICE)}/photo`).get());
+        await seedPhoto(EVE);
+        await assertSucceeds(db(ALICE).ref(`${ppPath(EVE)}/photo`).get());
+        await assertSucceeds(db(ALICE).ref().update(w8(ALICE, BOB)));
+        await assertFails(db(BOB).ref(`${ppPath(ALICE)}/photo`).get());
+      });
     });
 
     it('should reject creating the public profile from a deleted account and allow deleting it', async () => {

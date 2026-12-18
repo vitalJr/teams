@@ -103,11 +103,13 @@
 - **Uso:** erros que não são de um campo (credenciais, rede) e mensagens neutras (Esqueceu a senha).
 - **Acessibilidade:** `error` usa `accessibilityRole="alert"`; os outros tons usam `accessibilityLiveRegion="polite"`.
 - O `ErrorText` atual pode virar um atalho: `<InlineMessage tone="error" />`.
+- **`icon?` e `action?` [muda, STEP-PRF-02]:** `icon` troca o ícone padrão do tom (permissão: `lock-closed-outline`). `action: { label, onPress }` mostra um `Button text sm` abaixo do texto, alinhado à esquerda, na cor `on{Tom}Container` com peso 700 (não `primary`, para manter o contraste do par do contêiner), área de toque de 48. Com fonte grande, quebra junto com o texto. Uso: "Abrir ajustes" (screens.md §13.11.3).
 
 ## 5. Avatar [novo]
 
 - **Propriedades:** `name`, `uid`, `photo?` (data URI base64, Q22 = B), `isDeleted?`, `size`: `xs` 28 · `sm` 32 · `md` 48 · `lg` 72 · `xl` 96.
 - **Prioridade:** `isDeleted` → ícone `person` branco sobre `avatarDeleted` (D22); `photo` válida → `Image` circular (`resizeMode="cover"`; se não carregar, volta às iniciais); senão, iniciais.
+- **STEP-PRF-02:** `photo` válida = texto que começa com `data:image/jpeg;base64,`; qualquer outra coisa é ignorada. As iniciais ficam por baixo e a `Image` as cobre quando decodifica (sem spinner nem fade). `onError` → só iniciais. Quem decide se passa `photo` é a tela (conversa somente leitura, bloqueados e excluídos nunca passam; screens.md §13.11.5).
 - **Grupos:** as iniciais vêm do nome do grupo, e a cor vem do id do grupo (mesma função).
 - **Iniciais (BR-DSG-001):** primeira letra da primeira palavra + primeira letra da última, em maiúsculas. Com uma só palavra, 1 letra. Sem letra (só emoji ou símbolo): ícone `person` branco.
 - **Cor (BR-DSG-002):** `avatarColors[hash(uid) % 8]`. O hash é estável, por exemplo a soma dos códigos dos caracteres; a função pura vai para `src/lib/`.
@@ -329,7 +331,8 @@
 
 - Bloco centralizado: `Avatar xl` (96), nome em `headline`, e-mail em `bodySmall` (`onSurfaceVariant`), padding `spacing.lg`.
 - **`action?: ReactNode` [muda, STEP-PRF-01]:** slot abaixo do e-mail para um botão (na aba Conta: `Button tonal sm` "Editar perfil", sem `fullWidth`, centralizado, `spacing.sm` acima). O bloco nome + e-mail continua um único elemento acessível; o `action` fica **fora** dele (irmão, não filho do `View accessible`), senão o leitor de tela não chega ao botão. Sem `action`, nada muda (Perfil do contato, Dados do grupo).
-- Variante `editable` (Editar perfil, **STEP-PRF-02**; no STEP-PRF-01 a tela usa só o `Avatar xl` decorativo, screens.md §13.2): um `IconButton filled` de 36 visual (área de toque de 48) com o ícone `camera` sobreposto ao canto inferior direito do avatar, com o rótulo "Alterar foto". Tocar no avatar faz a mesma coisa.
+- **`photo?` [muda, STEP-PRF-02]:** repassado ao `Avatar`.
+- Variante `editable` (Editar perfil, **STEP-PRF-02**; no STEP-PRF-01 a tela usa só o `Avatar xl` decorativo, screens.md §13.2). Um `IconButton filled` de 36 visual (área de toque de 48), rótulo "Alterar foto", sobreposto ao canto inferior direito do avatar; tocar no avatar faz o mesmo. Em Editar perfil mostra só o avatar (sem nome e e-mail). Props: `onEditPhoto`, `isPhotoBusy` (spinner sobre `scrim` circular depois de 150 ms; botão de câmera desabilitado). Ícone `camera-outline`, anel de 3 px em `background`. Detalhes: screens.md §13.11.1–2.
 
 ### ImageBubble [novo] (fase 3, ATT)
 

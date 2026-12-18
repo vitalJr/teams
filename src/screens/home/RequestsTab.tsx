@@ -15,13 +15,13 @@ import {
   useSentRequests,
 } from '../../hooks/useContactRequests';
 import { useNow } from '../../hooks/useNow';
-import { usePublicNames } from '../../hooks/usePublicNames';
+import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useRequestActions } from '../../hooks/useRequestActions';
 import type { SubscriptionResult } from '../../hooks/useSubscription';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { formatTimeAgo } from '../../lib/dates';
 import { countedLabel } from '../../lib/format';
-import { withPublicNames } from '../../lib/public-names';
+import { withPublicProfiles } from '../../lib/public-profiles';
 import type { ContactRequest } from '../../modules/contacts/contacts.schema';
 import type {
   HomeTabScreenProps,
@@ -86,6 +86,7 @@ export function RequestsTab({
               id={request.id}
               name={request.name}
               email={request.email}
+              photo={request.photo}
               timeAgo={formatTimeAgo(request.createdAt, now)}
               pendingAction={
                 isBlocking(request.id) ? 'block' : pendingAction(request.id)
@@ -109,6 +110,7 @@ export function RequestsTab({
               id={request.id}
               name={request.name}
               email={request.email}
+              photo={request.photo}
               timeAgo={formatTimeAgo(request.createdAt, now)}
               isCancelling={pendingAction(request.id) === 'cancel'}
               onCancel={() => cancel(request)}
@@ -145,8 +147,8 @@ export function RequestsTab({
  */
 function useDisplayedRequests<T extends { id: string; name?: string }>(
   requests: SubscriptionResult<T[]>,
-): SubscriptionResult<T[]> {
-  const names = usePublicNames(
+): SubscriptionResult<(T & { photo?: string })[]> {
+  const people = usePublicProfiles(
     requests.status === 'ready' ? requests.data.map(requestUid) : [],
   );
   return useMemo(
@@ -154,10 +156,10 @@ function useDisplayedRequests<T extends { id: string; name?: string }>(
       requests.status === 'ready'
         ? {
             ...requests,
-            data: withPublicNames(requests.data, names, requestUid),
+            data: withPublicProfiles(requests.data, people, requestUid),
           }
         : requests,
-    [requests, names],
+    [requests, people],
   );
 }
 

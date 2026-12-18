@@ -1,7 +1,7 @@
 # Telas: especificação
 
 > Parte do [design-refresh](README.md). Componentes em [components.md](components.md); tokens em [tokens/theme.ts](tokens/theme.ts). Imagens em [images/](images/).
-> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03); aviso "Confirme seu e-mail" revisado (seção 11, STEP-ACS-02); Trocar senha revisada (seção 14, STEP-ACS-03); Editar perfil e nome do perfil público revisados (seção 13, STEP-PRF-01). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
+> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03); aviso "Confirme seu e-mail" revisado (seção 11, STEP-ACS-02); Trocar senha revisada (seção 14, STEP-ACS-03); Editar perfil e nome do perfil público revisados (seção 13, STEP-PRF-01); foto compacta (seção 13.11, STEP-PRF-02, 2026-12-18). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
 
 ## 0. Navegação
 
@@ -343,7 +343,7 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
 
 ## 13. Editar perfil (PRF)
 
-> Revisado em 2026-12-17 para o STEP-PRF-01 (FR-PRF-001, BR-PRF-001, BR-PRF-003, BR-PRF-005, §9 e §13 de [profile](../../requirements/profile/README.md)). No STEP-PRF-01 a tela tem **só o nome**; a foto (§13.9) entra no STEP-PRF-02. Sem componente nem token novo: `SettingsRow`, `ProfileHeader` (com um slot de ação, components.md §17), `FormScreen`, `Avatar`, `TextField`, `AccountEmail` (o mesmo bloco do Complete seu cadastro), `InlineMessage`, `Button` (`isLoading`, `disabled`), `Snackbar` e `Alert`. Perguntas respondidas: §13.10.
+> Revisado em 2026-12-17 para o STEP-PRF-01 (FR-PRF-001, BR-PRF-001, BR-PRF-003, BR-PRF-005, §9 e §13 de [profile](../../requirements/profile/README.md)). No STEP-PRF-01 a tela tem **só o nome**; a foto (§13.11) entra no STEP-PRF-02. Sem componente nem token novo: `SettingsRow`, `ProfileHeader` (com um slot de ação, components.md §17), `FormScreen`, `Avatar`, `TextField`, `AccountEmail` (o mesmo bloco do Complete seu cadastro), `InlineMessage`, `Button` (`isLoading`, `disabled`), `Snackbar` e `Alert`. Perguntas respondidas: §13.10.
 
 <img src="images/edit-profile-light-unchanged.png" width="240"> <img src="images/edit-profile-dark-unchanged.png" width="240"> <img src="images/edit-profile-light-changed.png" width="240"> <img src="images/edit-profile-dark-changed.png" width="240">
 
@@ -359,7 +359,7 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
 
 - **Objetivo:** mudar o nome que os contatos veem. **Ação principal:** "Salvar".
 - `FormScreen` (sem `isCentered`), de cima para baixo:
-  1. `Avatar xl` (96) centralizado, **decorativo** (sem botão de câmera, não é tocável, `accessible={false}`). Mostra as iniciais do nome **digitado**, como prévia (cor fixa pelo uid, BR-DSG-002); com o campo vazio, o ícone de pessoa. No STEP-PRF-02 ele vira o `ProfileHeader editable` com o botão "Alterar foto" (§13.9).
+  1. `Avatar xl` (96) centralizado, **decorativo** (sem botão de câmera, não é tocável, `accessible={false}`). Mostra as iniciais do nome **digitado**, como prévia (cor fixa pelo uid, BR-DSG-002); com o campo vazio, o ícone de pessoa. No STEP-PRF-02 ele vira o `ProfileHeader editable` com o botão "Alterar foto" (§13.11).
   2. `TextField` "Nome", ajuda "Como seus contatos vão te ver." (mesmo texto do cadastro).
   3. `AccountEmail` (e-mail só leitura: rótulo "E-mail", o e-mail e "É o e-mail da sua conta e não pode ser alterado."), igual ao Complete seu cadastro (§20). Substitui o antigo texto "E-mail: {e-mail} (não pode ser alterado)".
   4. `InlineMessage error` (só quando houver erro de gravação, §13.5).
@@ -453,22 +453,124 @@ Contatos (§5), Conversas (§4), Pedidos (§6) e o cabeçalho do chat (§8) **n�
 2. **Conversa somente leitura com pedido pendente:** **A**, sempre o nome do resumo com iniciais (BR-PRF-005), também com "Ver pedido" ou "Pedido enviado" (§13.9).
 - As demais suposições desta §13 (avatar decorativo com prévia das iniciais, `AccountEmail`, regra de alteração sem espaços nas pontas, textos "Altere o nome para salvar." e "O novo nome não será salvo.", sem `autoFocus`, cópia do nome enquanto o perfil público carrega) foram aceitas pelo usuário.
 
-### 13.11 Foto (STEP-PRF-02; ainda não implementar)
+### 13.11 Foto (STEP-PRF-02)
 
-<img src="images/edit-profile-light.png" width="240"> <img src="images/edit-profile-dark.png" width="240"> <img src="images/edit-profile-light-photo-sheet.png" width="240">
+> Revisado em 2026-12-18 para o STEP-PRF-02 (FR-PRF-002, BR-PRF-002, BR-PRF-003, BR-PRF-005, §9 e §11 de [profile](../../requirements/profile/README.md)). Sem token novo. Componentes: `Avatar` com `photo` (components.md §5), `ProfileHeader editable` (§17), `ActionSheet`, `InlineMessage` com `icon` e `action` (§4, mudança pequena). Perguntas respondidas: §13.11.8.
 
-- Estas imagens mostram a tela completa, com foto; valem para o STEP-PRF-02 (o texto do e-mail nelas é o antigo: vale o `AccountEmail` da §13.2).
-- O avatar vira `ProfileHeader editable`: "Alterar foto" abre um `ActionSheet` com "Tirar foto", "Escolher da galeria" e "Remover foto" (destrutivo, só quando há foto).
-  - O seletor nativo recorta em quadrado (`allowsEditing`, `aspect: [1, 1]`). O app reduz para 128 px (BR-PRF-002) e mostra a prévia no avatar antes de salvar.
-- **Estados da foto:**
+<img src="images/edit-profile-photo-light.png" width="240"> <img src="images/edit-profile-photo-dark.png" width="240"> <img src="images/edit-profile-photo-light-new.png" width="240"> <img src="images/edit-profile-photo-dark-new.png" width="240">
 
-  | Estado | Comportamento |
-  |---|---|
-  | Foto grande demais | `InlineMessage error`: "Não foi possível usar esta imagem. Escolha outra." |
-  | Sem permissão | `InlineMessage warning` com a explicação ("Permita o acesso à câmera para tirar uma foto." / "Permita o acesso às fotos para escolher uma imagem.") e o `Button text sm` "Abrir ajustes" (`Linking.openSettings()`). |
-  | Falha ao gravar | `InlineMessage error`: "Não foi possível salvar a foto. Tente novamente.". A foto anterior continua. |
+#### 13.11.1 Avatar editável e menu
 
-- O texto sob o "Salvar" passa a ser "Altere o nome ou a foto para salvar."; a regra de "Descartar alterações?" passa a considerar também a foto.
+<img src="images/edit-profile-photo-light-sheet.png" width="240"> <img src="images/edit-profile-photo-dark-sheet.png" width="240"> <img src="images/edit-profile-photo-light-sheet-no-photo.png" width="240">
+
+- O `Avatar xl` decorativo da §13.2 vira o `ProfileHeader editable` (só o avatar, sem nome e e-mail, que já estão no formulário): foto ou iniciais + `IconButton filled` de 36 (toque de 48) com `camera-outline`, rótulo "Alterar foto", no canto inferior direito, com anel de 3 px em `background`. Tocar no avatar faz o mesmo (o avatar em si não é focável, para o leitor de tela não ouvir dois botões iguais).
+- Abre o `ActionSheet` com o título "Foto do perfil": "Tirar foto" (`camera-outline`), "Escolher da galeria" (`images-outline`), "Remover foto" (`trash-outline`, destrutivo) e "Cancelar". "Remover foto" só aparece quando o avatar da tela mostra uma foto (salva ou recém-escolhida).
+- A foto escolhida ou a remoção é uma **alteração pendente**, como o nome: só vai para o perfil ao tocar em "Salvar" (fluxo §5 e FR-PRF-002 dos requisitos: "quando salvo"), em gravações separadas do nome (§13.11.4). Por isso "Remover foto" não pede confirmação (§13.11.8, 4 = A).
+- O avatar da tela mostra sempre o estado pendente: a nova foto, ou as iniciais do nome digitado depois de "Remover foto".
+
+#### 13.11.2 Escolher, recortar e preparar
+
+<img src="images/edit-profile-photo-light-processing.png" width="240"> <img src="images/edit-profile-photo-light-removed.png" width="240">
+
+- "Tirar foto" / "Escolher da galeria" abrem o seletor nativo do `expo-image-picker` com recorte quadrado (`allowsEditing`, `aspect: [1, 1]`). Cancelar o seletor ou o recorte não muda nada e não mostra mensagem.
+- **Preparando:** o app reduz para 128 × 128 e comprime em JPEG até 15 KB, com novas tentativas de qualidade menor (BR-PRF-002). Durante isso, sobre o avatar: camada `scrim` circular com spinner branco (aparece só depois de 150 ms, D15); o botão de câmera e "Salvar" ficam desabilitados; leitor de tela: "Preparando foto…". Voltar continua possível (descarta o preparo).
+- **Pronto:** o avatar mostra a nova foto, "Salvar" habilita e o leitor anuncia "Foto escolhida. Toque em Salvar para aplicar.". Depois de "Remover foto": "Foto removida. Toque em Salvar para aplicar.".
+- **Não cabe em 15 KB** (ou o arquivo não pode ser lido/convertido): `InlineMessage error` "Não foi possível usar esta imagem. Escolha outra." **logo abaixo do avatar** (perto da causa); o avatar continua como estava antes da escolha.
+
+<img src="images/edit-profile-photo-light-too-big.png" width="240"> <img src="images/edit-profile-photo-dark-too-big.png" width="240">
+
+#### 13.11.3 Permissões (câmera e fotos, separadas)
+
+<img src="images/edit-profile-photo-light-no-camera.png" width="240"> <img src="images/edit-profile-photo-dark-no-camera.png" width="240"> <img src="images/edit-profile-photo-light-no-gallery.png" width="240">
+
+- Ao tocar na opção: permissão ainda não pedida → janela do sistema (no Expo Go, com o texto do Expo Go, Q-PRF-1 = A). Concedida → abre o seletor. Negada (agora ou antes) → sem nova janela, `InlineMessage warning` abaixo do avatar, ícone `lock-closed-outline`, com o `action` "Abrir ajustes" (`Linking.openSettings()`):
+  - câmera: "Permita o acesso à câmera para tirar uma foto.";
+  - fotos: "Permita o acesso às fotos para escolher uma imagem.".
+- Cada permissão é independente: sem câmera, "Escolher da galeria" continua funcionando. Acesso limitado às fotos (iOS) conta como permitido. Se o seletor de fotos do sistema não exigir permissão (iOS 14+, Android 13+), a mensagem de fotos simplesmente nunca aparece.
+- A mensagem some ao tentar de novo, ao escolher uma foto, ou quando o app volta para a frente com a permissão concedida (conferência silenciosa).
+- Só uma mensagem de foto por vez (a mais recente). Ela não afeta "Salvar".
+
+#### 13.11.4 Salvar, sair sem salvar e sucesso
+
+<img src="images/edit-profile-photo-light-saving.png" width="240"> <img src="images/edit-profile-photo-light-save-failed.png" width="240"> <img src="images/edit-profile-photo-dark-save-failed.png" width="240"> <img src="images/edit-profile-photo-light-discard.png" width="240">
+
+- **Há alteração** = nome alterado (§13.3) **ou** foto pendente (nova ou removida). Texto sob o botão desabilitado: "Altere o nome ou a foto para salvar." (também no `accessibilityHint`).
+- **Duas gravações separadas** (§13.11.8, 1 = B). Ao tocar em "Salvar": validação do nome (se mudou) → conexão conferida no toque (sem internet: "Sem conexão com a internet.", nada é enviado) → as gravações das partes **pendentes** começam juntas, no mesmo toque: primeiro é disparada a do **nome** (W2), em seguida a da **foto** (gravar ou remover `photo`), sem uma esperar a outra. Cada uma tem o próprio limite de 10 s, então a espera máxima continua 10 s. Spinner "Salvando…", câmera desabilitada e voltar bloqueado até as duas terminarem.
+- **Resultado de cada parte:** *salva*, *falhou* (erro) ou *não confirmada* (10 s sem resposta; pode ser aplicada depois, como na Q16 = B).
+- **Depois de uma resposta parcial**, a pessoa continua na tela com um único `InlineMessage error` acima do botão:
+  - a parte **salva** deixa de ser pendente: vira o novo valor salvo (o campo e o avatar ficam como estão, a aba Conta e os contatos já a veem) e não é enviada de novo;
+  - a parte que **falhou** ou **não foi confirmada** continua pendente (2 = A: a nova foto continua na tela; o perfil mantém a anterior);
+  - "Salvar" fica habilitado enquanto houver parte pendente e reenvia **só** ela; quando tudo estiver salvo, volta para Conta com "Perfil atualizado.";
+  - "Descartar alterações?" considera só o que ainda está pendente (mensagens abaixo) e não desfaz a parte salva. Sem nada pendente, sai sem perguntar e sem Snackbar (a mensagem já disse o que foi salvo).
+- **Snackbar de sucesso:** sempre "Perfil atualizado." (nome, foto ou os dois), ao voltar para Conta.
+
+**Só uma parte mudou**
+
+| Mudou | Falhou | Não confirmada (10 s) |
+|---|---|---|
+| Nome | `toUserMessage` (como §13.5) | "Não foi possível confirmar a alteração. Se a conexão voltar, o novo nome será salvo." (texto aprovado, Q16 = B) |
+| Nova foto | "Não foi possível salvar a foto. Tente novamente." (FR-PRF-002) | "Não foi possível confirmar a alteração. Se a conexão voltar, a nova foto será salva." |
+| Remoção da foto | "Não foi possível remover a foto. Tente novamente." | "Não foi possível confirmar a alteração. Se a conexão voltar, a foto será removida." |
+
+**Nome e nova foto mudaram**
+
+| Nome | Foto | Resultado |
+|---|---|---|
+| salvo | salva | Volta para Conta, "Perfil atualizado." |
+| salvo | falhou | "Nome salvo. Não foi possível salvar a foto. Tente novamente." |
+| salvo | não confirmada | "Nome salvo. Não foi possível confirmar a foto. Se a conexão voltar, a nova foto será salva." |
+| falhou | salva | "Foto salva. Não foi possível salvar o nome. Tente novamente." |
+| não confirmado | salva | "Foto salva. Não foi possível confirmar o nome. Se a conexão voltar, o novo nome será salvo." |
+| falhou | falhou | "Não foi possível salvar o nome nem a foto. Tente novamente." |
+| não confirmado | não confirmada | "Não foi possível confirmar as alterações. Se a conexão voltar, elas serão salvas." |
+| falhou | não confirmada | "Não foi possível salvar o nome. Se a conexão voltar, a nova foto será salva. Tente novamente." |
+| não confirmado | falhou | "Não foi possível salvar a foto. Se a conexão voltar, o novo nome será salvo. Tente novamente." |
+
+- **Nome e remoção da foto:** os mesmos textos, trocando "Foto salva." → "Foto removida."; "salvar a foto" → "remover a foto"; "nem a foto" → "nem remover a foto"; "confirmar a foto" → "confirmar a remoção da foto"; "a nova foto será salva" → "a foto será removida".
+- Depois de reenviar, a nova mensagem substitui a anterior (o `InlineMessage` some a cada toque, §13.5).
+
+<img src="images/edit-profile-photo-light-name-saved-photo-failed.png" width="240"> <img src="images/edit-profile-photo-dark-name-saved-photo-failed.png" width="240"> <img src="images/edit-profile-photo-light-photo-saved-name-failed.png" width="240"> <img src="images/edit-profile-photo-light-both-failed.png" width="240">
+
+<img src="images/edit-profile-photo-light-timeout.png" width="240"> <img src="images/edit-profile-photo-dark-timeout.png" width="240"> <img src="images/edit-profile-photo-light-timeout-removal.png" width="240"> <img src="images/edit-profile-photo-light-timeout-both.png" width="240"> <img src="images/edit-profile-photo-light-name-saved-photo-timeout.png" width="240">
+
+- **"Descartar alterações?"** (§13.6) pelo que **ainda** está pendente: só nome → "O novo nome não será salvo."; só nova foto → "A nova foto não será salva."; só remoção → "A foto não será removida."; nome e foto → "As alterações não serão salvas.". Uma parte "não confirmada" que for descartada ainda pode ser aplicada se a conexão voltar (mesmo risco aceito na Q16 = B).
+
+<img src="images/account-light-photo.png" width="240"> <img src="images/account-dark-photo.png" width="240">
+
+#### 13.11.5 Foto nas outras telas (BR-PRF-003, BR-PRF-005)
+
+<img src="images/contacts-light-photos.png" width="240"> <img src="images/contacts-dark-photos.png" width="240"> <img src="images/conversations-light-photos.png" width="240"> <img src="images/requests-light-photos.png" width="240"> <img src="images/chat-light-photo-header.png" width="240"> <img src="images/chat-dark-photo-header.png" width="240">
+
+- O `Avatar` recebe `photo` do perfil público em todas as telas que já mostram avatar e podem ler o perfil: Contatos, Conversas (1:1), Pedidos (recebidos e enviados), cabeçalho do chat, cabeçalho da aba Conta (a minha foto), Editar perfil e, no STEP-PRF-03, Perfil do contato. Layout, tamanhos e divisores não mudam.
+- **Sem foto** (nunca teve, removida, perfil público ainda carregando, sem acesso, texto fora do formato `data:image/jpeg;base64,` ou imagem que não decodifica): iniciais com a cor fixa (BR-DSG-001/002). Sem spinner, sem skeleton e sem fade: a foto cobre as iniciais quando decodifica (é um texto já baixado com o perfil).
+- **Sempre iniciais:** conversa somente leitura (BR-PRF-005, inclusive com pedido pendente), Usuários bloqueados (não leio o perfil), "Usuário excluído" (ícone genérico, D22). Grupos e avisos dentro do app seguem as regras da fase 3 (foto só para contatos, BR-PRF-006).
+- **Ao vivo:** troca ou remoção da foto de um contato aparece sozinha, sem animação nem anúncio.
+- A foto tem 128 px: nítida até o `xl` (96) em telas 1x/2x; em 3x fica levemente suavizada no `xl` (risco aceito, BR-PRF-002).
+
+#### 13.11.6 Fonte ampliada, leitor de tela e movimento
+
+<img src="images/edit-profile-photo-light-large-font.png" width="240">
+
+- Fonte em 200%: avatar e botão de câmera com tamanho fixo; mensagens, itens do `ActionSheet` e o texto sob o botão quebram linha; a ação "Abrir ajustes" desce para a linha de baixo do texto.
+- Leitor de tela: "Alterar foto, botão" (dica "Abre as opções de foto.") → campo Nome → … A foto nunca é lida (decorativa); nas listas, o rótulo do item continua só com o nome. Anúncios: "Preparando foto…", "Foto escolhida…", "Foto removida…"; as mensagens de erro (`alert`) e de permissão (`polite`) são anunciadas sem mover o foco.
+- "Reduzir movimento": nada muda (não há animação de foto).
+
+#### 13.11.7 Contraste (pares do README §4)
+
+- Botão de câmera: ícone `onPrimary` / `primary` 6,19 · 7,34; anel `background` separa o botão da foto.
+- Permissão: `onWarningContainer` / `warningContainer` 9,22 · 10,77; o "Abrir ajustes" usa a mesma cor do texto em peso 700 (não `primary`, cujo par com `warningContainer` não está na tabela).
+- Erros: `onErrorContainer` / `errorContainer` 7,74 · 10,23. Itens do `ActionSheet`: `onSurface` / `surface` 17,12 · 14,67; "Remover foto" `error` / `surface` 5,80 · 10,03.
+- Spinner branco sobre `scrim` em cima da foto: indicador auxiliar (o estado também é anunciado e o botão fica desabilitado).
+- Todos passam WCAG 2.2 AA. Nenhum estado só por cor: ícone + texto em todas as mensagens.
+
+#### 13.11.8 Perguntas (respondidas em 2026-12-18: "1B 2A 3B 4A")
+
+1. **Nome e foto juntos:** **B**, duas gravações separadas, cada uma com sua mensagem; o nome pode ficar salvo e a foto não. Ordem, textos de cada resultado e comportamento de "Salvar" e "Descartar": §13.11.4.
+2. **Depois da falha da foto:** **A**, o perfil mantém a foto anterior e a tela mantém a nova escolha para tentar de novo com um toque.
+3. **Tempo esgotado com foto:** **B**, texto pelo que mudou; o texto do nome continua o aprovado (§13.11.4).
+4. **"Remover foto":** **A**, sem `Alert`.
+- Limite da foto no banco (resposta do modelo de dados, 5 = B): 20.503 caracteres (JPEG de 15 KiB em base64). Não muda nada na tela: o app continua mirando 15 KB (BR-PRF-002).
+- As demais suposições da §13.11 foram aceitas pelo usuário.
 
 ## 14. Trocar senha (ACS, FR-ACS-003; pronto para o STEP-ACS-03)
 

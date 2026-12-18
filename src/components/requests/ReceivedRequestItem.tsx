@@ -8,6 +8,8 @@ type ReceivedRequestItemProps = {
   id: string;
   name: string;
   email: string;
+  /** Foto do perfil público de quem pediu (STEP-PRF-02). */
+  photo?: string;
   /** Data relativa do pedido ("há 2 dias"). */
   timeAgo: string;
   /** Ação em andamento neste pedido (os botões dele ficam ocupados). */
@@ -23,6 +25,7 @@ export function ReceivedRequestItem({
   id,
   name,
   email,
+  photo,
   timeAgo,
   pendingAction,
   onAccept,
@@ -34,7 +37,7 @@ export function ReceivedRequestItem({
 
   return (
     <ListItem
-      leading={<Avatar name={name} uid={id} />}
+      leading={<Avatar name={name} uid={id} photo={photo} />}
       title={name}
       subtitle={email}
       meta={timeAgo}

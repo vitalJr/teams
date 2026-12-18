@@ -30,7 +30,7 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 
 ## 2. Perfis
 
-> **STEP-PRF-01 (DM-6): implementado em 2026-12-17** em `rules-tests/database.rules.test.mts`, bloco "perfil público (publicProfiles, STEP-PRF-01)" (25 testes; os 173 anteriores continuam passando). Helpers do bloco: `w1`, `w2` (também usado como W1b), `w8`, `w9`, `seedPublicProfiles`. Os casos da foto ficam para o STEP-PRF-02 (hoje `photo` é sempre negada; ver [rules-design](rules-design.md) §13).
+> **STEP-PRF-01 (DM-6): implementado em 2026-12-17** em `rules-tests/database.rules.test.mts`, bloco "perfil público (publicProfiles, STEP-PRF-01)" (25 testes; os 173 anteriores continuam passando). Helpers do bloco: `w1`, `w2` (também usado como W1b), `w8`, `w9`, `seedPublicProfiles`. **STEP-PRF-02: implementado em 2026-12-18** no sub-bloco "foto compacta (STEP-PRF-02, BR-PRF-002)" (15 testes; o teste do gancho virou "should reject any extra field in the public profile"); total 213. Limite de 20.503 caracteres (Q-DM-4 = B). Helpers: `setPhoto`, `seedPhoto`, `jpeg(n)`.
 
 | Caso | Esperado | Status |
 |---|---|---|
@@ -45,10 +45,22 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 | Nome vazio, só espaço, 61 caracteres, com espaço no início ou no fim, número, booleano / 60 caracteres, 1 caractere | ❌ / ✅ | PRF-01 |
 | `updatedAt` do cliente (passado, agora, futuro), texto, `null`, ou ausente na gravação (só o nome) | ❌ | PRF-01 |
 | Perfil público sem `name`; campo extra | ❌ | PRF-01 |
-| `photo` (qualquer valor) | ❌ | PRF-01 (gancho; o STEP-PRF-02 inverte) |
 | Conta com marcador em `deletedUsers` cria o perfil público / apaga o próprio | ❌ / ✅ | PRF-01 |
-| Foto sem prefixo `data:image/jpeg;base64,`, com 20.001 caracteres ou com caracteres fora do base64; foto gravada por outro usuário | ❌ | PRF-02 |
-| Foto válida (prefixo + base64, ≤ 20.000) / remover a foto com `updatedAt` | ✅ / ✅ | PRF-02 |
+| Foto válida, inclusive com exatamente 20.503 caracteres, renova `updatedAt` e mantém o nome | ✅ | PRF-02 |
+| Data URL de um JPEG de 15 KiB (15.360 bytes = 20.503 caracteres) | ✅ | PRF-02 |
+| Nome (W2) e foto (W2f) como duas gravações separadas, cada uma sozinha | ✅ | PRF-02 |
+| Nome gravado e, em seguida, foto negada (20.504): o nome fica e a foto anterior continua | ✅ / ❌ | PRF-02 |
+| Nome negado (índice de outro uid; nome inválido) e foto do mesmo "Salvar" gravada sozinha | ❌ / ✅ | PRF-02 |
+| Foto sozinha sem perfil público existente / depois do W2 que o cria | ❌ / ✅ | PRF-02 |
+| W2f-c: cria o perfil com o nome de `users` e a foto num único `update` (sem perfil / com perfil) | ✅ / ✅ | PRF-02 |
+| W2f-c com nome velho depois de troca de nome em outro aparelho (nada é sobrescrito); Eve faz W2f-c para Alice | ❌ | PRF-02 |
+| Foto junto com troca de nome (W2) e na criação (W1) | ✅ | PRF-02 |
+| Foto com prefixo errado (PNG, maiúsculas, sem prefixo), espaço ou `<` no base64, três `=`, só o prefixo, vazia, 20.504 caracteres, número, booleano, objeto | ❌ | PRF-02 |
+| Definir ou remover a foto sem `updatedAt` do servidor (só o campo, ou `updatedAt` do cliente) | ❌ | PRF-02 |
+| Dono remove a foto com `updatedAt` (o nome continua) | ✅ | PRF-02 |
+| W2 só com o nome mantém a foto | ✅ | PRF-02 |
+| Eve, Bob (contato) ou anônimo definem ou removem a foto de Alice | ❌ | PRF-02 |
+| Dono e contato leem a foto; quem tem pedido pendente lê (nos dois sentidos); Eve sem relação e anônimo não; ex-contato após W8 não | ✅ / ❌ | PRF-02 |
 | Dono lê o próprio perfil | ✅ | PRF-01 |
 | Contatos (dois lados) leem um ao outro | ✅ | PRF-01 |
 | Contato de um lado só lê (nos dois sentidos) | ❌ | PRF-01 |

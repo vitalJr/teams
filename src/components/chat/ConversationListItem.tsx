@@ -9,6 +9,8 @@ import { Avatar, Badge, ListItem } from '../ui';
 type ConversationListItemProps = {
   name: string;
   peerUid: string;
+  /** Foto do perfil público do contato (STEP-PRF-02); sem ela, iniciais. */
+  photo?: string;
   lastMessage: { type: string; text: string; senderUid: string };
   updatedAt: number;
   unreadCount: number;
@@ -21,6 +23,7 @@ type ConversationListItemProps = {
 export function ConversationListItem({
   name,
   peerUid,
+  photo,
   lastMessage,
   updatedAt,
   unreadCount,
@@ -38,7 +41,7 @@ export function ConversationListItem({
 
   return (
     <ListItem
-      leading={<Avatar name={name} uid={peerUid} />}
+      leading={<Avatar name={name} uid={peerUid} photo={photo} />}
       title={name}
       meta={formatListDate(updatedAt, now)}
       subtitle={preview}

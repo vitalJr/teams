@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { avatarColorIndex, initials } from '../../lib/avatar';
 import { avatarColors, avatarText, radius, sizes } from '../theme';
 
@@ -11,7 +11,15 @@ type AvatarProps = {
   /** uid do usuário (ou id do grupo): define a cor, sempre a mesma (BR-DSG-002). */
   uid: string;
   size?: AvatarSize;
+  /**
+   * Foto compacta do perfil público (STEP-PRF-02). Só uma data URL JPEG é
+   * usada; qualquer outra coisa, ou uma imagem que não decodifica, fica nas
+   * iniciais. Quem decide se passa a foto é a tela (BR-PRF-005).
+   */
+  photo?: string;
 };
+
+const PHOTO_PREFIX = 'data:image/jpeg;base64,';
 
 const FONT_SIZES: Record<AvatarSize, number> = {
   xs: 11,
@@ -21,8 +29,16 @@ const FONT_SIZES: Record<AvatarSize, number> = {
   xl: 34,
 };
 
-/** Avatar de iniciais (BR-DSG-001). Decorativo: o nome é lido pelo elemento pai. */
-export function Avatar({ name, uid, size = 'md' }: AvatarProps) {
+/** Avatar com foto ou iniciais (BR-DSG-001). Decorativo: o nome é lido pelo elemento pai. */
+export function Avatar({ name, uid, size = 'md', photo }: AvatarProps) {
+  // Guarda a foto que falhou: uma foto nova tenta de novo.
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
+  const shownPhoto =
+    photo !== undefined &&
+    photo.startsWith(PHOTO_PREFIX) &&
+    photo !== failedPhoto
+      ? photo
+      : null;
   const diameter = sizes.avatar[size];
   const fontSize = FONT_SIZES[size];
   const letters = initials(name);
@@ -46,6 +62,15 @@ export function Avatar({ name, uid, size = 'md' }: AvatarProps) {
           {letters}
         </Text>
       )}
+      {/* As iniciais ficam por baixo; a foto as cobre quando decodifica. */}
+      {shownPhoto !== null && (
+        <Image
+          source={{ uri: shownPhoto }}
+          resizeMode="cover"
+          style={[StyleSheet.absoluteFill, styles.photo]}
+          onError={() => setFailedPhoto(shownPhoto)}
+        />
+      )}
     </View>
   );
 }
@@ -53,8 +78,10 @@ export function Avatar({ name, uid, size = 'md' }: AvatarProps) {
 const styles = StyleSheet.create({
   circle: {
     borderRadius: radius.pill,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
   text: { color: avatarText, fontWeight: '600' },
+  photo: { borderRadius: radius.pill },
 });

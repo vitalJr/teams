@@ -6,6 +6,7 @@ import { SettingsGroup, SettingsRow } from '../../components/ui';
 import { useCurrentUser } from '../../hooks/useAuth';
 import { useBlockedUsers } from '../../hooks/useBlockedUsers';
 import { useMyProfile } from '../../hooks/useMyProfile';
+import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useSnackbar } from '../../hooks/useSnackbar';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { confirmDestructive } from '../../lib/confirm';
@@ -26,6 +27,8 @@ export function AccountTab({
   const styles = useThemedStyles(createStyles);
   const { uid } = useCurrentUser();
   const profile = useMyProfile();
+  // A minha foto vem do meu perfil público, não de `users`.
+  const myPhoto = usePublicProfiles([uid]).get(uid)?.photo;
   const blockedUsers = useBlockedUsers();
   const showSnackbar = useSnackbar();
   const successMessage = returnedSuccessMessage(route.params);
@@ -50,6 +53,7 @@ export function AccountTab({
       <AccountProfile
         uid={uid}
         profile={profile}
+        photo={myPhoto}
         onEditProfile={openEditProfile}
       />
       <SettingsGroup label="Conta">

@@ -4,10 +4,11 @@ import { useThemedStyles } from '../../hooks/useTheme';
 import { spacing, typography, type ColorTokens } from '../theme';
 import { Avatar } from '../ui';
 
-type ChatHeaderTitleProps = { name: string; uid: string };
+/** `photo`: só numa conversa aberta (BR-PRF-005: somente leitura fica nas iniciais). */
+type ChatHeaderTitleProps = { name: string; uid: string; photo?: string };
 
 /** Título do chat: avatar + nome em 1 linha (o nome completo vai no rótulo acessível). */
-export function ChatHeaderTitle({ name, uid }: ChatHeaderTitleProps) {
+export function ChatHeaderTitle({ name, uid, photo }: ChatHeaderTitleProps) {
   const styles = useThemedStyles(createStyles);
 
   return (
@@ -17,7 +18,7 @@ export function ChatHeaderTitle({ name, uid }: ChatHeaderTitleProps) {
       accessibilityLabel={name}
       style={styles.container}
     >
-      <Avatar name={name} uid={uid} size="sm" />
+      <Avatar name={name} uid={uid} size="sm" photo={photo} />
       <Text numberOfLines={1} style={styles.name}>
         {name}
       </Text>

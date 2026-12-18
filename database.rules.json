@@ -21,7 +21,7 @@
         ".write": "auth != null && auth.uid === $uid && (!newData.exists() || !root.child('deletedUsers').child(auth.uid).exists())",
         ".validate": "newData.hasChildren(['name', 'updatedAt']) && newData.child('updatedAt').val() === now",
         "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60 && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ') && newData.val() === newData.parent().parent().parent().child('users').child($uid).child('name').val()" },
-        "photo": { ".validate": false },
+        "photo": { ".validate": "newData.isString() && newData.val().length <= 20503 && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+\\/]+={0,2}$/)" },
         "updatedAt": { ".validate": "newData.val() === now" },
         "$other": { ".validate": false }
       }

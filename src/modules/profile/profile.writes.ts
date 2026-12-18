@@ -35,3 +35,32 @@ export function nameChangeWrite(uid: string, name: string, email: string) {
     [`userEmails/${emailKey(email)}`]: uid,
   };
 }
+
+/**
+ * W2f: definir (`photo` = data URL validada) ou remover (`null`) a foto. Só o
+ * campo e `updatedAt`, que a regra exige também na remoção. Precisa que o
+ * perfil público já exista.
+ */
+export function photoChangeWrite(uid: string, photo: string | null) {
+  return {
+    [`publicProfiles/${uid}/photo`]: photo,
+    [`publicProfiles/${uid}/updatedAt`]: serverTimestamp(),
+  };
+}
+
+/**
+ * W2f-c: foto junto com a criação do perfil público, quando ele não está
+ * confirmado. `storedName` é exatamente `users/{uid}/name`, relido logo antes;
+ * `users` e o índice de e-mail não entram, para não desfazer uma troca de nome
+ * feita ao mesmo tempo em outro aparelho (a regra nega a operação inteira).
+ */
+export function photoWithPublicProfileWrite(
+  uid: string,
+  storedName: string,
+  photo: string | null,
+) {
+  return {
+    ...publicProfileName(uid, storedName),
+    [`publicProfiles/${uid}/photo`]: photo,
+  };
+}

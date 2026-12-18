@@ -24,7 +24,7 @@ Os campos da prévia são gravados como caminhos separados (`conversations/u/c/l
 >
 > Invariante que a regra garante nos dois sentidos: **se `publicProfiles/me` existe, `users/me/name === publicProfiles/me/name`** no estado final de qualquer operação. Por isso o nome nunca é gravado só num dos lugares, e todo nó `publicProfiles/me` gravado leva `updatedAt: TS` (a regra exige `updatedAt === now` em **qualquer** alteração do nó, também quando só o nome muda; isso mantém o cache da foto por `updatedAt` correto no STEP-PRF-02).
 >
-> O perfil público é sempre gravado por **campos** (`publicProfiles/me/name`, `publicProfiles/me/updatedAt`), nunca como nó inteiro: assim a `photo` gravada no STEP-PRF-02 é preservada por versões que não a conhecem. No STEP-PRF-01 a regra **nega** `photo` (gancho do STEP-PRF-02, [rules-design](rules-design.md) §13).
+> O perfil público é sempre gravado por **campos** (`publicProfiles/me/name`, `publicProfiles/me/updatedAt`), nunca como nó inteiro: assim a `photo` é preservada por quem só muda o nome. Desde o STEP-PRF-02 a regra aceita `photo` no formato da BR-PRF-002 ([rules-design](rules-design.md) §14).
 
 **W1 — Cadastro / completar cadastro** (FR-SEC-004; `signUp` e `completeProfile` em `auth.service.ts`, função `writeProfile`)
 ```
@@ -45,8 +45,39 @@ userEmails/key              = me      // sempre (ver abaixo)
 - **Caso do índice de e-mail (README §11, passo 2):** a regra de `users/me` exige, no estado final, `userEmails/key === me`. Conta antiga com perfil e **sem** índice teria o W2 negado; por isso a linha do índice vai **sempre** (regravar o próprio índice com o mesmo uid é aceito e não muda nada). Se o índice for de outro uid, a operação inteira é negada e nada muda: mostrar o erro genérico de gravação (não revelar o motivo).
 - Não gravar quando `n` é igual ao nome atual ("Salvar" desabilitado, FR-PRF-001).
 - Fase 3 (BR-PRF-006): acrescentar `chatMembers/{g}/me/name = n` para cada grupo ativo (antes: grupos de `conversations/me`, chaves sem `_`).
-- Fase 2, STEP-PRF-02: acrescentar `publicProfiles/me/photo = <data URL>` ou `= null` (remover) só quando a foto mudar.
+- STEP-PRF-02: o W2 **nunca** inclui `photo` (decisão do usuário, 2026-12-18: nome e foto são duas gravações separadas, ver W2f). Como o W2 grava por campos, a foto atual é preservada (testado).
 - Depois de gravar, atualizar o cache do perfil em memória (`profileCache` de `auth.service.ts`), como o `completeProfile` já faz: `getMyProfile()` alimenta `name` em W3, W6 e W11, e as regras comparam esses campos com `users/me/name`. Um cache com o nome antigo faria esses envios serem negados. Outro aparelho da mesma conta continua com o nome antigo no cache até o listener `subscribeMyProfile` (que já atualiza o cache) disparar; se ele não estiver ativo durante toda a sessão, um envio negado deve reler `users/me` antes de mostrar erro.
+
+**W2f — Definir ou remover a foto** (STEP-PRF-02, FR-PRF-002, BR-PRF-002). `p` = data URL gerada pelo app (128×128, JPEG), já aprovada por `ProfilePhotoSchema` (`src/modules/profile/profile.schema.ts`: prefixo `data:image/jpeg;base64,`, só base64, até 20.503 caracteres na data URL inteira; mesma checagem da regra).
+```
+// definir
+publicProfiles/me/photo     = p
+publicProfiles/me/updatedAt = TS
+// remover ("Remover foto")
+publicProfiles/me/photo     = null
+publicProfiles/me/updatedAt = TS
+```
+- Sempre campo a campo, **nunca** `set(publicProfiles/me, …)`: o nó inteiro sem `name` é negado e, com `name`, exige a sincronização com `users`.
+- `updatedAt` é **obrigatório** nas duas formas: a regra do nó exige `updatedAt === now` em toda alteração, também na remoção (testado). É o sinal para os outros aparelhos trocarem a foto em cache.
+- Só depois que o perfil público existe (W1/W1b).
+- **Nome e foto são duas gravações independentes** (decisão do usuário, 2026-12-18; design screens.md §13.11.4, D34): no mesmo toque em "Salvar" o app inicia o W2 (nome) e o W2f (foto), nessa ordem de envio, cada um no seu próprio `update(ref(db), …)` e com o seu limite de 10 s; nenhum espera o outro. Qualquer combinação de resultado é válida nas regras (testado): só o nome, só a foto, nome negado e foto gravada, nome gravado e foto negada. A parte que falhou fica pendente e é reenviada sozinha. As regras também aceitariam os dois num único `update`, mas esse não é o caminho do app.
+- **Única dependência (perfil público ainda inexistente):** o W2f só altera um nó que já existe, porque o nó exige `name` (e `name` igual a `users`). Se `publicProfiles/me` **não existe** quando a pessoa salva (o W1b do login falhou), o W2f sozinho é negado (testado). Nesse caso, e só nele, o app espera o W2 (que cria o perfil público) terminar com sucesso antes de enviar o W2f; se o W2 falhar, a foto fica pendente com ele. Não colocar `name` no W2f para contornar: se o W2 com o nome novo for aplicado antes, o `name` antigo do W2f fica diferente de `users` e o W2f é negado. Como o W1b roda a cada login e a tela Editar perfil já lê o perfil público, o app sabe na hora do "Salvar" se ele existe.
+- **"Salvar" só com a foto e sem perfil público confirmado** (W1b falhou no login, ou o listener do próprio perfil ainda não carregou e o app trata como ausente). Gravar a foto **junto com a criação do perfil**, num único `update` (W2f-c):
+  1. Guardar o uid do toque; antes de gravar, confirmar que `auth.currentUser.uid` é o mesmo (mesma proteção do W1b); se mudou, não gravar.
+  2. Reler `users/me/name` com `get()` logo antes de gravar e passar por `NameSchema`. Usar o valor só se for válido **e igual ao guardado** (`NameSchema.parse(v) === v`).
+  3. Gravar:
+  ```
+  publicProfiles/me/name      = v          // exatamente users/me/name; users NÃO entra no mapa
+  publicProfiles/me/updatedAt = TS
+  publicProfiles/me/photo     = p           // ou null em "Remover foto"
+  ```
+  - Serve com ou sem perfil público existente (com o perfil, `v` é igual ao nome atual pela invariante), então o app não precisa saber ao certo se ele existe.
+  - Não regrava `users/me/name` nem o índice: não há como sobrescrever uma troca de nome feita ao mesmo tempo em outro aparelho. Se essa troca chegar antes, `v` fica diferente de `users/me/name` e a regra **nega** a operação inteira (nada muda). Tratar como falha da foto e, na nova tentativa, reler `users/me/name` (testado).
+  - Se `NameSchema.parse(v) !== v` (nome guardado com espaços nas pontas) ou `v` é inválido (vazio ou com mais de 60 caracteres, BR-PRF-009): **não gravar**. Mostrar a falha da foto; o perfil público só nasce quando a pessoa salvar um nome válido (W2) ou, no caso dos espaços, no W1b do próximo login. A foto pode ser salva depois disso.
+  - Num "Salvar" com nome **e** foto, continua valendo a regra acima: o W2 cria o perfil e o W2f espera por ele só quando o perfil não existe.
+- `ProfilePhotoSchema` falhou (passou de 20.503 caracteres): comprimir de novo com qualidade menor; se falhar de novo, mostrar a mensagem dela (`PHOTO_UNUSABLE_MESSAGE`, "Não foi possível usar esta imagem. Escolha outra.") sem gravar. Limite (Q-DM-4 = B): 20.503 caracteres = prefixo de 23 + base64 de um JPEG de até 15 KiB (15.360 bytes). O app decide pela `ProfilePhotoSchema` (tamanho da data URL).
+- Negado ou sem conexão: "Não foi possível salvar a foto. Tente novamente."; a foto anterior continua no banco (a operação é atômica). O resultado do W2 do mesmo "Salvar" não muda por isso, e vice-versa.
+- Remover uma foto que não existe é aceito (sem efeito, só renova `updatedAt`).
 
 **W1b — Criação tardia do perfil público** (README §9; conta que nunca abriu esta versão). Quando: ao entrar, depois de o perfil `users/me` estar válido (fora do "Complete seu cadastro"). Antes: `get(publicProfiles/me)` (o dono pode ler).
 - Se existe: nada.
@@ -56,7 +87,8 @@ userEmails/key              = me      // sempre (ver abaixo)
 - Falha (sem conexão, negado): ignorar em silêncio e tentar de novo na próxima entrada; o app usa as cópias enquanto isso.
 - Dois aparelhos ao mesmo tempo gravam o mesmo valor: sem conflito.
 
-**Leitura do perfil público (A4, BR-PRF-003, BR-PRF-005)**: um listener `onValue(publicProfiles/{uid})` por pessoa mostrada (contatos, pedidos recebidos, pedidos enviados, cabeçalho do chat), validado com `PublicProfileSchema` (`src/modules/profile/profile.schema.ts`). Nunca ler a raiz `publicProfiles` (negado).
+**Leitura do perfil público (A4, BR-PRF-003, BR-PRF-005)**: um listener `onValue(publicProfiles/{uid})` por pessoa mostrada (contatos, pedidos recebidos, pedidos enviados, cabeçalho do chat), validado com `PublicProfileSchema` (`src/modules/profile/profile.schema.ts`; uma `photo` fora do formato vira `undefined`, ou seja, iniciais, e o nome continua valendo). Nunca ler a raiz `publicProfiles` (negado).
+- Foto (STEP-PRF-02): quem pode ler o perfil lê a foto (a regra é a mesma do nó); os demais veem iniciais. Um listener no nó inteiro baixa a foto (~20 KB) a cada abertura do app, por pessoa (risco aceito nos requisitos §8). Opcional, para reduzir download (README §8): escutar `publicProfiles/x/name` e `publicProfiles/x/updatedAt` e fazer `get(publicProfiles/x/photo)` só quando `updatedAt` mudar em relação ao cache do aparelho (a regra de leitura do nó vale para os filhos).
 - Leitura negada (`permission_denied`) ou valor ausente/inválido → mostrar a cópia (`contacts/me/x/name`, `contactRequests/me/x/name`, `sentRequests/me/x/name` ou o e-mail, `conversations/me/c/name`) e as iniciais. No RTDB um listener negado é **cancelado** pelo SDK (chama o callback de erro uma vez e para): o app precisa assinar de novo quando a relação mudar (ex.: a pessoa entra em Contatos depois do aceite), em vez de contar com o mesmo listener.
 - Quem pode ler, pela regra: o dono; contato **nos dois lados** (`contacts/me/x` e `contacts/x/me`); quem me enviou pedido pendente (`contactRequests/me/x`); a quem eu enviei pedido pendente (`sentRequests/me/x`), sem limite de idade. Depois de W4, W5, W8 ou W9, nenhum dos dois lê o outro (testado).
 - Conversa somente leitura (ex-contato): a leitura é negada; mostrar `conversations/me/c/name` e as iniciais (exemplo da BR-PRF-005). Não tentar outra fonte.
