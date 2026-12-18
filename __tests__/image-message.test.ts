@@ -3,6 +3,7 @@ import {
   createImagePressTracker,
   displayableImage,
   imageAccessibilityLabel,
+  imageViewerAccessibilityLabel,
   imageFrameSize,
   imageMaxSide,
   imageViewerMetaLine,
@@ -102,6 +103,60 @@ describe('imageAccessibilityLabel (screens.md §17.9)', () => {
         isLoading: true,
       }),
     ).toBe('Foto enviada por Ana, 10:02. Carregando.');
+  });
+});
+
+describe('imageViewerAccessibilityLabel', () => {
+  const base = { author: 'você', time: '10:02', caption: 'praia' };
+
+  it('should say "Enviada" for my image confirmed by the server', () => {
+    expect(imageViewerAccessibilityLabel({ ...base, isMine: true })).toBe(
+      'Foto enviada por você, 10:02: praia. Enviada.',
+    );
+  });
+
+  it('should say "Enviando" for my image still in the queue', () => {
+    expect(
+      imageViewerAccessibilityLabel({
+        ...base,
+        isMine: true,
+        delivery: { status: 'sending', failureReason: null },
+      }),
+    ).toBe('Foto enviada por você, 10:02: praia. Enviando.');
+  });
+
+  it('should say my image failed and can be retried', () => {
+    expect(
+      imageViewerAccessibilityLabel({
+        ...base,
+        isMine: true,
+        delivery: { status: 'failed', failureReason: null },
+      }),
+    ).toBe(
+      'Foto enviada por você, 10:02: praia. Falha no envio, toque para tentar de novo.',
+    );
+  });
+
+  it('should give the reason of my image refused for good', () => {
+    expect(
+      imageViewerAccessibilityLabel({
+        ...base,
+        isMine: true,
+        delivery: {
+          status: 'failed',
+          failureReason:
+            'Não foi possível enviar. Vocês não são mais contatos.',
+        },
+      }),
+    ).toBe(
+      'Foto enviada por você, 10:02: praia. Falha no envio: Não foi possível enviar. Vocês não são mais contatos..',
+    );
+  });
+
+  it('should have no status for an image from the contact', () => {
+    expect(
+      imageViewerAccessibilityLabel({ ...base, author: 'Ana', isMine: false }),
+    ).toBe('Foto enviada por Ana, 10:02: praia');
   });
 });
 

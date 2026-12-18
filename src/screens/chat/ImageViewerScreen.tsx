@@ -14,8 +14,9 @@ import { useSaveImage } from '../../hooks/useSaveImage';
 import { useScreenReaderEnabled } from '../../hooks/useScreenReaderEnabled';
 import { useMessageImage } from '../../hooks/useSessionImage';
 import { formatDayLabel, formatTime } from '../../lib/dates';
+import { usePendingDelivery } from '../../hooks/useOutbox';
 import {
-  imageAccessibilityLabel,
+  imageViewerAccessibilityLabel,
   imageViewerMetaLine,
   imageViewerSpokenDetails,
   shownAuthor,
@@ -32,6 +33,7 @@ export function ImageViewerScreen({
   const { chatId, messageId, caption, isMine, authorName, createdAt } =
     route.params;
   const image = useMessageImage(chatId, messageId);
+  const delivery = usePendingDelivery(messageId);
   const isReducedMotion = useReduceMotion();
   const isScreenReaderOn = useScreenReaderEnabled();
   const [areControlsShown, setAreControlsShown] = useState(true);
@@ -66,11 +68,12 @@ export function ImageViewerScreen({
       ) : (
         <ZoomableImage
           uri={image.uri}
-          accessibilityLabel={imageAccessibilityLabel({
+          accessibilityLabel={imageViewerAccessibilityLabel({
             author: spokenAuthor(isMine, authorName),
             time,
             caption,
-            status: isMine ? 'sent' : undefined,
+            isMine,
+            delivery,
           })}
           canDismiss={!isScreenReaderOn}
           isReducedMotion={isReducedMotion}
