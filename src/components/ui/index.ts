@@ -16,7 +16,7 @@ export { ListItem, type ListItemAccessibilityAction } from './ListItem';
 export { LoadingView } from './LoadingView';
 export { NoticeBanner, type NoticeBannerAction } from './NoticeBanner';
 export { PasswordField } from './PasswordField';
-export { ProfileHeader } from './ProfileHeader';
+export { EditableProfileAvatar, ProfileHeader } from './ProfileHeader';
 export { SearchField } from './SearchField';
 export { SegmentedControl, type Segment } from './SegmentedControl';
 export { SettingsGroup } from './SettingsGroup';

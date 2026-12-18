@@ -20,6 +20,8 @@ export type AppErrorCode =
   | 'weak-password'
   | 'password-change-unconfirmed'
   | 'name-change-unconfirmed'
+  | 'photo-change-unconfirmed'
+  | 'photo-unusable'
   | 'validation'
   | 'unexpected';
 

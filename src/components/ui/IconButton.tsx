@@ -19,6 +19,8 @@ type IconButtonProps = {
   label: string;
   onPress: () => void;
   variant?: IconButtonVariant;
+  /** `sm`: círculo de 36 (ex.: câmera sobre o avatar); o toque continua 48. */
+  size?: 'md' | 'sm';
   disabled?: boolean;
 };
 
@@ -28,6 +30,7 @@ export function IconButton({
   label,
   onPress,
   variant = 'standard',
+  size = 'md',
   disabled = false,
 }: IconButtonProps) {
   const styles = useThemedStyles(createStyles);
@@ -55,6 +58,7 @@ export function IconButton({
           style={[
             styles.circle,
             styles[variant],
+            size === 'sm' && styles.small,
             isFilledDisabled && styles.filledDisabled,
           ]}
         >
@@ -71,6 +75,7 @@ export function IconButton({
 }
 
 const TONAL_SIZE = 40;
+const SMALL_SIZE = 36;
 
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
@@ -98,6 +103,7 @@ const createStyles = (c: ColorTokens) =>
       backgroundColor: c.primary,
     },
     filledDisabled: { backgroundColor: c.surfaceVariant },
+    small: { width: SMALL_SIZE, height: SMALL_SIZE },
     disabled: { opacity: stateOpacity.disabled },
     pressedOverlay: {
       position: 'absolute',

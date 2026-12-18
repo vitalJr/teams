@@ -20,11 +20,11 @@ import { useChatPartnerCopy } from '../../hooks/useChatPartnerCopy';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
 import { useFailedMessageMenu, useSendMessage } from '../../hooks/useOutbox';
-import { usePublicNames } from '../../hooks/usePublicNames';
+import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useReadOnlyNotice } from '../../hooks/useReadOnlyNotice';
 import { useReturnedText } from '../../hooks/useReturnedText';
 import { useThemedStyles } from '../../hooks/useTheme';
-import { chatDisplayName } from '../../lib/public-names';
+import { chatDisplayName } from '../../lib/public-profiles';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
 import type { RootScreenProps } from '../../navigation/types';
 
@@ -45,12 +45,15 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   const summary = useChatPartnerCopy(contactId);
   // Só com a conversa aberta confirmada: enquanto carrega, uma conversa
   // somente leitura não pode mostrar o nome do perfil (BR-PRF-005).
-  const publicNames = usePublicNames(access === 'open' ? [contactId] : []);
+  const publicProfiles = usePublicProfiles(
+    access === 'open' ? [contactId] : [],
+  );
+  const publicPerson = publicProfiles.get(contactId);
   const name = chatDisplayName({
     isReadOnly,
     openedWith,
     summaryName: summary.status === 'ready' ? summary.data?.name : undefined,
-    publicName: publicNames.get(contactId),
+    publicName: publicPerson?.name,
   });
   useReturnedText(contactId, access, draft.restore);
   const blockedUsers = useBlockedUsers();
@@ -70,12 +73,19 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   useLayoutEffect(() => {
     navigation.setOptions({
       title: name,
-      headerTitle: headerTitleFor(name, contactId),
+      headerTitle: headerTitleFor(name, contactId, publicPerson?.photo),
       headerRight: hasMenu
         ? () => <ChatOptionsButton onPress={contactMenu.open} />
         : undefined,
     });
-  }, [navigation, name, contactId, hasMenu, contactMenu.open]);
+  }, [
+    navigation,
+    name,
+    contactId,
+    publicPerson?.photo,
+    hasMenu,
+    contactMenu.open,
+  ]);
 
   const isNewChat = live.status === 'ready' && messages.length === 0;
   // Sem a página do servidor (ex.: abriu o chat sem internet), as minhas
@@ -146,8 +156,8 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
 }
 
 /** Avatar + nome exibido no cabeçalho (o nome muda ao vivo, BR-PRF-003). */
-function headerTitleFor(name: string, uid: string) {
-  return () => <ChatHeaderTitle name={name} uid={uid} />;
+function headerTitleFor(name: string, uid: string, photo?: string) {
+  return () => <ChatHeaderTitle name={name} uid={uid} photo={photo} />;
 }
 
 const createStyles = (c: ColorTokens) =>

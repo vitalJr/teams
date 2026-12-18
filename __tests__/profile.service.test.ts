@@ -15,7 +15,9 @@ import {
 import {
   ensurePublicProfile,
   NAME_SAVE_TIMEOUT_MS,
-  subscribePublicName,
+  PHOTO_SAVE_TIMEOUT_MS,
+  saveProfileChanges,
+  subscribePublicPerson,
   updateMyName,
 } from '../src/modules/profile/profile.service';
 
@@ -188,11 +190,11 @@ describe('ensurePublicProfile (W1b, BR-PRF-009)', () => {
   });
 });
 
-describe('subscribePublicName (A4)', () => {
+describe('subscribePublicPerson (A4)', () => {
   const listen = () => {
     const onName = jest.fn();
     const onError = jest.fn();
-    subscribePublicName('bia', onName, onError);
+    subscribePublicPerson('bia', onName, onError);
     const [path, emit, fail] = onValueMock.mock.calls[0] ?? [];
     if (emit === undefined) {
       throw new Error('onValue não foi chamado');
@@ -207,7 +209,26 @@ describe('subscribePublicName (A4)', () => {
   it('should deliver the name of a valid profile', () => {
     const { emit, onName } = listen();
     emit(fakeSnapshot({ name: 'Bia Lima', updatedAt: 1 }));
-    expect(onName).toHaveBeenCalledWith('Bia Lima');
+    expect(onName).toHaveBeenCalledWith({ name: 'Bia Lima', photo: undefined });
+  });
+
+  it('should deliver a valid photo (STEP-PRF-02)', () => {
+    const { emit, onName } = listen();
+    const photo = 'data:image/jpeg;base64,AAAA';
+    emit(fakeSnapshot({ name: 'Bia', photo, updatedAt: 1 }));
+    expect(onName).toHaveBeenCalledWith({ name: 'Bia', photo });
+  });
+
+  it('should keep the name and drop a photo out of the format', () => {
+    const { emit, onName } = listen();
+    emit(
+      fakeSnapshot({
+        name: 'Bia',
+        photo: 'data:image/png;base64,AAAA',
+        updatedAt: 1,
+      }),
+    );
+    expect(onName).toHaveBeenCalledWith({ name: 'Bia', photo: undefined });
   });
 
   it.each([null, { name: '', updatedAt: 1 }, { name: 'Bia' }])(
@@ -224,5 +245,474 @@ describe('subscribePublicName (A4)', () => {
     const denied = new Error('permission_denied');
     fail?.(denied);
     expect(onError).toHaveBeenCalledWith(denied);
+  });
+});
+
+const PHOTO = 'data:image/jpeg;base64,AAAA';
+const W2F_FOR = (photo: string | null) => ({
+  'publicProfiles/ana/photo': photo,
+  'publicProfiles/ana/updatedAt': 0,
+});
+const denied = () =>
+  Object.assign(new Error('PERMISSION_DENIED'), { code: 'PERMISSION_DENIED' });
+
+describe('saveProfileChanges, photo only with the profile confirmed (W2f)', () => {
+  const savePhoto = (
+    photo: { kind: 'set'; photo: string } | { kind: 'remove' },
+  ) => saveProfileChanges({ photo, isPublicProfileConfirmed: true });
+
+  it('should write the photo with its own update', async () => {
+    await expect(savePhoto({ kind: 'set', photo: PHOTO })).resolves.toEqual({
+      name: undefined,
+      photo: { status: 'saved' },
+    });
+    expect(databaseMock.update).toHaveBeenCalledWith('', W2F_FOR(PHOTO));
+  });
+
+  it('should remove the photo', async () => {
+    await savePhoto({ kind: 'remove' });
+    expect(databaseMock.update).toHaveBeenCalledWith('', W2F_FOR(null));
+  });
+
+  it('should not write a photo out of the format', async () => {
+    const result = await savePhoto({
+      kind: 'set',
+      photo: 'data:image/png;base64,AAAA',
+    });
+    expect(result.photo).toEqual({
+      status: 'failed',
+      message: 'Não foi possível usar esta imagem. Escolha outra.',
+    });
+    expect(databaseMock.update).not.toHaveBeenCalled();
+  });
+
+  it('should report an unconfirmed write after 10 s', async () => {
+    jest.useFakeTimers();
+    try {
+      databaseMock.update.mockReturnValueOnce(new Promise(() => undefined));
+      const saving = savePhoto({ kind: 'set', photo: PHOTO });
+      await jest.advanceTimersByTimeAsync(PHOTO_SAVE_TIMEOUT_MS);
+      expect((await saving).photo).toEqual({ status: 'unconfirmed' });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('saveProfileChanges (BR-PRF-010)', () => {
+  beforeEach(() => jest.spyOn(console, 'error').mockImplementation(() => {}));
+  afterEach(() => jest.restoreAllMocks());
+
+  it('should send the name first and then the photo, without waiting', async () => {
+    let finishName: () => void = () => undefined;
+    databaseMock.update.mockImplementationOnce(
+      () =>
+        new Promise<undefined>(resolve => {
+          finishName = () => resolve(undefined);
+        }),
+    );
+
+    const saving = saveProfileChanges({
+      name: 'Ana Lima',
+      photo: { kind: 'set', photo: PHOTO },
+      isPublicProfileConfirmed: true,
+    });
+
+    // As duas gravações já começaram, mesmo com o nome ainda pendente.
+    expect(databaseMock.update).toHaveBeenNthCalledWith(
+      1,
+      '',
+      W2_FOR('Ana Lima'),
+    );
+    expect(databaseMock.update).toHaveBeenNthCalledWith(2, '', W2F_FOR(PHOTO));
+    finishName();
+    await expect(saving).resolves.toEqual({
+      name: { status: 'saved' },
+      photo: { status: 'saved' },
+    });
+  });
+
+  it('should keep the name saved when the photo fails', async () => {
+    databaseMock.update
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(denied());
+
+    const result = await saveProfileChanges({
+      name: 'Ana Lima',
+      photo: { kind: 'set', photo: PHOTO },
+      isPublicProfileConfirmed: true,
+    });
+    expect(result.name).toEqual({ status: 'saved' });
+    expect(result.photo?.status).toBe('failed');
+  });
+
+  it('should keep the photo saved when the name fails', async () => {
+    databaseMock.update
+      .mockRejectedValueOnce(denied())
+      .mockResolvedValueOnce(undefined);
+
+    const result = await saveProfileChanges({
+      name: 'Ana Lima',
+      photo: { kind: 'remove' },
+      isPublicProfileConfirmed: true,
+    });
+    expect(result.name?.status).toBe('failed');
+    expect(result.photo).toEqual({ status: 'saved' });
+  });
+
+  it('should report each part as unconfirmed after 10 s', async () => {
+    jest.useFakeTimers();
+    try {
+      databaseMock.update.mockReturnValue(new Promise(() => undefined));
+      const saving = saveProfileChanges({
+        name: 'Ana Lima',
+        photo: { kind: 'set', photo: PHOTO },
+        isPublicProfileConfirmed: true,
+      });
+      await jest.advanceTimersByTimeAsync(NAME_SAVE_TIMEOUT_MS);
+      await expect(saving).resolves.toEqual({
+        name: { status: 'unconfirmed' },
+        photo: { status: 'unconfirmed' },
+      });
+    } finally {
+      databaseMock.update.mockReset();
+      databaseMock.update.mockImplementation(async () => undefined);
+      jest.useRealTimers();
+    }
+  });
+
+  it('should send only the pending part', async () => {
+    await saveProfileChanges({
+      photo: { kind: 'set', photo: PHOTO },
+      isPublicProfileConfirmed: true,
+    });
+    expect(databaseMock.update).toHaveBeenCalledTimes(1);
+    expect(databaseMock.update).toHaveBeenCalledWith('', W2F_FOR(PHOTO));
+  });
+
+  describe('without the public profile yet (write-sets W2f)', () => {
+    it('should send the photo only after the name created the profile', async () => {
+      let finishName: () => void = () => undefined;
+      databaseMock.update.mockImplementationOnce(
+        () =>
+          new Promise<undefined>(resolve => {
+            finishName = () => resolve(undefined);
+          }),
+      );
+
+      const saving = saveProfileChanges({
+        name: 'Ana Lima',
+        photo: { kind: 'set', photo: PHOTO },
+        isPublicProfileConfirmed: false,
+      });
+      expect(databaseMock.update).toHaveBeenCalledTimes(1);
+      finishName();
+      await expect(saving).resolves.toEqual({
+        name: { status: 'saved' },
+        photo: { status: 'saved' },
+      });
+      expect(databaseMock.update).toHaveBeenLastCalledWith('', W2F_FOR(PHOTO));
+    });
+
+    it('should keep the photo pending when the name fails', async () => {
+      databaseMock.update.mockRejectedValueOnce(denied());
+
+      const result = await saveProfileChanges({
+        name: 'Ana Lima',
+        photo: { kind: 'set', photo: PHOTO },
+        isPublicProfileConfirmed: false,
+      });
+      expect(result.photo?.status).toBe('failed');
+      expect(databaseMock.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not send the photo when another account signed in during the name save', async () => {
+      databaseMock.update.mockImplementationOnce(async () => {
+        mockAuth.currentUser = { uid: 'bia', email: 'bia@example.com' };
+      });
+
+      const result = await saveProfileChanges({
+        name: 'Ana Lima',
+        photo: { kind: 'set', photo: PHOTO },
+        isPublicProfileConfirmed: false,
+      });
+
+      expect(result.photo?.status).toBe('failed');
+      expect(databaseMock.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('should keep one 10 s limit for the wait and the photo write together', async () => {
+      jest.useFakeTimers();
+      try {
+        let finishName: () => void = () => undefined;
+        databaseMock.update
+          .mockImplementationOnce(
+            () =>
+              new Promise<undefined>(resolve => {
+                finishName = () => resolve(undefined);
+              }),
+          )
+          .mockReturnValueOnce(new Promise(() => undefined));
+        const saving = saveProfileChanges({
+          name: 'Ana Lima',
+          photo: { kind: 'set', photo: PHOTO },
+          isPublicProfileConfirmed: false,
+        });
+        await jest.advanceTimersByTimeAsync(9000);
+        finishName();
+        await jest.advanceTimersByTimeAsync(1000);
+        await expect(saving).resolves.toEqual({
+          name: { status: 'saved' },
+          photo: { status: 'unconfirmed' },
+        });
+      } finally {
+        databaseMock.update.mockReset();
+        databaseMock.update.mockImplementation(async () => undefined);
+        jest.useRealTimers();
+      }
+    });
+  });
+
+  describe('name and photo while the own profile listener has not loaded', () => {
+    it('should send the photo at once when the profile already exists', async () => {
+      mockData['publicProfiles/ana'] = { name: 'Ana', updatedAt: 1 };
+      databaseMock.update.mockReturnValueOnce(new Promise(() => undefined));
+      jest.useFakeTimers();
+      try {
+        const saving = saveProfileChanges({
+          name: 'Ana Lima',
+          photo: { kind: 'set', photo: PHOTO },
+          isPublicProfileConfirmed: false,
+        });
+        // O nome ainda não terminou e a foto já foi enviada.
+        await jest.advanceTimersByTimeAsync(0);
+        expect(databaseMock.update).toHaveBeenLastCalledWith(
+          '',
+          W2F_FOR(PHOTO),
+        );
+        await jest.advanceTimersByTimeAsync(NAME_SAVE_TIMEOUT_MS);
+        await expect(saving).resolves.toEqual({
+          name: { status: 'unconfirmed' },
+          photo: { status: 'saved' },
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('should save the photo even when the name fails', async () => {
+      mockData['publicProfiles/ana'] = { name: 'Ana', updatedAt: 1 };
+      databaseMock.update.mockRejectedValueOnce(denied());
+
+      const result = await saveProfileChanges({
+        name: 'Ana Lima',
+        photo: { kind: 'remove' },
+        isPublicProfileConfirmed: false,
+      });
+
+      expect(result.name?.status).toBe('failed');
+      expect(result.photo).toEqual({ status: 'saved' });
+      expect(databaseMock.update).toHaveBeenLastCalledWith('', W2F_FOR(null));
+    });
+
+    it('should wait for the name when the profile does not exist', async () => {
+      databaseMock.update.mockRejectedValueOnce(denied());
+
+      const result = await saveProfileChanges({
+        name: 'Ana Lima',
+        photo: { kind: 'set', photo: PHOTO },
+        isPublicProfileConfirmed: false,
+      });
+
+      expect(databaseMock.get).toHaveBeenCalledWith('publicProfiles/ana');
+      expect(result.photo?.status).toBe('failed');
+      expect(databaseMock.update).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('photo only, without the public profile confirmed (W2f-c)', () => {
+    const W2FC_FOR = (name: string, photo: string | null) => ({
+      'publicProfiles/ana/name': name,
+      'publicProfiles/ana/updatedAt': 0,
+      'publicProfiles/ana/photo': photo,
+    });
+
+    it('should create the public profile with the stored name and the photo in one update', async () => {
+      mockData['users/ana/name'] = 'Ana';
+
+      const result = await saveProfileChanges({
+        photo: { kind: 'set', photo: PHOTO },
+        isPublicProfileConfirmed: false,
+      });
+
+      expect(result.photo).toEqual({ status: 'saved' });
+      expect(databaseMock.update).toHaveBeenCalledTimes(1);
+      expect(databaseMock.update).toHaveBeenCalledWith(
+        '',
+        W2FC_FOR('Ana', PHOTO),
+      );
+    });
+
+    it('should re-read the stored name right before writing', async () => {
+      mockData['users/ana/name'] = 'Ana Lima';
+
+      await saveProfileChanges({
+        photo: { kind: 'remove' },
+        isPublicProfileConfirmed: false,
+      });
+
+      expect(databaseMock.get).toHaveBeenCalledWith('users/ana/name');
+      expect(databaseMock.update).toHaveBeenCalledWith(
+        '',
+        W2FC_FOR('Ana Lima', null),
+      );
+    });
+
+    it('should use the same write while the own profile listener has not loaded', async () => {
+      // O perfil já existe, mas a tela ainda não sabe: o nome é o mesmo.
+      mockData['publicProfiles/ana'] = { name: 'Ana', updatedAt: 1 };
+      mockData['users/ana/name'] = 'Ana';
+
+      const result = await saveProfileChanges({
+        photo: { kind: 'set', photo: PHOTO },
+        isPublicProfileConfirmed: false,
+      });
+
+      expect(result.photo).toEqual({ status: 'saved' });
+      expect(databaseMock.update).toHaveBeenCalledWith(
+        '',
+        W2FC_FOR('Ana', PHOTO),
+      );
+    });
+
+    it.each([
+      ['empty', ''],
+      ['too long', 'A'.repeat(61)],
+      ['with spaces at the ends', ' Ana '],
+      ['missing', undefined],
+    ])(
+      'should write nothing and fail the photo when the stored name is %s',
+      async (_case, storedName) => {
+        if (storedName !== undefined) {
+          mockData['users/ana/name'] = storedName;
+        }
+
+        const result = await saveProfileChanges({
+          photo: { kind: 'set', photo: PHOTO },
+          isPublicProfileConfirmed: false,
+        });
+
+        expect(result.photo).toEqual({
+          status: 'failed',
+          message: 'Não foi possível salvar a foto. Tente novamente.',
+        });
+        expect(databaseMock.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it('should write nothing when another account signed in since the tap', async () => {
+      mockData['users/ana/name'] = 'Ana';
+      databaseMock.get.mockImplementationOnce(async (path: string) => {
+        mockAuth.currentUser = { uid: 'bia', email: 'bia@example.com' };
+        return { val: () => mockData[path] ?? null, exists: () => true };
+      });
+
+      const result = await saveProfileChanges({
+        photo: { kind: 'set', photo: PHOTO },
+        isPublicProfileConfirmed: false,
+      });
+
+      expect(result.photo?.status).toBe('failed');
+      expect(databaseMock.update).not.toHaveBeenCalled();
+    });
+
+    it('should write nothing when signed out at the tap', async () => {
+      mockAuth.currentUser = null;
+
+      const result = await saveProfileChanges({
+        photo: { kind: 'set', photo: PHOTO },
+        isPublicProfileConfirmed: false,
+      });
+
+      expect(result.photo?.status).toBe('failed');
+      expect(databaseMock.get).not.toHaveBeenCalled();
+      expect(databaseMock.update).not.toHaveBeenCalled();
+    });
+
+    it('should fail the photo when the rules deny it (name changed elsewhere)', async () => {
+      mockData['users/ana/name'] = 'Ana';
+      databaseMock.update.mockRejectedValueOnce(denied());
+
+      const result = await saveProfileChanges({
+        photo: { kind: 'set', photo: PHOTO },
+        isPublicProfileConfirmed: false,
+      });
+
+      expect(result.photo?.status).toBe('failed');
+    });
+
+    it('should report the photo as unconfirmed after 10 s', async () => {
+      mockData['users/ana/name'] = 'Ana';
+      jest.useFakeTimers();
+      try {
+        databaseMock.update.mockReturnValueOnce(new Promise(() => undefined));
+        const saving = saveProfileChanges({
+          photo: { kind: 'set', photo: PHOTO },
+          isPublicProfileConfirmed: false,
+        });
+        await jest.advanceTimersByTimeAsync(PHOTO_SAVE_TIMEOUT_MS);
+        await expect(saving).resolves.toEqual({
+          name: undefined,
+          photo: { status: 'unconfirmed' },
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('should fail without writing when the name read does not answer in 10 s', async () => {
+      jest.useFakeTimers();
+      try {
+        databaseMock.get.mockReturnValueOnce(new Promise(() => undefined));
+        const saving = saveProfileChanges({
+          photo: { kind: 'set', photo: PHOTO },
+          isPublicProfileConfirmed: false,
+        });
+        await jest.advanceTimersByTimeAsync(PHOTO_SAVE_TIMEOUT_MS);
+        expect((await saving).photo?.status).toBe('failed');
+        expect(databaseMock.update).not.toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('should count the name read inside the same 10 s limit', async () => {
+      mockData['users/ana/name'] = 'Ana';
+      jest.useFakeTimers();
+      try {
+        databaseMock.get.mockImplementationOnce(
+          (path: string) =>
+            new Promise(resolve =>
+              setTimeout(
+                () =>
+                  resolve({
+                    val: () => mockData[path] ?? null,
+                    exists: () => true,
+                  }),
+                6000,
+              ),
+            ),
+        );
+        databaseMock.update.mockReturnValueOnce(new Promise(() => undefined));
+        const saving = saveProfileChanges({
+          photo: { kind: 'set', photo: PHOTO },
+          isPublicProfileConfirmed: false,
+        });
+        await jest.advanceTimersByTimeAsync(PHOTO_SAVE_TIMEOUT_MS);
+        expect((await saving).photo).toEqual({ status: 'unconfirmed' });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
   });
 });

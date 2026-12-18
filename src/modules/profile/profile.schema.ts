@@ -3,22 +3,40 @@ import { NAME_MAX_LENGTH, NameSchema } from '../auth/auth.schema';
 
 /** Prefixo obrigatório da foto compacta (BR-PRF-002). */
 export const PROFILE_PHOTO_PREFIX = 'data:image/jpeg;base64,';
-/** Tamanho máximo da foto compacta em caracteres (BR-PRF-002). */
-export const PROFILE_PHOTO_MAX_LENGTH = 20000;
+/**
+ * Tamanho máximo da data URL inteira da foto compacta (BR-PRF-002, Q-DM-4 = B):
+ * prefixo de 23 caracteres + base64 de um JPEG de até 15 KiB (15.360 bytes).
+ */
+export const PROFILE_PHOTO_MAX_LENGTH = 20503;
+
+/** Formato completo aceito pelas regras: prefixo + base64 com até 2 `=` no fim. */
+export const PROFILE_PHOTO_PATTERN =
+  /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/** Mensagem da FR-PRF-002 quando a foto não cabe no limite. */
+export const PHOTO_UNUSABLE_MESSAGE =
+  'Não foi possível usar esta imagem. Escolha outra.';
+
+/**
+ * Foto compacta pronta para gravar em `publicProfiles/{uid}/photo`
+ * (BR-PRF-002): o mesmo formato e limite das regras. O app valida a data URL
+ * gerada antes de gravar; se falhar, tenta qualidade menor e, por fim, mostra
+ * `PHOTO_UNUSABLE_MESSAGE`.
+ */
+export const ProfilePhotoSchema = z
+  .string()
+  .max(PROFILE_PHOTO_MAX_LENGTH, PHOTO_UNUSABLE_MESSAGE)
+  .regex(PROFILE_PHOTO_PATTERN, PHOTO_UNUSABLE_MESSAGE);
 
 /**
  * `/publicProfiles/{uid}` (DM-6): nome e foto que o dono, os contatos e quem tem
  * pedido pendente com ele podem ler. Fonte da verdade do nome exibido
- * (BR-PRF-003). As regras garantem o formato; aqui a leitura é validada igual.
- * `photo` só é gravável a partir do STEP-PRF-02, mas já é aceita na leitura.
+ * (BR-PRF-003). As regras garantem o formato. Uma `photo` fora do formato é
+ * descartada (vira iniciais) sem invalidar o nome.
  */
 export const PublicProfileSchema = z.object({
   name: z.string().min(1).max(NAME_MAX_LENGTH),
-  photo: z
-    .string()
-    .max(PROFILE_PHOTO_MAX_LENGTH)
-    .startsWith(PROFILE_PHOTO_PREFIX)
-    .optional(),
+  photo: ProfilePhotoSchema.optional().catch(undefined),
   updatedAt: z.number().int().nonnegative(),
 });
 export type PublicProfile = z.infer<typeof PublicProfileSchema>;

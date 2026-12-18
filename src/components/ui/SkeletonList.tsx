@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
+import { useDelayedVisibility } from '../../hooks/useDelayedVisibility';
 import { Animated, StyleSheet, View } from 'react-native';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useThemedStyles } from '../../hooks/useTheme';
@@ -62,15 +63,6 @@ export function SkeletonList() {
 }
 
 /** Só mostra depois de `delayMs`, para não "piscar" em respostas rápidas. */
-function useDelayedVisibility(delayMs: number): boolean {
-  const [isVisible, setIsVisible] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setIsVisible(true), delayMs);
-    return () => clearTimeout(timer);
-  }, [delayMs]);
-  return isVisible;
-}
-
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
     list: { flex: 1 },

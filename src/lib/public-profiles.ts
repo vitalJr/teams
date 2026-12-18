@@ -1,32 +1,46 @@
 import type { Unsubscribe } from './realtime';
 
-// Nome exibido nas listas e no chat (BR-PRF-003): o do perfil público, com a
-// cópia antiga como reserva enquanto carrega ou quando não pode ser lido.
+// Nome e foto exibidos nas listas e no chat (BR-PRF-003): os do perfil
+// público, com a cópia antiga do nome (e as iniciais) como reserva enquanto
+// carrega ou quando não pode ser lido.
 
-export type PublicNames = ReadonlyMap<string, string>;
+/** O que as telas usam do perfil público de uma pessoa. */
+export type PublicPerson = { name: string; photo?: string };
 
-export type SubscribePublicName = (
+export type PublicPeople = ReadonlyMap<string, PublicPerson>;
+
+export type SubscribePublicPerson = (
   uid: string,
-  onName: (name: string | null) => void,
+  onPerson: (person: PublicPerson | null) => void,
   onError: (error: Error) => void,
 ) => Unsubscribe;
 
 /**
  * Troca o `name` (cópia; num pedido enviado pode faltar) pelo nome do perfil
- * público, quando ele chegou.
+ * público e acrescenta a `photo`, quando o perfil chegou.
  */
-export function withPublicNames<T extends { name?: string }>(
+export function withPublicProfiles<T extends { name?: string }>(
   items: readonly T[],
-  names: PublicNames,
+  people: PublicPeople,
   uidOf: (item: T) => string,
-): T[] {
+): (T & { photo?: string })[] {
   return items.map(item => {
-    const publicName = names.get(uidOf(item));
-    return publicName === undefined || publicName === item.name
+    const person = people.get(uidOf(item));
+    return person === undefined
       ? item
-      : { ...item, name: publicName };
+      : { ...item, name: person.name, photo: person.photo };
   });
 }
+
+const isSamePerson = (
+  first: PublicPerson | undefined,
+  second: PublicPerson | null,
+) =>
+  first === undefined
+    ? second === null
+    : second !== null &&
+      first.name === second.name &&
+      first.photo === second.photo;
 
 /** Ordem alfabética pelo nome exibido (Contatos). */
 export function sortByName<T extends { name: string }>(items: T[]): T[] {
@@ -43,44 +57,44 @@ type Listener = { stop: Unsubscribe; hasFailed: boolean };
  * uid fica sem listener e é assinado de novo no próximo `track` (quando a
  * lista muda, por exemplo depois de um aceite).
  */
-export function createPublicNamesTracker(
-  subscribe: SubscribePublicName,
-  onChange: (names: PublicNames) => void,
+export function createPublicProfilesTracker(
+  subscribe: SubscribePublicPerson,
+  onChange: (people: PublicPeople) => void,
 ) {
   const listeners = new Map<string, Listener>();
-  let names: PublicNames = new Map();
+  let people: PublicPeople = new Map();
 
-  const setName = (uid: string, name: string | null) => {
-    if ((names.get(uid) ?? null) === name) {
+  const setPerson = (uid: string, person: PublicPerson | null) => {
+    if (isSamePerson(people.get(uid), person)) {
       return;
     }
-    const next = new Map(names);
-    if (name === null) {
+    const next = new Map(people);
+    if (person === null) {
       next.delete(uid);
     } else {
-      next.set(uid, name);
+      next.set(uid, person);
     }
-    names = next;
-    onChange(names);
+    people = next;
+    onChange(people);
   };
 
   const stopListening = (uid: string) => {
     listeners.get(uid)?.stop();
     listeners.delete(uid);
-    setName(uid, null);
+    setPerson(uid, null);
   };
 
   const listen = (uid: string) => {
     const listener: Listener = { stop: () => undefined, hasFailed: false };
     listener.stop = subscribe(
       uid,
-      name => setName(uid, name),
+      person => setPerson(uid, person),
       () => {
         listener.hasFailed = true;
         if (listeners.get(uid) === listener) {
           listeners.delete(uid);
         }
-        setName(uid, null);
+        setPerson(uid, null);
       },
     );
     if (!listener.hasFailed) {

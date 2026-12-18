@@ -10,6 +10,8 @@ export type AccountProfileData = { name: string; email: string };
 type AccountProfileProps = {
   uid: string;
   profile: SubscriptionResult<AccountProfileData>;
+  /** A minha foto, do meu perfil público (STEP-PRF-02). */
+  photo?: string;
   onEditProfile: () => void;
 };
 
@@ -17,6 +19,7 @@ type AccountProfileProps = {
 export function AccountProfile({
   uid,
   profile,
+  photo,
   onEditProfile,
 }: AccountProfileProps) {
   const { colors } = useTheme();
@@ -36,6 +39,7 @@ export function AccountProfile({
       name={profile.data.name}
       uid={uid}
       subtitle={profile.data.email}
+      photo={photo}
       action={
         <Button
           title="Editar perfil"

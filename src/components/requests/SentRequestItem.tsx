@@ -6,6 +6,8 @@ type SentRequestItemProps = {
   /** Nome do perfil do destinatário; sem ele, o item mostra o e-mail (FR-REQ-002). */
   name?: string;
   email: string;
+  /** Foto do perfil público do destinatário (STEP-PRF-02). */
+  photo?: string;
   /** Data relativa do pedido ("há 5 dias"). */
   timeAgo: string;
   isCancelling: boolean;
@@ -17,6 +19,7 @@ export function SentRequestItem({
   id,
   name,
   email,
+  photo,
   timeAgo,
   isCancelling,
   onCancel,
@@ -25,7 +28,7 @@ export function SentRequestItem({
 
   return (
     <ListItem
-      leading={<Avatar name={title} uid={id} />}
+      leading={<Avatar name={title} uid={id} photo={photo} />}
       title={title}
       subtitle={name === undefined ? undefined : email}
       meta={timeAgo}

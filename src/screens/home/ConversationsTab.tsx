@@ -14,10 +14,10 @@ import { useConversations } from '../../hooks/useConversations';
 import { useLoadedMessages } from '../../hooks/useLoadedMessages';
 import { useNow } from '../../hooks/useNow';
 import { useOpenChat } from '../../hooks/useOpenChat';
-import { usePublicNames } from '../../hooks/usePublicNames';
+import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { conversationSearchFields } from '../../lib/format';
-import { withPublicNames } from '../../lib/public-names';
+import { withPublicProfiles } from '../../lib/public-profiles';
 import { filterBySearch, searchTerm } from '../../lib/search';
 import type { DirectConversation } from '../../modules/chat/chat.schema';
 
@@ -29,7 +29,7 @@ export function ConversationsTab() {
   // Só quem tem conversa e é contato atual: a conversa somente leitura fica
   // com o nome do resumo (BR-PRF-005), e assim nenhum listener é negado.
   const contacts = useContacts();
-  const publicNames = usePublicNames(
+  const publicProfiles = usePublicProfiles(
     conversations.status === 'ready' && contacts.status === 'ready'
       ? conversations.data
           .map(peerUid)
@@ -55,7 +55,7 @@ export function ConversationsTab() {
         ? {
             ...conversations,
             data: filterBySearch(
-              withPublicNames(conversations.data, publicNames, peerUid),
+              withPublicProfiles(conversations.data, publicProfiles, peerUid),
               query,
               conversationSearchFields,
               (conversation, needle) =>
@@ -63,7 +63,7 @@ export function ConversationsTab() {
             ),
           }
         : conversations,
-    [conversations, publicNames, query, loadedMessages, uid],
+    [conversations, publicProfiles, query, loadedMessages, uid],
   );
 
   // A busca só aparece quando há conversas (não em carregando, vazio ou erro).
@@ -105,6 +105,7 @@ export function ConversationsTab() {
           <ConversationListItem
             name={conversation.name}
             peerUid={conversation.peerUid}
+            photo={conversation.photo}
             lastMessage={{
               type: conversation.lastMessageType,
               text: conversation.lastMessage,

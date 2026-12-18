@@ -1,5 +1,7 @@
 import {
   nameChangeWrite,
+  photoChangeWrite,
+  photoWithPublicProfileWrite,
   signUpProfileWrite,
 } from '../src/modules/profile/profile.writes';
 
@@ -49,5 +51,48 @@ describe('nameChangeWrite (W2 and W1b)', () => {
       'userEmails/ana@example,com',
       'users/ana/name',
     ]);
+  });
+});
+
+describe('photoChangeWrite (W2f)', () => {
+  const PHOTO = 'data:image/jpeg;base64,AAAA';
+
+  it('should set only the photo field and the server time', () => {
+    expect(photoChangeWrite('ana', PHOTO)).toEqual({
+      'publicProfiles/ana/photo': PHOTO,
+      'publicProfiles/ana/updatedAt': 'TS',
+    });
+  });
+
+  it('should remove the photo with null and still renew updatedAt', () => {
+    expect(photoChangeWrite('ana', null)).toEqual({
+      'publicProfiles/ana/photo': null,
+      'publicProfiles/ana/updatedAt': 'TS',
+    });
+  });
+});
+
+describe('photoWithPublicProfileWrite (W2f-c)', () => {
+  const PHOTO = 'data:image/jpeg;base64,AAAA';
+
+  it('should create the public profile with the stored name and the photo', () => {
+    expect(photoWithPublicProfileWrite('ana', 'Ana', PHOTO)).toEqual({
+      'publicProfiles/ana/name': 'Ana',
+      'publicProfiles/ana/updatedAt': 'TS',
+      'publicProfiles/ana/photo': PHOTO,
+    });
+  });
+
+  it('should remove the photo with null', () => {
+    expect(photoWithPublicProfileWrite('ana', 'Ana', null)).toMatchObject({
+      'publicProfiles/ana/photo': null,
+    });
+  });
+
+  it('should not touch users or the email index', () => {
+    const paths = Object.keys(photoWithPublicProfileWrite('ana', 'Ana', null));
+    expect(paths.every(path => path.startsWith('publicProfiles/ana/'))).toBe(
+      true,
+    );
   });
 });

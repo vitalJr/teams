@@ -559,3 +559,19 @@ Implementado em 2026-12-17 pelo `data-architect-nosql-senior` (regras + testes n
 4. **Não mudaram:** `userEmails`, `contactRequests`, `sentRequests`, `contacts`, `blocks`, `conversations`, `messages`, `deletedUsers`. As cópias de `name` (pedidos, contatos, resumos) continuam presas a `users/{uid}/name`, que agora é igual ao perfil público.
 
 **Publicação:** regras e app juntos (README §9). Versões antigas do app que fizerem "Complete seu cadastro" para uma conta que **já** tem perfil público seriam negadas (W1 antigo sem o perfil público); caso raro e aceitável em portfólio. Rollback: publicar a versão anterior das regras; `publicProfiles` fica inerte (o app antigo não lê).
+
+## 14. STEP-PRF-02 (BR-PRF-002): foto compacta aplicada em `database.rules.json`
+
+Implementado em 2026-12-18 (emulador: 213 testes passam). Única mudança: o gancho `"photo": { ".validate": false }` do §13 virou `«JPEG(20503)»` expandido (limite ajustado pela Q-DM-4 = B, no mesmo dia; o regex de base64 vale também com esse limite):
+
+```
+"photo": { ".validate": "newData.isString() && newData.val().length <= 20503 && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().matches(/^data:image\/jpeg;base64,[A-Za-z0-9+\/]+={0,2}$/)" }
+```
+(no JSON cada `\` é escrito `\\`.)
+
+- **Dono, `updatedAt` e remoção:** nada novo. `.write` do nó já é só do dono; `$uid/.validate` já exige `updatedAt === now` em qualquer alteração, inclusive `photo = null` (remover sem `updatedAt` é negado, testado). `.validate` não roda em `null`, então remover passa pela regra do nó.
+- **Leitura:** sem mudança; quem lê o nó lê a foto (dono, contatos nos dois lados, pedido pendente nos dois sentidos).
+- **O regex** exige pelo menos um caractere base64 e no máximo dois `=` no fim; não garante que o conteúdo seja um JPEG de verdade (risco aceito nos requisitos §8). Executado no emulador com 20.503 caracteres sem problema.
+- **Limite (Q-DM-4 = B):** 20.503 caracteres na data URL inteira = prefixo de 23 + base64 de um JPEG de 15 KiB (15.360 bytes); 20.504 é negado (testado).
+- **Nome e foto em gravações independentes** (decisão do usuário, 2026-12-18; design D34): o W2 só com o nome e o W2f só com a foto passam cada um sozinho, em qualquer combinação de sucesso e falha; nenhuma regra mudou para isso (testado). Exceção: sem `publicProfiles/me`, o W2f sozinho é negado (o nó exige `name`); num "Salvar" só com a foto o app usa o W2f-c (cria o perfil com o nome de `users` e a foto no mesmo `update`, sem tocar em `users`); ver write-sets W2f.
+- Rollback: publicar as regras do STEP-PRF-01; as fotos gravadas ficam no banco e continuam legíveis, mas não podem mais ser alteradas, só removidas junto com o nó (W30). Para voltar ao estado do PRF-01 de fato, o dono precisaria remover a foto antes.
