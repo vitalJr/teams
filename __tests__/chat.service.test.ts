@@ -12,9 +12,11 @@ import { signOut } from '../src/modules/auth/auth.service';
 import type { Conversation } from '../src/modules/chat/chat.schema';
 import {
   ATTACHMENT_TIMEOUT_MS,
+  buildSendImageUpdate,
   buildSendTextUpdate,
   chatAccess,
   countUnreadConversations,
+  createImageMessage,
   createTextMessage,
   downloadImage,
   forgetBrokenImage,
@@ -38,7 +40,7 @@ import {
   subscribeUnreadCount,
   takeReturnedText,
   toDirectConversations,
-  writeTextMessage,
+  writeMessage,
 } from '../src/modules/chat/chat.service';
 
 jest.mock('firebase/database', () => {
@@ -562,7 +564,7 @@ describe('isSendNotAllowed', () => {
     databaseMock.update.mockImplementationOnce(async () => {
       throw denied;
     });
-    const error = await writeTextMessage(
+    const error = await writeMessage(
       {
         id: 'm1',
         chatId: 'ana_bia',
@@ -605,7 +607,7 @@ describe('createTextMessage', () => {
   });
 });
 
-describe('writeTextMessage', () => {
+describe('writeMessage', () => {
   const message = {
     id: 'm1',
     chatId: 'ana_bia',
@@ -620,7 +622,7 @@ describe('writeTextMessage', () => {
   beforeEach(() => resetMocks());
 
   it('should start the write before awaiting anything, to keep the queue order', async () => {
-    const write = writeTextMessage(message, profile);
+    const write = writeMessage(message, profile);
 
     expect(databaseMock.update).toHaveBeenCalledTimes(1);
     await write;
@@ -648,7 +650,7 @@ describe('writeTextMessage', () => {
       };
       databaseMock.update.mockRejectedValueOnce(denied());
 
-      await writeTextMessage(message, profile);
+      await writeMessage(message, profile);
 
       expect(databaseMock.update).toHaveBeenCalledTimes(2);
       expect(databaseMock.update).toHaveBeenLastCalledWith(
@@ -663,7 +665,7 @@ describe('writeTextMessage', () => {
       mockData['users/ana'] = { ...profile, createdAt: 1 };
       databaseMock.update.mockRejectedValueOnce(denied());
 
-      const error = await writeTextMessage(message, profile).catch(
+      const error = await writeMessage(message, profile).catch(
         (writeError: unknown) => writeError,
       );
       expect(isSendNotAllowed(error)).toBe(true);
@@ -674,7 +676,7 @@ describe('writeTextMessage', () => {
       databaseMock.update.mockRejectedValueOnce(denied());
       databaseMock.get.mockRejectedValueOnce(new Error('offline'));
 
-      const error = await writeTextMessage(message, profile).catch(
+      const error = await writeMessage(message, profile).catch(
         (writeError: unknown) => writeError,
       );
       expect(isSendNotAllowed(error)).toBe(false);
@@ -687,7 +689,7 @@ describe('writeTextMessage', () => {
       throw error;
     });
 
-    await expect(writeTextMessage(message, profile)).rejects.toBe(error);
+    await expect(writeMessage(message, profile)).rejects.toBe(error);
   });
 });
 
@@ -839,6 +841,107 @@ describe('buildSendTextUpdate', () => {
       text: 'olá',
       createdAt: 0,
     });
+  });
+});
+
+describe('buildSendImageUpdate (W13)', () => {
+  const IMAGE = {
+    fullImage: 'data:image/jpeg;base64,FULL',
+    thumbnail: 'data:image/jpeg;base64,THUMB',
+    width: 1024,
+    height: 768,
+  };
+  const build = (caption: string) =>
+    buildSendImageUpdate({
+      chatId: 'ana_bia',
+      messageId: 'm1',
+      myUid: 'ana',
+      myProfile: { name: 'Ana', email: 'ana@example.com' },
+      partnerUid: 'bia',
+      caption,
+      image: IMAGE,
+    });
+
+  it('should write exactly the W13 map in one update, with the caption', () => {
+    expect(build('praia')).toEqual({
+      'messages/ana_bia/m1': {
+        type: 'image',
+        senderUid: 'ana',
+        text: 'praia',
+        image: { thumbnail: IMAGE.thumbnail, width: 1024, height: 768 },
+        createdAt: 0,
+      },
+      'attachments/ana_bia/m1': IMAGE.fullImage,
+      'conversations/ana/ana_bia/lastMessageId': 'm1',
+      'conversations/ana/ana_bia/lastMessage': 'praia',
+      'conversations/ana/ana_bia/lastMessageType': 'image',
+      'conversations/ana/ana_bia/lastSenderUid': 'ana',
+      'conversations/ana/ana_bia/updatedAt': 0,
+      'conversations/ana/ana_bia/unreadCount': 0,
+      'conversations/bia/ana_bia/lastMessageId': 'm1',
+      'conversations/bia/ana_bia/lastMessage': 'praia',
+      'conversations/bia/ana_bia/lastMessageType': 'image',
+      'conversations/bia/ana_bia/lastSenderUid': 'ana',
+      'conversations/bia/ana_bia/updatedAt': 0,
+      'conversations/bia/ana_bia/unreadCount': { increment: 1 },
+      'conversations/bia/ana_bia/name': 'Ana',
+      'conversations/bia/ana_bia/email': 'ana@example.com',
+    });
+  });
+
+  it('should leave text out of the message and write an empty preview without caption', () => {
+    const update = build('');
+
+    expect(update['messages/ana_bia/m1']).not.toHaveProperty('text');
+    expect(update['conversations/ana/ana_bia/lastMessage']).toBe('');
+    expect(update['conversations/bia/ana_bia/lastMessage']).toBe('');
+  });
+});
+
+describe('createImageMessage', () => {
+  const IMAGE = {
+    fullImage: 'data:image/jpeg;base64,FULL',
+    thumbnail: 'data:image/jpeg;base64,THUMB',
+    width: 1024,
+    height: 768,
+  };
+
+  beforeEach(() => {
+    resetMocks();
+    mockAuth.currentUser = { uid: 'ana', email: 'ana@example.com' };
+  });
+
+  it('should create the image message on the device with the push id', () => {
+    expect(createImageMessage('bia', IMAGE, ' praia ')).toEqual({
+      id: 'm1',
+      chatId: 'ana_bia',
+      partnerUid: 'bia',
+      type: 'image',
+      senderUid: 'ana',
+      text: 'praia',
+      image: { thumbnail: IMAGE.thumbnail, width: 1024, height: 768 },
+      attachment: IMAGE.fullImage,
+      createdAt: expect.any(Number),
+    });
+  });
+
+  it('should send a caption with only spaces as no caption (BR-ATT-005)', () => {
+    expect(createImageMessage('bia', IMAGE, '   ').text).toBe('');
+  });
+
+  it('should accept a caption of exactly 1000 characters', () => {
+    expect(
+      createImageMessage('bia', IMAGE, 'a'.repeat(1000)).text,
+    ).toHaveLength(1000);
+  });
+
+  it('should reject an image outside the rules limits', () => {
+    expect(() =>
+      createImageMessage('bia', { ...IMAGE, width: 1025 }, ''),
+    ).toThrow();
+    expect(() =>
+      createImageMessage('bia', { ...IMAGE, fullImage: 'not-an-image' }, ''),
+    ).toThrow();
   });
 });
 

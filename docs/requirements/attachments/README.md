@@ -1,7 +1,7 @@
 # Envio de imagens
 
 > Proposta aprovada: **#15**, **reduzida** pela Q2 = B (sem Storage). Prefixo de IDs: `ATT`. Fase: **3**.
-> Status: **STEP-ATT-01 concluído em 2026-12-18 (commit aprovado pelo usuário sem o teste manual no aparelho; o teste manual fica para depois do STEP-ATT-02). STEP-ATT-02 e 03 prontos para desenvolvimento.** Q-ATT-1 = A e Q-ATT-2 = B respondidas em 2026-12-18; S-ATT-2 a S-ATT-5 aceitas sem objeção.
+> Status: **STEP-ATT-01 concluído e no `master` (PR #59, commit cc04f9a); teste manual do dono feito em 2026-12-18, aprovado. STEP-ATT-02 implementado e testado manualmente pelo dono em 2026-12-18 (funciona); commit a seguir. STEP-ATT-03 implementado, aguardando o teste manual do dono e o commit.** Q-ATT-1 = A e Q-ATT-2 = B respondidas em 2026-12-18; S-ATT-2 a S-ATT-5 aceitas sem objeção.
 > **2026-12-18:** documento conferido contra o código atual (fases 1 e 2 concluídas). Acrescentados: §13 "Ordem de implementação" (STEP-ATT-01 a 03; seções renumeradas para 15), FR-ATT-004 a FR-ATT-006, BR-ATT-007 a BR-ATT-012, S-ATT-2 a S-ATT-5 e as perguntas Q-ATT-1 e Q-ATT-2. BR-ATT-004 ajustada (a parte de "apagar para todos" só vale quando a MSG existir).
 
 ## 1. Visão geral
@@ -76,8 +76,10 @@ Só os participantes do chat gravam e leem as imagens (as mesmas regras das mens
 
 **FR-ATT-005 — Salvar no aparelho** — *STEP-ATT-03.*
 - Dado a imagem aberta em tela cheia, quando toco em "Salvar no aparelho", então ela é salva na galeria e vejo "Imagem salva.".
-- Dado que a permissão de salvar foi negada, então vejo a explicação e "Abrir ajustes"; nada é salvo.
+- Dado que a permissão de salvar foi negada, então vejo "Permita o acesso às fotos para salvar a imagem." com a ação "Abrir ajustes"; nada é salvo.
 - Dado que salvar falha por outro motivo, então vejo "Não foi possível salvar a imagem. Tente novamente.".
+- Avisos (2026-12-18): aparecem num Snackbar dentro do `ImageViewer`. O aviso de permissão negada fica até eu fechá-lo; "Imagem salva." e o erro genérico somem depois de cerca de 4 s.
+- Dado que volto dos ajustes com a permissão dada, então o aviso de permissão some e nada é salvo sozinho; para salvar, toco de novo em "Salvar no aparelho".
 
 **FR-ATT-006 — Imagem em conversa somente leitura ou bloqueada** (BR-ATT-009) — *STEP-ATT-01 (ver) e STEP-ATT-02 (enviar).*
 - Dado uma conversa somente leitura ou com bloqueio, então o clipe não aparece (o composer inteiro já fica oculto) e as imagens antigas continuam visíveis e baixáveis.
@@ -131,14 +133,14 @@ Detalhes técnicos: [data-model](../../data-model/README.md) (passo 12, W13 em [
 | Imagem de mensagem "apagada para todos" | Removida das duas partes; aparece "Mensagem apagada" (quando a MSG existir, BR-ATT-004). |
 | Download da imagem completa falha ou não existe | "Não foi possível carregar a imagem. Tocar para tentar de novo." |
 | Miniatura ou dimensões inválidas lidas do banco | O balão mostra "Mensagem não suportada nesta versão." (como hoje), sem travar a lista. |
-| Permissão de salvar negada | Explicação + "Abrir ajustes" (FR-ATT-005). |
+| Permissão de salvar negada | "Permita o acesso às fotos para salvar a imagem." + "Abrir ajustes", num Snackbar no `ImageViewer` que fica até ser fechado; ao voltar dos ajustes com a permissão dada, o aviso some e nada é salvo sozinho (FR-ATT-005). |
 | Sair da conta com imagem pendente | A imagem não é enviada; se era a última pendente e tinha legenda, a legenda volta ao campo (BR-ATT-008). |
 | Cancelar a prévia com texto levado do campo | A legenda atual volta ao campo do chat (BR-ATT-012). |
 | Conversa vira somente leitura durante o envio | "falhou" com o motivo do texto (FR-ATT-006). |
 
 ## 10. Integrações
 
-`expo-image-picker` e `expo-image-manipulator` (já instalados no STEP-PRF-02, reaproveitados) e `expo-media-library` (novo, STEP-ATT-03; incluído no Expo Go, permissão só de gravação). Zoom: `react-native-gesture-handler` + `react-native-reanimated` no Android, se necessário (incluídos no Expo Go; a confirmar pelo MOB). Realtime Database. Custo zero.
+`expo-image-picker` e `expo-image-manipulator` (já instalados no STEP-PRF-02, reaproveitados) e `expo-media-library` (novo, STEP-ATT-03; incluído no Expo Go, permissão só de gravação). Zoom (STEP-ATT-01, confirmado no código): feito só com `Animated` e `PanResponder` do próprio React Native (`useZoomGesture`, `src/lib/image-zoom.ts`), sem `react-native-gesture-handler` nem `react-native-reanimated` e sem biblioteca nova. Realtime Database. Custo zero.
 
 ## 11. Requisitos não funcionais
 
@@ -164,9 +166,9 @@ Detalhes técnicos: [data-model](../../data-model/README.md) (passo 12, W13 em [
 
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
-| STEP-ATT-01 | Receber e ver imagens (banco pronto, envio ainda oculto) | FR-ATT-002, FR-ATT-003, FR-ATT-006 (ver), BR-ATT-002 a BR-ATT-004, BR-ATT-006, BR-ATT-010, BR-ATT-011; DM-12 | Fase 2 concluída | DADOS, UI, MOB | **Concluído** (2026-12-18; commit aprovado pelo usuário sem o teste manual no aparelho; o teste manual fica para depois do STEP-ATT-02; ainda sem commit e sem PR) |
-| STEP-ATT-02 | Enviar imagem | FR-ATT-001, FR-ATT-004, FR-ATT-006 (enviar), BR-ATT-001, BR-ATT-005, BR-ATT-007 a BR-ATT-009, BR-ATT-012 | STEP-ATT-01 | UI, MOB (sem mudança de dados: Q-ATT-1 = A não grava nada novo) | Pronto para desenvolvimento (após o STEP-ATT-01) |
-| STEP-ATT-03 | Salvar no aparelho | FR-ATT-005 | STEP-ATT-01 (pode correr em paralelo ao STEP-ATT-02) | UI, MOB | Pronto para desenvolvimento |
+| STEP-ATT-01 | Receber e ver imagens (banco pronto, envio ainda oculto) | FR-ATT-002, FR-ATT-003, FR-ATT-006 (ver), BR-ATT-002 a BR-ATT-004, BR-ATT-006, BR-ATT-010, BR-ATT-011; DM-12 | Fase 2 concluída | DADOS, UI, MOB | **Concluído** (2026-12-18; PR #59, commit cc04f9a, no `master`; teste manual do dono aprovado em 2026-12-18) |
+| STEP-ATT-02 | Enviar imagem | FR-ATT-001, FR-ATT-004, FR-ATT-006 (enviar), BR-ATT-001, BR-ATT-005, BR-ATT-007 a BR-ATT-009, BR-ATT-012 | STEP-ATT-01 | UI, MOB (sem mudança de dados: Q-ATT-1 = A não grava nada novo) | **Implementado** (2026-12-18; teste manual do dono aprovado; commit a seguir) |
+| STEP-ATT-03 | Salvar no aparelho | FR-ATT-005 | STEP-ATT-01 (pode correr em paralelo ao STEP-ATT-02) | UI, MOB | Implementado (2026-12-18); aguarda o teste manual do dono e o commit |
 | (fase 3) | Imagens em grupos | W13 para até 20 membros | STEP-ATT-02 e passos de grupos | — | Entra no planejamento dos grupos |
 | (fase 3) | Imagem em "apagar para todos" | BR-ATT-004 | STEP-ATT-01 e passo de apagar da MSG | — | Entra no planejamento da MSG |
 
@@ -180,7 +182,7 @@ Detalhes técnicos: [data-model](../../data-model/README.md) (passo 12, W13 em [
 - **O que deve continuar funcionando:** RG; envio de texto, status, "falhou", "Tentar de novo", "Apagar" e fila sem conexão (DLV-01 a 03); texto devolvido ao sair da conta (DLV-03); carregar mais antigas (HIS); busca na lista e nas mensagens carregadas (SRC-01 a 03); não lidas e badges (UNR); conversa somente leitura e bloqueio (CON); nomes e fotos de perfil (PRF).
 - **Como verificar:** typecheck, lint e testes unitários; testes de regras no emulador; teste manual com uma mensagem de imagem gravada no emulador (ou por script de teste) no Android e no iOS: miniatura desfocada, toque baixa e abre em tela cheia com zoom, erro de download (anexo ausente) com nova tentativa, prévia "Foto" e com legenda, busca pela legenda, leitor de tela.
 - **Riscos e rollback:** regra de resumo mal ajustada pode negar o envio de texto → coberto pelos testes de regras de texto existentes; rollback padrão (regras e app juntos). Zoom no Android pode exigir bibliotecas novas do Expo Go.
-- **Situação (2026-12-18): concluído.** Commit aprovado pelo usuário sem o teste manual no aparelho; o teste manual fica para depois do STEP-ATT-02. Ainda sem commit e sem PR.
+- **Situação (2026-12-18): concluído.** Commit aprovado pelo usuário sem o teste manual no aparelho; o teste manual ficou para depois do STEP-ATT-02. Commit cc04f9a, PR #59, já no `master`. Teste manual do dono feito em 2026-12-18 após o STEP-ATT-02: aprovado.
   - Regras DM-12 publicadas no projeto real `teams-fc3ac` em 2026-12-18, com a confirmação do usuário (§14).
   - Verificações: typecheck, lint, 1620/1620 testes unitários (897 do projeto), 232/232 testes de regras, export Android e iOS. Revisão de código independente: regras OK; 2 achados importantes e 3 menores do app corrigidos. Decisões de design 27A e 28A.
   - Limitações conhecidas: gestos (pinça, deslizar para baixo) e desfoque da miniatura não verificados no aparelho; cache de imagens da sessão sem limite de tamanho (aceito, BR-ATT-010); a prévia em Conversas mostra "Foto" para uma imagem inválida (só com dados que as regras recusam); sem "Salvar no aparelho" até o STEP-ATT-03.
@@ -193,14 +195,16 @@ Detalhes técnicos: [data-model](../../data-model/README.md) (passo 12, W13 em [
 - **O que deve continuar funcionando:** tudo do STEP-ATT-01; composer de texto, contador de 900/1000, eco do Android (L-DLV-1); foto de perfil (mesmas bibliotecas do STEP-PRF-02).
 - **Como verificar:** testes unitários de compressão (limites), do mapa W13, do status e da fila mista texto/imagem; teste manual no Android e no iOS: câmera, galeria, permissões negadas, foto grande (12 MP), legenda vazia e com 1000 caracteres, sem conexão com texto e imagem na fila, "Apagar" antes de sair, contato removido durante a prévia, sair da conta com imagem pendente (com e sem legenda; imagem como última e não última pendente), texto do campo levado à legenda e devolvido ao cancelar.
 - **Riscos e rollback:** consumo de memória com várias imagens na fila sem conexão; rollback = reverter o commit (as regras do STEP-ATT-01 continuam válidas sem o envio).
+- **Situação (2026-12-18): implementado.** Teste manual do dono feito em 2026-12-18: funciona. Commit e PR a seguir.
 
 ### STEP-ATT-03 — Salvar no aparelho
 
-- **Escopo:** botão "Salvar no aparelho" no `ImageViewer`; `expo-media-library` com permissão só de gravação; "Imagem salva."; permissão negada com "Abrir ajustes"; erro genérico.
+- **Escopo:** botão "Salvar no aparelho" no `ImageViewer`; `expo-media-library` com permissão só de gravação; "Imagem salva."; permissão negada com "Permita o acesso às fotos para salvar a imagem." e "Abrir ajustes"; erro genérico. Avisos num Snackbar dentro do `ImageViewer`: o de permissão fica até ser fechado; "Imagem salva." e o erro somem depois de cerca de 4 s; voltar dos ajustes com a permissão dada só tira o aviso, sem salvar sozinho (FR-ATT-005).
 - **Depende de:** STEP-ATT-01. Independente do STEP-ATT-02.
 - **O que deve continuar funcionando:** tudo do STEP-ATT-01.
 - **Como verificar:** testes unitários dos estados; teste manual no Android (Expo Go) e no iOS: salvar, negar permissão, voltar dos ajustes com a permissão dada.
 - **Riscos e rollback:** permissão do Expo Go no Android diferente do esperado (a documentação diz que a biblioteca vem no Expo Go e aceita permissão só de gravação); rollback = reverter o commit (só app).
+- **Situação (2026-12-18): implementado.** Aguarda o teste manual do dono e o commit.
 
 ## 14. Registro de decisões
 
@@ -215,7 +219,9 @@ Detalhes técnicos: [data-model](../../data-model/README.md) (passo 12, W13 em [
 | 2026-12-18 | Seletor de emojis cancelado pelo usuário ("ja é possivel enviar pelo teclado do aparelho pode cancelar esta feature"). Retiradas as dependências do STEP-ATT-02 com o STEP-EMJ-01 e as perguntas Q-EMJ-4/Q-EMJ-6. STEP-ATT-02 espera só Q-ATT-1, Q-ATT-2 e S-ATT-2 a 5. |
 | 2026-12-18 | Resposta do usuário: "ATT-1A ATT-2B". Q-ATT-1 = A (BR-ATT-008: imagem pendente descartada ao sair da conta; a legenda volta ao campo se for a última pendente). Q-ATT-2 = B (BR-ATT-012: texto do campo vira legenda inicial e volta ao cancelar). S-ATT-2 a S-ATT-5 mostradas ao usuário com "diga se alguma coisa não estiver certa": **aceitas sem objeção** (não confirmadas de forma explícita). STEP-ATT-02 desbloqueado; documento pronto para design e desenvolvimento. |
 | 2026-12-18 | STEP-ATT-01 (DM-12), parte de dados: Regras publicadas no projeto Firebase real (`teams-fc3ac`) em 2026-12-18, com a confirmação do usuário, antes do merge do app do STEP-ATT-01 (compatíveis com a versão atual do app). Nenhuma regra de negócio alterada. |
-| 2026-12-18 | **STEP-ATT-01 concluído.** Pedido do usuário: "pode comitar então para que eu possa fazer o merge." — commit aprovado pelo usuário sem o teste manual no aparelho; o teste manual fica para depois do STEP-ATT-02. Verificações: typecheck, lint, 1620/1620 testes unitários (897 do projeto), 232/232 de regras, export Android/iOS; revisão de código (regras OK; 2 importantes + 3 menores do app corrigidos); design 27A/28A. Limitações: gestos e desfoque não verificados no aparelho; cache sem limite de tamanho (aceito, BR-ATT-010); "Foto" na prévia para imagem inválida (só com dados recusados pelas regras); sem salvar até o STEP-ATT-03. Ainda sem commit e sem PR. Nenhuma regra de negócio alterada. |
+| 2026-12-18 | **STEP-ATT-01 concluído.** Pedido do usuário: "pode comitar então para que eu possa fazer o merge." — commit aprovado pelo usuário sem o teste manual no aparelho; o teste manual fica para depois do STEP-ATT-02. Verificações: typecheck, lint, 1620/1620 testes unitários (897 do projeto), 232/232 de regras, export Android/iOS; revisão de código (regras OK; 2 importantes + 3 menores do app corrigidos); design 27A/28A. Limitações: gestos e desfoque não verificados no aparelho; cache sem limite de tamanho (aceito, BR-ATT-010); "Foto" na prévia para imagem inválida (só com dados recusados pelas regras); sem salvar até o STEP-ATT-03. Commit e PR feitos depois (PR #59, commit cc04f9a). Nenhuma regra de negócio alterada. |
+| 2026-12-18 | Atualização de status: STEP-ATT-01 no `master` (PR #59, commit cc04f9a); teste manual do dono do STEP-ATT-01 (adiado para depois do STEP-ATT-02) feito e aprovado. STEP-ATT-02 implementado e testado manualmente pelo dono (funciona); commit a seguir. §10 corrigida: zoom feito com `Animated` e `PanResponder` do React Native, sem bibliotecas novas. Nenhuma regra ou ID alterado. |
+| 2026-12-18 | STEP-ATT-03, decisões do usuário: (1) texto de permissão negada ao salvar = "Permita o acesso às fotos para salvar a imagem.", com a ação "Abrir ajustes"; (2) avisos num Snackbar dentro do `ImageViewer`: o de permissão negada fica até ser fechado; "Imagem salva." e "Não foi possível salvar a imagem. Tente novamente." somem depois de cerca de 4 s; voltar dos ajustes com a permissão dada só tira o aviso, nada é salvo sozinho (o usuário toca de novo). Detalham FR-ATT-005 e §9. STEP-ATT-03 implementado, aguardando o teste manual do dono e o commit. |
 
 ## 15. Perguntas em aberto
 

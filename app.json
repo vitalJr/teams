@@ -19,9 +19,16 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "O Prosa usa suas fotos para você escolher a foto do perfil.",
-          "cameraPermission": "O Prosa usa a câmera para você tirar a foto do perfil.",
+          "photosPermission": "O Prosa usa suas fotos para você escolher a foto do perfil e enviar imagens nas conversas.",
+          "cameraPermission": "O Prosa usa a câmera para você tirar a foto do perfil e fotos para enviar nas conversas.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "O Prosa salva na sua galeria as imagens das conversas que você escolher.",
+          "granularPermissions": ["photo"]
         }
       ]
     ]

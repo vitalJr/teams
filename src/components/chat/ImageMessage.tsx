@@ -17,6 +17,10 @@ type ImageMessageProps = {
   partnerName: string;
   position: BubblePosition;
   status?: DeliveryStatus;
+  /** Envio com falha: o motivo da recusa definitiva ou `null`. */
+  failureReason?: string | null;
+  /** Envio com falha: abre o menu da mensagem (FR-ATT-004). */
+  onPressFailed?: () => void;
   onPress: (
     image: ChatImage,
     status: SessionImage['status'] | undefined,
@@ -32,6 +36,8 @@ export function ImageMessage({
   partnerName,
   position,
   status,
+  failureReason,
+  onPressFailed,
   onPress,
 }: ImageMessageProps) {
   const sessionImage = useMessageImage(chatId, message.id);
@@ -51,6 +57,8 @@ export function ImageMessage({
       state={state}
       fullImage={sessionImage.uri}
       onFullImageError={sessionImage.markBroken}
+      failureReason={failureReason}
+      onPressFailed={onPressFailed}
       onPress={() =>
         onPress(
           {

@@ -1,13 +1,24 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IMAGE_LOAD_FAILED_SHORT_TEXT } from '../../lib/image-message';
 import { iconSize, media, sizes, spacing, typography } from '../theme';
 import { IconButton } from '../ui';
 
-/** Barra de cima: "Fechar" à esquerda; a direita fica vazia até o STEP-ATT-03. */
-export function ViewerTopBar({ onClose }: { onClose: () => void }) {
+type ViewerTopBarProps = {
+  onClose: () => void;
+  /** Sem `onSave` (imagem que não pôde ser exibida), a direita fica vazia. */
+  onSave?: () => void;
+  isSaving?: boolean;
+};
+
+/** Barra de cima: "Fechar" à esquerda e "Salvar no aparelho" à direita. */
+export function ViewerTopBar({
+  onClose,
+  onSave,
+  isSaving = false,
+}: ViewerTopBarProps) {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.top, { paddingTop: insets.top }]}>
@@ -17,6 +28,15 @@ export function ViewerTopBar({ onClose }: { onClose: () => void }) {
         color={media.onBackground}
         onPress={onClose}
       />
+      {onSave !== undefined && (
+        <IconButton
+          icon="download-outline"
+          label="Salvar no aparelho"
+          color={media.onBackground}
+          disabled={isSaving}
+          onPress={onSave}
+        />
+      )}
     </View>
   );
 }
@@ -27,6 +47,8 @@ type ViewerBottomBarProps = {
   metaLine: string;
   /** Um elemento só para o leitor de tela: "{legenda}. {autor}, {dia}, {hora}". */
   spokenDetails: string;
+  /** Altura da barra, para o aviso de "Salvar" aparecer acima dela. */
+  onLayout?: (event: LayoutChangeEvent) => void;
 };
 
 /** Barra de baixo: legenda (até 4 linhas) e autor com a data. */
@@ -34,12 +56,14 @@ export function ViewerBottomBar({
   caption,
   metaLine,
   spokenDetails,
+  onLayout,
 }: ViewerBottomBarProps) {
   const insets = useSafeAreaInsets();
   return (
     <View
       accessible
       accessibilityLabel={spokenDetails}
+      onLayout={onLayout}
       style={[styles.bottom, { paddingBottom: spacing.ms + insets.bottom }]}
     >
       {caption !== '' && (
@@ -74,6 +98,7 @@ const styles = StyleSheet.create({
     right: 0,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     minHeight: sizes.touchTarget,
     paddingHorizontal: spacing.xs,
   },

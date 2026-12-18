@@ -65,6 +65,34 @@ describe('imageAccessibilityLabel (screens.md §17.9)', () => {
     ).toBe('Foto enviada por você, 10:02. Enviada.');
   });
 
+  it('should say an image that failed to send can be retried', () => {
+    expect(
+      imageAccessibilityLabel({
+        author: 'você',
+        time: '10:02',
+        caption: 'praia',
+        status: 'failed',
+        failureReason: null,
+      }),
+    ).toBe(
+      'Foto enviada por você, 10:02: praia. Falha no envio, toque para tentar de novo.',
+    );
+  });
+
+  it('should give the reason of an image refused for good', () => {
+    expect(
+      imageAccessibilityLabel({
+        author: 'você',
+        time: '10:02',
+        caption: '',
+        status: 'failed',
+        failureReason: 'Não foi possível enviar. Vocês não são mais contatos.',
+      }),
+    ).toBe(
+      'Foto enviada por você, 10:02. Falha no envio: Não foi possível enviar. Vocês não são mais contatos..',
+    );
+  });
+
   it('should end with "Carregando." while the image downloads', () => {
     expect(
       imageAccessibilityLabel({

@@ -9,7 +9,10 @@ import {
 } from 'react-native';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { bubbleCorners } from '../../lib/bubble-corners';
-import type { DeliveryStatus } from '../../lib/delivery-status';
+import {
+  failureLineText,
+  type DeliveryStatus,
+} from '../../lib/delivery-status';
 import {
   IMAGE_LOAD_FAILED_SHORT_TEXT,
   IMAGE_LOAD_FAILED_TEXT,
@@ -52,10 +55,17 @@ type ImageBubbleProps = {
   /** A imagem completa não pôde ser exibida: o balão volta a `error`. */
   onFullImageError: () => void;
   onPress: () => void;
+  /** Envio com falha: o motivo da recusa (sem "Tentar de novo") ou `null`. */
+  failureReason?: string | null;
+  /** Envio com falha: o toque abre o menu da mensagem (FR-ATT-004). */
+  onPressFailed?: () => void;
 };
 
 const IMAGE_CORNER = radius.xl - 4;
 const IMAGE_CORNER_GROUPED = 2;
+
+/** Mesma dica do balão de texto com falha (MessageBubble). */
+const FAILED_SEND_HINT = 'Toque duas vezes para ver as opções';
 
 const HINTS: Record<ImageBubbleState, string | undefined> = {
   thumbnail: 'Abre a imagem.',
@@ -79,6 +89,8 @@ export function ImageBubble({
   fullImage,
   onFullImageError,
   onPress,
+  failureReason = null,
+  onPressFailed,
 }: ImageBubbleProps) {
   const styles = useThemedStyles(createStyles);
   const window = useWindowDimensions();
@@ -89,6 +101,8 @@ export function ImageBubble({
   );
   const frame = imageFrameSize(width, height, maxSide);
   const hasCaption = caption !== '';
+  // A falha do envio vem antes da imagem: o toque abre o menu dela, como no texto.
+  const isSendFailed = status === 'failed' && onPressFailed !== undefined;
   useAnnounceLoadFailure(state);
 
   const rowStyle = [
@@ -107,11 +121,12 @@ export function ImageBubble({
         time,
         caption,
         status,
+        failureReason,
         isLoading: state === 'loading',
       })}
-      accessibilityHint={HINTS[state]}
+      accessibilityHint={isSendFailed ? FAILED_SEND_HINT : HINTS[state]}
       accessibilityState={{ busy: state === 'loading' }}
-      onPress={onPress}
+      onPress={isSendFailed ? onPressFailed : onPress}
       style={({ pressed }) => [rowStyle, pressed && styles.pressed]}
     >
       <View
@@ -152,7 +167,10 @@ export function ImageBubble({
           </View>
         )}
       </View>
-      {state === 'error' && <FailureLine text={IMAGE_LOAD_FAILED_TEXT} />}
+      {isSendFailed && <FailureLine text={failureLineText(failureReason)} />}
+      {!isSendFailed && state === 'error' && (
+        <FailureLine text={IMAGE_LOAD_FAILED_TEXT} />
+      )}
     </Pressable>
   );
 }

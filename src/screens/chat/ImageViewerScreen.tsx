@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, Linking, StyleSheet, View } from 'react-native';
 import {
   ViewerBottomBar,
   ViewerError,
@@ -8,7 +8,9 @@ import {
 } from '../../components/chat/ImageViewerBars';
 import { ZoomableImage } from '../../components/chat/ZoomableImage';
 import { media, motion } from '../../components/theme';
+import { Snackbar } from '../../components/ui/Snackbar';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
+import { useSaveImage } from '../../hooks/useSaveImage';
 import { useScreenReaderEnabled } from '../../hooks/useScreenReaderEnabled';
 import { useMessageImage } from '../../hooks/useSessionImage';
 import { formatDayLabel, formatTime } from '../../lib/dates';
@@ -19,6 +21,7 @@ import {
   shownAuthor,
   spokenAuthor,
 } from '../../lib/image-message';
+import { OPEN_SETTINGS_LABEL } from '../../lib/image-save';
 import type { RootScreenProps } from '../../navigation/types';
 
 /** Foto em tela cheia com zoom (components.md, ImageViewer; FR-ATT-002). */
@@ -35,6 +38,8 @@ export function ImageViewerScreen({
   // Com leitor de tela, os controles ficam sempre visíveis.
   const isShowingControls = areControlsShown || isScreenReaderOn;
   const controlsOpacity = useControlsFade(isShowingControls, isReducedMotion);
+  const imageSave = useSaveImage(image.uri, messageId);
+  const [bottomBarHeight, setBottomBarHeight] = useState(0);
 
   const time = formatTime(createdAt);
   const dayLabel = formatDayLabel(createdAt, Date.now());
@@ -82,9 +87,16 @@ export function ImageViewerScreen({
         style={[StyleSheet.absoluteFill, { opacity: controlsOpacity }]}
         pointerEvents={isShowingControls ? 'box-none' : 'none'}
       >
-        <ViewerTopBar onClose={close} />
+        <ViewerTopBar
+          onClose={close}
+          onSave={image.uri === undefined ? undefined : imageSave.save}
+          isSaving={imageSave.isSaving}
+        />
         {image.uri !== undefined && (
           <ViewerBottomBar
+            onLayout={event =>
+              setBottomBarHeight(event.nativeEvent.layout.height)
+            }
             caption={caption}
             metaLine={imageViewerMetaLine({ author, dayLabel, time })}
             spokenDetails={imageViewerSpokenDetails({
@@ -96,8 +108,26 @@ export function ImageViewerScreen({
           />
         )}
       </Animated.View>
+      {/* Fora das barras: o aviso continua visível com os controles escondidos.
+          O Snackbar do app ficaria atrás deste modal no iOS. */}
+      {imageSave.notice !== null && (
+        <Snackbar
+          message={imageSave.notice.message}
+          action={
+            imageSave.notice.hasSettingsAction
+              ? { label: OPEN_SETTINGS_LABEL, onPress: openSettings }
+              : undefined
+          }
+          bottomOffset={bottomBarHeight}
+          onDismiss={imageSave.dismiss}
+        />
+      )}
     </View>
   );
+}
+
+function openSettings() {
+  Linking.openSettings().catch(error => console.error(error));
 }
 
 /** Opacidade das barras: fade rápido, sem animação com "Reduzir movimento". */

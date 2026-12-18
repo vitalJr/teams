@@ -86,6 +86,10 @@ export function MessageList({
       return <DateSeparator label={formatDayLabel(item.timestamp, now)} />;
     }
     const { delivery } = item.message;
+    const onPressMessageFailed =
+      delivery === undefined
+        ? undefined
+        : () => onPressFailed(item.message.id, delivery);
     const image = displayableImage(item.message);
     if (image !== undefined) {
       return (
@@ -97,6 +101,8 @@ export function MessageList({
           partnerName={partnerName}
           position={item.position}
           status={deliveryStatusOf(item.message, myUid)}
+          failureReason={delivery?.failureReason}
+          onPressFailed={onPressMessageFailed}
           onPress={onPressImage}
         />
       );
@@ -110,11 +116,7 @@ export function MessageList({
         position={item.position}
         status={deliveryStatusOf(item.message, myUid)}
         failureReason={delivery?.failureReason}
-        onPressFailed={
-          delivery === undefined
-            ? undefined
-            : () => onPressFailed(item.message.id, delivery)
-        }
+        onPressFailed={onPressMessageFailed}
       />
     );
   };
