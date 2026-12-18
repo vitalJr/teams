@@ -604,9 +604,52 @@ prf02Lists:(v)=>{
  if(v==='chat') return S.chat().replace(av('AS',4,32),avp(32,0));
  return withPhotos(S.contacts());},
 });
+/* ---------- STEP-PRF-03: perfil do contato ---------- */
+const NOT_CONTACT=`<div class="bodySmall muted" role="status" style="display:flex;gap:6px;align-items:center;justify-content:center;margin-top:8px;text-align:center">${ic('personRemove','s16')}<span>Vocês não são mais contatos.</span></div>`;
+const CP=({photo=false,ro=false,email='ana.souza@email.com',name='Ana Souza',state='',offline=false,over='',big=false}={})=>{
+ const sty=big?'<style>.cpbig .headline{font-size:44px!important;line-height:52px!important}.cpbig .bodySmall{font-size:28px!important;line-height:38px!important}.cpbig .btn{font-size:32px;height:auto;min-height:64px;padding:8px 20px}.cpbig .row56{font-size:32px;line-height:40px;padding:10px 16px}</style>':'';
+ const off=offline?`<div class="offline" role="status">${ic('offline','s20')}<span>Sem conexão. Tentando reconectar…</span></div>`:'';
+ let body;
+ if(state==='loading') body=`<div class="state" style="background:var(--background);color:var(--primary)" aria-busy="true">${SPIN}</div>`;
+ else if(state==='error') body=`<div class="state" style="background:var(--background)"><div class="ic err">${ic('alert','s56')}</div><div class="title">Não foi possível carregar</div><div class="bodySmall muted">Verifique sua conexão e tente de novo.</div><div class="btn tonal">${ic('refresh','s20')}Tentar de novo</div></div>`;
+ else {
+  const avatar=photo&&!ro?avp(96,0):av(name.split(' ').map(w=>w[0]).slice(0,2).join(''),4,96);
+  const action=ro?NOT_CONTACT:`<div class="btn tonal" style="width:auto;margin-top:8px;padding:0 20px">${ic('chat','s20')}Enviar mensagem</div>`;
+  const group=ro?'':`<div class="group" style="margin-top:24px">${srow('personRemove','Remover contato',{d:true})}${srow('ban',`Bloquear ${name}`,{d:true})}</div>`;
+  body=`<div class="${big?'cpbig':''}" style="flex:1;background:var(--background);overflow:hidden"><div class="hero"><div style="width:96px;height:96px">${avatar}</div><div class="headline center">${name}</div>${email?`<div class="bodySmall muted center" style="margin-top:-4px">${email}</div>`:''}${action}</div>${group}</div>`;
+ }
+ return `${sty}${status()}${navh('')}${off}${body}${home()}${over}`;};
+const chatHeadTap=h=>h.replace('<div class="who">','<div class="who" style="outline:2px solid var(--primary);outline-offset:2px;border-radius:12px;min-height:44px">');
+Object.assign(S,{
+prf03:(v)=>{
+ if(v==='photo') return CP({photo:true});
+ if(v==='readonly') return CP({ro:true});
+ if(v==='readonlyNoEmail') return CP({ro:true,email:''});
+ if(v==='loading') return CP({state:'loading'});
+ if(v==='error') return CP({state:'error'});
+ if(v==='offline') return CP({photo:true,offline:true});
+ if(v==='offlineSnack') return CP({photo:true,offline:true,over:snk('Sem conexão com a internet.',40,'offline')});
+ if(v==='removeConfirm') return CP({photo:true,over:dlg('Remover Ana Souza dos contatos?','','Cancelar','Remover',1)});
+ if(v==='blockConfirm') return CP({photo:true,over:dlg('Bloquear Ana Souza?',BLOCK_MSG,'Cancelar','Bloquear',1)});
+ if(v==='removed') return CP({ro:true,over:snk('Ana Souza foi removido dos contatos.',40)});
+ if(v==='blocked') return CP({ro:true,over:snk('Você bloqueou Ana Souza.',40)});
+ if(v==='longName') return CP({photo:true,name:'Maria Eduarda Albuquerque de Vasconcelos Figueiredo',email:'maria.eduarda.albuquerque.vasconcelos@email.com'});
+ if(v==='large') return CP({photo:true,big:true});
+ return CP();},
+prf03Entry:(v)=>{
+ const chatPh=S.chat().replace(av('AS',4,32),avp(32,0));
+ if(v==='chatHeader') return chatHeadTap(chatPh);
+ if(v==='chatMenu') return chatPh+sheetM('Ana Souza',[['person','Ver perfil'],['personRemove','Remover contato',1],['ban','Bloquear',1]]);
+ if(v==='chatMenuReadonly') return S.chat('readonly')+sheetM('Ana Souza',[['person','Ver perfil'],['ban','Bloquear',1]]);
+ if(v==='chatMenuBlocked') return S.chat('blocked')+sheetM('Ana Souza',[['person','Ver perfil']]);
+ if(v==='contactsSheet') return withPhotos(S.contacts())+sheetM('Ana Souza',[['person','Ver perfil'],['personRemove','Remover contato',1],['ban','Bloquear',1]]);
+ return chatPh;},
+});
+const LIST_EXTRA=[['prf03'],['prf03','photo'],['prf03','readonly'],['prf03','readonlyNoEmail'],['prf03','loading'],['prf03','error'],['prf03','offline'],['prf03','offlineSnack'],['prf03','removeConfirm'],['prf03','blockConfirm'],['prf03','removed'],['prf03','blocked'],['prf03','longName'],['prf03','large'],['prf03Entry','chatHeader'],['prf03Entry','chatMenu'],['prf03Entry','chatMenuReadonly'],['prf03Entry','chatMenuBlocked'],['prf03Entry','contactsSheet']];
 /* ---------- roteamento ---------- */
 const q=new URLSearchParams(location.search);
 const LIST=[['login'],['login','error'],['loginLoading'],['signup'],['signup','error'],['forgot'],['forgot','success'],['completeProfile'],['completeProfile','error'],['completeProfile','saving'],['completeProfile','taken'],['completeProfile','offline'],['completeProfile','loadfail'],['conversations'],['conversations','loading'],['conversations','empty'],['conversations','error'],['conversations','search'],['contacts'],['contactsEmpty'],['requests'],['requests','sent'],['account'],['account','confirm'],['chat'],['chat','empty'],['chat','failed'],['chatFailedSheet'],['chat','scroll'],['chat','long'],['addContact'],['addContact','error'],['addContact','success'],['conversations','unverified'],['account','unverified'],['chatMenu'],['chat','readonly'],['chat','blocked'],['chat','deleted'],['contactProfile'],['editProfile'],['editProfile','sheet'],['changePassword'],['blockedUsers'],['deleteAccount'],['deleteAccount','confirm'],['login','deleted'],['chat','images'],['imagePreview'],['imageViewer'],['newGroupSelect'],['newGroupName'],['chat','group'],['groupInfo'],['inAppNotice'],['con02ContactsSheet'],['con02ChatMenu'],['con02RequestSheet'],['con02BlockConfirm'],['con02BlockConfirm','request'],['con02RequestBusy'],['con02RequestDone'],['con02ChatBlocked'],['con02ChatBlocked','confirm'],['con02ChatBlocked','busy'],['con02ChatBlocked','unblocked'],['con02ChatBlocked','offline'],['con02Account'],['con02Blocked'],['con02Blocked','loading'],['con02Blocked','empty'],['con02Blocked','error'],['con02Blocked','offline'],['con02Blocked','confirm'],['con02Blocked','busy'],['con02Blocked','done'],['con02AddContactBlocked'],['con02ChatReadOnlyMenu'],['con02ChatAfterBlock'],['con02AddContactBlocker'],['con03Notice','removed'],['con03Notice','sent'],['con03Notice','sentSnack'],['con03Notice','received'],['con03Notice','blocked'],['con03Notice','loading'],['con03AddContactPrefilled'],['con03AddContactNeutral'],['acs02'],['acs02','checking'],['acs02','notyet'],['acs02','resent'],['acs02','countdown'],['acs02','toomany'],['acs02','offline'],['acs02','large'],['acs02Account'],['acs02Account','countdown'],['acs03'],['acs03','filled'],['acs03','visible'],['acs03','errors'],['acs03','same'],['acs03','wrong'],['acs03','busy'],['acs03','offline'],['acs03','toomany'],['acs03','unconfirmed'],['acs03','large'],['acs03Account'],['acs03Account','done'],['prf01'],['prf01','changed'],['prf01','empty'],['prf01','long'],['prf01','saving'],['prf01','offline'],['prf01','unconfirmed'],['prf01','discard'],['prf01','large'],['prf01Account'],['prf01Account','done'],['prf02'],['prf02','sheet'],['prf02','sheetNoPhoto'],['prf02','processing'],['prf02','newPhoto'],['prf02','removed'],['prf02','tooBig'],['prf02','noCamera'],['prf02','noGallery'],['prf02','saving'],['prf02','saveFail'],['prf02','discard'],['prf02','nameOkPhotoFail'],['prf02','photoOkNameFail'],['prf02','bothFail'],['prf02','timeoutPhoto'],['prf02','timeoutRemoval'],['prf02','timeoutBoth'],['prf02','nameOkPhotoTimeout'],['prf02','large'],['prf02Account'],['prf02Lists'],['prf02Lists','conversations'],['prf02Lists','requests'],['prf02Lists','chat']];
+LIST.push(...LIST_EXTRA);
 const render=(s,v,t)=>`<div class="phone" data-theme="${t}" id="${s}${v?'-'+v:''}-${t}">${S[s](v)}</div>`;
 const root=document.getElementById('root');
 if(q.get('s')){document.body.style.background='transparent';root.innerHTML=render(q.get('s'),q.get('v')||undefined,q.get('t')||'light');}

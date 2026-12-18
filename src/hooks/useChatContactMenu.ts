@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useBlockUser } from './useBlockUser';
 import { useChatBlockCopy } from './useChatBlockCopy';
 import { useRemoveContact } from './useRemoveContact';
@@ -8,37 +8,29 @@ type ChatMenuOptions = {
   canRemove: boolean;
   /** "Bloquear": em qualquer conversa 1:1, se eu ainda não bloqueei (Q-CON-4 = A). */
   canBlock: boolean;
+  /** "Ver perfil": sempre presente, então o menu nunca fica vazio (screens.md §12.1). */
+  onViewProfile: () => void;
 };
 
 /**
- * Estado do menu "Mais opções" do chat 1:1 (screens.md §8 e §21.1): `open`
- * para o botão do cabeçalho, `hasOptions` para mostrá-lo e as props do
- * `ContactActionsSheet`. Sem opções, o botão some e a folha fecha.
+ * Estado do menu "Mais opções" do chat 1:1 (screens.md §8, §12.1 e §21.1):
+ * `open` para o botão do cabeçalho e as props do `ContactActionsSheet`.
  */
 export function useChatContactMenu(
   contact: { id: string; name: string },
-  { canRemove, canBlock }: ChatMenuOptions,
+  { canRemove, canBlock, onViewProfile }: ChatMenuOptions,
 ) {
   const removeContact = useRemoveContact();
   const { confirmBlock } = useBlockUser();
   const blockCopy = useChatBlockCopy(contact.id);
   const [isOpen, setIsOpen] = useState(false);
   const open = useCallback(() => setIsOpen(true), []);
-  const hasOptions = canRemove || canBlock;
-
-  // Sem opções (ex.: bloqueado em outro aparelho), a folha fecha de vez: não
-  // reabre sozinha se uma opção voltar.
-  useEffect(() => {
-    if (!hasOptions) {
-      setIsOpen(false);
-    }
-  }, [hasOptions]);
 
   return {
     open,
-    hasOptions,
     sheet: {
       contactName: isOpen ? contact.name : null,
+      onViewProfile,
       onRemove: canRemove ? () => removeContact(contact) : undefined,
       // O nome do cabeçalho aparece na confirmação; a cópia guardada vem do
       // resumo ou do contato (W9).

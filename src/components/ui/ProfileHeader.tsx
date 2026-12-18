@@ -24,15 +24,18 @@ type ProfileHeaderProps = {
   name: string;
   /** uid (ou id do grupo): define a cor do avatar. */
   uid: string;
-  /** Linha abaixo do nome (e-mail, ou "{n} membros" num grupo). */
-  subtitle: string;
+  /**
+   * Linha abaixo do nome (e-mail, ou "{n} membros" num grupo). Sem ela (ex.:
+   * ex-contato sem e-mail no resumo), a linha some e só o nome é lido.
+   */
+  subtitle?: string;
   /** Foto compacta do perfil público (STEP-PRF-02). */
   photo?: string;
   /** Ação abaixo do e-mail (ex.: "Editar perfil"), fora do bloco lido junto. */
   action?: ReactNode;
 };
 
-/** Bloco centralizado com avatar `xl`, nome e e-mail (components.md §17). */
+/** Bloco centralizado com avatar `xl`, nome e e-mail, sem limite de linhas (components.md §17). */
 export function ProfileHeader({
   name,
   uid,
@@ -41,17 +44,18 @@ export function ProfileHeader({
   action,
 }: ProfileHeaderProps) {
   const styles = useThemedStyles(createStyles);
+  const hasSubtitle = subtitle !== undefined && subtitle !== '';
 
   return (
     <View style={styles.container}>
       <View
         accessible
-        accessibilityLabel={`${name}, ${subtitle}`}
+        accessibilityLabel={hasSubtitle ? `${name}, ${subtitle}` : name}
         style={styles.identity}
       >
         <Avatar name={name} uid={uid} size="xl" photo={photo} />
         <Text style={styles.name}>{name}</Text>
-        <Text style={styles.subtitle}>{subtitle}</Text>
+        {hasSubtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
       </View>
       {action !== undefined && <View style={styles.action}>{action}</View>}
     </View>

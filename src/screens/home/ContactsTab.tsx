@@ -5,6 +5,7 @@ import {
   BLOCK_LABEL,
   ContactActionsSheet,
   REMOVE_CONTACT_LABEL,
+  VIEW_PROFILE_LABEL,
 } from '../../components/contacts/ContactActionsSheet';
 import { spacing, type ColorTokens } from '../../components/theme';
 import {
@@ -37,6 +38,8 @@ export function ContactsTab() {
   const removeContact = useRemoveContact();
   const { confirmBlock } = useBlockUser();
   const navigation = useNavigation();
+  const openProfile = ({ id, name }: Contact) =>
+    navigation.navigate('ContactProfile', { contactId: id, name });
   // Contato do toque longo (ActionSheet aberto), screens.md §5.
   const [selected, setSelected] = useState<Contact | null>(null);
   // Fica no estado da aba, que continua montada ao trocar de aba.
@@ -111,6 +114,10 @@ export function ContactsTab() {
             onLongPress={() => setSelected(contact)}
             accessibilityActions={[
               {
+                label: VIEW_PROFILE_LABEL,
+                onActivate: () => openProfile(contact),
+              },
+              {
                 label: REMOVE_CONTACT_LABEL,
                 onActivate: () => removeContact(contact),
               },
@@ -121,6 +128,11 @@ export function ContactsTab() {
       />
       <ContactActionsSheet
         contactName={selected?.name ?? null}
+        onViewProfile={() => {
+          if (selected !== null) {
+            openProfile(selected);
+          }
+        }}
         onRemove={() => {
           if (selected !== null) {
             removeContact(selected);

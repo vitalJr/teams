@@ -1,6 +1,6 @@
 # Prosa: renovação de design (design-refresh)
 
-> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16; aviso "Confirme seu e-mail" revisado, STEP-ACS-02: §3.8; Trocar senha revisada, STEP-ACS-03: §3.9; Editar perfil só com o nome e nome do perfil público nas telas, STEP-PRF-01: §3.9; foto compacta, STEP-PRF-02, 2026-12-18: §3.9). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
+> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16; aviso "Confirme seu e-mail" revisado, STEP-ACS-02: §3.8; Trocar senha revisada, STEP-ACS-03: §3.9; Editar perfil só com o nome e nome do perfil público nas telas, STEP-PRF-01: §3.9; foto compacta, STEP-PRF-02, 2026-12-18: §3.9; Perfil do contato, STEP-PRF-03, 2026-12-18: §3.9). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
 > Requisitos: [`docs/requirements/design-refresh`](../../requirements/design-refresh/README.md) (DSG), mais as telas de UNR, DLV, HIS, SRC, REQ e ACS.
 > Detalhes: [decisões](decisions.md) · [componentes](components.md) · [telas](screens.md) · [tokens (`theme.ts`)](tokens/theme.ts) · [protótipo HTML](prototype/index.html)
 
@@ -22,6 +22,7 @@ Home (abas inferiores)
   │     └─ [Nova conversa] ─► Novo grupo ─► Nome do grupo ─► Chat do grupo
   │                        └► Adicionar contato
   ├─ Contatos  ─► Chat   (toque longo: Ver perfil · Remover · Bloquear)
+  Chat (toque no topo ou "…" ─► Ver perfil) e Contatos ─► Perfil do contato ─► Enviar mensagem · Remover · Bloquear
   ├─ Pedidos   Recebidos (Aceitar ─► Snackbar "Conversar") | Enviados (Cancelar)
   └─ Conta     ─► Editar perfil · Trocar senha · Usuários bloqueados
                  · Sair (confirmação) · Excluir conta ─► Confirmar ─► Login
@@ -123,6 +124,12 @@ A especificação completa de cada tela (layout, componentes, estados e textos) 
 <img src="images/contact-profile-light.png" alt="Perfil do contato" width="200"> <img src="images/contact-profile-dark.png" alt="Perfil do contato, escuro" width="200"> <img src="images/edit-profile-photo-light.png" alt="Editar perfil com foto" width="200"> <img src="images/edit-profile-photo-dark.png" alt="Editar perfil com foto, escuro" width="200">
 
 <img src="images/edit-profile-photo-light-sheet.png" alt="Opções de foto" width="200"> <img src="images/change-password-light.png" alt="Trocar senha" width="200"> <img src="images/change-password-dark.png" alt="Trocar senha, escuro" width="200"> <img src="images/blocked-users-light.png" alt="Usuários bloqueados" width="200">
+
+- **Perfil do contato** (STEP-PRF-03): abre ao tocar no avatar ou no nome no topo do chat, em "Ver perfil" no menu "…" do chat ou no toque longo em Contatos. Mostra a foto (ou as iniciais) ampliada, o nome, o e-mail, o botão "Enviar mensagem" e as ações "Remover contato" e "Bloquear {nome}", com as mesmas confirmações de sempre. Depois de remover ou bloquear, a tela mostra "Vocês não são mais contatos." e uma mensagem confirma a ação. Quem não é mais contato aparece com o nome guardado na conversa e as iniciais, sem ações. Detalhes: [screens.md §12](screens.md#12-perfil-do-contato-prf-fr-prf-003).
+
+<img src="images/contact-profile-light-photo.png" alt="Perfil do contato com foto" width="200"> <img src="images/contact-profile-dark-photo.png" alt="Perfil do contato, escuro" width="200"> <img src="images/contact-profile-light-not-contact.png" alt="Não são mais contatos" width="200"> <img src="images/contact-profile-light-removed.png" alt="Depois de remover" width="200">
+
+<img src="images/chat-light-header-profile-tap.png" alt="Toque no topo do chat" width="200"> <img src="images/chat-light-menu-view-profile.png" alt="Ver perfil no menu do chat" width="200"> <img src="images/contacts-light-sheet-view-profile.png" alt="Ver perfil em Contatos" width="200"> <img src="images/contact-profile-light-block-confirm.png" alt="Confirmar bloqueio" width="200">
 
 - **Editar perfil** (STEP-PRF-01): linha "Editar perfil" no grupo "Conta" (antes de "Trocar senha") e botão "Editar perfil" abaixo do e-mail no topo da aba Conta. A tela tem só o nome: avatar com as iniciais do nome digitado, campo "Nome", e-mail só para leitura e "Salvar", que só fica habilitado quando o nome muda (com o texto "Altere o nome para salvar."). Nome vazio ou com mais de 60 caracteres mostra o erro no campo; os espaços nas pontas são tirados. Sem internet, a mensagem aparece acima do botão. Sucesso: volta para Conta com "Perfil atualizado.". Sair com o nome alterado pergunta "Descartar alterações?". Nas listas e no chat, o nome passa a ser o atual, sem mudança visual; numa conversa somente leitura, fica o nome guardado na conversa, com iniciais. Detalhes: [screens.md §13](screens.md#13-editar-perfil-prf).
 
@@ -285,6 +292,7 @@ Texto exige 4,5:1; componentes e ícones exigem 3:1. **Todos os pares passam.**
 - `outlineVariant` é só decorativo (divisores): nenhum componente depende dele para ser identificado.
 - O fundo do balão recebido (`surfaceVariant` sobre `background`) é de baixo contraste de propósito. O balão não é um controle; o lado, a forma e o texto (14,67:1) identificam o autor. A mesma convenção do iMessage e do Material 3.
 - Estados desabilitados (opacidade 0,38) são isentos pela WCAG 1.4.3 e continuam legíveis.
+- Estado pressionado de área tocável **sem fundo próprio** (título do chat, STEP-PRF-03): opacidade 0,6 (`stateOpacity.pressed`). Mesmo durante o toque, o nome `onSurface` sobre `surface` mantém 4,52 (claro) e 6,04 (escuro). Áreas com fundo (linhas, botões) continuam com `pressedOverlay`.
 
 ## 5. Tipografia, espaçamento, raio, elevação, ícones e movimento
 
@@ -310,6 +318,7 @@ Texto exige 4,5:1; componentes e ícones exigem 3:1. **Todos os pares passam.**
 | Elevação | `level0`; `level1` (sombra 0/1/3 a 8%); `level2` (0/2/6 a 14%). No tema escuro não há sombra: a separação vem das superfícies. |
 | Ícones | `sm 16 · md 20 · lg 24 · xl 32 · hero 56` |
 | Tamanhos | toque mínimo 48; botão 48 / 36 (pequeno, com toque de 48); campo 48; item de lista ≥ 72; avatar 32 / 48 / 72; badge 20; formulário com no máximo 480 de largura; balão com no máximo 80% |
+| Opacidade de estado | `stateOpacity.disabled` 0,38 · `stateOpacity.pressed` 0,6 (só área tocável sem fundo próprio, ex.: título do chat) |
 | Movimento | 120 / 200 / 300 ms, curva `standard` (0,2, 0, 0, 1); snackbar de 4 s; skeleton depois de 150 ms; "Reduzir movimento" desliga loops e rolagens animadas |
 
 ## 6. Componentes
@@ -487,3 +496,6 @@ Perguntas em aberto para o `business-analyst-senior`:
 19. ~~**Tela depois da falha ao salvar a foto.**~~ **Respondida (A):** o perfil mantém a foto anterior; a tela mantém a nova escolha.
 20. ~~**Tempo esgotado com foto.**~~ **Respondida (B):** texto pelo que mudou; o do nome continua o aprovado.
 21. ~~**"Remover foto" sem confirmação.**~~ **Respondida (A):** sem `Alert`.
+22. ~~**Depois de remover ou bloquear pelo Perfil do contato (STEP-PRF-03).**~~ **Respondida (A, 2026-12-18, "22A 23A 24A"):** continua no perfil, que passa a "Vocês não são mais contatos.", com o Snackbar. [screens.md §12.10](screens.md#1210-perguntas-respondidas-em-2026-12-18-22a-23a-24a).
+23. ~~**"Bloquear {nome}" no perfil de quem não é mais contato.**~~ **Respondida (A):** some, como diz o requisito.
+24. ~~**Texto no perfil quando eu bloqueei a pessoa.**~~ **Respondida (A):** "Vocês não são mais contatos.".

@@ -95,7 +95,7 @@ Os passos seguem a numeração da "Ordem de implementação sugerida" do design 
 | STEP-DSG-06 | Chat: bolhas agrupadas, hora e separadores de data | FR-DSG-002; parte visual de FR-UNR-003 (hora na mensagem e separadores) | DSG-05 | UI, MOB | **Concluído** (16a8c3a) |
 | STEP-DSG-07 | Adicionar contato: erro no campo e snackbar | FR-DSG-002, BR-DSG-003 | DSG-05 | UI, MOB | **Concluído** (f80effc) |
 | STEP-DSG-08 | Partes visuais que dependem de outros requisitos da fase 1 | ver detalhe | passos de UNR, DLV, HIS, SRC | UI, MOB | A fazer (só `src/lib/dates.ts` existe) |
-| STEP-DSG-09 | Partes visuais da fase 2 (rodada 2) | ver detalhe; BR-DSG-004 | passos de ACS, REQ, CON, PRF | UI, MOB | A fazer |
+| STEP-DSG-09 | Partes visuais da fase 2 (rodada 2) | ver detalhe; BR-DSG-004 | passos de ACS, REQ, CON, PRF | UI, MOB | **Concluído** (2026-12-18, com os passos originais de ACS, REQ, CON e PRF; o STEP-PRF-04 fica fora) |
 | STEP-DSG-10 a 12 | Fase 3, fase 4 e limpeza final | — | fases 3–4 | — | A definir quando cada fase for planejada |
 
 ### Passos concluídos (STEP-DSG-01 a 07)
@@ -155,6 +155,7 @@ Observação: o commit 0cf8b66 (anterior ao design) bloqueia o pedido cruzado **
 | 2026-12-10 | Questões do design (rodada 1): avatar de grupo com iniciais, sem foto (BR-DSG-005). |
 | 2026-12-10 | Adicionada a §13 "Ordem de implementação" (fase 1), alinhada ao data-model §11 e ao design. Passos STEP-DSG-01 a 07 marcados como concluídos (commits 977c76a a f80effc). As seções seguintes foram renumeradas (14 e 15). Nenhuma regra de negócio foi alterada. |
 | 2026-12-12 | Definido o STEP-DSG-09 (fase 2, rodada 2), distribuído pelos passos de ACS, REQ, CON e PRF, como o STEP-DSG-08. O STEP-DSG-08 não foi alterado (verificação visual ainda pendente). Nenhuma regra de negócio foi alterada. |
+| 2026-12-18 | **STEP-DSG-09 concluído** com o STEP-PRF-03, último dos 10 passos originais da fase 2 (ACS, REQ, CON, PRF). O STEP-PRF-04 (FR-PRF-004), criado depois, faz a própria revisão visual e não reabre este passo. Nenhuma regra de negócio alterada. |
 
 ## 15. Perguntas em aberto
 

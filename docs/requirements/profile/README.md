@@ -3,6 +3,7 @@
 > Proposta aprovada: **#10**. Prefixo de IDs: `PRF`. Fase: **2**.
 > Status: **pronto para design e desenvolvimento** (Q22 = B: foto compacta no banco).
 > Ordem de implementação (fase 2) na §13. Q-PRF-1 respondida em 2026-12-12.
+> **2026-12-18:** nova FR-PRF-004 (perfil aberto a partir de um pedido) e STEP-PRF-04, **prontos para design e desenvolvimento** (Q-PRF-2 a Q-PRF-10 respondidas). O STEP-PRF-04 só começa depois de o STEP-PRF-03 ser testado e ter commit.
 > **Restrição (Q2 = B):** sem Firebase Storage (exige o plano Blaze) e sem Cloud Functions. Só o app + as Security Rules.
 
 ## 1. Visão geral
@@ -26,7 +27,8 @@
 
 ## 4. Escopo
 
-**Inclui:** editar o nome; foto compacta; ver o perfil de um contato.
+**Inclui:** editar o nome; foto compacta; ver o perfil de um contato; ver o perfil de quem tem pedido pendente comigo, recebido ou enviado (FR-PRF-004).
+**Fora do escopo da FR-PRF-004:** abrir perfil a partir da lista de bloqueados, de Adicionar contato ou de membros de grupo.
 **Fora do escopo:** foto em alta resolução; status ou recado; troca de e-mail.
 
 ## 5. Fluxos
@@ -66,6 +68,22 @@
 **FR-PRF-003 — Ver perfil de um contato**
 - Dado um contato, quando toco no avatar ou no nome no cabeçalho do chat, então vejo o avatar ampliado, o nome, o e-mail e as ações "Remover contato" e "Bloquear".
 
+**FR-PRF-004 — Ver o perfil de quem tem pedido pendente comigo** (BR-PRF-015, BR-PRF-016; Q-PRF-2 a Q-PRF-10, 2026-12-18)
+Como usuário, quero tocar na foto de um pedido e ver o perfil de quem está tentando me adicionar, para decidir se aceito.
+Pedido do usuário (2026-12-18): "Preciso que ao clicar na imagem do pedido também abra o perfil da pessoa que está a tentar me adicionar."
+- Dado um pedido pendente na aba Pedidos, recebido ou enviado (Q-PRF-2 = B), quando toco no avatar, no nome ou no e-mail do item (Q-PRF-3 = B), então abre a tela de perfil dessa pessoa. Os botões do item ("Aceitar", "Recusar", "Mais opções", "Cancelar") continuam com a própria ação e não abrem o perfil.
+- Dado um leitor de tela, quando foco o item do pedido, então ele oferece a ação "Ver perfil", que abre a mesma tela (Q-PRF-3 = B, como em Contatos).
+- Dado o perfil aberto, então vejo o avatar ampliado (foto do perfil público ou iniciais, BR-DSG-001), o nome do perfil público (reserva: o nome copiado no pedido; num pedido enviado antigo sem nome, o e-mail, como na FR-REQ-002) e o e-mail copiado no pedido. Sem data do pedido nem outros dados (Q-PRF-4 = A).
+- Dado um pedido recebido, então a tela mostra "Aceitar", "Recusar" e "Bloquear {nome}" (Q-PRF-5 = A); dado um pedido enviado, então mostra só "Cancelar pedido" (Q-PRF-6 = A). Confirmações e mensagens são as da aba Pedidos (BR-PRF-016).
+- Dado que aceito pela tela, então continuo nela, que passa a ser o Perfil do contato da FR-PRF-003 (com "Enviar mensagem", "Remover contato" e "Bloquear {nome}"), e vejo o Snackbar "Agora você e {nome} são contatos." (Q-PRF-7 = A).
+- Dado que recuso, cancelo ou bloqueio pela tela e confirmo, então volto para a aba Pedidos e vejo o Snackbar da ação: "Pedido recusado.", "Pedido cancelado." ou "Você bloqueou {nome}." (Q-PRF-8 = A). O item já saiu da lista.
+- Dado que cancelo a confirmação, então continuo na tela, sem mudança.
+- Dado que o pedido vira contato enquanto a tela está aberta (eu aceitei em outro aparelho, ou a pessoa aceitou o meu pedido enviado), então a tela passa a ser o Perfil do contato, sem Snackbar.
+- Dado que o pedido deixa de estar pendente sem virar contato enquanto a tela está aberta (a pessoa cancelou, recusou ou me bloqueou, ou eu agi em outro aparelho), então a tela continua aberta, sem ações, com o texto "Este pedido não está mais pendente.", o nome copiado e as iniciais (Q-PRF-9 = A). O texto não diz se foi recusa, cancelamento ou bloqueio (Q-REQ-3 = A).
+- Dado que toco numa ação e o pedido já mudou, então vejo "Este pedido não está mais pendente." (FR-REQ-003) e a tela segue as duas regras anteriores.
+- Dado que o perfil público não carrega, então a tela usa o nome copiado no pedido e as iniciais (§9).
+- Dado que estou sem internet, então a tela mostra o último estado conhecido e as ações têm as mesmas mensagens de falta de conexão e de tempo esgotado da aba Pedidos.
+
 ## 7. Regras de negócio
 
 - **BR-PRF-001.** O nome tem de 1 a 60 caracteres, sem espaços nas pontas (regras do cadastro).
@@ -81,6 +99,8 @@
 - **BR-PRF-012.** "Remover foto" aparece no menu só quando há foto e não pede confirmação; a remoção só é gravada ao tocar em "Salvar", e sair sem salvar é coberto por "Descartar alterações?" (Q21 = A, 2026-12-18).
 - **BR-PRF-013.** Salvar sem resposta em 10 s mostra um texto conforme o que mudou (Q20 = B, 2026-12-18): só o nome → texto da BR-PRF-008 (inalterado); foto nova, remoção da foto, ou nome e foto → as variantes definidas em screens.md §13.11.8-3. A tela continua aberta.
 - **BR-PRF-014.** O app pode baixar de novo a foto de um contato só quando ela muda (2026-12-18).
+- **BR-PRF-015.** (FR-PRF-004) A tela de perfil decide o que mostrar pela relação atual com a pessoa, nesta prioridade: 1) contato → Perfil do contato (FR-PRF-003); 2) pedido recebido pendente → perfil com as ações de pedido recebido; 3) pedido enviado pendente → perfil com "Cancelar pedido"; 4) nenhuma das anteriores → estado sem ações, com "Este pedido não está mais pendente." (Q-PRF-9 = A). Os estados 2 a 4 valem para a tela aberta a partir de Pedidos; aberta a partir do chat ou de Contatos, o estado 4 continua sendo "Vocês não são mais contatos." (FR-PRF-003). A relação é reavaliada ao vivo. Pelas regras atuais, o perfil público só pode ser lido nos casos 1 a 3 (§3); no caso 4 a tela usa o nome copiado e as iniciais. Exemplo: Bruno me enviou um pedido e cancela com a tela aberta → caso 4, a foto some e aparecem as iniciais "B".
+- **BR-PRF-016.** (FR-PRF-004) Ações de pedido feitas pela tela de perfil usam as mesmas gravações, confirmações e mensagens da aba Pedidos (FR-REQ-003, FR-REQ-004, FR-REQ-005, FR-CON-002; screens.md §6), sem texto novo. Depois de aceitar, a tela fica e vira Perfil do contato (Q-PRF-7 = A); depois de recusar, cancelar ou bloquear, volta para Pedidos com o Snackbar da ação (Q-PRF-8 = A). Diferença em relação à lista: o Snackbar de aceite não tem a ação "Conversar", porque "Enviar mensagem" já está na tela. Exemplo: "Recusar" no perfil pede "Recusar pedido de {nome}?" e, ao confirmar, o pedido some dos dois lados, em silêncio para o remetente (Q-REQ-2 = B, Q-REQ-3 = A).
 - **BR-PRF-009.** Conta antiga cujo nome guardado em `users` é inválido (vazio ou com mais de 60 caracteres) não ganha perfil público na criação tardia; as telas usam as cópias do nome até o usuário salvar um nome válido em Editar perfil, que cria o perfil público (2026-12-17).
 
 ## 8. Dados
@@ -105,6 +125,12 @@
 | Editar perfil: sair com alteração não salva | "Descartar alterações?" com "O novo nome não será salvo.". |
 | Nome guardado inválido em conta antiga | Sem perfil público; usa as cópias do nome até salvar um nome válido (BR-PRF-009). |
 | Lista de bloqueados | Mostra o nome copiado (não lê o perfil público). |
+| Perfil por pedido: perfil público não carrega | Nome copiado no pedido e iniciais (FR-PRF-004). |
+| Perfil por pedido: o pedido deixa de estar pendente com a tela aberta | Virou contato → Perfil do contato, sem Snackbar; senão, a tela fica sem ações, com "Este pedido não está mais pendente.", nome copiado e iniciais (BR-PRF-015, Q-PRF-9 = A). |
+| Perfil por pedido: depois de recusar, cancelar ou bloquear | Volta para Pedidos com "Pedido recusado.", "Pedido cancelado." ou "Você bloqueou {nome}." (Q-PRF-8 = A). |
+| Perfil por pedido: depois de aceitar | Fica na tela, agora Perfil do contato, com "Agora você e {nome} são contatos." (Q-PRF-7 = A). |
+| Perfil por pedido: confirmação cancelada | Continua na tela, sem mudança. |
+| Perfil por pedido: toque em ação quando o pedido já mudou | "Este pedido não está mais pendente." (FR-REQ-003, mesmo texto da aba Pedidos). |
 | Foto: salvar só a foto sem perfil público e com nome guardado inválido ou com espaços nas pontas | Nada é gravado; "Não foi possível salvar a foto. Tente novamente." (decisão "A", 2026-12-18). |
 | Câmera ou galeria não abre | "Ocorreu um erro inesperado. Tente novamente." |
 | Foto: falha ao gravar | "Não foi possível salvar a foto. Tente novamente."; perfil com a foto anterior; a tela mantém a escolha pendente (BR-PRF-011). |
@@ -137,7 +163,8 @@
 |---|---|---|---|---|---|
 | STEP-PRF-01 | Perfil público, nome atual nas telas e editar nome | FR-PRF-001, BR-PRF-001, BR-PRF-003, BR-PRF-004, BR-PRF-005, BR-PRF-007, BR-PRF-008, BR-PRF-009; fecha G11 (nome); DM-6 | STEP-ACS-01 | UI, DADOS, MOB | **Concluído** (2026-12-17) |
 | STEP-PRF-02 | Foto compacta | FR-PRF-002, BR-PRF-002, BR-PRF-010 a BR-PRF-014; fecha G16 (avatar com foto) | STEP-PRF-01 | UI, DADOS, MOB | **Concluído** (2026-12-18) |
-| STEP-PRF-03 | Perfil do contato | FR-PRF-003 | STEP-PRF-01, STEP-CON-02 | UI, MOB | A fazer |
+| STEP-PRF-03 | Perfil do contato | FR-PRF-003 | STEP-PRF-01, STEP-CON-02 | UI, MOB | **Concluído** (2026-12-18) |
+| STEP-PRF-04 | Perfil a partir de um pedido | FR-PRF-004, BR-PRF-015, BR-PRF-016 | STEP-PRF-03 (commit feito) | UI, MOB (DADOS só para confirmar que não há mudança) | A fazer (depois do commit do STEP-PRF-03, Q-PRF-10 = B; fora do escopo original do STEP-DSG-09) |
 | (fase 3) | Nome copiado em grupos | BR-PRF-006 | STEP-GRP-03 em diante | — | Entregue com os grupos ([group-chats](../group-chats/README.md)) |
 | (fase 4) | Perfil público apagado na exclusão | §9, linha "Exclusão de conta" | fase 4 | — | Entregue na fase 4 ([account-deletion](../account-deletion/README.md)) |
 
@@ -171,12 +198,31 @@
 
 ### STEP-PRF-03 — Perfil do contato
 
+> **Concluído em 2026-12-18** (teste manual aprovado; ainda sem commit e sem PR nesta data). Ver §14.
+
 - **Escopo:** tela Perfil do contato (screens.md §12), aberta ao tocar no avatar ou no nome no cabeçalho do chat, em "Ver perfil" no menu do chat e no toque longo em Contatos (os itens "Ver perfil" aparecem neste passo); avatar ampliado, nome, e-mail, "Enviar mensagem" e as ações "Remover contato" e "Bloquear {nome}", com as mesmas confirmações dos STEP-CON-01 e 02. Se não for mais contato: as ações somem e aparece "Vocês não são mais contatos.".
 - **Depende de:** STEP-PRF-01 (nome do perfil público); STEP-CON-02 (ações de remover e bloquear). A foto ampliada aparece quando o STEP-PRF-02 estiver publicado.
 - **Agentes:** UI (revisão; parte do STEP-DSG-09), MOB.
 - **O que deve continuar funcionando:** RG; menu do chat e toque longo em Contatos com remover e bloquear; conversa somente leitura.
 - **Pronto quando:** os três caminhos abrem a tela; remover e bloquear pela tela têm o mesmo resultado dos outros caminhos; numa conversa somente leitura, a tela mostra o nome do resumo, iniciais e "Vocês não são mais contatos." sem ações.
 - **Riscos e rollback:** baixo; sem mudança de regra. Rollback = reverter o commit.
+
+### STEP-PRF-04 — Perfil a partir de um pedido
+
+- **Escopo:** na aba Pedidos (Recebidos e Enviados), tocar no avatar, no nome ou no e-mail do item abre a tela de perfil da pessoa, reaproveitando a tela do STEP-PRF-03; ação "Ver perfil" para leitor de tela no item. Estados novos da tela (BR-PRF-015): pedido recebido com "Aceitar", "Recusar" e "Bloquear {nome}"; pedido enviado com "Cancelar pedido"; "Este pedido não está mais pendente." sem ações. Conteúdo: avatar ampliado, nome e e-mail (Q-PRF-4 = A). Ações com o mesmo código, confirmações e textos da aba Pedidos (BR-PRF-016); depois de aceitar, fica na tela, agora Perfil do contato (Q-PRF-7 = A); depois de recusar, cancelar ou bloquear, volta para Pedidos com o Snackbar (Q-PRF-8 = A).
+- **Dados:** nenhuma mudança esperada. Leituras que o app já faz: `contactRequests/{eu}/{x}` e `sentRequests/{eu}/{x}` (nome e e-mail copiados) e `publicProfiles/{x}`, já legível por quem tem pedido pendente nos dois sentidos (regra publicada no STEP-PRF-01, W3). Ações: W4 (cancelar), W5 (recusar), W6 (aceitar), W9 (bloquear), sem mudança. DADOS confirma isso antes do desenvolvimento.
+- **Depende de:** STEP-PRF-03 testado e com commit (Q-PRF-10 = B). O STEP-PRF-03 não muda.
+- **Agentes:** DADOS (só confirmar que não há mudança), UI (estados de pedido na tela de perfil, área de toque e ação de acessibilidade no item; revisão visual feita dentro deste passo, criado depois do fechamento do STEP-DSG-09), MOB.
+- **O que deve continuar funcionando:** RG; tudo do STEP-PRF-03 (três entradas do perfil do contato, remover e bloquear pela tela, "Vocês não são mais contatos."); aba Pedidos: aceitar, recusar, cancelar e bloquear pelo item, contadores "Recebidos (n)"/"Enviados (n)" (BR-REQ-010), badge da aba, "Este pedido não está mais pendente."; acessibilidade dos botões do item.
+- **Pronto quando:**
+  - tocar no avatar, no nome ou no e-mail de um pedido recebido e de um enviado abre o perfil com avatar, nome e e-mail; tocar nos botões do item não abre o perfil; o leitor de tela abre pela ação "Ver perfil";
+  - pedido recebido: "Aceitar" deixa a tela como Perfil do contato com "Agora você e {nome} são contatos."; "Recusar" e "Bloquear {nome}" voltam para Pedidos com "Pedido recusado." e "Você bloqueou {nome}.", e o pedido some dos dois lados (Q-REQ-2 = B, Q-CON-2 = B);
+  - pedido enviado: "Cancelar pedido" volta para Pedidos com "Pedido cancelado." e o pedido some dos dois lados;
+  - com a tela aberta: a pessoa aceita o meu pedido → Perfil do contato; a pessoa cancela, recusa ou me bloqueia → "Este pedido não está mais pendente.", sem ações, nome copiado e iniciais (sem foto);
+  - ação num pedido que já mudou → "Este pedido não está mais pendente.";
+  - sem internet: mesmas mensagens da aba Pedidos;
+  - testes unitários da escolha de estado da BR-PRF-015 (os 4 casos e a troca ao vivo); testado no Android e no iOS.
+- **Riscos e rollback:** a tela do perfil passa a ter mais estados (risco de regressão no STEP-PRF-03; testar os dois juntos); recusa e bloqueio retiram a permissão de ler o perfil público na hora, então a tela não pode depender dele depois da ação. Sem mudança de regra; rollback = reverter o commit.
 
 ## 14. Registro de decisões
 
@@ -194,6 +240,10 @@
 | 2026-12-18 | Pergunta do desenvolvimento no STEP-PRF-02, resposta do usuário: "A". Ao salvar só a foto, se a conta não tem perfil público e o nome guardado é inválido ou tem espaços nas pontas, nada é gravado e aparece a mensagem genérica "Não foi possível salvar a foto. Tente novamente." (sem texto próprio). Ajustados FR-PRF-002 e §9. |
 | 2026-12-18 | **STEP-PRF-02 concluído** (ainda sem commit e sem PR nesta data). **Dados:** validação de `photo` nas regras (data URL JPEG, caracteres base64, até 20.503 caracteres, BR-PRF-002), publicada no projeto Firebase real em 2026-12-18 com a confirmação do usuário; gravações independentes W2f e W2f-c (salvar só a foto cria o perfil público com o nome guardado relido). **App:** "Alterar foto" com câmera, galeria e "Remover foto"; recorte quadrado, 128 px, JPEG até 15 KB com uma nova tentativa; permissões de câmera e galeria com "Abrir ajustes"; mensagens por resultado (BR-PRF-010 a 013); foto nos avatares de Contatos, Conversas, Pedidos, cabeçalho do chat e Conta; iniciais mantidas na conversa somente leitura, na lista de bloqueados e para usuários excluídos. Câmera ou galeria que não abre mostra o erro genérico "Ocorreu um erro inesperado. Tente novamente." (o design não tinha texto). Novas dependências `expo-image-picker` e `expo-image-manipulator` (e atualizações de patch de `expo` e `jest-expo`). Verificações automáticas passando (typecheck, lint, 1492 testes unitários, regras 213/213, expo-doctor, export Android/iOS); 6 achados da revisão de código corrigidos (3 importantes); teste manual aprovado pelo usuário ("ja testei pode abrir o pr das alterações"). Nenhuma regra de negócio alterada além da decisão "A" acima. Limites conhecidos: o comportamento da tela é coberto só pelo teste manual; cerca de 20 KB baixados por pessoa exibida a cada abertura do app (risco aceito, §8); a otimização opcional da BR-PRF-014 não foi implementada. |
 
+| 2026-12-18 | **STEP-PRF-03 concluído** (ainda sem commit e sem PR nesta data). **Dados:** nenhuma mudança de dados nem de regras. **App:** nova tela Perfil do contato (`ContactProfile`, screens.md §12) com três entradas: cabeçalho do chat 1:1 (avatar ou nome), "Ver perfil" no menu "…" do chat e "Ver perfil" no toque longo em Contatos; remover e bloquear reaproveitam os hooks e as confirmações dos STEP-CON-01 e 02, sem texto novo; decisões do design 22A (fica no perfil depois de remover ou bloquear), 23A e 24A ("Vocês não são mais contatos." sem ações, também com pedido pendente e quando eu bloqueei); `stateOpacity.pressed` = 0,6 confirmado pelo design. Verificações automáticas passando (typecheck, lint, 1508/1508 testes unitários, 16 novos, regras 213/213, export Android/iOS); teste manual aprovado pelo usuário ("ja testei, pode abrir o PR das laterações"). Nenhuma regra de negócio alterada. Limites conhecidos: o comportamento da tela é coberto só pelo teste manual; o menu "…" do chat 1:1 agora aparece sempre (o caso de conta excluída, na fase 4, precisa escondê-lo). |
+| 2026-12-18 | Novo pedido do usuário: "Preciso que ao clicar na imagem do pedido também abra o perfil da pessoa que está a tentar me adicionar." (antes aceito como proposta). Adicionados FR-PRF-004, BR-PRF-015, BR-PRF-016, linhas na §4 e §9 e o STEP-PRF-04 (provisório, bloqueado). Confirmado nas regras (`database.rules.json`, `publicProfiles` `.read`) que quem tem pedido pendente nos dois sentidos já lê o perfil público: sem mudança de dados esperada. Abertas as Q-PRF-2 a Q-PRF-10. Nenhuma regra existente alterada. |
+| 2026-12-18 | Respostas do usuário: "2B 3B 4A 5A 6A 7A 8A 9A 10B". **Q-PRF-2 = B:** recebidos e enviados abrem o perfil. **Q-PRF-3 = B:** toque no avatar, no nome ou no e-mail; ação "Ver perfil" para leitor de tela. **Q-PRF-4 = A:** avatar, nome e e-mail, sem a data. **Q-PRF-5 = A:** recebido com Aceitar, Recusar e Bloquear. **Q-PRF-6 = A:** enviado só com Cancelar pedido. **Q-PRF-7 = A:** depois de aceitar, fica na tela, que vira Perfil do contato, com o Snackbar. **Q-PRF-8 = A:** depois de recusar, cancelar ou bloquear, volta para Pedidos com o Snackbar. **Q-PRF-9 = A:** pedido que deixa de estar pendente com a tela aberta mostra "Este pedido não está mais pendente.", sem ações, com nome copiado e iniciais. **Q-PRF-10 = B:** passo próprio, o STEP-PRF-04, depois do teste e do commit do STEP-PRF-03, que não muda. As quatro suposições (nome e e-mail copiados e iniciais como reserva; virar contato com a tela aberta leva ao Perfil do contato; sem internet, mensagens da aba Pedidos; ação num pedido já mudado mostra "Este pedido não está mais pendente.") foram mostradas ao usuário e **aceitas sem objeção** (não confirmadas de forma explícita). Atualizados FR-PRF-004, BR-PRF-015, BR-PRF-016, §4, §9, STEP-PRF-04 e §15; STEP-PRF-04 desbloqueado. |
+
 ## 15. Perguntas em aberto
 
-Nenhuma. A Q-PRF-1 foi respondida em 2026-12-12 (A: aceitar o texto do Expo Go na janela do sistema).
+Nenhuma. Q-PRF-1 respondida em 2026-12-12; Q-PRF-2 a Q-PRF-10 respondidas em 2026-12-18 (todas com a opção recomendada; ver §14).

@@ -2,12 +2,15 @@ import React from 'react';
 import { ActionSheet, type ActionSheetItem } from '../ui';
 
 /** Rótulos das ações, também usados nas `accessibilityActions` de Contatos. */
+export const VIEW_PROFILE_LABEL = 'Ver perfil';
 export const REMOVE_CONTACT_LABEL = 'Remover contato';
 export const BLOCK_LABEL = 'Bloquear';
 
 type ContactActionsSheetProps = {
   /** Pessoa escolhida; `null` deixa a folha fechada. */
   contactName: string | null;
+  /** "Ver perfil", sempre o primeiro item (screens.md §12.1). */
+  onViewProfile?: () => void;
   /** Sem `onRemove` (ex.: conversa somente leitura), o item não aparece. */
   onRemove?: () => void;
   /** Sem `onBlock` (ex.: já bloqueado), o item não aparece. */
@@ -17,15 +20,23 @@ type ContactActionsSheetProps = {
 
 /**
  * Ações de uma pessoa: toque longo em Contatos e menu "…" do chat
- * (screens.md §5, §8 e §21.1). "Ver perfil" chega no STEP-PRF-03.
+ * (screens.md §5, §8, §12.1 e §21.1).
  */
 export function ContactActionsSheet({
   contactName,
+  onViewProfile,
   onRemove,
   onBlock,
   onClose,
 }: ContactActionsSheetProps) {
   const items: ActionSheetItem[] = [];
+  if (onViewProfile !== undefined) {
+    items.push({
+      label: VIEW_PROFILE_LABEL,
+      icon: 'person-outline',
+      onPress: onViewProfile,
+    });
+  }
   if (onRemove !== undefined) {
     items.push({
       label: REMOVE_CONTACT_LABEL,
