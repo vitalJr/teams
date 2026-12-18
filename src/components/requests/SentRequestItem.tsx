@@ -1,4 +1,8 @@
 import React from 'react';
+import {
+  OPEN_PROFILE_HINT,
+  VIEW_PROFILE_LABEL,
+} from '../contacts/ContactActionsSheet';
 import { Avatar, Button, ListItem } from '../ui';
 
 type SentRequestItemProps = {
@@ -12,6 +16,8 @@ type SentRequestItemProps = {
   timeAgo: string;
   isCancelling: boolean;
   onCancel: () => void;
+  /** Parte de cima do item (e ação "Ver perfil"): abre o perfil (screens.md §12.11.1). */
+  onOpenProfile: () => void;
 };
 
 /** Pedido enviado, com "Cancelar" (screens.md §6). */
@@ -23,6 +29,7 @@ export function SentRequestItem({
   timeAgo,
   isCancelling,
   onCancel,
+  onOpenProfile,
 }: SentRequestItemProps) {
   const title = name ?? email;
 
@@ -35,6 +42,11 @@ export function SentRequestItem({
       accessibilityLabel={[`Pedido para ${title}`, name && email, timeAgo]
         .filter(part => Boolean(part))
         .join(', ')}
+      accessibilityHint={OPEN_PROFILE_HINT}
+      onPress={onOpenProfile}
+      accessibilityActions={[
+        { label: VIEW_PROFILE_LABEL, onActivate: onOpenProfile },
+      ]}
       actions={
         // Na linha de ações, fora do item, para ser um botão próprio no leitor de tela.
         <Button

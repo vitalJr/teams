@@ -71,6 +71,8 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 | Após aceitar (W6), os dois leem (agora contatos) | ✅ | PRF-01 |
 | Após remover o contato (W8), nenhum dos dois lê o outro (BR-PRF-005) | ❌ | PRF-01 |
 | Após bloquear um contato ou um pedido pendente (W9), nenhum dos dois lê o outro | ❌ | PRF-01 |
+| Listener já ligado em `publicProfiles` dos dois lados de um pedido pendente: depois de W5, W4 ou W9 é cancelado com `permission_denied` | ❌ (cancelado) | PRF-04 |
+| Listener já ligado dos dois lados de um pedido pendente: depois de W6 continua vivo e recebe a troca de nome seguinte | ✅ | PRF-04 |
 | Terceiro com pedido ou contato com um contato de Alice lê Alice | ❌ | PRF-01 |
 
 ## 3. Pedidos

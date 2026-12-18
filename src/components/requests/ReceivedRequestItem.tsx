@@ -2,6 +2,10 @@ import React from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useTheme } from '../../hooks/useTheme';
 import { sizes } from '../theme';
+import {
+  OPEN_PROFILE_HINT,
+  VIEW_PROFILE_LABEL,
+} from '../contacts/ContactActionsSheet';
 import { Avatar, Button, IconButton, ListItem } from '../ui';
 
 type ReceivedRequestItemProps = {
@@ -18,6 +22,8 @@ type ReceivedRequestItemProps = {
   onDecline: () => void;
   /** "Mais opções": abre a folha com "Bloquear {nome}" (screens.md §6). */
   onMoreOptions: () => void;
+  /** Parte de cima do item (e ação "Ver perfil"): abre o perfil (screens.md §12.11.1). */
+  onOpenProfile: () => void;
 };
 
 /** Pedido recebido, com "Aceitar", "Recusar" e "Mais opções" numa linha própria. */
@@ -31,6 +37,7 @@ export function ReceivedRequestItem({
   onAccept,
   onDecline,
   onMoreOptions,
+  onOpenProfile,
 }: ReceivedRequestItemProps) {
   const { colors } = useTheme();
   const isBusy = pendingAction !== undefined;
@@ -42,6 +49,11 @@ export function ReceivedRequestItem({
       subtitle={email}
       meta={timeAgo}
       accessibilityLabel={`Pedido de ${name}, ${email}, ${timeAgo}`}
+      accessibilityHint={OPEN_PROFILE_HINT}
+      onPress={onOpenProfile}
+      accessibilityActions={[
+        { label: VIEW_PROFILE_LABEL, onActivate: onOpenProfile },
+      ]}
       actions={
         <>
           <Button

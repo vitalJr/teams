@@ -6,6 +6,7 @@ import { UNKNOWN_CONTACT_NAME } from '../../lib/format';
 import { emailKey } from '../../lib/keys';
 import { subscribeList, type Unsubscribe } from '../../lib/realtime';
 import { withTimeout } from '../../lib/timeout';
+import { REQUEST_NOT_PENDING_MESSAGE } from '../../lib/request-profile';
 import { parseInput } from '../../lib/validation';
 import { EmailSchema } from '../auth/auth.schema';
 import {
@@ -151,7 +152,7 @@ async function assertCanRequest(uid: string, targetUid: string): Promise<void> {
 }
 
 const notPendingError = () =>
-  new AppError('request-not-pending', 'Este pedido não está mais pendente.');
+  new AppError('request-not-pending', REQUEST_NOT_PENDING_MESSAGE);
 
 /** `true` quando o caminho existe (ex.: o lado do pedido que eu posso ler). */
 async function pathExists(path: string): Promise<boolean> {

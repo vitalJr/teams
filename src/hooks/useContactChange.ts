@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { OFFLINE_MESSAGE } from '../lib/errors';
-import { changeFailureMessage } from '../lib/pending-change';
+import { changeFailureMessage, isChangeApplied } from '../lib/pending-change';
 import { useIsConnected } from './useConnection';
 import { useSnackbar } from './useSnackbar';
 
@@ -41,18 +41,34 @@ export function useContactChange() {
     });
   }, []);
 
+  /**
+   * Devolve `true` quando a mudança vale no aparelho (sucesso ou tempo
+   * esgotado). `isAboveTabBar`: a tela volta para as abas depois disso, e o
+   * Snackbar dessa mudança já aparece acima da tab bar.
+   */
   const run = useCallback(
-    async (id: string, successMessage: string, change: () => Promise<void>) => {
+    async (
+      id: string,
+      successMessage: string,
+      change: () => Promise<void>,
+      { isAboveTabBar = false }: { isAboveTabBar?: boolean } = {},
+    ): Promise<boolean> => {
       if (!isConnectedNow.current) {
         showSnackbar({ message: OFFLINE_MESSAGE });
-        return;
+        return false;
       }
       setPending(id, true);
       try {
         await change();
-        showSnackbar({ message: successMessage });
+        showSnackbar({ message: successMessage, isAboveTabBar });
+        return true;
       } catch (error) {
-        showSnackbar({ message: changeFailureMessage(successMessage, error) });
+        const isApplied = isChangeApplied(error);
+        showSnackbar({
+          message: changeFailureMessage(successMessage, error),
+          isAboveTabBar: isAboveTabBar && isApplied,
+        });
+        return isApplied;
       } finally {
         if (isMounted.current) {
           setPending(id, false);

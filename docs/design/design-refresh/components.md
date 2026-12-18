@@ -139,6 +139,7 @@
 - **Estados:** pressionado com `pressedOverlay`; foco com anel `primary` interno.
 - **Acessibilidade:** um único elemento acessível, com rótulo composto, por exemplo "Ana Souza, 2 mensagens não lidas, Combinado!, às 14:05" (regra completa em screens.md §4). As ações de `actions` ficam fora desse elemento, como botões próprios.
 - **Fonte ampliada:** a altura cresce; `meta` e `trailing` passam para baixo do título quando não couberem.
+- **[muda, STEP-PRF-04]** prop `accessibilityHint?` repassada ao `Pressable`. Itens de Pedidos (`ReceivedRequestItem`, `SentRequestItem`) ganham `onOpenProfile`: vira o `onPress` do item (só a parte de cima; `actions` continua fora), com `accessibilityHint="Abre o perfil."` e `accessibilityActions=[{ label: VIEW_PROFILE_LABEL }]`. Rótulo do item sem mudança. Detalhes: screens.md §12.11.1.
 
 ## 8. SearchField [novo]
 
@@ -332,7 +333,15 @@
 - Bloco centralizado: `Avatar xl` (96), nome em `headline`, e-mail em `bodySmall` (`onSurfaceVariant`), padding `spacing.lg`.
 - **`action?: ReactNode` [muda, STEP-PRF-01]:** slot abaixo do e-mail para um botão (na aba Conta: `Button tonal sm` "Editar perfil", sem `fullWidth`, centralizado, `spacing.md` acima, valor do componente). O bloco nome + e-mail continua um único elemento acessível; o `action` fica **fora** dele (irmão, não filho do `View accessible`), senão o leitor de tela não chega ao botão. Sem `action`, nada muda (Dados do grupo). No Perfil do contato o `action` é "Enviar mensagem" (`Button tonal` `md`, sem `fullWidth`) ou, quando não é mais contato, a linha "Vocês não são mais contatos." (screens.md §12.2 e §12.5).
 - **`photo?` [muda, STEP-PRF-02]:** repassado ao `Avatar`.
+- **Slot `action` no perfil por pedido [STEP-PRF-04]:** recebido = linha `Button filled md` "Aceitar" + `Button outline md` "Recusar" (centralizada, `gap` `spacing.ms`, `flexWrap`; com fonte grande, um embaixo do outro na largura da coluna); enviado = vazio; não pendente = linha "Este pedido não está mais pendente." (`mail-outline`), no mesmo estilo de "Vocês não são mais contatos." (pode ser o mesmo componente de nota com `icon` e `text`). screens.md §12.11.2.
 - **`subtitle` opcional [muda, STEP-PRF-03]:** sem e-mail (ex-contato sem e-mail no resumo da conversa), a linha não aparece e o rótulo acessível fica só "{nome}". Nome e e-mail sem limite de linhas (quebram).
+
+### Perfil por pedido: hooks e rota [muda, STEP-PRF-04]
+
+- Sem componente visual novo. Rota `ContactProfile` ganha `from: 'requests'` e `email?` (screens.md §12.11.3).
+- Escolha do estado (BR-PRF-015) numa função pura em `src/lib/` (ao lado de `contactProfileState`), com os 4 casos + "já foi contato" (pergunta 26) e testes unitários.
+- `useRequestActions`: as ações aceitam opções `{ offerChat?: boolean; onDone?: () => void }`. Na lista, nada muda (`offerChat` padrão `true`); no perfil, `offerChat: false` (Snackbar de aceite sem "Conversar") e `onDone` = `goBack()` para recusar e cancelar. `useBlockUser().confirmBlock` ganha o mesmo `onDone` (voltar) quando chamado do perfil por pedido. Textos, confirmações e gravações sem mudança (BR-PRF-016).
+- Enquanto uma ação do perfil está em andamento (ou até o contato chegar depois de "Aceitar"), a tela congela o estado exibido (screens.md §12.11.4, "Sem estado intermediário").
 
 ### ChatHeaderTitle [muda, STEP-PRF-03]
 

@@ -4,7 +4,8 @@ import { useThemedStyles } from '../../hooks/useTheme';
 import type { ContactProfileDetails } from '../../lib/contact-profile';
 import { sizes, spacing, type ColorTokens } from '../theme';
 import { Button, ProfileHeader, SettingsGroup, SettingsRow } from '../ui';
-import { NotContactNote } from './NotContactNote';
+import { NOT_CONTACTS_MESSAGE } from '../../lib/contact-profile';
+import { ProfileNote } from './ProfileNote';
 import { REMOVE_CONTACT_LABEL } from './ContactActionsSheet';
 
 type ContactProfileContentProps = {
@@ -53,7 +54,10 @@ export function ContactProfileContent({
                 onPress={onSendMessage}
               />
             ) : (
-              <NotContactNote />
+              <ProfileNote
+                icon="person-remove-outline"
+                message={NOT_CONTACTS_MESSAGE}
+              />
             )}
           </View>
         }
