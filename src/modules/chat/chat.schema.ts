@@ -7,15 +7,61 @@ export const MESSAGE_MAX_LENGTH = 1000;
 export const MessageTypeSchema = z.enum(['text']);
 export type MessageType = z.infer<typeof MessageTypeSchema>;
 
+/** Prefixo obrigatório da miniatura e da imagem completa (BR-ATT-001/002). */
+export const IMAGE_DATA_URL_PREFIX = 'data:image/jpeg;base64,';
+/** Formato aceito pelas regras: prefixo + base64 com até 2 `=` no fim. */
+export const IMAGE_DATA_URL_PATTERN =
+  /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
+/** Miniatura (64 px, até 4 KB): data URL inteira com até 6.000 caracteres (BR-ATT-002). */
+export const IMAGE_THUMBNAIL_MAX_LENGTH = 6000;
+/** Imagem completa (1024 px, até 150 KB): data URL inteira com até 200.000 caracteres (BR-ATT-002). */
+export const IMAGE_ATTACHMENT_MAX_LENGTH = 200000;
+/** Lado máximo da imagem completa, em px (BR-ATT-002, BR-ATT-006). */
+export const IMAGE_MAX_DIMENSION = 1024;
+
+const ImageDimensionSchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(IMAGE_MAX_DIMENSION);
+
+/**
+ * `messages/{chatId}/{messageId}/image` (DM-12): miniatura e dimensões da
+ * imagem completa depois da compressão (BR-ATT-006). Mesmo formato e limites
+ * das regras.
+ */
+export const MessageImageSchema = z.object({
+  thumbnail: z
+    .string()
+    .max(IMAGE_THUMBNAIL_MAX_LENGTH)
+    .regex(IMAGE_DATA_URL_PATTERN),
+  width: ImageDimensionSchema,
+  height: ImageDimensionSchema,
+});
+export type MessageImage = z.infer<typeof MessageImageSchema>;
+
+/**
+ * `attachments/{chatId}/{messageId}` (DM-12): imagem completa, lida só por id
+ * e só ao tocar na miniatura (FR-ATT-002). Valor inválido = falha de download.
+ */
+export const AttachmentSchema = z
+  .string()
+  .max(IMAGE_ATTACHMENT_MAX_LENGTH)
+  .regex(IMAGE_DATA_URL_PATTERN);
+
 /**
  * `/messages/{chatId}/{messageId}`. A leitura é tolerante: mensagens antigas
- * não têm `type` (são texto) e tipos futuros (imagem, sistema) não são
- * descartados; a tela mostra um aviso para os tipos que não conhece.
+ * não têm `type` (são texto) e tipos futuros (sistema) não são descartados; a
+ * tela mostra um aviso para os tipos que não conhece. Imagem (`type: 'image'`):
+ * `text` é a legenda (`''` sem legenda) e `image` fica `undefined` quando falta
+ * ou está fora do formato; nesse caso a tela mostra o mesmo aviso (§9 de
+ * attachments), sem descartar a mensagem nem travar a lista.
  */
 export const MessageSchema = z.object({
   type: z.string().default('text'),
   senderUid: z.string(),
   text: z.string().default(''),
+  image: MessageImageSchema.optional().catch(undefined),
   createdAt: z.number(),
 });
 export type Message = WithId<z.infer<typeof MessageSchema>>;

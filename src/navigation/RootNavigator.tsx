@@ -8,6 +8,7 @@ import { ChatHeaderTitle } from '../components/chat/ChatHeaderTitle';
 import { LoadingView } from '../components/ui';
 import { useAuthState } from '../hooks/useAuth';
 import { useProfile } from '../hooks/useProfile';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useTheme } from '../hooks/useTheme';
 import { AddContactScreen } from '../screens/contacts/AddContactScreen';
 import { ChangePasswordScreen } from '../screens/account/ChangePasswordScreen';
@@ -18,6 +19,7 @@ import { ContactProfileScreen } from '../screens/contacts/ContactProfileScreen';
 import { CompleteProfileScreen } from '../screens/auth/CompleteProfileScreen';
 import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
 import { HomeScreen } from '../screens/home/HomeScreen';
+import { ImageViewerScreen } from '../screens/chat/ImageViewerScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { ProfileErrorScreen } from '../screens/auth/ProfileErrorScreen';
 import { SignUpScreen } from '../screens/auth/SignUpScreen';
@@ -38,6 +40,11 @@ export function RootNavigator() {
   const screenOptions = useMemo(
     () => ({ headerTintColor: theme.colors.primary }),
     [theme],
+  );
+  const isReducedMotion = useReduceMotion();
+  const imageViewerOptions = useMemo(
+    () => imageViewerOptionsFor(isReducedMotion),
+    [isReducedMotion],
   );
 
   if (user === undefined || (user !== null && profile.status === 'loading')) {
@@ -115,6 +122,11 @@ export function RootNavigator() {
               // Sem título visível; o texto serve ao histórico e ao voltar do iOS.
               options={{ title: 'Perfil do contato', headerTitle: '' }}
             />
+            <Stack.Screen
+              name="ImageViewer"
+              component={ImageViewerScreen}
+              options={imageViewerOptions}
+            />
           </>
         )}
       </Stack.Navigator>
@@ -130,5 +142,17 @@ function chatOptions({
   return {
     title: name,
     headerTitle: () => <ChatHeaderTitle name={name} uid={contactId} />,
+  };
+}
+
+/** Visualizador de imagem: tela cheia, sem cabeçalho, em fade (components.md). */
+function imageViewerOptionsFor(
+  isReducedMotion: boolean,
+): NativeStackNavigationOptions {
+  return {
+    headerShown: false,
+    presentation: 'fullScreenModal',
+    animation: isReducedMotion ? 'none' : 'fade',
+    orientation: 'portrait',
   };
 }

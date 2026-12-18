@@ -176,7 +176,7 @@ Novo `describe('bloqueios (blocks, STEP-CON-02)', …)` em `rules-tests/database
 
 ## 5. Mensagens 1:1
 
-> Fase 1 (STEP-SEC-03): implementados em `database.rules.test.mts` ("mensagens 1:1: chave canônica, consulta e formato"), exceto W11 com resumos/`INC` (STEP-GRP-02) e bloqueio (fase 2). Também: `type` ausente, `image`, `system` ou `TEXT` negados; ids `_alice`, `alice_`, `alice__bob` e sem `_` negados; leitura por id permitida ao participante; mensagem antiga sem `type` legível; contato de um lado só não envia.
+> Fase 1 (STEP-SEC-03): implementados em `database.rules.test.mts` ("mensagens 1:1: chave canônica, consulta e formato"), exceto W11 com resumos/`INC` (STEP-GRP-02) e bloqueio (fase 2). Também: `type` ausente, `image` (sem `image` e anexo; aceito com eles desde o STEP-ATT-01, §8), `system` ou `TEXT` negados; ids `_alice`, `alice_`, `alice__bob` e sem `_` negados; leitura por id permitida ao participante; mensagem antiga sem `type` legível; contato de um lado só não envia.
 
 | Caso | Esperado |
 |---|---|
@@ -238,6 +238,8 @@ Novo `describe('bloqueios (blocks, STEP-CON-02)', …)` em `rules-tests/database
 | Apagar para mim (W16); Eve grava `hiddenMessages/alice` | ✅ / ❌ |
 
 ## 8. Imagens
+
+> **STEP-ATT-01 (DM-12), 2026-12-18:** implementados em `database.rules.test.mts`, bloco "imagens (messages.image + attachments, STEP-ATT-01)" (17 testes; 232 no total, todos passam), só 1:1. Também cobertos: prévia "Foto" ou legenda diferente da mensagem, `lastMessageType: 'text'` numa imagem, legenda vazia ou com 1.001 caracteres (1 e 1.000 aceitos), miniatura e anexo fora do base64 ou só com o prefixo, anexo que não é texto, `image` ou anexo junto de mensagem de texto, anexo com id diferente do da mensagem, campo extra em `image`, apagar o anexo (negado para todos até o W15), W13 sem contato, com bloqueio nos dois sentidos, para conta excluída e por Eve; anexo legível por ex-contato e com bloqueio (FR-ATT-006); página do histórico traz a miniatura; W11 de texto sem mudança. **Fica para depois:** "membro de grupo lê anexo de antes da entrada" (passo 9, grupos) e exclusão do anexo no W15 com a premissa V7 (MSG).
 
 | Caso | Esperado |
 |---|---|

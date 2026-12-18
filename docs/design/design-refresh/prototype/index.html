@@ -715,6 +715,77 @@ prf04:(v)=>{
  default: return RP();}},
 });
 LIST_EXTRA.push(['prf04Entry'],['prf04Entry','sent'],['prf04Entry','a11y'],['prf04Entry','declined'],['prf04Entry','cancelled'],...['','initials','sent','sentPhoto','sentEmailOnly','accepting','declining','accepted','declineConfirm','blockConfirm','cancelConfirm','gone','sentGone','goneSnack','offline','offlineSnack','large'].map(v=>v?['prf04',v]:['prf04']));
+/* ---------- STEP-ATT-01: receber e ver imagens ---------- */
+const SPIN2=(s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.5" stroke-dasharray="40 20" stroke-linecap="round"/></svg>`;
+const imDims=(w,h)=>{let r=Math.min(2,Math.max(.5,w/h));return r>=1?[240,Math.round(240/r)]:[Math.round(240*r),240];};
+const imB=({mine=false,pos='single',w=1024,h=768,st='loaded',cap='',time='13:40',stat='',hue=0,bigF=false})=>{
+ const [W,H]=imDims(w,h);
+ const side=mine?'right':'left';
+ const rad=(c)=>{const g={first:['bottom'],mid:['top','bottom'],last:['top']}[pos]||[];return g.includes(c)?2:16;};
+ const r=`border-top-${side}-radius:${rad('top')}px;border-bottom-${side}-radius:${rad('bottom')}px;border-top-${mine?'left':'right'}-radius:16px;border-bottom-${mine?'left':'right'}-radius:16px`;
+ const blur=st!=='loaded';
+ const ph=st==='placeholder';
+ const seal=st==='thumb'||ph?ic('image','s20'):st==='loading'?SPIN2(22):st==='error'?ic('refresh','s20'):'';
+ const stIc=stat?ic(stat,'s14'):'';
+ const fs=bigF?'font-size:18px;':'';
+ const pill=!cap?`<div class="timepill" style="${fs}">${time}${stIc}</div>`:'';
+ const img=`<div class="picwrap" style="width:${W}px;height:${H}px;${r}">${ph?`<div style="width:100%;height:100%;background:var(--outlineVariant)"></div>`:`<div class="pic ${blur?'blur':''}" style="width:100%;height:100%;border-radius:0;${hue?`filter:${blur?'blur(6px) ':''}hue-rotate(${hue}deg)`:''}"></div>`}${seal?`<div class="seal">${seal}</div>`:''}${pill}</div>`;
+ const capB=cap?`<div style="padding:4px 8px 2px;max-width:${W}px;${bigF?'font-size:32px;line-height:40px':''}">${cap}</div><div class="meta" style="padding:0 8px 2px;${bigF?'font-size:18px;line-height:24px':''}">${time}${stIc}</div>`:'';
+ const cls=`b ${mine?'mine':'theirs'} ${pos==='single'||pos==='first'?'gstart':''} ${pos==='first'?'first':pos==='mid'?'mid':pos==='last'?'last':''} img`;
+ const err=st==='error'?`<div class="failnote" style="align-self:${mine?'flex-end':'flex-start'};max-width:80%;${bigF?'font-size:24px;line-height:32px':''}">${ic('alert','s14')}<span>Não foi possível carregar a imagem. Tocar para tentar de novo.</span></div>`:'';
+ return `<div class="${cls}" style="max-width:none">${img}${capB}</div>${err}`;
+};
+const txB=(t,mine,pos='single',time='13:42',stat='')=>`<div class="b ${mine?'mine':'theirs'} ${pos==='single'||pos==='first'?'gstart':''} ${pos==='first'?'first':pos==='mid'?'mid':pos==='last'?'last':''}">${t}<div class="meta">${time}${stat?' '+ic(stat,'s14'):''}</div></div>`;
+const chHead=(name='Ana Souza',ini='AS',ci=4)=>`<div class="chathead"><div class="iconbtn primary">${ic('back')}</div><div class="who">${av(ini,ci,32)}<span class="title ellip">${name}</span></div><div class="iconbtn">${ic('more')}</div></div>`;
+const chComposer=()=>`<div class="composer"><div class="row"><div class="field2 muted">Mensagem</div><div class="send off" aria-label="Enviar mensagem">${ic('send','s20')}</div></div>${home()}</div>`;
+const chat01=({msgs,foot=chComposer(),off=false,over=''})=>`${status()}${chHead()}${off?OFFB:''}<div class="msgs">${msgs}</div>${foot}${over}`;
+const baseMsgs=(s1='thumb',s2='loaded')=>`<div class="sep">Hoje</div>
+ ${imB({pos:'first',st:s1,time:'13:40',w:1024,h:576})}
+ ${imB({pos:'last',st:s2,cap:'Vista do escritório novo 😍',time:'13:41',w:1024,h:576,hue:0})}
+ ${imB({mine:true,pos:'single',st:'loaded',w:819,h:1024,time:'13:47',stat:'check',hue:200})}`;
+const VIEW=({controls=true,zoom=false,cap='Vista do escritório novo 😍',who='Ana Souza · Hoje, 13:41',err=false,big=false,sr=''})=>`<div class="status" style="background:#000;color:${controls?'#fff':'#000'}">${status().slice(20,-6)}</div><div style="flex:1;background:#000;display:flex;flex-direction:column;color:#fff;position:relative;overflow:hidden">
+ <div style="display:flex;justify-content:space-between;padding:0 4px;min-height:48px;${controls?'':'visibility:hidden'}"><div class="iconbtn" style="color:#fff" title="Fechar">${ic('closeX')}</div><div style="width:48px"></div></div>
+ <div style="flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden">${err?`<div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:32px;text-align:center">${ic('alert','s32')}<span class="body">Não foi possível carregar a imagem.</span></div>`:zoom?`<div style="width:390px;height:292px;overflow:visible;display:flex;align-items:center;justify-content:center"><div class="pic" style="width:975px;height:730px;flex:none;border-radius:0;transform:translate(-180px,40px)"></div></div>`:`<div class="pic" style="width:390px;height:292px;border-radius:0"></div>`}</div>
+ ${controls&&!err?`<div style="background:rgba(0,0,0,.55);padding:12px 16px;${big?'font-size:28px;line-height:36px':''}" class="${big?'':'bodySmall'}">${cap?`<div class="${big?'':'body'}" style="${big?'font-size:32px;line-height:40px;':''}display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden">${cap}</div>`:''}<div style="opacity:1;margin-top:${cap?4:0}px">${who}</div></div>`:''}
+ <div class="homeind" style="--onSurface:${controls?'#fff':'#555'}"></div>${sr}</div>`;
+const CONV01=[
+ ['Fernanda Alves','FA',3,'Foto','14:12',1,1],
+ ['Ana Souza','AS',4,'Vista do escritório novo 😍','13:47',0,1],
+ ['Bruno Lima','BL',1,'Você: Foto','13:22',0,1],
+ ['Carla Mendes','CM',2,'Você: Praia de domingo com a família','Ontem',0,1],
+ ['Diego Rocha','DR',5,'Você: Fechado, até sexta','terça',0,0],
+ ['Gustavo Pereira','GP',7,'Até mais!','28/10/2026',0,0],
+];
+const convItem01=c=>`<div class="li ${c[5]?'unread':''}">${av(c[1],c[2])}<div class="txt"><div class="l1"><span class="title name ellip">${c[0]}</span><span class="caption time muted">${c[4]}</span></div><div class="l2"><span class="bodySmall prev muted ellip" style="display:flex;gap:4px;align-items:center">${c[6]?`<span style="flex:none;display:inline-flex">${ic('image','s16')}</span>`:''}<span class="ellip">${c[3]}</span></span>${c[5]?`<span class="badge">${c[5]}</span>`:''}</div></div></div>`;
+Object.assign(S,{
+att01Chat:(v)=>{
+ switch(v){
+ case 'loading': return chat01({msgs:baseMsgs('loading','loaded')});
+ case 'error': return chat01({msgs:baseMsgs('error','loaded')});
+ case 'offline': return chat01({off:true,msgs:baseMsgs('error','loaded')});
+ case 'placeholder': return chat01({msgs:`<div class="sep">Hoje</div>${imB({st:'placeholder',time:'13:40'})}${imB({st:'thumb',w:1024,h:300,time:'13:41',hue:90})}${txB('Mensagem não suportada nesta versão.',false,'single','13:43')}`});
+ case 'mine': return chat01({msgs:`<div class="sep">Hoje</div>${txB('Olha a foto que tirei ontem',true,'first','10:02','check')}${imB({mine:true,pos:'mid',st:'thumb',time:'10:02',stat:'check',hue:160})}${imB({mine:true,pos:'last',st:'loaded',cap:'Pôr do sol no lago',time:'10:03',stat:'check',w:768,h:1024,hue:160})}${txB('Que demais!',false,'single','10:10')}`});
+ case 'readonly': return chat01({msgs:baseMsgs('thumb','loaded'),foot:ro('personRemove','Vocês não são mais contatos.','Enviar pedido')});
+ case 'blocked': return chat01({msgs:baseMsgs('thumb','loaded'),foot:ro('ban','Você bloqueou Ana Souza.','Desbloquear')});
+ case 'large': return chat01({msgs:`<div class="sep" style="font-size:18px;line-height:24px">Hoje</div>${imB({pos:'first',st:'error',time:'13:40',bigF:true})}${imB({pos:'last',st:'loaded',cap:'Vista do escritório novo 😍',time:'13:41',bigF:true})}`});
+ case 'a11y': return chat01({msgs:baseMsgs('thumb','loaded').replace('<div class="b theirs gstart first img"','<div class="b theirs gstart first img" style="outline:3px solid var(--primary);outline-offset:2px;max-width:none"'),over:SR('“Foto enviada por Ana Souza, 13:40. Botão. Abre a imagem.”<br>Na outra: “Foto enviada por Ana Souza, 13:41: Vista do escritório novo. Botão. Abre a imagem.”')});
+ default: return chat01({msgs:baseMsgs('thumb','loaded')});}},
+att01Viewer:(v)=>{
+ switch(v){
+ case 'hidden': return VIEW({controls:false});
+ case 'zoom': return VIEW({controls:false,zoom:true});
+ case 'nocaption': return VIEW({cap:'',who:'Ana Souza · Hoje, 13:40'});
+ case 'mine': return VIEW({cap:'Pôr do sol no lago',who:'Você · Hoje, 10:03'});
+ case 'error': return VIEW({err:true});
+ case 'large': return VIEW({big:true});
+ case 'a11y': return VIEW({sr:SR('Foco em “Fechar. Botão.”<br>Imagem: “Foto enviada por Ana Souza, 13:41: Vista do escritório novo. Imagem.”<br>Gesto de escape / Voltar fecha.')});
+ default: return VIEW({});}},
+att01List:(v)=>{
+ if(v==='search') return `${status()}${lt('Conversas',{act:'create',search:'praia'})}<div class="list">${convItem01(CONV01[3])}</div>${tabs(0,{conv:'1'})}`;
+ if(v==='a11y') return `${status()}${lt('Conversas',{act:'create',search:''})}<div class="list">${CONV01.map(convItem01).join('').replace('<div class="li unread">','<div class="li unread" style="outline:3px solid var(--primary);outline-offset:-3px">')}</div>${SR('“Fernanda Alves, 1 mensagem não lida, Foto, às 14:12. Botão.”<br>Com legenda: “Ana Souza, Foto, Vista do escritório novo, às 13:47.”')}${tabs(0,{conv:'1'})}`;
+ return `${status()}${lt('Conversas',{act:'create',search:''})}<div class="list">${CONV01.map(convItem01).join('')}</div>${tabs(0,{conv:'1'})}`;},
+});
+LIST_EXTRA.push(...['','loading','error','offline','placeholder','mine','readonly','blocked','large','a11y'].map(v=>v?['att01Chat',v]:['att01Chat']),...['','hidden','zoom','nocaption','mine','error','large','a11y'].map(v=>v?['att01Viewer',v]:['att01Viewer']),['att01List'],['att01List','search'],['att01List','a11y']);
 /* ---------- roteamento ---------- */
 const q=new URLSearchParams(location.search);
 const LIST=[['login'],['login','error'],['loginLoading'],['signup'],['signup','error'],['forgot'],['forgot','success'],['completeProfile'],['completeProfile','error'],['completeProfile','saving'],['completeProfile','taken'],['completeProfile','offline'],['completeProfile','loadfail'],['conversations'],['conversations','loading'],['conversations','empty'],['conversations','error'],['conversations','search'],['contacts'],['contactsEmpty'],['requests'],['requests','sent'],['account'],['account','confirm'],['chat'],['chat','empty'],['chat','failed'],['chatFailedSheet'],['chat','scroll'],['chat','long'],['addContact'],['addContact','error'],['addContact','success'],['conversations','unverified'],['account','unverified'],['chatMenu'],['chat','readonly'],['chat','blocked'],['chat','deleted'],['contactProfile'],['editProfile'],['editProfile','sheet'],['changePassword'],['blockedUsers'],['deleteAccount'],['deleteAccount','confirm'],['login','deleted'],['chat','images'],['imagePreview'],['imageViewer'],['newGroupSelect'],['newGroupName'],['chat','group'],['groupInfo'],['inAppNotice'],['con02ContactsSheet'],['con02ChatMenu'],['con02RequestSheet'],['con02BlockConfirm'],['con02BlockConfirm','request'],['con02RequestBusy'],['con02RequestDone'],['con02ChatBlocked'],['con02ChatBlocked','confirm'],['con02ChatBlocked','busy'],['con02ChatBlocked','unblocked'],['con02ChatBlocked','offline'],['con02Account'],['con02Blocked'],['con02Blocked','loading'],['con02Blocked','empty'],['con02Blocked','error'],['con02Blocked','offline'],['con02Blocked','confirm'],['con02Blocked','busy'],['con02Blocked','done'],['con02AddContactBlocked'],['con02ChatReadOnlyMenu'],['con02ChatAfterBlock'],['con02AddContactBlocker'],['con03Notice','removed'],['con03Notice','sent'],['con03Notice','sentSnack'],['con03Notice','received'],['con03Notice','blocked'],['con03Notice','loading'],['con03AddContactPrefilled'],['con03AddContactNeutral'],['acs02'],['acs02','checking'],['acs02','notyet'],['acs02','resent'],['acs02','countdown'],['acs02','toomany'],['acs02','offline'],['acs02','large'],['acs02Account'],['acs02Account','countdown'],['acs03'],['acs03','filled'],['acs03','visible'],['acs03','errors'],['acs03','same'],['acs03','wrong'],['acs03','busy'],['acs03','offline'],['acs03','toomany'],['acs03','unconfirmed'],['acs03','large'],['acs03Account'],['acs03Account','done'],['prf01'],['prf01','changed'],['prf01','empty'],['prf01','long'],['prf01','saving'],['prf01','offline'],['prf01','unconfirmed'],['prf01','discard'],['prf01','large'],['prf01Account'],['prf01Account','done'],['prf02'],['prf02','sheet'],['prf02','sheetNoPhoto'],['prf02','processing'],['prf02','newPhoto'],['prf02','removed'],['prf02','tooBig'],['prf02','noCamera'],['prf02','noGallery'],['prf02','saving'],['prf02','saveFail'],['prf02','discard'],['prf02','nameOkPhotoFail'],['prf02','photoOkNameFail'],['prf02','bothFail'],['prf02','timeoutPhoto'],['prf02','timeoutRemoval'],['prf02','timeoutBoth'],['prf02','nameOkPhotoTimeout'],['prf02','large'],['prf02Account'],['prf02Lists'],['prf02Lists','conversations'],['prf02Lists','requests'],['prf02Lists','chat']];

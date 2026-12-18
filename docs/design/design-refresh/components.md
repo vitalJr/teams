@@ -140,6 +140,7 @@
 - **Acessibilidade:** um único elemento acessível, com rótulo composto, por exemplo "Ana Souza, 2 mensagens não lidas, Combinado!, às 14:05" (regra completa em screens.md §4). As ações de `actions` ficam fora desse elemento, como botões próprios.
 - **Fonte ampliada:** a altura cresce; `meta` e `trailing` passam para baixo do título quando não couberem.
 - **[muda, STEP-PRF-04]** prop `accessibilityHint?` repassada ao `Pressable`. Itens de Pedidos (`ReceivedRequestItem`, `SentRequestItem`) ganham `onOpenProfile`: vira o `onPress` do item (só a parte de cima; `actions` continua fora), com `accessibilityHint="Abre o perfil."` e `accessibilityActions=[{ label: VIEW_PROFILE_LABEL }]`. Rótulo do item sem mudança. Detalhes: screens.md §12.11.1.
+- **[muda, STEP-ATT-01]** prop `subtitleIcon?: IoniconName`: ícone `iconSize.sm` (16) antes do subtítulo, na mesma linha, gap `spacing.xs`, centralizado na linha; cor igual à do subtítulo (`onSurfaceVariant`; `onSurface` com `isUnread`); `accessible={false}`. O "…" corta só o texto; o ícone nunca corta. Usado na prévia de imagem de Conversas (screens.md §17.5).
 
 ## 8. SearchField [novo]
 
@@ -262,7 +263,7 @@
 
 - Barra com fundo `surface`, borda superior de 1 px `outlineVariant`, padding `spacing.sm` (topo) e `spacing.ms` / `spacing.sm` (lados), mais `insets.bottom` quando o teclado está fechado.
 - **Campo:** `TextInput` multilinha, altura mínima 44, máxima de 5 linhas (≈ 120), `radius.xl + 2` (22), borda 1 px `outline`, fundo `surface`, `typography.body`. Placeholder "Mensagem". `accessibilityLabel="Mensagem"`.
-- **Anexar** (fase 3, ATT): `IconButton standard` à esquerda do campo, com o ícone `image-outline` e o rótulo "Anexar imagem". Abre um `ActionSheet` com "Câmera" e "Galeria".
+- **Anexar** (fase 3, ATT): `IconButton standard` à esquerda do campo, com o ícone `image-outline` e o rótulo "Anexar imagem". Abre um `ActionSheet` com "Câmera" e "Galeria". **Só a partir do STEP-ATT-02**: no STEP-ATT-01 o composer não muda.
 - **Enviar:** `IconButton` `filled` com o ícone `send` e o rótulo "Enviar mensagem". Fica desabilitado com texto vazio (D12).
 - **Contador:** aparece a partir de 900 caracteres, alinhado à direita acima do campo: "962/1000" (`caption`, `onSurfaceVariant`); em `error` ao chegar a 1000. É anunciado ao cruzar 900 e ao chegar a 1000.
 - O erro de envio deixa de ficar entre a lista e o composer: passa para o balão (status `failed`).
@@ -348,33 +349,62 @@
 - Prop `onPress?`: com ela, o título (avatar + nome) vira um `Pressable` só, `accessibilityRole="button"`, rótulo "{nome}", dica "Abre o perfil.", opacidade `stateOpacity.pressed` ao pressionar, altura mínima `sizes.touchTarget`. Sem `onPress` (conta excluída), continua `accessibilityRole="header"` e não é tocável. Detalhes: screens.md §12.1 e §12.8.
 - Variante `editable` (Editar perfil, **STEP-PRF-02**; no STEP-PRF-01 a tela usa só o `Avatar xl` decorativo, screens.md §13.2). Um `IconButton filled` de 36 visual (área de toque de 48), rótulo "Alterar foto", sobreposto ao canto inferior direito do avatar; tocar no avatar faz o mesmo. Em Editar perfil mostra só o avatar (sem nome e e-mail). Props: `onEditPhoto`, `isPhotoBusy` (spinner sobre `scrim` circular depois de 150 ms; botão de câmera desabilitado). Ícone `camera-outline`, anel de 3 px em `background`. Detalhes: screens.md §13.11.1–2.
 
-### ImageBubble [novo] (fase 3, ATT)
+### ImageBubble [novo] (STEP-ATT-01; envio no STEP-ATT-02)
 
-- Mesmo contêiner do `MessageBubble`, com padding de 4 e a imagem com `radius.xl - 4`.
-- Tamanho: o lado maior com `sizes.chatImageMax` (240), mantendo a proporção. Sem as dimensões no dado, usa um quadrado de 240 (ver as perguntas).
-- **Estados:**
+Arquivo `src/components/chat/ImageBubble.tsx`. O `MessageList` escolhe `ImageBubble` quando a mensagem é `type: 'image'` válida; imagem inválida continua no `MessageBubble` com "Mensagem não suportada nesta versão." (§9 dos requisitos).
 
-  | Estado | Visual |
-  |---|---|
-  | Miniatura | A miniatura de 64 px ampliada com `blurRadius` e um selo central (círculo de 48 com `media.controlScrim` e o ícone `image-outline` branco). Rótulo acessível: "Foto. Toque duas vezes para abrir". |
-  | Baixando | O ícone do selo vira um spinner branco. |
-  | Erro | O selo vira o ícone `refresh` + o texto abaixo: "Não foi possível carregar a imagem. Tocar para tentar de novo." (`caption`, `error`). |
-  | Carregada | A imagem completa (cache da sessão). Tocar abre o `ImageViewer`. |
-  | Enviada por mim | Mostra a imagem local na hora. O status (`sending`/`sent`/`failed`) segue o `MessageBubble`. Durante o envio, um spinner sobre a imagem. |
+- **Props:** `thumbnail` (data URL), `width`, `height` (da mensagem, 1 a 1024), `caption?`, `time`, `isMine`, `authorName`, `position` (D13, como o `MessageBubble`), `status?` (só nas minhas; no STEP-ATT-01 sempre `sent`), `state` (`thumbnail` | `loading` | `error` | `loaded`), `fullImage?` (data URL da sessão), `onPress`.
+- **Contêiner:** a mesma linha, alinhamento, margens de grupo (`spacing.sm` / `spacing.xxs`), fundos (`bubbleMine` / `bubbleTheirs`), `radius.xl` e cantos agrupados do `MessageBubble`. Padding `spacing.xs` (4) nos quatro lados. Sem o `maxWidth: 80%`: a largura é a da imagem + 8.
+- **Moldura da imagem (BR-ATT-006):**
+  - proporção `r = width / height`, limitada a **0,5–2** (`clamp`); a imagem preenche a moldura em `cover`, então só fotos fora dessa faixa (panorama, print muito alto) aparecem cortadas no balão; o `ImageViewer` mostra a imagem inteira;
+  - `r ≥ 1`: largura `L`, altura `L / r`; `r < 1`: altura `L`, largura `L × r`; com `L = min(sizes.chatImageMax, 80% da largura da lista − 8)` (240 em todo celular comum);
+  - o tamanho sai só das dimensões gravadas: a moldura existe desde o primeiro quadro, e trocar a miniatura pela imagem completa não muda o tamanho de nada (sem "pulo" na lista invertida);
+  - cantos: `radius.xl − 4` (16) nos cantos livres; nos cantos agrupados do lado do autor, 2 (acompanha o `radius.xs` do balão);
+  - função pura `imageFrameSize(width, height, maxSide)` em `src/lib/`, com testes (1024×768 → 240×180; 768×1024 → 180×240; 1024×100 → 240×120; 50×1024 → 120×240; 1×1 → 240×240).
+- **Estados** (o selo é um círculo de 48 visual, centralizado, fundo `media.controlScrim`, conteúdo `media.onBackground`; não é um botão separado, o balão inteiro é o alvo):
 
-- **Legenda:** opcional, abaixo da imagem, dentro do balão (`body`), seguida da meta de hora. Sem legenda, a hora fica sobre a imagem, numa pílula `media.controlScrim` com texto branco.
+  | Estado | Moldura | Selo | Abaixo do balão |
+  |---|---|---|---|
+  | `thumbnail` (padrão de quem recebe) | Miniatura de 64 px ampliada com `blurRadius` (~12; ajustar para ficar parecido no Android e no iOS) | `image-outline` `iconSize.md` | — |
+  | `thumbnail` com miniatura ilegível (`onError` da `Image`) | Fundo `outlineVariant` | `image-outline` | — (continua tocável e baixa a imagem completa) |
+  | `loading` | Miniatura desfocada | `ActivityIndicator` `small` em `media.onBackground` (sem pulso com "Reduzir movimento": o indicador nativo já é aceito) | — |
+  | `error` | Miniatura desfocada | `refresh` `iconSize.md` | Linha igual à `FailureLine` do `MessageBubble`: ícone `alert-circle-outline` + "Não foi possível carregar a imagem. Tocar para tentar de novo." em `caption`, `error`, alinhada ao lado do balão (esquerda nas recebidas, direita nas minhas) e com no máximo 80% da largura |
+  | `loaded` | Imagem completa da sessão (`fullImage`), `cover` | — | — |
 
-### ImageViewer [novo] (fase 3, ATT)
+- **Hora e status:**
+  - sem legenda: pílula sobre a imagem, canto inferior direito a `spacing.sm` das bordas, fundo `media.controlScrim`, padding `spacing.xxs` × `spacing.sm`, `radius.pill`, texto `caption` em `media.onBackground`; nas minhas, o ícone de status (`iconSize.sm − 2`) em `media.onBackground` depois da hora;
+  - com legenda: a meta normal do `MessageBubble` (cores `on*Muted`) abaixo da legenda.
+- **Legenda:** `typography.body`, cor `onBubbleMine` / `onBubbleTheirs`, `selectable`, padding `spacing.xs` (topo) / `spacing.sm` (lados) / 2 (base), largura máxima = largura da imagem (quebra linha; nunca alarga o balão). O texto fica a 12 da borda do balão, alinhado com os balões de texto. A meta abaixo usa padding `0` / `spacing.sm` / 2.
+- **Toque:** o balão inteiro (e a linha de erro, quando há) é um `Pressable` com `stateOpacity.pressed` ao pressionar; o alvo tem no mínimo 48 de altura (a moldura mínima já tem 120). `thumbnail` / `error` → baixar; `loading` → nada; `loaded` → abrir o `ImageViewer`. Toque longo: nenhum (copiar legenda fica para a MSG).
+- **Acessibilidade:** um único elemento, `accessibilityRole="button"`.
+  - Rótulo: "Foto enviada por {autor}, {hora}" + (": {legenda}", se houver) + (". {status falado}", nas minhas). Autor "você" nas minhas. Ex.: "Foto enviada por Ana Souza, 13:41: Vista do escritório novo"; "Foto enviada por você, 10:02. Enviada.".
+  - Dica: `thumbnail` e `loaded` "Abre a imagem."; `error` "Tenta carregar de novo."; `loading` sem dica, com `accessibilityState={{ busy: true }}` e rótulo terminando em ". Carregando.".
+  - Ao entrar em `error`, anunciar "Não foi possível carregar a imagem." (`announceForAccessibility`). O selo e a pílula são `accessible={false}`.
+- **Fonte ampliada:** a moldura e o selo não crescem; a pílula da hora usa `maxFontScale.fixed` (1,5); a legenda e a linha de erro crescem até 200% e quebram linha dentro da largura da imagem / da linha.
+- **Tema:** fundos do balão por tema; selo, pílula e miniatura iguais nos dois (sobre a foto).
+- **Enviada por mim no STEP-ATT-02:** a imagem local aparece na hora (`loaded`) e o status segue o `MessageBubble` (`sending` / `failed`, com a mesma `FailureLine` e o `ActionSheet` de falha). Detalhes no passo.
 
-- Tela cheia em modal com fundo `media.background`, a barra de status clara e a imagem em `contain`.
-- **Zoom:** pinça e toque duplo. No iOS, `ScrollView` com `maximumZoomScale={4}`. No Android, o `ScrollView` não tem zoom: usar `react-native-gesture-handler` + `react-native-reanimated` (os dois vêm no Expo Go; a confirmar pelo dev).
-- **Topo:**
-  - `IconButton` "Fechar" (`close`) à esquerda;
-  - "Salvar no aparelho" (`download-outline`) à direita: `expo-media-library` (permissão a confirmar no Expo Go do Android); sucesso → Snackbar "Imagem salva."; sem permissão → `Alert` com "Abrir ajustes".
-- **Base:** o autor e a hora (`bodySmall`, branco) sobre `media.controlScrim`.
-- Um toque mostra ou esconde os controles. Deslizar para baixo fecha.
+### ImageViewer [novo] (STEP-ATT-01; "Salvar no aparelho" no STEP-ATT-03)
 
-### ImageSendPreview [novo] (fase 3, ATT)
+Arquivo `src/screens/chat/ImageViewerScreen.tsx` (rota de pilha `ImageViewer`, params `{ chatId, messageId }`; a imagem vem do cache da sessão, nunca pela rota).
+
+- **Apresentação:** `presentation: 'fullScreenModal'`, `animation: 'fade'` (`'none'` com "Reduzir movimento"), sem cabeçalho nativo. Fundo `media.background`, `StatusBar` clara, só retrato (D6).
+- **Imagem:** `contain`, centralizada, ocupa a tela inteira (inclusive atrás das barras).
+- **Zoom:** pinça de 1× a 4×; toque duplo alterna 1× ↔ 2,5× no ponto tocado; com zoom > 1, arrastar move a imagem dentro dos limites; soltar abaixo de 1× volta a 1×. iOS: `ScrollView` com `maximumZoomScale={4}`. Android: `react-native-gesture-handler` + `react-native-reanimated` (no Expo Go; a confirmar pelo dev). Com "Reduzir movimento", o toque duplo e a volta a 1× não são animados.
+- **Barra de cima** (abaixo de `insets.top`, altura 48, padding horizontal `spacing.xs`):
+  - à esquerda, `IconButton` "Fechar" (`close`, `media.onBackground`, área de 48);
+  - à direita, **nada no STEP-ATT-01** (nem botão desabilitado). No STEP-ATT-03 entra ali o `IconButton` "Salvar no aparelho" (`download-outline`), sem mudar o resto.
+- **Barra de baixo** (fundo `media.controlScrim`, padding `spacing.ms` × `spacing.md` + `insets.bottom`):
+  - legenda, se houver: `body`, `media.onBackground`, até 4 linhas com "…" (o texto completo está no balão e no rótulo acessível);
+  - autor e data: `bodySmall`, `media.onBackground`: "{autor} · {dia}, {hora}", com autor "Você" nas minhas e "Usuário excluído" na conta excluída; dia = "Hoje", "Ontem" ou "dd/MM/aaaa" (o mesmo texto do `DateSeparator`). Ex.: "Ana Souza · Hoje, 13:41".
+- **Controles:** um toque simples na imagem esconde ou mostra as duas barras e a barra de status (fade `motion.duration.fast`, sem animação com "Reduzir movimento"). Abrem visíveis. Com leitor de tela ativo, os controles ficam sempre visíveis e o toque não os esconde.
+- **Fechar:** "Fechar", botão Voltar do Android, gesto de escape do VoiceOver (`onAccessibilityEscape`), e deslizar para baixo com zoom em 1× (só fora do leitor de tela). Volta ao chat na mesma posição de rolagem.
+- **Erro:** se a imagem da sessão não puder ser exibida (`onError`), o centro mostra o ícone `alert-circle-outline` (32) e "Não foi possível carregar a imagem." (`body`, `media.onBackground`), sem barra de baixo; "Fechar" continua. O balão volta ao estado `error` e a imagem sai do cache.
+- **Acessibilidade:** `accessibilityViewIsModal`; o foco começa em "Fechar"; a imagem é um elemento `accessibilityRole="image"` com o mesmo rótulo do balão (sem a dica); zoom não é necessário para o leitor de tela. Os textos da barra de baixo são um elemento só ("{legenda}. {autor}, {dia}, {hora}").
+- **Fonte ampliada:** a legenda e o autor crescem até 200% e quebram linha (a legenda continua limitada a 4 linhas); os ícones não crescem.
+- **Tema:** igual nos dois temas (mídia). Contraste: branco sobre `media.background` 21:1; sobre `media.controlScrim` ≥ 4,74:1 no pior caso (README §4).
+
+### ImageSendPreview [novo] (STEP-ATT-02)
 
 - Tela cheia com fundo `media.background` e a imagem em `contain`.
 - Topo: "Cancelar" (`close`).

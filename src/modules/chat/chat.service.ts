@@ -22,6 +22,11 @@ import {
   type LoadedMessage,
 } from '../../lib/loaded-messages';
 import { createOutbox } from '../../lib/outbox';
+import {
+  createSessionImages,
+  sessionImageKey,
+  type SessionImage,
+} from '../../lib/session-images';
 import { parseList, subscribeList, type Unsubscribe } from '../../lib/realtime';
 import {
   createReturnedTexts,
@@ -42,6 +47,7 @@ import { subscribeConnection } from '../connection/connection.service';
 import { ContactSchema, type Contact } from '../contacts/contacts.schema';
 import { subscribeContacts } from '../contacts/contacts.service';
 import {
+  AttachmentSchema,
   ConversationSchema,
   MessageSchema,
   MessageTextSchema,
@@ -63,6 +69,9 @@ export const OLDER_MESSAGES_TIMEOUT_MS = 10000;
 
 /** Sem confirmação neste tempo, a mensagem passa a "falhou" (BR-DLV-002). */
 export const SEND_TIMEOUT_MS = 15000;
+
+/** Sem resposta neste tempo, o download da imagem completa falha (pergunta 28). */
+export const ATTACHMENT_TIMEOUT_MS = 15000;
 
 /** Tempo máximo da conferência por id antes de gravar de novo (BR-DLV-003). */
 export const MESSAGE_CHECK_TIMEOUT_MS = 10000;
@@ -322,6 +331,9 @@ const returnedTexts = createReturnedTexts<OutgoingMessage>();
 /** Mensagens que o chat mostrou nesta sessão, para a busca de Conversas (FR-SRC-004). */
 const loadedMessages = createLoadedMessages();
 
+/** Imagens completas baixadas nesta sessão (BR-ATT-010). */
+const sessionImages = createSessionImages();
+
 let sessionUid: string | null = null;
 let isWatchingSession = false;
 
@@ -331,7 +343,8 @@ let isWatchingSession = false;
  *   aviso, e nada mais é enviado (BR-DLV-005). O que o SDK já tinha recebido é
  *   recusado pelas regras (`senderUid` ≠ `auth.uid`). Antes, o texto da última
  *   pendente de cada conversa vira texto devolvido (BR-DLV-005, BR-DLV-007);
- * - as mensagens guardadas para a busca são apagadas (BR-SRC-007).
+ * - as mensagens guardadas para a busca são apagadas (BR-SRC-007);
+ * - as imagens baixadas são esquecidas (BR-ATT-010).
  */
 function clearWhenSessionChanges(uid: string) {
   sessionUid = uid;
@@ -347,6 +360,7 @@ function clearWhenSessionChanges(uid: string) {
       outbox.clear();
       loadedMessages.clear();
       sendRejections.clear();
+      sessionImages.clear();
     }
   });
 }
@@ -370,6 +384,86 @@ export function rememberShownMessages(
 
 export const subscribeLoadedMessages = loadedMessages.subscribe;
 export const getLoadedMessagesSnapshot = loadedMessages.getSnapshot;
+
+/**
+ * Imagem completa de `attachments/{chatId}/{messageId}` (A19): uma leitura só
+ * por id, nunca uma assinatura. Ausente, fora do formato, negada ou sem
+ * resposta em 15 s → erro.
+ */
+export async function readAttachment(
+  chatId: string,
+  messageId: string,
+): Promise<string> {
+  const snapshot = await withTimeout(
+    get(ref(db, `attachments/${chatId}/${messageId}`)),
+    ATTACHMENT_TIMEOUT_MS,
+  );
+  const parsed = AttachmentSchema.safeParse(snapshot.val());
+  if (!parsed.success) {
+    throw new AppError(
+      'image-unavailable',
+      'Não foi possível carregar a imagem.',
+    );
+  }
+  return parsed.data;
+}
+
+/** Falhas esperadas do download: sem resposta, negada ou anexo inválido. */
+const isExpectedAttachmentError = (error: unknown) =>
+  error instanceof TimeoutError ||
+  error instanceof AppError ||
+  isPermissionDenied(error);
+
+async function readAttachmentReportingUnexpected(
+  chatId: string,
+  messageId: string,
+): Promise<string> {
+  try {
+    return await readAttachment(chatId, messageId);
+  } catch (error) {
+    if (!isExpectedAttachmentError(error)) {
+      console.error(error);
+    }
+    throw error;
+  }
+}
+
+/**
+ * Baixa a imagem completa para a memória da sessão (FR-ATT-002, BR-ATT-010).
+ * Sem conexão falha na hora, sem pedido. Já baixada ou baixando: não lê de
+ * novo. Resolve `true` quando a imagem está disponível; nunca rejeita.
+ */
+export function downloadImage(
+  chatId: string,
+  messageId: string,
+  isConnected: boolean,
+): Promise<boolean> {
+  clearWhenSessionChanges(requireUser().uid);
+  const key = sessionImageKey(chatId, messageId);
+  if (sessionImages.get(key)?.status === 'loaded') {
+    return Promise.resolve(true);
+  }
+  if (!isConnected) {
+    sessionImages.fail(key);
+    return Promise.resolve(false);
+  }
+  return sessionImages.load(key, () =>
+    readAttachmentReportingUnexpected(chatId, messageId),
+  );
+}
+
+/** Imagem da sessão que não pôde ser exibida: sai da memória e volta a "erro". */
+export function forgetBrokenImage(chatId: string, messageId: string): void {
+  sessionImages.fail(sessionImageKey(chatId, messageId));
+}
+
+export const getSessionImage = (
+  chatId: string,
+  messageId: string,
+): SessionImage | undefined =>
+  sessionImages.get(sessionImageKey(chatId, messageId));
+
+export const subscribeSessionImages = sessionImages.subscribe;
 
 export const subscribeOutbox = outbox.subscribe;
 export const getOutboxState = outbox.getState;

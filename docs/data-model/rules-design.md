@@ -22,7 +22,7 @@ Constantes: 60 min = `3600000`, 15 min = `900000`. Reservadas para o STEP-REQ-02
 | `«CAN_SEND»` | `(«ALIVE» && («DIRECT» ? («IN_DIRECT(auth.uid)» && «PEER» !== auth.uid && «CANONICAL» && root.child('contacts').child(auth.uid).child(«PEER»).exists() && root.child('contacts').child(«PEER»).child(auth.uid).exists() && !root.child('blocks').child(«PEER»).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child(«PEER»).exists() && !root.child('deletedUsers').child(«PEER»).exists()) : («ME».exists() && !«ME».child('leftAt').exists())))` | Envio (BR-CON-003, BR-DEL-003, GRP). |
 | `«NR(n)»` | `newData` seguido de `.parent()` n vezes | Raiz do estado **novo** da operação, a partir de um nó com profundidade n. |
 | `«CREATING_GROUP(n)»` | `(!root.child('chats').child($chatId).exists() && «NR(n)».child('chats').child($chatId).child('createdBy').val() === auth.uid)` | O grupo está sendo criado nesta operação por `auth`. |
-| `«JPEG(max)»` | `newData.isString() && newData.val().length <= max && newData.val().beginsWith('data:image/jpeg;base64,')` | Fotos e imagens. Para `max <= 20000` acrescentar `&& newData.val().matches(/^data:image\/jpeg;base64,[A-Za-z0-9+\/]+={0,2}$/)`. |
+| `«JPEG(max)»` | `newData.isString() && newData.val().length <= max && newData.val().beginsWith('data:image/jpeg;base64,')` | Fotos e imagens. Sempre acrescentar `&& newData.val().matches(/^data:image\/jpeg;base64,[A-Za-z0-9+\/]+={0,2}$/)` (testado no emulador até 200.000 caracteres, STEP-ATT-01). |
 | `«INT(a,b)»` | `newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= a && newData.val() <= b` | Inteiros (BR-ATT-006). |
 | `«CREATED_NOW»` | `(data.exists() ? newData.val() === data.val() : newData.val() === now)` | `createdAt` imutável e igual a `now` na criação. |
 
@@ -575,3 +575,51 @@ Implementado em 2026-12-18 (emulador: 213 testes passam). Única mudança: o gan
 - **Limite (Q-DM-4 = B):** 20.503 caracteres na data URL inteira = prefixo de 23 + base64 de um JPEG de 15 KiB (15.360 bytes); 20.504 é negado (testado).
 - **Nome e foto em gravações independentes** (decisão do usuário, 2026-12-18; design D34): o W2 só com o nome e o W2f só com a foto passam cada um sozinho, em qualquer combinação de sucesso e falha; nenhuma regra mudou para isso (testado). Exceção: sem `publicProfiles/me`, o W2f sozinho é negado (o nó exige `name`); num "Salvar" só com a foto o app usa o W2f-c (cria o perfil com o nome de `users` e a foto no mesmo `update`, sem tocar em `users`); ver write-sets W2f.
 - Rollback: publicar as regras do STEP-PRF-01; as fotos gravadas ficam no banco e continuam legíveis, mas não podem mais ser alteradas, só removidas junto com o nó (W30). Para voltar ao estado do PRF-01 de fato, o dono precisaria remover a foto antes.
+
+## 15. STEP-ATT-01 (DM-12): imagens 1:1 aplicadas em `database.rules.json`
+
+Implementado em 2026-12-18 (emulador: 232 testes passam, 17 novos no bloco "imagens (messages.image + attachments, STEP-ATT-01)"). Só o ramo `«DIRECT»`; o ramo de grupo do §7 entra com o passo 9. Notação: `N` = `newData.parent().parent().parent()`; `MSG` como no §8.
+
+1. **`messages/$chatId/$messageId`** (`«MSG_SHAPE»` reduzido a texto e imagem; `.write` com `«CAN_SEND»` **sem mudança**):
+
+```
+".validate": "newData.hasChildren(['senderUid', 'type', 'createdAt']) && (newData.child('type').val() === 'text' ? (newData.hasChild('text') && !newData.hasChild('image')) : (newData.child('type').val() === 'image' && newData.hasChild('image') && N.child('attachments').child($chatId).child($messageId).exists()))"
+"type": { ".validate": "newData.val() === 'text' || newData.val() === 'image'" }
+"text": sem mudança (1–1000; vale para a legenda)
+"image": {
+  ".validate": "newData.hasChildren(['thumbnail', 'width', 'height'])",
+  "thumbnail": «JPEG(6000)» com o regex,
+  "width" / "height": «INT(1,1024)»,
+  "$other": false
+}
+```
+
+   - `text` deixou de ser obrigatório no nó; continua obrigatório para `type === 'text'`. Imagem sem legenda = sem `text` (nunca `''`, a regra nega texto vazio).
+   - A existência do anexo é verificada só no estado novo: como a mensagem só é criada (`!data.exists()`) e o anexo só nasce junto com ela (item 2), "existe no estado novo" equivale a "gravado nesta operação".
+   - Sem `editedAt`, `deletedAt`, `event`, `targetUid` (fase 3, MSG e grupos).
+
+2. **Nó novo `attachments/$chatId/$messageId`** (sem regra em `attachments` nem em `attachments/$chatId`: a raiz e a lista são negadas):
+
+```
+".read":  mesma expressão de messages/$chatId/$messageId/.read (participante + «CANONICAL»; não exige contato nem ausência de bloqueio)
+".write": "auth != null && newData.exists() && !data.exists() && !root.child('messages').child($chatId).child($messageId).exists() && N.child('messages').child($chatId).child($messageId).child('senderUid').val() === auth.uid && N.child('messages').child($chatId).child($messageId).child('type').val() === 'image'"
+".validate": "«JPEG(200000)» com o regex"
+```
+
+   - Diferenças do rascunho do §7: o ramo de exclusão (W15, premissa V7) **não** entrou: hoje o anexo não pode ser apagado nem sobrescrito por ninguém (BR-ATT-004, "até lá, uma imagem enviada não pode ser apagada"). O regex de base64 também vale para a imagem completa (rodou no emulador com 200.000 caracteres sem erro).
+   - Quem pode enviar (contato nos dois lados, sem bloqueio, sem conta excluída, `«ALIVE»`, chave canônica) é garantido pela regra da mensagem criada na mesma operação; a do anexo não repete `«CAN_SEND»`.
+   - Leitura em conversa somente leitura ou bloqueada continua permitida (FR-ATT-006, BR-CON-002), como o histórico.
+
+3. **`conversations/$uid/$chatId/.validate`** (`«PREVIEW_OK»`): a comparação da fase 1 `lastMessage === MSG.text` virou
+
+```
+newData.child('lastMessage').val() === (MSG.child('text').exists() ? MSG.child('text').val() : '')
+```
+
+   Para texto nada muda; para imagem, a prévia guarda a legenda ou `''`, e `lastMessageType === 'image'` (o rótulo "Foto" é do app, BA-5). Gravar "Foto" no resumo é negado.
+
+**Não mudaram:** `users`, `publicProfiles`, `userEmails`, pedidos, `contacts`, `blocks`, `deletedUsers`, o `.read` e o `.write` de `messages`, o `.write` e os demais campos de `conversations`.
+
+**Publicação:** Regras publicadas no projeto Firebase real (`teams-fc3ac`) em 2026-12-18, com a confirmação do usuário, antes do merge do app do STEP-ATT-01 (compatíveis com a versão atual do app). As regras podem ir antes do app ou junto (só acrescentam ramos). O STEP-ATT-02 (enviar) não muda as regras. Rollback: publicar a versão anterior; se já houver imagens, a imagem completa deixa de abrir (o anexo volta a ser negado pela raiz) e as mensagens continuam legíveis.
+
+**Fase 3 (grupos):** aplicar o §7 completo (ramo de grupo na leitura do anexo com `joinedAt`/`leftAt`, W13 para até 20 membros). **MSG (apagar para todos):** acrescentar o ramo de exclusão do §7 e testar V7.

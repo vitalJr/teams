@@ -18,6 +18,12 @@ const range = (from: number, to: number): LoadedMessage[] =>
     textMessage(from + offset),
   );
 
+const VALID_IMAGE = {
+  thumbnail: 'data:image/jpeg;base64,AAAA',
+  width: 1,
+  height: 1,
+};
+
 const needleOf = (term: string) => normalizeForSearch(term);
 
 type Row = { id: string; name: string };
@@ -67,13 +73,46 @@ describe('createLoadedMessages', () => {
     expect(loaded.getSnapshot().hasMatch('me', 'ana_me', 'flo')).toBe(true);
   });
 
-  it('should ignore messages that are not text', () => {
+  it('should ignore messages of a type that has no searchable text', () => {
     const loaded = createLoadedMessages();
     loaded.remember('me', 'ana_me', [
-      { id: 'm1', type: 'image', text: 'flores', createdAt: 1 },
+      { id: 'm1', type: 'system', text: 'flores', createdAt: 1 },
     ]);
 
     expect(loaded.getSnapshot().hasMatch('me', 'ana_me', 'flores')).toBe(false);
+  });
+
+  it('should find a conversation by the caption of an image (BR-ATT-011)', () => {
+    const loaded = createLoadedMessages();
+    loaded.remember('me', 'ana_me', [
+      {
+        id: 'm1',
+        type: 'image',
+        text: 'Praia de domingo',
+        image: VALID_IMAGE,
+        createdAt: 1,
+      },
+    ]);
+
+    expect(loaded.getSnapshot().hasMatch('me', 'ana_me', 'praia')).toBe(true);
+  });
+
+  it('should not find the caption of an invalid image, shown as unsupported', () => {
+    const loaded = createLoadedMessages();
+    loaded.remember('me', 'ana_me', [
+      { id: 'm1', type: 'image', text: 'Praia de domingo', createdAt: 1 },
+    ]);
+
+    expect(loaded.getSnapshot().hasMatch('me', 'ana_me', 'praia')).toBe(false);
+  });
+
+  it('should not find an image without a caption (BR-ATT-011)', () => {
+    const loaded = createLoadedMessages();
+    loaded.remember('me', 'ana_me', [
+      { id: 'm1', type: 'image', text: '', image: VALID_IMAGE, createdAt: 1 },
+    ]);
+
+    expect(loaded.getSnapshot().hasMatch('me', 'ana_me', 'foto')).toBe(false);
   });
 
   it('should keep only the 500 most recent messages of a conversation', () => {

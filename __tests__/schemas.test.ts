@@ -4,7 +4,12 @@ import {
   SignUpInputSchema,
 } from '../src/modules/auth/auth.schema';
 import {
+  AttachmentSchema,
   ConversationSchema,
+  IMAGE_ATTACHMENT_MAX_LENGTH,
+  IMAGE_DATA_URL_PREFIX,
+  IMAGE_THUMBNAIL_MAX_LENGTH,
+  MessageImageSchema,
   MessageSchema,
   MessageTextSchema,
 } from '../src/modules/chat/chat.schema';
@@ -104,6 +109,110 @@ describe('MessageSchema', () => {
       text: '',
       createdAt: 1,
     });
+  });
+
+  it('should read an image message with caption, thumbnail and dimensions (DM-12)', () => {
+    const image = {
+      thumbnail: `${IMAGE_DATA_URL_PREFIX}AAAA`,
+      width: 1024,
+      height: 768,
+    };
+    const parsed = MessageSchema.safeParse({
+      type: 'image',
+      senderUid: 'a',
+      text: 'praia',
+      image,
+      createdAt: 1,
+    });
+
+    expect(parsed.success && parsed.data).toEqual({
+      type: 'image',
+      senderUid: 'a',
+      text: 'praia',
+      image,
+      createdAt: 1,
+    });
+  });
+
+  it('should keep an image message with an invalid image, without the image', () => {
+    const parsed = MessageSchema.safeParse({
+      type: 'image',
+      senderUid: 'a',
+      image: { thumbnail: 'data:image/png;base64,AAAA', width: 10, height: 10 },
+      createdAt: 1,
+    });
+
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data.image).toBeUndefined();
+    expect(parsed.success && parsed.data.text).toBe('');
+  });
+});
+
+describe('MessageImageSchema', () => {
+  const valid = {
+    thumbnail: `${IMAGE_DATA_URL_PREFIX}AAAA`,
+    width: 1,
+    height: 1024,
+  };
+  const thumbnailOf = (length: number) =>
+    IMAGE_DATA_URL_PREFIX + 'A'.repeat(length - IMAGE_DATA_URL_PREFIX.length);
+
+  it('should accept the limits used by the database rules', () => {
+    expect(MessageImageSchema.safeParse(valid).success).toBe(true);
+    expect(
+      MessageImageSchema.safeParse({
+        ...valid,
+        thumbnail: thumbnailOf(IMAGE_THUMBNAIL_MAX_LENGTH),
+      }).success,
+    ).toBe(true);
+  });
+
+  it('should reject a thumbnail over the limit or out of format', () => {
+    for (const thumbnail of [
+      thumbnailOf(IMAGE_THUMBNAIL_MAX_LENGTH + 1),
+      'data:image/png;base64,AAAA',
+      `${IMAGE_DATA_URL_PREFIX}AA AA`,
+      IMAGE_DATA_URL_PREFIX,
+    ]) {
+      expect(MessageImageSchema.safeParse({ ...valid, thumbnail }).success).toBe(
+        false,
+      );
+    }
+  });
+
+  it('should reject dimensions outside 1 to 1024 or not integers', () => {
+    for (const width of [0, 1025, 12.5, '100']) {
+      expect(MessageImageSchema.safeParse({ ...valid, width }).success).toBe(
+        false,
+      );
+    }
+    expect(
+      MessageImageSchema.safeParse({ thumbnail: valid.thumbnail, width: 10 })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('AttachmentSchema', () => {
+  const ofLength = (length: number) =>
+    IMAGE_DATA_URL_PREFIX + 'A'.repeat(length - IMAGE_DATA_URL_PREFIX.length);
+
+  it('should accept a full image up to 200,000 characters', () => {
+    expect(
+      AttachmentSchema.safeParse(ofLength(IMAGE_ATTACHMENT_MAX_LENGTH)).success,
+    ).toBe(true);
+  });
+
+  it('should reject a full image over the limit, out of format or not a string', () => {
+    for (const value of [
+      ofLength(IMAGE_ATTACHMENT_MAX_LENGTH + 1),
+      'data:image/png;base64,AAAA',
+      `${IMAGE_DATA_URL_PREFIX}AA*A`,
+      12345,
+      null,
+    ]) {
+      expect(AttachmentSchema.safeParse(value).success).toBe(false);
+    }
   });
 });
 

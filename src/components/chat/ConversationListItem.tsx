@@ -35,7 +35,7 @@ export function ConversationListItem({
   const label = conversationAccessibilityLabel({
     name,
     unreadCount,
-    preview,
+    preview: preview.spokenText,
     spokenDate: formatSpokenListDate(updatedAt, now),
   });
 
@@ -44,7 +44,8 @@ export function ConversationListItem({
       leading={<Avatar name={name} uid={peerUid} photo={photo} />}
       title={name}
       meta={formatListDate(updatedAt, now)}
-      subtitle={preview}
+      subtitle={preview.text}
+      subtitleIcon={preview.icon}
       trailing={unreadCount > 0 ? <Badge count={unreadCount} /> : undefined}
       isUnread={unreadCount > 0}
       accessibilityLabel={label}

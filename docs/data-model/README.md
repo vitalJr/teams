@@ -1,6 +1,7 @@
 # Teams — modelo de dados (Realtime Database)
 
-> Responsável: `data-architect-nosql-senior`. Atualizado em 2026-12-17.
+> Responsável: `data-architect-nosql-senior`. Atualizado em 2026-12-18.
+> **Revisão de 2026-12-18 (DM-12, STEP-ATT-01, imagens 1:1):** `messages/{chatId}/{id}` aceita `type: 'image'` com `image: { thumbnail, width, height }` e `text` opcional (legenda); nó novo `attachments/{chatId}/{messageId}` (imagem completa, data URL JPEG até 200.000 caracteres), criado só junto com a mensagem de imagem e só pelo autor, imutável, lido só por id pelos dois participantes (também em conversa somente leitura ou com bloqueio). O resumo compara `lastMessage` com a legenda, ou `''` quando a mensagem não tem `text`. Zod: `MessageImageSchema`, `AttachmentSchema` e `MessageSchema.image` em `src/modules/chat/chat.schema.ts`. Texto aplicado em [rules-design](rules-design.md) §15, W13 exato e o que o app trata em [write-sets](write-sets.md) (W13, A19), testes em [rules-tests](rules-tests.md) §8. O STEP-ATT-02 (enviar) usa o mesmo W13, sem nova mudança de dados. Afetados: §3.1, §3.2, §8, §9, §11 (passo 12).
 > **Revisão de 2026-12-18 (STEP-PRF-04, FR-PRF-004, BR-PRF-015/016): sem mudança de dados nem de regras.** A tela de perfil aberta por um pedido usa só leituras e gravações existentes: estado pelas listas próprias (`contacts/{me}`, `contactRequests/{me}`, `sentRequests/{me}`, A6/A8), nome e foto por `publicProfiles/{x}` (A4, legível nos dois sentidos enquanto o pedido existe) e ações W4, W5, W6 e W9 sem mudança. Novo teste no emulador: um listener já ligado em `publicProfiles/{x}` é **cancelado** com `permission_denied` para os dois lados depois de W4, W5 e W9, e continua vivo depois de W6 (atômico). Detalhes em [`write-sets.md`](write-sets.md) ("Tela de perfil aberta por um pedido") e [`rules-tests.md`](rules-tests.md).
 > **Revisão de 2026-12-18 (STEP-PRF-02, BR-PRF-002):** `publicProfiles/{uid}/photo` aceito com o formato da BR-PRF-002 (prefixo `data:image/jpeg;base64,`, só base64, até 20.503 caracteres na data URL inteira, Q-DM-4 = B), só pelo dono e sempre com `updatedAt` do servidor, inclusive na remoção. `ProfilePhotoSchema` novo; `PublicProfileSchema` descarta foto inválida sem perder o nome. Gravações em [write-sets](write-sets.md) W2f; nome e foto são duas gravações separadas (decisão do usuário). Afetados: §3.1, §11 (passo 6), §12 (Q-DM-4), [rules-design](rules-design.md) §14, [rules-tests](rules-tests.md) §2.
 > **Revisão de 2026-12-17 (DM-6, STEP-PRF-01):** `publicProfiles/{uid}` implementado em `database.rules.json`, com testes no emulador e `PublicProfileSchema`/`EditProfileInputSchema` em `src/modules/profile/profile.schema.ts`. Conferido contra o código depois dos passos REQ, CON e ACS: a leitura pelo `sentRequests` (W3) já é possível. Ajustes ao rascunho: leitura por contato exige os dois lados; `name` com as regras do cadastro além da igualdade com `users`; `updatedAt === now` em toda alteração do nó; `photo` negada até o STEP-PRF-02 (gancho). Mapas exatos de W1, W1b e W2 (com o caso do índice de e-mail) em [write-sets](write-sets.md). Afetados: §3.1, §9, §11 (passo 6), [rules-design](rules-design.md) §3 e §13, [rules-tests](rules-tests.md) §2.
@@ -117,7 +118,7 @@ const JpegDataUrl = (max: number) =>
 | `conversations/{uid}/{chatId}` | ver 3.2 | — | dono; outros participantes só nos campos de prévia e contador | dono | Resumo. |
 | `chatReads/{chatId}/{uid}` | `lastReadAt: ServerTime` | todos | dono | dono; participantes, se os dois permitirem leitura (recíproco) | Fonte de "lido até". |
 | `messages/{chatId}/{messageId}` | ver 3.2 | — | participante ativo cria; autor edita/apaga | participantes (grupo: só da entrada até a saída) | Nunca apagadas fisicamente (Q8). |
-| `attachments/{chatId}/{messageId}` | `JpegDataUrl(200000)` (valor, ≤ 150 KB, BR-ATT-002) | — | autor, só junto com a mensagem; autor apaga em "apagar para todos" | igual a `messages`, só por id | Imagem completa. |
+| `attachments/{chatId}/{messageId}` | `JpegDataUrl(200000)` (valor, ≤ 150 KB, BR-ATT-002; só base64) | — | autor, só junto com a mensagem de imagem de mesmo id, na mesma operação; imutável. Fase 3 (MSG): autor apaga em "apagar para todos" | participantes 1:1, só por id (nunca a lista), também em conversa somente leitura ou bloqueada | Imagem completa. Zod: `AttachmentSchema` (`src/modules/chat/chat.schema.ts`). Implementado no STEP-ATT-01 (só 1:1). |
 | `hiddenMessages/{uid}/{chatId}/{messageId}` | `z.literal(true)` | — | dono | dono | "Apagar para mim". |
 | `presence/{uid}` | `connections?: z.record(z.string(), z.literal(true))`, `lastSeenAt?: ServerTime` | — | dono (`onDisconnect`) | dono; contatos, se os dois mostram presença | Online = `connections` não vazio. |
 | `typing/{chatId}/{uid}` | `updatedAt: ServerTime` | todos | dono, se pode enviar no chat | participantes ativos | Efêmero (`onDisconnect().remove()`). |
@@ -136,6 +137,8 @@ const MessageBase = z.object({
   deletedAt: ServerTime.optional(),     // = now em "apagar para todos"
 });
 const TextMessage = MessageBase.extend({ type: z.literal('text'), text: z.string().min(1).max(1000) });
+// STEP-ATT-01: na leitura, `MessageSchema` (chat.schema.ts) continua tolerante: `image: MessageImageSchema.optional().catch(undefined)`
+// e `text` com default ''. Imagem sem `image` válido = "Mensagem não suportada nesta versão." (attachments §9).
 const ImageMessage = MessageBase.extend({
   type: z.literal('image'),
   text: z.string().min(1).max(1000).optional(),          // legenda
@@ -288,6 +291,7 @@ Hipótese de uso de portfólio: 20 usuários, 10 contatos cada, 50 mensagens/dia
 
 - **Total estimado: 1,5–2 GB/mês de 10 GB** (com cache de fotos). O SDK JS no React Native **não tem persistência offline**: cada abertura do app baixa de novo todos os listeners. Por isso o cache das fotos importa.
 - No Spark, ao atingir a cota o banco recusa operações; **não há cobrança**. Um contato ou membro mal-intencionado pode encher o armazenamento enviando imagens (as regras não limitam volume total). Risco aceito; o dono acompanha o uso no console.
+- **Imagens (STEP-ATT-01):** a página do histórico traz só as miniaturas (até 6.000 caracteres cada); a imagem completa é lida por id (`get`, não listener) só ao tocar e fica na memória da sessão (BR-ATT-010), então tocar de novo não baixa outra vez. Sem persistência offline, cada abertura do app baixa de novo as miniaturas da página aberta. Cada W13 envia ~206 KB numa única operação.
 - Tamanho máximo de uma escrita (16 MB pelo SDK) e de um valor (10 MB) não são atingidos: a maior operação é a exclusão de conta (~3 caminhos por contato).
 
 ---
@@ -303,6 +307,7 @@ Hipótese de uso de portfólio: 20 usuários, 10 contatos cada, 50 mensagens/dia
 | `chats` / `chatMembers` para 1:1 | Não existem (D1). Nada a criar. |
 | `publicProfiles/{uid}` | Criado pelo app do dono ao entrar, se faltar (W1b: cópia de `users/{uid}/name` sem espaços nas pontas, gravada com o mapa do W2, que inclui o índice de e-mail). Nome antigo inválido (vazio ou > 60): não cria; a pessoa corrige em Editar perfil. Enquanto não existe, o app usa as cópias do nome (BR-PRF-003). Sem script. |
 | Pedidos pendentes sem `sentRequests` | **Apagados na publicação do STEP-REQ-01** (Q-REQ-1 = A, mantida em 2026-12-14), como na D-WIPE: só `contactRequests`, pelo coordenador, com confirmação do usuário, junto com o deploy das regras novas (nenhum agente nem script toca o projeto real). Sem expiração, um pedido antigo sem par travaria o reenvio para sempre (a regra nega sobrescrever). Usuários, índice de e-mails, contatos, conversas e mensagens não são afetados; o app não trata pedidos sem `sentRequests`. Backup recomendado: exportar `contactRequests` pelo console antes. |
+| Imagens (DM-12, STEP-ATT-01) | Nada a migrar: nenhum app gravou imagens antes. Mensagens e resumos existentes continuam válidos (as regras novas só acrescentam o ramo de imagem). Rollback das regras depois que imagens existirem: as mensagens continuam legíveis, mas `attachments` volta a ser negado pela raiz (a imagem completa não abre) até as regras do STEP-ATT-01 voltarem. |
 | Dados de teste | Opcional: o usuário pode limpar o banco do projeto de desenvolvimento **pelo console**, por decisão própria. Nenhum script roda contra o projeto real. |
 
 Deploy das regras: `npx firebase deploy --only database`, só depois de `npm run test:rules` passar. Implantar regras e app juntos: as regras novas rejeitam o formato antigo de envio (resumo sem `lastMessageId`, chave `{otherUid}`), então versões antigas do app param de enviar. Aceitável em portfólio (não publicado nas lojas).
@@ -427,6 +432,13 @@ Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.
 10. Presença, digitando, `chatReads`, `privacySettings` (W26–W28, W17 completo). Premissa V5.
 11. Editar (só texto, BR-MSG-007), apagar para todos, apagar para mim, arquivar, apagar conversa (W14–W19).
 12. Imagens: `attachments` + `image` (W13, 1024 px / 150 KB). Premissa V7.
+   - **Feito em 2026-12-18 (DM-12, STEP-ATT-01, parte de dados):** só o ramo 1:1 (grupos entram com o passo 9); texto exato em [rules-design](rules-design.md) §15, 17 testes novos no emulador (232 no total; [rules-tests](rules-tests.md) §8), Zod `MessageImageSchema`/`AttachmentSchema`/`MessageSchema.image` com testes em `__tests__/schemas.test.ts`.
+     - `messages`: `type` `text` ou `image`; texto exige `text` e proíbe `image`; imagem exige `image` (`thumbnail` JPEG base64 ≤ 6.000, `width`/`height` inteiros 1–1024, sem outros campos) e o anexo de mesmo id no estado final (BR-ATT-003). `text` (legenda) opcional, 1–1000.
+     - `attachments/$chatId/$messageId`: leitura com as mesmas guardas de `messages/$chatId/$messageId` (participante, chave canônica; não exige contato nem ausência de bloqueio, FR-ATT-006); sem `.read` em `attachments/$chatId`. Criação só se o anexo e a mensagem não existem antes e a mensagem criada na mesma operação é do `auth.uid` e de tipo `image` (as permissões de envio, `«CAN_SEND»` com bloqueio e conta excluída, vêm da regra da mensagem). Sem sobrescrever nem apagar (o ramo de exclusão e a premissa V7 ficam para o W15).
+     - `conversations`: `lastMessage === (MSG.text existe ? MSG.text : '')`; para texto nada muda (o texto sempre existe).
+     - **Compatibilidade:** as regras só acrescentam ramos aceitos; o envio de texto (W11) e as leituras não mudam, então podem ser publicadas antes do app ou junto com ele. O app atual (sem STEP-ATT-01) mostra mensagem e prévia de imagem como "Mensagem não suportada nesta versão." (`messageBodyText` em `src/lib/format.ts`), sem travar. Como o STEP-ATT-01 não envia imagens, nenhuma imagem existe até o STEP-ATT-02; publicar o STEP-ATT-02 só depois que o app do STEP-ATT-01 estiver em uso.
+     - **App** (MOB): leitura e cache em [write-sets](write-sets.md) ("A19 — Ver imagem completa"). Sem índice novo, sem migração.
+     - **Publicação:** Regras publicadas no projeto Firebase real (`teams-fc3ac`) em 2026-12-18, com a confirmação do usuário, antes do merge do app do STEP-ATT-01 (compatíveis com a versão atual do app).
 13. Avisos no app: nada no banco.
 
 ### Fase 4

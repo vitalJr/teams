@@ -958,17 +958,123 @@ Contatos (§5), Conversas (§4), Pedidos (§6) e o cabeçalho do chat (§8) **n�
 - **Concluído:** o app vai para o Login com o `InlineMessage info` "Sua conta foi excluída.".
 - **Exclusão incompleta** (BR-DEL-005): no login, a tela "A exclusão da sua conta não foi concluída." mostra só o campo de senha e o botão destrutivo "Concluir exclusão". É o mesmo layout do Passo 2, com outro título.
 
-## 17. Imagens no chat (ATT, fase 3)
+## 17. Imagens no chat (ATT)
 
-<img src="images/chat-light-images.png" width="240"> <img src="images/chat-dark-images.png" width="240"> <img src="images/image-send-preview.png" width="240"> <img src="images/image-viewer.png" width="240">
+Passos: **STEP-ATT-01** receber e ver (§17.1 a §17.9), **STEP-ATT-02** enviar (§17.10), **STEP-ATT-03** salvar no aparelho (§17.11). Componentes: [ImageBubble e ImageViewer](components.md#imagebubble-novo-step-att-01-envio-no-step-att-02) e `ListItem` com `subtitleIcon` (components.md §7). Sem token novo: `media.*`, `sizes.chatImageMax` e os pares de contraste já estão no README §4.
 
-- **Enviar:**
-  1. O clipe (`image-outline`) no composer abre um `ActionSheet` com "Câmera" e "Galeria".
-  2. Abre o `ImageSendPreview` com o campo de legenda.
-  3. Enviar fecha a prévia e mostra o `ImageBubble` com o status `sending`.
-- **Receber:** a miniatura aparece desfocada, com um selo. Tocar baixa a imagem (spinner) e abre o `ImageViewer`. A imagem baixada fica no balão durante a sessão.
-- **Conversas:** a prévia mostra "Foto" (com o ícone `image-outline` de 16 antes do texto) ou a legenda; numa mensagem minha, "Você: Foto".
-- **Erros:** "Não foi possível enviar esta imagem. Escolha outra." (`Alert`, na prévia); "Não foi possível carregar a imagem. Tocar para tentar de novo." (no balão); falha de envio como o texto (`ActionSheet` com "Tentar de novo" e "Apagar").
+### 17.1 Escopo do STEP-ATT-01
+
+- Mostrar mensagens de imagem recebidas (e as minhas gravadas por outro aparelho ou por script de teste), baixar a imagem completa ao tocar e abrir em tela cheia com zoom.
+- Prévia em Conversas, busca pela legenda, cache da sessão (BR-ATT-010), conversa somente leitura e bloqueada, leitor de tela, fonte ampliada, temas e sem conexão.
+- **Fica de fora:** o clipe no composer (o composer não muda), a prévia de envio e o "Salvar no aparelho".
+
+### 17.2 Chat: balões de imagem
+
+<img src="images/chat-light-images.png" width="240"> <img src="images/chat-dark-images.png" width="240"> <img src="images/chat-light-image-mine.png" width="240"> <img src="images/chat-dark-image-mine.png" width="240">
+
+- **Objetivo:** ver que chegou uma foto e abri-la. **Ação principal:** tocar no balão.
+- `ImageBubble` na mesma lista do texto: mesmo lado, cores, `DateSeparator`, agrupamento D13 (imagem e texto do mesmo autor formam um grupo) e cantos agrupados. Visual completo em components.md.
+- Moldura na proporção gravada (BR-ATT-006), lado maior 240, proporção limitada a 0,5–2 (o excesso é cortado só no balão). Ex.: 1024×768 → 240×180; 768×1024 → 180×240.
+- **Sem legenda:** hora (e status, nas minhas) numa pílula sobre a foto. **Com legenda:** legenda abaixo da foto, dentro do balão, depois a hora.
+- **Minhas** (gravadas fora desta sessão): mesmo fluxo de miniatura e download, fundo `bubbleMine`, status `sent` (✓). Imagem enviada nesta sessão já aparece carregada: só no STEP-ATT-02.
+- **Imagem inválida** (miniatura ou dimensões fora da regra, Zod rejeita): balão de texto "Mensagem não suportada nesta versão." como hoje, sem travar a lista. **Miniatura que não decodifica** (passa no Zod, `onError` da `Image`): moldura neutra `outlineVariant` com o selo; tocar baixa normalmente.
+
+<img src="images/chat-light-image-placeholder.png" width="240">
+
+### 17.3 Baixar e abrir (FR-ATT-002, BR-ATT-010)
+
+<img src="images/chat-light-image-downloading.png" width="240"> <img src="images/chat-dark-image-downloading.png" width="240"> <img src="images/chat-light-image-error.png" width="240"> <img src="images/chat-dark-image-error.png" width="240">
+
+| Situação | Comportamento |
+|---|---|
+| Toque em `thumbnail` | Sem conexão (`useConnection` falso): vai direto a `error`, sem pedido. Com conexão: `loading` na hora e lê `attachments/{chatId}/{messageId}` uma vez (`get`, sem assinatura). |
+| Download concluído | O balão passa a `loaded` (mesmo tamanho) e o `ImageViewer` abre sozinho, **só se** esta foi a última imagem tocada **e** o chat ainda está em foco. Senão, só o balão atualiza. |
+| Mais de um toque | Cada balão baixa o seu, em paralelo; tocar de novo num balão em `loading` não faz nada. Só a última tocada abre o visualizador. |
+| Falha, anexo ausente, valor inválido (fora do formato da BR-ATT-002) ou sem resposta em **15 s** (pergunta 28 = A, 2026-12-18) | `error`: selo `refresh` + linha "Não foi possível carregar a imagem. Tocar para tentar de novo." e anúncio ao leitor de tela. Sem Snackbar. |
+| Toque em `error` | Tenta de novo (mesma regra do primeiro toque). Não há nova tentativa automática quando a conexão volta. |
+| Toque em `loaded` | Abre o `ImageViewer` na hora, sem download (BR-ATT-010). |
+| Cache | Mapa só na memória `messageId → data URL` por conta, compartilhado entre chats; limpo ao sair da conta e perdido ao fechar o app. Ao reabrir o chat na mesma sessão, os balões já baixados aparecem `loaded`. |
+| Saiu do chat durante o download | O download termina e entra no cache; o visualizador não abre. |
+
+### 17.4 Visualizador em tela cheia (sem "Salvar" no STEP-ATT-01)
+
+<img src="images/image-viewer.png" width="240"> <img src="images/image-viewer-controls-hidden.png" width="240"> <img src="images/image-viewer-zoom.png" width="240"> <img src="images/image-viewer-no-caption.png" width="240"> <img src="images/image-viewer-mine.png" width="240"> <img src="images/image-viewer-error.png" width="240">
+
+- **Objetivo:** ver a foto inteira e ampliar. **Ação principal:** pinça / toque duplo; **sair:** "Fechar".
+- Fundo preto, imagem em `contain`, "Fechar" no canto superior esquerdo; o canto direito fica **vazio** até o STEP-ATT-03, que coloca ali "Salvar no aparelho" (§17.11). Nada mais muda nesse passo.
+- Barra de baixo: legenda (até 4 linhas) e "{autor} · {dia}, {hora}" (ex.: "Ana Souza · Hoje, 13:41"; "Você · Hoje, 10:03").
+- Um toque esconde ou mostra as barras e a barra de status; com leitor de tela, ficam sempre visíveis.
+- Zoom de 1× a 4× (pinça), toque duplo 1× ↔ 2,5×, arrastar com zoom. Fecha por "Fechar", Voltar do Android, escape do VoiceOver ou deslizar para baixo em 1×.
+- O visualizador é igual nos dois temas (mídia). Detalhes: components.md.
+
+### 17.5 Conversas: prévia (FR-ATT-003, pergunta 27)
+
+<img src="images/conversations-light-images.png" width="240"> <img src="images/conversations-dark-images.png" width="240">
+
+| Última mensagem | Subtítulo (`ListItem.subtitle`) | `subtitleIcon` |
+|---|---|---|
+| Imagem sem legenda, do contato | "Foto" | `image-outline` |
+| Imagem com legenda, do contato | "{legenda}" | `image-outline` |
+| Imagem sem legenda, minha | "Você: Foto" | `image-outline` |
+| Imagem com legenda, minha | "Você: {legenda}" | `image-outline` |
+| Texto | sem mudança | — |
+
+- Pergunta 27 = A (2026-12-18): o ícone aparece também com a legenda.
+- Dado: `lastMessageType === 'image'`; `lastMessage` = legenda ou `''` (`''` → "Foto"). O ícone vai antes do texto inteiro (inclusive antes de "Você: "), 16, mesma cor do subtítulo, e não corta.
+- Não lidas: mesma variante `isUnread` (ícone também em `onSurface`).
+- Leitor de tela: a prévia falada é "Foto" ou "Foto, {legenda}", com "Você: " antes quando é minha. Ex.: "Fernanda Alves, 1 mensagem não lida, Foto, às 14:12"; "Ana Souza, Foto, Vista do escritório novo, às 13:47"; "Bruno Lima, Você: Foto, às 13:22".
+- Uma única função pura dá o texto exibido, o texto falado e o ícone (substitui o `messageBodyText` para o resumo), com testes.
+
+### 17.6 Busca (BR-ATT-011)
+
+<img src="images/conversations-light-image-search.png" width="240">
+
+- **Lista de Conversas:** os campos pesquisados passam a ser o nome e o texto **exibido** na prévia, sem "Você: ": "Foto" para imagem sem legenda, ou a legenda. Ex.: "praia" encontra "Praia de domingo com a família"; "foto" encontra as conversas cuja última mensagem é imagem sem legenda.
+- **Mensagens carregadas (STEP-SRC-03):** a legenda de uma imagem entra como um texto (`isSearchable` passa a aceitar `type: 'image'` com legenda); imagem sem legenda não entra.
+- O resultado é o item normal de Conversas (com a prévia atual da conversa); sem destaque do termo e sem visual novo. "Nenhuma conversa encontrada" continua igual.
+
+### 17.7 Conversa somente leitura, bloqueada e conta excluída (FR-ATT-006)
+
+<img src="images/chat-light-image-readonly.png" width="240"> <img src="images/chat-dark-image-blocked.png" width="240">
+
+- O `ReadOnlyNotice` continua no lugar do composer (sem clipe também no STEP-ATT-02). As imagens antigas continuam visíveis, baixáveis e abrem no visualizador, iguais à conversa normal.
+- Conta excluída: autor "Usuário excluído" no rótulo e no visualizador.
+- Se a conversa muda para somente leitura com o visualizador aberto, ele continua aberto; o chat atrás atualiza.
+
+### 17.8 Sem conexão
+
+<img src="images/chat-light-image-offline.png" width="240">
+
+- `ConnectionBanner` como hoje. Miniaturas já carregadas com as mensagens continuam visíveis; imagens do cache abrem normalmente.
+- Tocar numa imagem não baixada vai direto a `error` (sem esperar os 15 s). Ao voltar a conexão, nada é refeito sozinho: o usuário toca de novo.
+
+### 17.9 Acessibilidade e fonte ampliada
+
+<img src="images/chat-light-image-a11y.png" width="240"> <img src="images/image-viewer-a11y.png" width="240"> <img src="images/conversations-light-image-a11y.png" width="240"> <img src="images/chat-light-image-large-font.png" width="240"> <img src="images/image-viewer-large-font.png" width="240">
+
+- **Balão:** um elemento, botão. "Foto enviada por {autor}, {hora}[: {legenda}][. {status}]" (§11 dos requisitos: legenda ou "Foto enviada por {nome}"). Dica "Abre a imagem." / "Tenta carregar de novo."; em `loading`, ". Carregando." e `busy`. Erro anunciado uma vez.
+- **Visualizador:** modal para o leitor de tela, foco inicial em "Fechar", imagem com o mesmo rótulo, controles sempre visíveis, escape fecha.
+- **Conversas:** prévia falada "Foto" / "Foto, {legenda}" (§17.5).
+- **Fonte até 200%:** moldura, selo e ícones com tamanho fixo; pílula da hora até 1,5×; legenda, linha de erro e textos do visualizador quebram linha.
+- **Cor nunca sozinha:** erro = ícone `refresh` no selo + ícone de alerta + texto; foto na prévia = ícone + "Foto".
+- **Contraste** (README §4, sem par novo de token): legenda e hora = pares dos balões (≥ 4,89:1); linha de erro `error` sobre `background` 5,37:1 (claro) e 10,94:1 (escuro); ícone da prévia `onSurfaceVariant` / `surface` 6,38:1 e 9,81:1; branco sobre `media.controlScrim` ≥ 4,74:1 no pior caso (foto branca); branco sobre `media.background` 21:1. Na moldura neutra (`outlineVariant`), o ícone branco sobre o selo tem 5,32:1 (claro) e 18,21:1 (escuro).
+
+### 17.10 Enviar (STEP-ATT-02, revisar no passo)
+
+<img src="images/image-send-preview.png" width="240">
+
+1. O clipe (`image-outline`) no composer abre um `ActionSheet` com "Câmera" e "Galeria".
+2. Abre o `ImageSendPreview` com o campo de legenda (o texto do campo vira a legenda inicial, BR-ATT-012).
+3. Enviar fecha a prévia e mostra o `ImageBubble` já `loaded` com a imagem local e o status `sending`.
+- Erros: "Não foi possível enviar esta imagem. Escolha outra." (`Alert`, na prévia); falha de envio como o texto (`ActionSheet` com "Tentar de novo" e "Apagar").
+
+### 17.11 Salvar no aparelho (STEP-ATT-03, revisar no passo)
+
+- `IconButton` "Salvar no aparelho" (`download-outline`) no canto superior direito do `ImageViewer`, o lugar deixado vazio no STEP-ATT-01. Sucesso → Snackbar "Imagem salva."; permissão negada → explicação + "Abrir ajustes"; outro erro → "Não foi possível salvar a imagem. Tente novamente.".
+
+### 17.12 Perguntas do STEP-ATT-01
+
+Respondidas em 2026-12-18 ("27A 28A"): 27 = A, ícone de foto na prévia também com legenda (§17.5); 28 = A, limite de 15 s para baixar (§17.3). Ver README §10.
 
 ## 18. Grupos (GRP, fase 3)
 

@@ -22,6 +22,7 @@ export type AppErrorCode =
   | 'name-change-unconfirmed'
   | 'photo-change-unconfirmed'
   | 'photo-unusable'
+  | 'image-unavailable'
   | 'validation'
   | 'unexpected';
 

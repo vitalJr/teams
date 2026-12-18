@@ -17,6 +17,8 @@ export type LoadedMessage = {
   id: string;
   type: string;
   text: string;
+  /** Imagem válida da mensagem; sem ela, o chat mostra "não suportada". */
+  image?: unknown;
   createdAt: number;
 };
 
@@ -51,9 +53,15 @@ export type LoadedMessages = {
 
 const keyFor = (uid: string, chatId: string) => `${uid}/${chatId}`;
 
-/** Só o texto de mensagens de texto entra na busca (BR-SRC-005). */
+/**
+ * Entram na busca o texto das mensagens de texto (BR-SRC-005) e a legenda das
+ * imagens que o chat desenha (BR-ATT-011); imagem sem legenda, ou inválida
+ * (mostrada como "não suportada"), não entra.
+ */
 const isSearchable = (message: LoadedMessage) =>
-  message.type === 'text' && message.text !== '';
+  message.text !== '' &&
+  (message.type === 'text' ||
+    (message.type === 'image' && message.image !== undefined));
 
 /**
  * Junta o que o chat mostra agora ao que já estava guardado: o trecho mostrado

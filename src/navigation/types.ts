@@ -30,6 +30,19 @@ export type RootStackParamList = {
     from?: 'chat' | 'requests';
     email?: string;
   };
+  /**
+   * Visualizador de imagem (components.md, ImageViewer). A imagem vem da
+   * memória da sessão, nunca pela rota; o resto é o que a tela exibe.
+   * `authorName`: o nome do outro participante, usado quando não é minha.
+   */
+  ImageViewer: {
+    chatId: string;
+    messageId: string;
+    caption: string;
+    isMine: boolean;
+    authorName: string;
+    createdAt: number;
+  };
 };
 
 export type HomeTabParamList = {
