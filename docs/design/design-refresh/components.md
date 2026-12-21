@@ -499,7 +499,9 @@ Arquivo `src/screens/chat/ImageViewerScreen.tsx` (rota de pilha `ImageViewer`, p
 
 ### ArchivedRow [novo, MSG-04]
 
-- `ListItem` compacto: `leading` círculo de 40 `surfaceVariant` com `archive-outline` `iconSize.md` (`onSurfaceVariant`); título "Arquivadas ({n})"; `trailing` `chevron-forward` `outline`; altura mínima 56; `isUnread` (negrito) quando alguma arquivada tem não lidas (pergunta 34 = C). Rótulo "Arquivadas, {n} conversas" (singular "1 conversa").
+- Revisado pela D-MSG-1 (D43). Prop `unreadCount` = conversas arquivadas com não lidas (não mensagens).
+- `ListItem` compacto: `leading` círculo de 40 `surfaceVariant` com `archive-outline` `iconSize.md` (`onSurfaceVariant`); título "Arquivadas"; `trailing` = `Badge` (o mesmo das conversas, `badgeLabel`, "99+"; não aparece com 0) + `chevron-forward` `outline`, gap `spacing.sm`; altura mínima 56; `isUnread` quando `unreadCount > 0`. A linha só é montada com ao menos 1 arquivada.
+- Rótulo falado (o `Badge` em si é escondido): "Arquivadas, {n} conversas com mensagens não lidas"; singular "Arquivadas, 1 conversa com mensagens não lidas"; acima de 99 "Arquivadas, mais de 99 conversas com mensagens não lidas"; com 0 só "Arquivadas". Dica "Abre as conversas arquivadas.".
 
 ### ConversationActionsSheet [novo, MSG-04 e 05]
 

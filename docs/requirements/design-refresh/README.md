@@ -164,7 +164,7 @@ Observação: o commit 0cf8b66 (anterior ao design) bloqueia o pedido cruzado **
   | Menu da mensagem (Copiar, Apagar para mim; menu por tipo, BR-MSG-007) e prévia sem texto (BR-MSG-009) | **A desenhar** | STEP-MSG-01 |
   | Modo de edição e "(editada)" | **A desenhar** | STEP-MSG-02 |
   | Balão e prévia "Mensagem apagada" | **A desenhar** | STEP-MSG-03 |
-  | Arquivar, "Arquivadas (n)" (n = conversas arquivadas, BR-MSG-008) e lista de arquivadas | **A desenhar** | STEP-MSG-04 |
+  | Arquivar, linha "Arquivadas" com o nº de conversas arquivadas com não lidas (BR-MSG-010, D-MSG-1; só "Arquivadas" + contador, Q-MSG-8 = A) e lista de arquivadas | Desenhado em 2026-12-21; **a revisar** pela D-MSG-1 | STEP-MSG-04 |
   | Apagar conversa | **A desenhar** (confirmação já definida em FR-MSG-006) | STEP-MSG-05 |
   | Conversas e chat de grupo, `SenderLabel`, `SystemMessage`, "Você não faz mais parte deste grupo." | Pronto, menos o aviso de quem saiu (screens.md §18) | STEP-GRP-03 |
   | Novo grupo, entrada na aba Conversas, Dados do grupo (ver), Sair | Pronto, menos a entrada (screens.md §18) | STEP-GRP-04 |

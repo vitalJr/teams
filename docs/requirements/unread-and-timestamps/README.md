@@ -69,7 +69,7 @@ Cada usuário lê e grava apenas o próprio `lastReadAt`.
 
 - **BR-UNR-001.** Não lidas = quantidade de mensagens do outro participante com `createdAt` > `lastReadAt`. Sem `lastReadAt` (conversa antiga), todas as mensagens do outro contam como não lidas, mas a contagem só considera as mensagens carregadas (BR-UNR-002).
 - **BR-UNR-002.** A contagem exibida tem limite de 99; acima disso mostra "99+".
-- **BR-UNR-003.** O badge de Conversas conta **conversas** com pelo menos 1 não lida, não mensagens. O badge de Pedidos conta os pedidos recebidos pendentes, o mesmo número de "Recebidos (n)" (BR-REQ-010). Enquanto a expiração de 30 dias estiver adiada (decisão de 2026-12-14), todos os pendentes contam; o filtro de vencidos entregue no STEP-UNR-03 sai no STEP-REQ-01 e volta com o STEP-REQ-02 (backlog).
+- **BR-UNR-003.** O badge de Conversas conta **conversas** com pelo menos 1 não lida, não mensagens, exceto as arquivadas, que contam só na linha "Arquivadas" (BR-MSG-008, Q-MSG-7 = A, 2026-12-21). O badge de Pedidos conta os pedidos recebidos pendentes, o mesmo número de "Recebidos (n)" (BR-REQ-010). Enquanto a expiração de 30 dias estiver adiada (decisão de 2026-12-14), todos os pendentes contam; o filtro de vencidos entregue no STEP-UNR-03 sai no STEP-REQ-01 e volta com o STEP-REQ-02 (backlog).
 - **BR-UNR-004.** Formato da data nas listas, no fuso e no idioma do aparelho (pt-BR):
   - hoje: "14:05";
   - ontem: "Ontem";

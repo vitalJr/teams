@@ -19,7 +19,7 @@ Login ─► Criar conta ─► (Home)
   └──► Recuperar senha ─► Login
 Home (abas inferiores)
   ├─ Conversas ─► Chat ─► Perfil do contato | Dados do grupo
-  │     ├─ [Arquivadas (n)] ─► Arquivadas ─► Chat   (toque longo: Desarquivar · Apagar conversa)
+  │     ├─ [Arquivadas  ②] ─► Arquivadas ─► Chat   (toque longo: Desarquivar · Apagar conversa)
   │     └─ toque longo no item: Arquivar · Apagar conversa; no chat, toque longo na mensagem: Copiar · Editar · Apagar
   │     └─ [Nova conversa] ─► Novo grupo ─► Nome do grupo ─► Chat do grupo
   │                        └► Adicionar contato
@@ -262,7 +262,7 @@ Especificação completa: [screens.md §24](screens.md#24-menu-da-mensagem-ediç
 
 - Segurar uma mensagem abre Copiar, Editar (até 15 min, só texto) e Apagar; a confirmação escolhe "para mim" ou "para todos" (até 60 min).
 - A mensagem editada mostra "(editada)"; a apagada vira "Mensagem apagada" para todos.
-- Segurar uma conversa permite arquivar ou apagar. As arquivadas ficam em "Arquivadas (n)", no topo da lista.
+- Segurar uma conversa permite arquivar ou apagar. As arquivadas ficam em "Arquivadas", no topo da lista, com o número de conversas arquivadas que têm mensagens não lidas; uma mensagem nova não tira a conversa do arquivo.
 
 ## 4. Paleta de cores
 
@@ -513,7 +513,7 @@ Registro completo, com o motivo de cada uma: [decisions.md](decisions.md).
 - **STEP-PRS-01 (online e visto por último):** token novo `maxFontScale.header`. `ChatHeaderTitle` ganha `subtitle`; `SettingsGroup` ganha `footer`; novo `SettingsSwitchRow` ([components.md §18](components.md#18-componentes-de-prs-e-msg-fase-3-rodada-de-2026-12-21)). Telas: [screens.md §23.1 e §23.2](screens.md#23-presença-digitando-e-confirmação-de-leitura-prs). Função pura para o texto do subtítulo e o formatador do "visto por último" (formatos da BR-UNR-004, pergunta 32 = B), com testes. Reusar `useConnection` (subtítulo some sem conexão) e o Snackbar.
 - **STEP-PRS-02 (digitando):** `subtitle` com `tone: 'typing'` e prévia `typing` no `ConversationListItem` (screens.md §23.3).
 - **STEP-PRS-03 (lida):** token novo `readReceipt`; `BubbleMeta` ganha o status `read`; segunda linha em Privacidade (screens.md §23.4, §23.2).
-- **STEP-MSG-01 a 05:** screens.md §24 e components.md §18 (`MessageActionsSheet`, `EditingBar`, `ArchivedRow`, `ConversationActionsSheet`). MSG-01: menu (Copiar, Apagar para mim), texto sem `selectable`, prévia vazia. MSG-02: modo de edição e "(editada)". MSG-03: "Apagar para todos" e "Mensagem apagada". MSG-04: menu da conversa, "Arquivadas (n)", tela Arquivadas. MSG-05: "Apagar conversa" nos menus. Sem dependência nova (sem deslizar).
+- **STEP-MSG-01 a 05:** screens.md §24 e components.md §18 (`MessageActionsSheet`, `EditingBar`, `ArchivedRow`, `ConversationActionsSheet`). MSG-01: menu (Copiar, Apagar para mim), texto sem `selectable`, prévia vazia. MSG-02: modo de edição e "(editada)". MSG-03: "Apagar para todos" e "Mensagem apagada". MSG-04: menu da conversa, linha "Arquivadas" com contador (D43), tela Arquivadas. MSG-05: "Apagar conversa" nos menus. Sem dependência nova (sem deslizar).
 - **STEP-PSH-01 (avisos dentro do app):** tokens novos `surfaceRaised` e `motion.inAppNoticeMs` (copiar de [`tokens/theme.ts`](tokens/theme.ts)). Novos: `InAppNoticeProvider` + `InAppNotice` em `src/components/ui/` ([components.md](components.md), InAppNotice; [screens.md §19](screens.md#19-avisos-dentro-do-app-psh-step-psh-01)). Reusar `Avatar`, `messagePreview` (`src/lib/format.ts`), `useOpenChat`, `useReduceMotion`, `useScreenReaderEnabled`, `useConnection`; gesto com `PanResponder` + `Animated` (sem dependência nova). A camada fica acima das telas, com `pointerEvents="box-none"`. Regras de convivência: D36.
 - **Imagens do documento:** geradas a partir de `prototype/index.html?s=<tela>&v=<estado>&t=<light|dark>`. A galeria completa abre sem parâmetros.
 
@@ -585,4 +585,4 @@ Perguntas em aberto para o `business-analyst-senior`:
 31. ~~**P-PSH-D3. Pedido recebido com Pedidos → Recebidos na tela (STEP-PSH-01).**~~ **Respondida (B):** o aviso aparece normalmente; só o chat da própria conversa suprime avisos (BR-PSH-008).
 32. ~~**P-PRS-D1. Formato do "visto por último" de 2 a 6 dias e de outro ano (STEP-PRS-01).**~~ **Respondida (B, 2026-12-21, "todas as recomendadas"):** formatos da BR-UNR-004, iguais às listas: "visto por último terça às 14:05" e "visto por último em 05/11/2026 às 14:05".
 33. ~~**P-PRS-D2. Mudar a privacidade sem conexão (STEP-PRS-01).**~~ **Respondida (A):** exige conexão no toque; a chave não muda e aparece "Sem conexão com a internet.".
-34. ~~**P-MSG-D1. Indicar não lidas na linha "Arquivadas (n)" (STEP-MSG-04).**~~ **Respondida (C):** "Arquivadas (n)" em negrito quando alguma arquivada tem não lidas, sem número a mais; o leitor de tela diz "com mensagens não lidas".
+34. ~~**P-MSG-D1. Indicar não lidas na linha "Arquivadas (n)" (STEP-MSG-04).**~~ **Respondida (C):** "Arquivadas (n)" em negrito quando alguma arquivada tem não lidas, sem número a mais; o leitor de tela diz "com mensagens não lidas". **Substituída em 2026-12-21 pela D-MSG-1 do usuário (D43):** linha "Arquivadas" com um contador de conversas arquivadas com não lidas.
