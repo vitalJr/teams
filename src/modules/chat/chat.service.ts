@@ -9,10 +9,13 @@ import {
   query,
   ref,
   serverTimestamp,
+  startAt,
   update,
+  type QueryConstraint,
 } from 'firebase/database';
 import { db } from '../../config/firebase';
 import { isArchived } from '../../lib/archive';
+import { buildClearConversationUpdate } from '../../lib/clear-conversation';
 import { combineSubscriptions } from '../../lib/combine-subscriptions';
 import { AppError, isPermissionDenied } from '../../lib/errors';
 import { UNKNOWN_CONTACT_NAME } from '../../lib/format';
@@ -510,6 +513,24 @@ export function rememberShownMessages(
   loadedMessages.remember(uid, chatIdFor(uid, partnerUid), shown, hiddenIds);
 }
 
+/**
+ * W19 — apagar a conversa com `partnerUid` só para mim (FR-MSG-006) e
+ * esquecer as mensagens guardadas para a busca (BR-SRC-007). Quem chama já
+ * conferiu a conexão (S-MSG-3).
+ */
+export function clearConversation(
+  uid: string,
+  partnerUid: string,
+): Promise<void> {
+  const chatId = chatIdFor(uid, partnerUid);
+  const clearing = update(
+    ref(db),
+    buildClearConversationUpdate(uid, chatId, serverTimestamp()),
+  );
+  loadedMessages.forget(uid, chatId);
+  return clearing;
+}
+
 export const subscribeLoadedMessages = loadedMessages.subscribe;
 export const getLoadedMessagesSnapshot = loadedMessages.getSnapshot;
 
@@ -613,38 +634,74 @@ export function takeReturnedText(
 }
 
 /**
- * Página mais recente da conversa, em tempo real e em ordem cronológica (A12).
- * As regras só liberam a leitura por esta consulta (ordenada por `createdAt` e
- * limitada).
+ * Depois de apagar a conversa, as consultas começam logo após `clearedAt`
+ * (`createdAt` é inteiro em ms, então `+ 1` = "> clearedAt", W19). Sem
+ * `clearedAt`, as consultas ficam como antes.
+ */
+const afterClearedAtConstraints = (
+  clearedAt: number | undefined,
+): QueryConstraint[] =>
+  clearedAt === undefined ? [] : [startAt(clearedAt + 1)];
+
+/**
+ * Página mais recente da conversa, em tempo real e em ordem cronológica (A12),
+ * só com as mensagens depois de `clearedAt` (BR-MSG-005). As regras só liberam
+ * a leitura por esta consulta (ordenada por `createdAt` e limitada).
  */
 export function subscribeMessages(
   uid: string,
   partnerUid: string,
+  clearedAt: number | undefined,
   onData: (messages: Message[]) => void,
   onError: (error: Error) => void,
 ): Unsubscribe {
   const messagesQuery = query(
     ref(db, `messages/${chatIdFor(uid, partnerUid)}`),
     orderByChild('createdAt'),
+    ...afterClearedAtConstraints(clearedAt),
     limitToLast(MESSAGES_PAGE_SIZE),
   );
   return subscribeList(messagesQuery, MessageSchema, onData, onError);
 }
 
 /**
+ * Escuta o `clearedAt` do meu resumo da conversa com `partnerUid` (`undefined`
+ * sem resumo ou se nunca apaguei). Sai do cache do listener de Conversas.
+ */
+export function subscribeClearedAt(
+  uid: string,
+  partnerUid: string,
+  onData: (clearedAt: number | undefined) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  return onValue(
+    ref(db, `conversations/${uid}/${chatIdFor(uid, partnerUid)}/clearedAt`),
+    snapshot => {
+      const clearedAt = ConversationSchema.shape.clearedAt.safeParse(
+        snapshot.val(),
+      );
+      onData(clearedAt.success ? clearedAt.data : undefined);
+    },
+    onError,
+  );
+}
+
+/**
  * A página anterior à mensagem `cursor` (A13): mesma consulta da abertura,
  * terminando no cursor por `createdAt` e chave, para não pular nem repetir
- * mensagens com o mesmo `createdAt`. Leitura única: não fica em tempo real
- * (BR-HIS-002).
+ * mensagens com o mesmo `createdAt`, e começando depois de `clearedAt`
+ * (BR-MSG-005). Leitura única: não fica em tempo real (BR-HIS-002).
  */
 export async function loadOlderMessages(
   uid: string,
   partnerUid: string,
   cursor: Pick<Message, 'id' | 'createdAt'>,
+  clearedAt?: number,
 ): Promise<{ messages: Message[]; hasMore: boolean }> {
   const olderQuery = query(
     ref(db, `messages/${chatIdFor(uid, partnerUid)}`),
     orderByChild('createdAt'),
+    ...afterClearedAtConstraints(clearedAt),
     endAt(cursor.createdAt, cursor.id),
     limitToLast(MESSAGES_PAGE_SIZE + 1),
   );

@@ -1,4 +1,5 @@
 import React from 'react';
+import { CLEAR_CONVERSATION_LABEL } from '../../lib/clear-conversation';
 import { ActionSheet, type ActionSheetItem } from '../ui';
 
 /** Rótulos das ações, também usados nas `accessibilityActions` de Contatos. */
@@ -17,6 +18,8 @@ type ContactActionsSheetProps = {
   onRemove?: () => void;
   /** Sem `onBlock` (ex.: já bloqueado), o item não aparece. */
   onBlock?: () => void;
+  /** Só no chat com resumo: "Apagar conversa", sempre o último (screens.md §24.6). */
+  onClearConversation?: () => void;
   onClose: () => void;
 };
 
@@ -29,6 +32,7 @@ export function ContactActionsSheet({
   onViewProfile,
   onRemove,
   onBlock,
+  onClearConversation,
   onClose,
 }: ContactActionsSheetProps) {
   const items: ActionSheetItem[] = [];
@@ -53,6 +57,14 @@ export function ContactActionsSheet({
       icon: 'ban-outline',
       isDestructive: true,
       onPress: onBlock,
+    });
+  }
+  if (onClearConversation !== undefined) {
+    items.push({
+      label: CLEAR_CONVERSATION_LABEL,
+      icon: 'trash-outline',
+      isDestructive: true,
+      onPress: onClearConversation,
     });
   }
 

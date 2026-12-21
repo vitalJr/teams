@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { splitArchived } from '../lib/archive';
+import { withoutCleared } from '../lib/clear-conversation';
 import { withPublicProfiles } from '../lib/public-profiles';
 import type { DirectConversation } from '../modules/chat/chat.schema';
 import { useContacts } from './useContacts';
@@ -15,7 +16,8 @@ const peerUid = (conversation: DirectConversation) => conversation.peerUid;
 /**
  * Conversas separadas em lista principal e arquivadas (W18), do mesmo
  * listener de `conversations/me`, com nome e foto do perfil público dos
- * contatos atuais. A busca usa só a principal (BR-SRC-006).
+ * contatos atuais, sem as apagadas sem mensagem nova (W19). A busca usa só a
+ * principal (BR-SRC-006).
  */
 export function useConversationLists(): {
   main: SubscriptionResult<ListedConversation[]>;
@@ -40,8 +42,13 @@ export function useConversationLists(): {
     if (conversations.status !== 'ready') {
       return { main: conversations, archived: conversations };
     }
+    // Apagada e sem mensagem nova: fora das duas listas (W19).
     const { main, archived } = splitArchived(
-      withPublicProfiles(conversations.data, publicProfiles, peerUid),
+      withPublicProfiles(
+        withoutCleared(conversations.data),
+        publicProfiles,
+        peerUid,
+      ),
       pending,
     );
     return {
