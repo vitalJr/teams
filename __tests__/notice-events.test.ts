@@ -73,8 +73,24 @@ describe('createNoticeEventTracker', () => {
           name: 'Ana',
           messageType: 'text',
           text: 'Tudo bem?',
+          isArchived: false,
         },
       ]);
+    });
+
+    it('should mark a message that arrives in an archived conversation', () => {
+      const tracker = createNoticeEventTracker();
+      tracker.conversations([conversationWith({ archivedAt: 5 })]);
+
+      const events = tracker.conversations([
+        conversationWith({
+          lastMessageId: 'm2',
+          unreadCount: 2,
+          archivedAt: 5,
+        }),
+      ]);
+
+      expect(events).toEqual([expect.objectContaining({ isArchived: true })]);
     });
 
     it('should report the first message of a new conversation', () => {

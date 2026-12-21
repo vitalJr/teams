@@ -4,7 +4,12 @@ import {
   conversationAccessibilityLabel,
   conversationPreview,
 } from '../../lib/format';
-import { Avatar, Badge, ListItem } from '../ui';
+import {
+  Avatar,
+  Badge,
+  ListItem,
+  type ListItemAccessibilityAction,
+} from '../ui';
 
 type ConversationListItemProps = {
   name: string;
@@ -23,6 +28,10 @@ type ConversationListItemProps = {
   myUid: string;
   now: number;
   onPress: () => void;
+  /** Segurar: abre o menu da conversa (screens.md §24.5). */
+  onLongPress?: () => void;
+  /** As mesmas ações do menu, para o leitor de tela. */
+  accessibilityActions?: readonly ListItemAccessibilityAction[];
 };
 
 const EMPTY_PREVIEW = '\u00A0';
@@ -38,6 +47,8 @@ export function ConversationListItem({
   myUid,
   now,
   onPress,
+  onLongPress,
+  accessibilityActions,
 }: ConversationListItemProps) {
   const preview = conversationPreview(lastMessage, myUid);
   const label = conversationAccessibilityLabel({
@@ -59,6 +70,8 @@ export function ConversationListItem({
       isUnread={unreadCount > 0}
       accessibilityLabel={label}
       onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityActions={accessibilityActions}
     />
   );
 }

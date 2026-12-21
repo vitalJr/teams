@@ -14,6 +14,7 @@ import { AddContactScreen } from '../screens/contacts/AddContactScreen';
 import { ChangePasswordScreen } from '../screens/account/ChangePasswordScreen';
 import { EditProfileScreen } from '../screens/account/EditProfileScreen';
 import { BlockedUsersScreen } from '../screens/contacts/BlockedUsersScreen';
+import { ArchivedConversationsScreen } from '../screens/chat/ArchivedConversationsScreen';
 import { ChatScreen } from '../screens/chat/ChatScreen';
 import { ContactProfileScreen } from '../screens/contacts/ContactProfileScreen';
 import { CompleteProfileScreen } from '../screens/auth/CompleteProfileScreen';
@@ -103,6 +104,11 @@ export function RootNavigator() {
               name="BlockedUsers"
               component={BlockedUsersScreen}
               options={{ title: 'Usuários bloqueados' }}
+            />
+            <Stack.Screen
+              name="ArchivedConversations"
+              component={ArchivedConversationsScreen}
+              options={{ title: 'Arquivadas' }}
             />
             <Stack.Screen
               name="EditProfile"

@@ -93,6 +93,8 @@ export const ConversationSchema = z.object({
   email: z.string().optional(),
   /** Última mensagem que apaguei para mim (W16); prévia sem texto se === `lastMessageId` (BR-MSG-009). */
   hiddenLastMessageId: z.string().optional(),
+  /** Horário do servidor ao arquivar (W18); arquivada enquanto existe (D-MSG-1). */
+  archivedAt: z.number().optional(),
 });
 export type Conversation = WithId<z.infer<typeof ConversationSchema>>;
 

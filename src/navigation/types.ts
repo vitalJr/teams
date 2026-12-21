@@ -15,6 +15,8 @@ export type RootStackParamList = {
   /** `email`: preenchido pelo atalho da conversa somente leitura (BR-CON-006). */
   AddContact: { email?: string } | undefined;
   BlockedUsers: undefined;
+  /** Conversas arquivadas (screens.md §24.5). */
+  ArchivedConversations: undefined;
   ChangePassword: undefined;
   EditProfile: undefined;
   Chat: { contactId: string; name: string };

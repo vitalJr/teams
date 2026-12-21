@@ -280,12 +280,24 @@ conversations/me/c/unreadCount = 0
 chatReads/c/me                 = { lastReadAt: TS }   // fase 3; na fase 1 (STEP-GRP-02) só a linha de cima
 ```
 
-**W18 — Arquivar / desarquivar** (FR-MSG-005): `conversations/me/c/archivedAt = TS` | `null`.
+**W18 — Arquivar / desarquivar** (FR-MSG-005; conferido no STEP-MSG-04, testes em [rules-tests](rules-tests.md) §6)
+```
+arquivar:              set(ref 'conversations/me/c/archivedAt', TS)
+desarquivar/Desfazer:  remove(ref 'conversations/me/c/archivedAt')
+```
+- **Arquivada ⇔ `archivedAt` existe** (D-MSG-1, 2026-12-21; não comparar com `updatedAt`). Mensagem nova, recebida ou enviada por mim (W11/W13), edição (W14) e apagar para todos (W15) **não desarquivam**: nenhum desses toca em `archivedAt` (a regra impede o outro participante). Só saem do arquivo por Desarquivar/"Desfazer" (abaixo) ou por apagar a conversa (W19).
+- "Desfazer" = o mesmo `remove()`. S-MSG-3: conferir `.info/connected` antes de arquivar, desarquivar e "Desfazer"; sem conexão, "Sem conexão com a internet." e nada muda; a lista muda quando a promessa resolve (o listener de `conversations/me` reflete).
+- Funciona em conversa somente leitura e com bloqueio (só o dono, «ALIVE»).
+- **Leituras (sem custo extra):** tudo sai do listener já existente de `conversations/me` (cada resumo já tem `archivedAt` e `unreadCount`): lista principal = sem `archivedAt` (filtrar **antes** da busca, BR-SRC-006); badge da aba = conversas **não arquivadas** com `unreadCount > 0` (Q-MSG-7 = A); linha "Arquivadas" = nº de arquivadas com `unreadCount > 0` (Q-MSG-8 = A; quando a linha aparece e o estilo seguem os requisitos); lista de arquivadas = com `archivedAt`.
+- **Avisos no app (BR-PSH-002):** sem aviso quando o resumo tem `archivedAt` (vale também depois da mensagem, porque ela não desarquiva). Sem dado novo.
+- **Custo:** 1 gravação de ~20 B por ação; nenhuma leitura nova.
+- Exclusão de conta: `conversations/me = null` no W30 já remove `archivedAt`.
 
 **W19 — Apagar conversa** (FR-MSG-006)
 ```
 conversations/me/c/clearedAt   = TS
 conversations/me/c/unreadCount = 0
+conversations/me/c/archivedAt  = null   // D-MSG-1 / Q-MSG-10 = A: apagar a conversa também desarquiva (mesmo update)
 ```
 O app passa a consultar `startAt(max(joinedAt, clearedAt + 1))` e esconde a conversa enquanto `clearedAt >= updatedAt`. Nos grupos a regra exige `query.startAt === max(joinedAt, clearedAt + 1)` (macro `«START»`), com igualdade porque `query.startAt` não aceita `>=` (V6, README §10.1).
 

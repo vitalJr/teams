@@ -18,6 +18,7 @@ const messageFromAna: MessageNoticeEvent = {
   name: 'Ana',
   messageType: 'text',
   text: 'Oi, tudo bem?',
+  isArchived: false,
 };
 
 const requestFromBia: NoticeEvent = {
@@ -82,6 +83,21 @@ describe('shouldShowNotice', () => {
         shouldShowNotice(
           messageFromAna,
           contextWith({ contactIds: new Set(['caio']) }),
+        ),
+      ).toBe(false);
+    });
+
+    it('should not show a message of an archived conversation (BR-PSH-002, D-MSG-1)', () => {
+      expect(
+        shouldShowNotice({ ...messageFromAna, isArchived: true }, idleContext),
+      ).toBe(false);
+    });
+
+    it('should not show a system message of an archived conversation', () => {
+      expect(
+        shouldShowNotice(
+          { ...messageFromAna, messageType: 'system', isArchived: true },
+          idleContext,
         ),
       ).toBe(false);
     });

@@ -1561,15 +1561,18 @@ Só pares já aprovados (README §4): texto e status `onSurfaceVariant` / `surfa
 
 - Quando a última mensagem do resumo foi apagada por mim (BR-MSG-009): o item mantém nome, avatar, data, ordem, negrito e badge; a linha da prévia fica **vazia, com a altura reservada** (o item não muda de tamanho). Leitor de tela: "{nome}, {n não lidas}, {data falada}" sem prévia.
 
-### 24.5 Arquivar, "Arquivadas (n)" e lista de arquivadas [MSG-04]
+### 24.5 Arquivar, linha "Arquivadas" e lista de arquivadas [MSG-04]
+
+> Revisado em 2026-12-21 pela D-MSG-1 (D43): a arquivada fica arquivada quando chega mensagem; a linha mostra o número de arquivadas **com não lidas**; arquivadas não contam no badge da aba nem geram aviso.
 
 <img src="images/msg-archived-row-light.png" width="200"> <img src="images/msg-archived-row-dark.png" width="200"> <img src="images/msg-conv-menu-light.png" width="200"> <img src="images/msg-archived-snackbar-light.png" width="200"> <img src="images/msg-archived-list-light.png" width="200"> <img src="images/msg-archived-list-dark.png" width="200"> <img src="images/msg-archived-list-menu-light.png" width="200"> <img src="images/msg-archived-empty-light.png" width="200">
 
 - **Menu da conversa:** segurar o item em Conversas (como em Contatos; D42) → `ActionSheet` com título = nome da conversa: "Arquivar" (`archive-outline`) **[MSG-04]** e "Apagar conversa" (`trash-outline`, destrutivo) **[MSG-05]**. Sem gesto de deslizar neste passo. Leitor de tela: `accessibilityActions` "Arquivar" e "Apagar conversa" no item.
 - **Depois de arquivar:** o item sai da lista; Snackbar "Conversa arquivada." com a ação "Desfazer" (desarquiva; mesma regra de conexão). Sem conexão: nada muda, "Sem conexão com a internet.".
-- **Item "Arquivadas (n)":** primeira linha da lista, abaixo da busca, só com n ≥ 1 (S-MSG-5). `ListItem` compacto (altura mínima 56): círculo de 40 em `surfaceVariant` com `archive-outline` (`onSurfaceVariant`), título "Arquivadas (3)" (`body`), `chevron-forward` em `outline`. n = conversas arquivadas (BR-MSG-008). Com alguma arquivada com não lidas: título em negrito, sem número a mais (pergunta 34 = C). Some enquanto há texto na busca (as arquivadas não entram na busca, BR-SRC-006). Leitor de tela: "Arquivadas, 3 conversas" (+ ", com mensagens não lidas"), botão.
+- **Linha "Arquivadas"** (`ArchivedRow`): primeira linha da lista, abaixo da busca, só quando há ao menos 1 conversa arquivada. `ListItem` compacto (altura mínima 56): círculo de 40 em `surfaceVariant` com `archive-outline` (`onSurfaceVariant`), título "Arquivadas" (`body`), e à direita o **contador** = número de conversas arquivadas com pelo menos 1 não lida (BR-MSG-010), no mesmo `Badge` das conversas ("99+" acima de 99), seguido de `chevron-forward` em `outline`. Com contador > 0, o título fica em negrito (`isUnread`, como uma conversa com não lidas); com 0, sem contador e peso normal. Some enquanto há texto na busca (as arquivadas não entram na busca, BR-SRC-006). Leitor de tela (um elemento, botão): "Arquivadas, 2 conversas com mensagens não lidas" / "Arquivadas, 1 conversa com mensagens não lidas" / "Arquivadas, mais de 99 conversas com mensagens não lidas" / só "Arquivadas" com 0; dica "Abre as conversas arquivadas.".
+- **Badge da aba Conversas:** não conta as arquivadas (D-MSG-1); só a linha "Arquivadas" mostra as não lidas delas.
 - **Tela "Arquivadas"** (rota de pilha, cabeçalho nativo "Arquivadas", voltar): a mesma lista de `ConversationListItem` (prévia, data, badge, digitando), ordem por `updatedAt`. Tocar abre o chat. Segurar → `ActionSheet` "Desarquivar" (`arrow-undo-outline`) e "Apagar conversa" (destrutivo). Desarquivar: o item sai da lista; Snackbar "Conversa desarquivada.". Estados: `SkeletonList` ao carregar; `ErrorState` + "Tentar de novo"; `ConnectionBanner`; vazio (quando a última sai): ícone `archive-outline` + "Nenhuma conversa arquivada." e a tela fica aberta.
-- **Mensagem nova numa arquivada:** ela volta para Conversas sozinha (BR-MSG-004), sem Snackbar; na tela Arquivadas, o item sai da lista.
+- **Mensagem nova numa arquivada:** ela **continua arquivada** (BR-MSG-004, D-MSG-1): na lista de Arquivadas o item sobe, com o contador dele; na lista principal, o contador da linha "Arquivadas" passa a contá-la; sem aviso no app (BR-PSH-002) e sem Snackbar. Mensagem enviada por mim numa arquivada também **não** a desarquiva (Q-MSG-9 = A, BR-MSG-004): ela continua em Arquivadas, só sobe na lista de lá.
 
 ### 24.6 Apagar conversa [MSG-05]
 
@@ -1577,7 +1580,7 @@ Só pares já aprovados (README §4): texto e status `onSurfaceVariant` / `surfa
 
 - **Onde:** menu da conversa (Conversas e Arquivadas) e "Mais opções" do chat, como último item, destrutivo (1:1, grupo, somente leitura).
 - **`Alert`:** título "Apagar conversa?", mensagem "As mensagens serão apagadas só para você." (FR-MSG-006), botões "Cancelar" e "Apagar" (destrutivo).
-- **Depois:** a conversa some da lista; Snackbar "Conversa apagada.". Do chat: volta para a lista de origem e mostra o Snackbar lá. Sem conexão: nada muda, "Sem conexão com a internet.". Ao abrir de novo (por mensagem nova), o chat começa em "Início da conversa" com só as novas.
+- **Depois:** a conversa some da lista; Snackbar "Conversa apagada.". Do chat: volta para a lista de origem e mostra o Snackbar lá. Sem conexão: nada muda, "Sem conexão com a internet.". Ao abrir de novo (por mensagem nova), o chat começa em "Início da conversa" com só as novas. Apagar uma conversa arquivada também a **desarquiva** (Q-MSG-10 = A): some da tela Arquivadas (e do contador da linha "Arquivadas") e, quando chegar mensagem nova, volta na lista principal.
 
 ### 24.7 Contraste (pares novos)
 

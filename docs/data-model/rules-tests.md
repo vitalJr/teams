@@ -210,6 +210,21 @@ Novo `describe('bloqueios (blocks, STEP-CON-02)', …)` em `rules-tests/database
 | Bob zera o `unreadCount` de Alice | ❌ |
 | Alice zera o próprio `unreadCount` (W17) | ✅ |
 | Bob grava `archivedAt` ou `clearedAt` de Alice | ❌ |
+
+**STEP-MSG-04 (conferência, 2026-12-21; revisto pela D-MSG-1 no mesmo dia):** sem mudança de regra; bloco "arquivar e desarquivar (archivedAt, W18/W19, STEP-MSG-04, D-MSG-1)" (11 testes; total 289). Arquivada ⇔ `archivedAt` existe. Já existia "should keep archivedAt and clearedAt owner-only (W18/W19)".
+
+| Caso | Esperado |
+|---|---|
+| Dono arquiva com `TS` (prévia e `unreadCount` intactos) | ✅ |
+| Dono desarquiva / "Desfazer" (`archivedAt = null`) e arquiva de novo | ✅ |
+| `archivedAt` do cliente (passado, futuro, antigo), texto, booleano | ❌ |
+| Arquivar sem resumo | ❌ |
+| Arquivar conversa somente leitura ou com bloqueio | ✅ |
+| Outro participante, Eve, anônimo arquivam ou desarquivam | ❌ |
+| Mensagem recebida (W11 do outro, contador +1) e mensagem enviada pelo dono: `archivedAt` fica (continua arquivada, D-MSG-1) | ✅ |
+| W19 com `archivedAt = null` no mesmo update (apagar desarquiva, Q-MSG-10 = A) / pelo outro participante | ✅ / ❌ |
+| Remetente apaga ou muda `archivedAt` do outro junto com a mensagem | ❌ |
+| Conta com marcador arquiva ou desarquiva | ❌ |
 | Alice arquiva, desarquiva e limpa (W18/W19) | ✅ |
 | Bob apaga o resumo inteiro de Alice | ❌ |
 | `name` diferente de `users/bob/name`; `email` diferente de `users/bob/email` | ❌ |

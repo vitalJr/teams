@@ -1084,6 +1084,22 @@ describe('toDirectConversations', () => {
   });
 });
 
+describe('countUnreadConversations (tab badge)', () => {
+  it('should not count archived conversations (BR-MSG-008, D-MSG-1)', () => {
+    expect(
+      countUnreadConversations([
+        { unreadCount: 2 },
+        { unreadCount: 3, archivedAt: 10 },
+        { unreadCount: 0 },
+      ]),
+    ).toBe(1);
+  });
+
+  it('should count a conversation again after it is unarchived', () => {
+    expect(countUnreadConversations([{ unreadCount: 3 }])).toBe(1);
+  });
+});
+
 describe('countUnreadConversations', () => {
   it('should count conversations with unread messages, not messages', () => {
     const list = [{ unreadCount: 3 }, { unreadCount: 0 }, { unreadCount: 1 }];

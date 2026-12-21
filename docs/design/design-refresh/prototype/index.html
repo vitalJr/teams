@@ -853,8 +853,8 @@ const convX=(c,{typing='',empty=false,deleted=false,pressed=false}={})=>{let h=c
  if(deleted) h=h.replace(/<span class="bodySmall prev muted ellip"[\s\S]*?<\/span><\/span>/,`<span class="bodySmall prev muted ellip" style="display:flex;gap:4px;align-items:center;font-style:italic">${ic('ban','s16')}<span>Mensagem apagada</span></span>`);
  if(pressed) h=h.replace('<div class="li ','<div style="background:var(--pressOv)" class="li ');
  return h;};
-const ARCH=(n=2,unread=true)=>`<div class="arch" role="button">${`<div class="ci">${ic('archive','s20')}</div>`}<span class="body" style="font-size:16px;${unread?'font-weight:700':''}">Arquivadas (${n})</span><span style="margin-left:auto;color:var(--outline)">${ic('chev','s20')}</span></div>`;
-const convList=(items,{arch=null,over='',off=false}={})=>`${status()}${lt('Conversas',{act:'create',search:''})}${off?OFFB:''}<div class="list">${arch!==null?arch:''}${items.join('')}</div>${tabs(0,{conv:'2',req:'1'})}${over}`;
+const ARCH=(cnt=1)=>`<div class="arch" role="button" aria-label="Arquivadas${cnt?`, ${cnt} ${cnt>1?'conversas':'conversa'} com mensagens não lidas`:''}"><div class="ci">${ic('archive','s20')}</div><span class="body" style="font-size:16px;${cnt?'font-weight:700':''}">Arquivadas</span><span style="margin-left:auto;display:flex;align-items:center;gap:8px">${cnt?`<span class="badge">${cnt}</span>`:''}<span style="color:var(--outline);display:inline-flex">${ic('chev','s20')}</span></span></div>`;
+const convList=(items,{arch=null,over='',off=false,conv='2'}={})=>`${status()}${lt('Conversas',{act:'create',search:''})}${off?OFFB:''}<div class="list">${arch!==null?arch:''}${items.join('')}</div>${tabs(0,{conv,req:'1'})}${over}`;
 const DLGX=(t,m,btns)=>`<div class="scrim"><div class="dialog" role="alertdialog"><div class="title" style="font-size:20px;line-height:26px">${t}</div>${m?`<div class="bodySmall muted" style="margin-top:8px">${m}</div>`:''}<div class="acts" style="${btns.length>2?'flex-direction:column;align-items:flex-end':''}">${btns.map(([b,d])=>`<div class="btn text" style="${d?'color:var(--error)':''}">${b}</div>`).join('')}</div></div></div>`;
 const MSGMSGS=({pressed='',edited=false,deleted=false,delTheirs=false,img=false,sys=false}={})=>{
  const mine2=deleted?`<div class="b mine last"><div class="del">${ic('ban','s16')}Mensagem apagada</div><div class="meta">09:15</div></div>`:`<div class="b mine last ${pressed==='mine'?'pressed':''}">${edited?'Levo o notebook e o carregador.':'Levo o notebook.'}<div class="meta">${edited?'(editada) ':''}09:15 ${ic('check','s14')}</div></div>`;
@@ -899,15 +899,15 @@ msgDeleted:()=>chatX({sub:'online',msgs:MSGMSGS({deleted:true,delTheirs:true})})
 msgPreview:(v)=>convList([convX(CONVX[0]),convX(['Bruno Lima','BL',1,'','14:05',0,0],{empty:true}),convX(['Carla Mendes','CM',2,'','13:40',0,0],{deleted:true}),...CONVX.slice(3).map(c=>convX(c))]),
 msgArchived:(v)=>{
  const items=CONVX.slice(1).map(c=>convX(c));
- if(v==='menu') return convList([convX(CONVX[0],{pressed:true}),...items],{arch:ARCH(2,true)})+sheetM('Ana Souza',[['archive','Arquivar'],['trash','Apagar conversa',1]]);
- if(v==='snackbar') return convList(items,{arch:ARCH(3,true)},)+snk('Conversa arquivada.',96,'').replace('</span></div>','</span><b>Desfazer</b></div>');
+ if(v==='menu') return convList([convX(CONVX[0],{pressed:true}),...items],{arch:ARCH(1)})+sheetM('Ana Souza',[['archive','Arquivar'],['trash','Apagar conversa',1]]);
+ if(v==='snackbar') return convList(items,{arch:ARCH(2),conv:'1'})+snk('Conversa arquivada.',96,'').replace('</span></div>','</span><b>Desfazer</b></div>');
  if(v==='list') return `${status()}<div class="navh"><div class="iconbtn primary">${ic('back')}</div><div class="t">Arquivadas</div></div><div class="list">${convX(['Helena Costa','HC',0,'Te mando o orçamento amanhã','11:02',4,0])}${convX(['Igor Martins','IM',1,'Você: Valeu!','Ontem',0,0])}</div>${home()}`;
  if(v==='listMenu') return S.msgArchived('list')+sheetM('Helena Costa',[['undo','Desarquivar'],['trash','Apagar conversa',1]]);
  if(v==='empty') return `${status()}<div class="navh"><div class="iconbtn primary">${ic('back')}</div><div class="t">Arquivadas</div></div><div class="state"><div class="ic">${ic('archive','s56')}</div><div class="bodySmall muted">Nenhuma conversa arquivada.</div></div>${snk('Conversa desarquivada.',40,'checkCircle')}${home()}`;
- return convList([convX(CONVX[0]),...items],{arch:ARCH(2,true)});},
+ return convList([convX(CONVX[0]),...items],{arch:ARCH(1)});},
 msgClear:(v)=>{
  if(v==='chatMenu') return chatX({sub:'online',msgs:MSGMSGS()})+sheetM('Ana Souza',[['person','Ver perfil'],['personRemove','Remover contato',1],['ban','Bloquear',1],['trash','Apagar conversa',1]]);
- return convList([convX(CONVX[0],{pressed:true}),...CONVX.slice(1).map(c=>convX(c))],{arch:ARCH(2,true)})+DLGX('Apagar conversa?','As mensagens serão apagadas só para você.',[['Cancelar'],['Apagar',1]]);},
+ return convList([convX(CONVX[0],{pressed:true}),...CONVX.slice(1).map(c=>convX(c))],{arch:ARCH(1)})+DLGX('Apagar conversa?','As mensagens serão apagadas só para você.',[['Cancelar'],['Apagar',1]]);},
 });
 LIST_EXTRA.push(...['','lastseen','none','offline','large'].map(v=>v?['prsHeader',v]:['prsHeader']),...['','off','offline','error','large','prs03'].map(v=>v?['prsPrivacy',v]:['prsPrivacy']),['prsTyping'],['prsTyping','list'],['prsTyping','group'],['prsRead'],['prsRead','image'],...['','theirs','image','system','deleteBoth','deleteMe','copied','a11y'].map(v=>v?['msgMenu',v]:['msgMenu']),['msgEdit'],['msgEdit','done'],['msgEdit','large'],['msgDeleted'],['msgPreview'],...['','menu','snackbar','list','listMenu','empty'].map(v=>v?['msgArchived',v]:['msgArchived']),['msgClear'],['msgClear','chatMenu']);
 /* ---------- roteamento ---------- */

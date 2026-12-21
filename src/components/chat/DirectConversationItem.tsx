@@ -1,0 +1,45 @@
+import React from 'react';
+import { isLastMessageHidden } from '../../lib/hidden-messages';
+import type { DirectConversation } from '../../modules/chat/chat.schema';
+import type { ListItemAccessibilityAction } from '../ui';
+import { ConversationListItem } from './ConversationListItem';
+
+type DirectConversationItemProps = {
+  conversation: DirectConversation & { photo?: string };
+  myUid: string;
+  now: number;
+  onPress: () => void;
+  onLongPress: () => void;
+  accessibilityActions: readonly ListItemAccessibilityAction[];
+};
+
+/** Uma conversa 1:1 do resumo, igual em Conversas e em Arquivadas. */
+export function DirectConversationItem({
+  conversation,
+  myUid,
+  now,
+  onPress,
+  onLongPress,
+  accessibilityActions,
+}: DirectConversationItemProps) {
+  return (
+    <ConversationListItem
+      name={conversation.name}
+      peerUid={conversation.peerUid}
+      photo={conversation.photo}
+      lastMessage={{
+        type: conversation.lastMessageType,
+        text: conversation.lastMessage,
+        senderUid: conversation.lastSenderUid,
+        isHidden: isLastMessageHidden(conversation),
+      }}
+      updatedAt={conversation.updatedAt}
+      unreadCount={conversation.unreadCount}
+      myUid={myUid}
+      now={now}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityActions={accessibilityActions}
+    />
+  );
+}
