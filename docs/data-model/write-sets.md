@@ -299,7 +299,17 @@ conversations/me/c/clearedAt   = TS
 conversations/me/c/unreadCount = 0
 conversations/me/c/archivedAt  = null   // D-MSG-1 / Q-MSG-10 = A: apagar a conversa também desarquiva (mesmo update)
 ```
-O app passa a consultar `startAt(max(joinedAt, clearedAt + 1))` e esconde a conversa enquanto `clearedAt >= updatedAt`. Nos grupos a regra exige `query.startAt === max(joinedAt, clearedAt + 1)` (macro `«START»`), com igualdade porque `query.startAt` não aceita `>=` (V6, README §10.1).
+O app passa a consultar `startAt(max(joinedAt, clearedAt + 1))` e esconde a conversa enquanto `clearedAt >= updatedAt`.
+
+**Conferido no STEP-MSG-05 (2026-12-21): sem mudança de regra**; testes em [rules-tests](rules-tests.md) §6.
+- **Gravação:** um único `update()` na raiz com os três caminhos acima (sempre `archivedAt = null`, mesmo se não estava arquivada; remover o que não existe não custa nada). Só o dono, `clearedAt` só `serverTimestamp()` (a regra exige `=== now`), `unreadCount` só 0. Vale em conversa somente leitura e com bloqueio. Precisa do resumo existir. Conferir `.info/connected` antes (S-MSG-3), como no W18. Depois, `forget(uid, chatId)` (BR-SRC-007).
+- **Consultas 1:1** (mensagens com `createdAt > clearedAt`; `createdAt` é inteiro em ms, então `startAt(clearedAt + 1)` é o mesmo que `> clearedAt`). Sem `clearedAt` no resumo, as consultas de hoje ficam iguais.
+  - Abrir (tempo real): `query(ref(db, 'messages/' + c), orderByChild('createdAt'), startAt(clearedAt + 1), limitToLast(MESSAGES_PAGE_SIZE))`.
+  - "Carregar mais antigas" (A13): `query(ref(db, 'messages/' + c), orderByChild('createdAt'), startAt(clearedAt + 1), endAt(cursor.createdAt, cursor.id), limitToLast(MESSAGES_PAGE_SIZE + 1))`. Quando a página volta com menos itens que o pedido, não há mais antigas (o início é o `clearedAt`).
+  - `clearedAt` sai do listener já existente de `conversations/me` (sem leitura nova). Se `clearedAt` mudar com a conversa aberta (apagar pelo "Mais opções" do chat), refazer a consulta com o novo início.
+  - **Índice:** nenhum novo; `messages/$chatId` já tem `.indexOn: ["createdAt"]`. A regra 1:1 só exige `orderByChild === 'createdAt'` e `limitToLast <= 100`; não restringe `startAt` (esconder o apagado é do app, as mensagens continuam legíveis pelos dois participantes).
+  - Lista: esconder o resumo enquanto `clearedAt >= updatedAt`; a próxima mensagem (W11) mantém `clearedAt` e põe `updatedAt` > `clearedAt`, então a conversa volta só com as novas, já desarquivada.
+- **Grupos (STEP-GRP-03, fora deste passo):** a regra `«START»` já lê o mesmo `clearedAt`; nada do W19 1:1 muda isso. Nos grupos a regra exige `query.startAt === max(joinedAt, clearedAt + 1)` (macro `«START»`), com igualdade porque `query.startAt` não aceita `>=` (V6, README §10.1).
 
 ## Grupos
 
