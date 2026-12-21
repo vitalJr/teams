@@ -91,6 +91,8 @@ export const ConversationSchema = z.object({
   unreadCount: z.number().int().nonnegative(),
   name: z.string().optional(),
   email: z.string().optional(),
+  /** Última mensagem que apaguei para mim (W16); prévia sem texto se === `lastMessageId` (BR-MSG-009). */
+  hiddenLastMessageId: z.string().optional(),
 });
 export type Conversation = WithId<z.infer<typeof ConversationSchema>>;
 
@@ -99,6 +101,9 @@ export type DirectConversation = Conversation & {
   peerUid: string;
   name: string;
 };
+
+/** `hiddenMessages/{uid}/{chatId}`: ids das mensagens que apaguei para mim (W16). */
+export const HiddenMessagesSchema = z.record(z.string(), z.literal(true));
 
 export const MessageTextSchema = z
   .string()

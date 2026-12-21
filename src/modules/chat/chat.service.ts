@@ -500,12 +500,13 @@ export function rememberShownMessages(
   uid: string,
   partnerUid: string,
   shown: readonly LoadedMessage[],
+  hiddenIds?: ReadonlySet<string>,
 ): void {
   if (getCurrentUid() !== uid) {
     return;
   }
   clearWhenSessionChanges(uid);
-  loadedMessages.remember(uid, chatIdFor(uid, partnerUid), shown);
+  loadedMessages.remember(uid, chatIdFor(uid, partnerUid), shown, hiddenIds);
 }
 
 export const subscribeLoadedMessages = loadedMessages.subscribe;
@@ -659,12 +660,18 @@ export async function loadOlderMessages(
 }
 
 /** Nome e e-mail do outro guardados no meu resumo da conversa 1:1. */
-export type ChatPartnerCopy = { name?: string; email?: string };
+/** Do meu resumo: a cópia do outro e a última mensagem (para a marca do W16). */
+export type ChatPartnerCopy = {
+  name?: string;
+  email?: string;
+  lastMessageId?: string;
+};
 
 const ChatPartnerCopySchema = ConversationSchema.pick({
   name: true,
   email: true,
-});
+  lastMessageId: true,
+}).partial({ lastMessageId: true });
 
 /**
  * Escuta `name`/`email` do meu resumo da conversa com `partnerUid` (`null`

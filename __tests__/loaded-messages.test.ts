@@ -184,6 +184,45 @@ describe('createLoadedMessages', () => {
   });
 });
 
+describe('messages deleted for me (FR-MSG-004)', () => {
+  it('should drop a hidden message that was stored before', () => {
+    const loaded = createLoadedMessages();
+    loaded.remember('me', 'ana_me', [
+      textMessage(1, 'orçamento'),
+      textMessage(2, 'flores'),
+    ]);
+
+    // O chat passa a mostrar só a 2: a 1 foi apagada para mim.
+    loaded.remember(
+      'me',
+      'ana_me',
+      [textMessage(2, 'flores')],
+      new Set(['m1']),
+    );
+
+    expect(
+      loaded.getSnapshot().hasMatch('me', 'ana_me', needleOf('orçamento')),
+    ).toBe(false);
+    expect(
+      loaded.getSnapshot().hasMatch('me', 'ana_me', needleOf('flores')),
+    ).toBe(true);
+  });
+
+  it('should drop a hidden message older than what the chat shows now', () => {
+    const loaded = createLoadedMessages();
+    loaded.remember('me', 'ana_me', range(1, 3));
+
+    loaded.remember('me', 'ana_me', range(3, 3), new Set(['m1']));
+
+    expect(
+      loaded.getSnapshot().hasMatch('me', 'ana_me', needleOf('mensagem 1')),
+    ).toBe(false);
+    expect(
+      loaded.getSnapshot().hasMatch('me', 'ana_me', needleOf('mensagem 2')),
+    ).toBe(true);
+  });
+});
+
 describe('conversation search with loaded messages', () => {
   const search = (
     loaded: ReturnType<typeof createLoadedMessages>,

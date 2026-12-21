@@ -29,7 +29,16 @@ export function conversationSearchFields(conversation: {
   name: string;
   lastMessageType: string;
   lastMessage: string;
+  lastMessageId?: string;
+  hiddenLastMessageId?: string;
 }): string[] {
+  // Última apagada para mim: a prévia não aparece, então não é buscada (W16).
+  if (
+    conversation.hiddenLastMessageId !== undefined &&
+    conversation.hiddenLastMessageId === conversation.lastMessageId
+  ) {
+    return [conversation.name];
+  }
   return [
     conversation.name,
     messagePreview({
@@ -90,9 +99,18 @@ export function messagePreview(message: {
  * "Você: " antes do texto exibido e do falado quando fui eu que enviei.
  */
 export function conversationPreview(
-  lastMessage: { type: string; text: string; senderUid: string },
+  lastMessage: {
+    type: string;
+    text: string;
+    senderUid: string;
+    /** Apagada para mim: prévia sem texto, sem "Você:" nem "Foto" (BR-MSG-009). */
+    isHidden?: boolean;
+  },
   myUid: string,
 ): MessagePreview {
+  if (lastMessage.isHidden === true) {
+    return { text: '', spokenText: '' };
+  }
   const preview = messagePreview(lastMessage);
   if (lastMessage.senderUid !== myUid) {
     return preview;
@@ -169,7 +187,7 @@ export function conversationAccessibilityLabel(parts: {
     parts.preview,
     parts.spokenDate,
   ]
-    .filter(part => part !== null)
+    .filter(part => part !== null && part !== '')
     .join(', ');
 }
 

@@ -316,3 +316,49 @@ describe('countedLabel', () => {
     expect(countedLabel('Recebidos', undefined)).toBe('Recebidos');
   });
 });
+
+describe('last message deleted for me (BR-MSG-009)', () => {
+  it('should show an empty preview, without "Você:" or "Foto"', () => {
+    expect(
+      conversationPreview(
+        { type: 'image', text: '', senderUid: 'ana', isHidden: true },
+        'ana',
+      ),
+    ).toEqual({ text: '', spokenText: '' });
+  });
+
+  it('should leave the preview out of the spoken label', () => {
+    expect(
+      conversationAccessibilityLabel({
+        name: 'Bruno',
+        unreadCount: 2,
+        preview: '',
+        spokenDate: 'às 14:05',
+      }),
+    ).toBe('Bruno, 2 mensagens não lidas, às 14:05');
+  });
+
+  it('should search only the name while the last message is hidden', () => {
+    expect(
+      conversationSearchFields({
+        name: 'Bruno',
+        lastMessage: 'ok',
+        lastMessageType: 'text',
+        lastMessageId: 'm2',
+        hiddenLastMessageId: 'm2',
+      }),
+    ).toEqual(['Bruno']);
+  });
+
+  it('should search the preview again after a new message', () => {
+    expect(
+      conversationSearchFields({
+        name: 'Bruno',
+        lastMessage: 'oi',
+        lastMessageType: 'text',
+        lastMessageId: 'm3',
+        hiddenLastMessageId: 'm2',
+      }),
+    ).toEqual(['Bruno', 'oi']);
+  });
+});

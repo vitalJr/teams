@@ -10,6 +10,10 @@ import {
 import { messageBodyText } from '../../lib/format';
 import { displayableImage } from '../../lib/image-message';
 import { groupMessages, type ChatRow } from '../../lib/message-groups';
+import {
+  messageMenuOptions,
+  type MessageMenuOption,
+} from '../../lib/message-menu';
 import type { HistoryEdgeStatus } from '../../lib/message-history';
 import type { SessionImage } from '../../lib/session-images';
 import type { MessageImage } from '../../modules/chat/chat.schema';
@@ -20,7 +24,7 @@ import { ImageMessage } from './ImageMessage';
 import { MessageBubble } from './MessageBubble';
 import { NewMessagesButton } from './NewMessagesButton';
 
-type ListMessage = {
+export type ListMessage = {
   id: string;
   type: string;
   senderUid: string;
@@ -36,6 +40,10 @@ type MessageListProps = {
   chatId: string;
   /** Mensagens em ordem cronológica. */
   messages: readonly ListMessage[];
+  /** A mais recente carregada, mesmo escondida: esconder não é mensagem nova. */
+  newestMessage: { id: string; senderUid: string } | undefined;
+  /** "Apagar" só com o resumo da conversa lido (marca do W16, BR-MSG-009). */
+  canDelete: boolean;
   myUid: string;
   partnerName: string;
   /** Estado do topo da lista (mensagens anteriores). */
@@ -48,6 +56,13 @@ type MessageListProps = {
   onPressImage: (
     image: ChatImage,
     status: SessionImage['status'] | undefined,
+  ) => void;
+  /** Segurar uma mensagem enviada: abre o menu dela (screens.md §24.1). */
+  onLongPressMessage: (message: ListMessage) => void;
+  /** Ação do menu escolhida pelo leitor de tela, direto na mensagem (§11). */
+  onMessageMenuAction: (
+    message: ListMessage,
+    option: MessageMenuOption,
   ) => void;
 };
 
@@ -66,20 +81,21 @@ const KEEP_READING_POSITION = { minIndexForVisible: 0 } as const;
 export function MessageList({
   chatId,
   messages,
+  newestMessage,
+  canDelete,
   myUid,
   partnerName,
   historyEdge,
   onLoadOlder,
   onPressFailed,
   onPressImage,
+  onLongPressMessage,
+  onMessageMenuAction,
 }: MessageListProps) {
   // A lista invertida desenha o primeiro item embaixo: a ordem dos dados se inverte.
   const rows = useMemo(() => groupMessages(messages).reverse(), [messages]);
   const now = Date.now();
-  const jump = useNewMessagesButton<ChatRow<ListMessage>>(
-    messages[messages.length - 1],
-    myUid,
-  );
+  const jump = useNewMessagesButton<ChatRow<ListMessage>>(newestMessage, myUid);
 
   const renderRow = ({ item }: { item: ChatRow<ListMessage> }) => {
     if (item.type === 'date') {
@@ -90,6 +106,13 @@ export function MessageList({
       delivery === undefined
         ? undefined
         : () => onPressFailed(item.message.id, delivery);
+    const { message } = item;
+    const menu = {
+      menuOptions: messageMenuOptions(message, { canDelete }),
+      onLongPress: () => onLongPressMessage(message),
+      onMenuAction: (option: MessageMenuOption) =>
+        onMessageMenuAction(message, option),
+    };
     const image = displayableImage(item.message);
     if (image !== undefined) {
       return (
@@ -104,6 +127,7 @@ export function MessageList({
           failureReason={delivery?.failureReason}
           onPressFailed={onPressMessageFailed}
           onPress={onPressImage}
+          {...menu}
         />
       );
     }
@@ -117,6 +141,7 @@ export function MessageList({
         status={deliveryStatusOf(item.message, myUid)}
         failureReason={delivery?.failureReason}
         onPressFailed={onPressMessageFailed}
+        {...menu}
       />
     );
   };

@@ -4,6 +4,7 @@ import { useMessageImage } from '../../hooks/useSessionImage';
 import type { DeliveryStatus } from '../../lib/delivery-status';
 import type { SessionImage } from '../../lib/session-images';
 import type { BubblePosition } from '../../lib/message-groups';
+import type { MessageMenuOption } from '../../lib/message-menu';
 import type { MessageImage } from '../../modules/chat/chat.schema';
 import { spokenAuthor } from '../../lib/image-message';
 import { ImageBubble } from './ImageBubble';
@@ -25,6 +26,9 @@ type ImageMessageProps = {
     image: ChatImage,
     status: SessionImage['status'] | undefined,
   ) => void;
+  menuOptions?: readonly MessageMenuOption[];
+  onLongPress?: () => void;
+  onMenuAction?: (option: MessageMenuOption) => void;
 };
 
 /** `ImageBubble` ligado à imagem completa desta sessão (BR-ATT-010). */
@@ -39,6 +43,9 @@ export function ImageMessage({
   failureReason,
   onPressFailed,
   onPress,
+  menuOptions,
+  onLongPress,
+  onMenuAction,
 }: ImageMessageProps) {
   const sessionImage = useMessageImage(chatId, message.id);
   const state = sessionImage.status ?? 'thumbnail';
@@ -59,6 +66,9 @@ export function ImageMessage({
       onFullImageError={sessionImage.markBroken}
       failureReason={failureReason}
       onPressFailed={onPressFailed}
+      menuOptions={menuOptions}
+      onLongPress={onLongPress}
+      onMenuAction={onMenuAction}
       onPress={() =>
         onPress(
           {

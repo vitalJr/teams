@@ -36,11 +36,15 @@ export type LoadedMessagesSnapshot = {
 };
 
 export type LoadedMessages = {
-  /** Guarda o que o chat mostra agora da conversa (BR-SRC-006, BR-SRC-010). */
+  /**
+   * Guarda o que o chat mostra agora da conversa (BR-SRC-006, BR-SRC-010).
+   * `hiddenIds`: as que apaguei para mim saem também do que já estava guardado.
+   */
   remember: (
     uid: string,
     chatId: string,
     shown: readonly LoadedMessage[],
+    hiddenIds?: ReadonlySet<string>,
   ) => void;
   /** Esquece uma conversa ("apagar conversa", BR-SRC-007). */
   forget: (uid: string, chatId: string) => void;
@@ -52,6 +56,8 @@ export type LoadedMessages = {
 };
 
 const keyFor = (uid: string, chatId: string) => `${uid}/${chatId}`;
+
+const NO_HIDDEN_IDS: ReadonlySet<string> = new Set();
 
 /**
  * Entram na busca o texto das mensagens de texto (BR-SRC-005) e a legenda das
@@ -72,14 +78,14 @@ const isSearchable = (message: LoadedMessage) =>
 function mergeShownMessages(
   stored: StoredConversation,
   shown: readonly LoadedMessage[],
+  hiddenIds: ReadonlySet<string>,
 ): StoredConversation {
   const oldestShown = shown[0];
-  if (oldestShown === undefined) {
-    return stored;
-  }
   const entries: [string, StoredMessage][] = [];
   for (const [id, message] of stored) {
-    if (message.createdAt < oldestShown.createdAt) {
+    const isBeforeShown =
+      oldestShown === undefined || message.createdAt < oldestShown.createdAt;
+    if (isBeforeShown && !hiddenIds.has(id)) {
       entries.push([id, message]);
     }
   }
@@ -149,10 +155,10 @@ export function createLoadedMessages(): LoadedMessages {
   };
 
   return {
-    remember: (uid, chatId, shown) => {
+    remember: (uid, chatId, shown, hiddenIds = NO_HIDDEN_IDS) => {
       const key = keyFor(uid, chatId);
       const stored = conversations.get(key) ?? new Map();
-      const merged = mergeShownMessages(stored, shown);
+      const merged = mergeShownMessages(stored, shown, hiddenIds);
       if (isSameConversation(stored, merged)) {
         return;
       }

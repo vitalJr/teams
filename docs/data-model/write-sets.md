@@ -258,7 +258,21 @@ attachments/c/m    = null                                                       
 // se m é a mais recente: conversations/u/c/<P(m)> para cada participante ativo (lastMessageType 'deleted', lastMessage '')
 ```
 
-**W16 — Apagar para mim** (FR-MSG-004): `hiddenMessages/me/c/m = true`.
+**W16 — Apagar para mim** (FR-MSG-004, BR-MSG-009; **implementado nas regras no STEP-MSG-01**, testes em [rules-tests](rules-tests.md) §7)
+```
+update(ref(db), {
+  'hiddenMessages/me/c/m': true,
+  'conversations/me/c/hiddenLastMessageId': m,   // SÓ se m === conversations/me/c.lastMessageId (a lista já tem o resumo)
+})
+```
+- Um caminho por mensagem (gravar `hiddenMessages/me/c` inteiro é negado). Entrada permanente: não regravar uma já escondida (negado) e não apagar.
+- Sem resumo (`conversations/me/c` ausente) não gravar a marca: o update inteiro seria negado.
+- S-MSG-3: conferir `.info/connected` antes; sem conexão, "Sem conexão com a internet." e nada muda; a mensagem só some quando a promessa resolve.
+- Vale também em conversa somente leitura e com bloqueio (as regras não olham contato).
+- **Prévia na aba Conversas (BR-MSG-009):** `hidden = summary.hiddenLastMessageId === summary.lastMessageId`. Se `hidden`: sem texto, sem "Você:", sem "Foto"; nome, avatar, data, ordem e contador iguais. Busca em Conversas trata `lastMessage` como `''`. Nada a ler além de `conversations/me` (já assinado). Mensagem nova troca `lastMessageId` e a prévia volta sozinha; edição (W14) e apagar para todos (W15) mantêm o id, então continua sem prévia. A marca velha fica no resumo e é sobrescrita no próximo W16; ninguém precisa apagá-la (W11/W12/W13/W15 não tocam nela, e o outro participante não consegue).
+- **Chat aberto:** um listener em `hiddenMessages/me/c` por conversa aberta (só ids, ~30 B cada); filtrar as mensagens carregadas, a busca nas carregadas e o separador "Novas mensagens". Fechar ao sair do chat e ao sair da conta.
+- **Zod (MOB):** `HiddenMessagesSchema = z.record(PushId, z.literal(true))` para `hiddenMessages/me/c`; `ConversationSchema.hiddenLastMessageId = PushId.optional()` (README §3.2).
+- **Custo:** 1 gravação por "Apagar para mim"; leitura de ~30 B por escondida da conversa aberta; nenhuma leitura extra na aba Conversas.
 
 **W17 — Marcar como lida** (BR-UNR-005; ao abrir o chat e a cada mensagem recebida com o chat aberto)
 ```

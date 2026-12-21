@@ -1,0 +1,120 @@
+import {
+  copyableText,
+  menuAccessibilityActions,
+  menuOptionFromAction,
+  messageMenuOptions,
+} from '../src/lib/message-menu';
+
+const IMAGE = { thumbnail: 'data:image/jpeg;base64,AAAA', width: 1, height: 1 };
+const SENDING = { status: 'sending' };
+const CAN_DELETE = { canDelete: true };
+const FAILED = { status: 'failed' };
+
+describe('messageMenuOptions', () => {
+  it('should offer copy and delete for a sent text message', () => {
+    expect(
+      messageMenuOptions({ type: 'text', text: 'oi' }, CAN_DELETE),
+    ).toEqual(['copy', 'delete']);
+  });
+
+  it('should offer copy and delete for an image with caption', () => {
+    expect(
+      messageMenuOptions(
+        { type: 'image', text: 'praia', image: IMAGE },
+        CAN_DELETE,
+      ),
+    ).toEqual(['copy', 'delete']);
+  });
+
+  it('should offer only delete for an image without caption', () => {
+    expect(
+      messageMenuOptions({ type: 'image', text: '', image: IMAGE }, CAN_DELETE),
+    ).toEqual(['delete']);
+  });
+
+  it('should offer only delete for an unsupported image', () => {
+    expect(
+      messageMenuOptions({ type: 'image', text: 'praia' }, CAN_DELETE),
+    ).toEqual(['delete']);
+  });
+
+  it('should offer only delete for a system or unknown message', () => {
+    expect(
+      messageMenuOptions(
+        { type: 'system', text: 'Ana removeu Pedro' },
+        CAN_DELETE,
+      ),
+    ).toEqual(['delete']);
+  });
+
+  it('should have no menu while sending', () => {
+    expect(
+      messageMenuOptions(
+        { type: 'text', text: 'oi', delivery: SENDING },
+        CAN_DELETE,
+      ),
+    ).toEqual([]);
+  });
+
+  it('should have no hold menu when failed (the delivery menu stays)', () => {
+    expect(
+      messageMenuOptions(
+        { type: 'text', text: 'oi', delivery: FAILED },
+        CAN_DELETE,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('messageMenuOptions before the summary is read', () => {
+  it('should not offer delete, so W16 never goes without the last-message mark', () => {
+    expect(
+      messageMenuOptions({ type: 'text', text: 'oi' }, { canDelete: false }),
+    ).toEqual(['copy']);
+  });
+
+  it('should have no menu for an image without caption', () => {
+    expect(
+      messageMenuOptions(
+        { type: 'image', text: '', image: IMAGE },
+        { canDelete: false },
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('copyableText', () => {
+  it('should copy the whole text', () => {
+    expect(
+      copyableText({ type: 'text', text: 'Reunião às 15h na sala 2' }),
+    ).toBe('Reunião às 15h na sala 2');
+  });
+
+  it('should copy the whole caption of an image', () => {
+    expect(copyableText({ type: 'image', text: 'praia', image: IMAGE })).toBe(
+      'praia',
+    );
+  });
+
+  it('should have nothing to copy in an image without caption', () => {
+    expect(copyableText({ type: 'image', text: '', image: IMAGE })).toBeNull();
+  });
+});
+
+describe('menu accessibility actions', () => {
+  it('should expose the same items as the menu', () => {
+    expect(menuAccessibilityActions(['copy', 'delete'])).toEqual([
+      { name: 'copy', label: 'Copiar' },
+      { name: 'delete', label: 'Apagar' },
+    ]);
+  });
+
+  it('should map an action name back to a menu option', () => {
+    expect(menuOptionFromAction('delete', ['copy', 'delete'])).toBe('delete');
+  });
+
+  it('should ignore an action that is not in the menu', () => {
+    expect(menuOptionFromAction('copy', ['delete'])).toBeUndefined();
+    expect(menuOptionFromAction('activate', ['copy'])).toBeUndefined();
+  });
+});

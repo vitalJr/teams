@@ -1162,6 +1162,12 @@ describe('subscribeChatPartnerCopy', () => {
   it('should deliver null when there is no summary', () => {
     expect(emit(null)).toHaveBeenCalledWith(null);
   });
+
+  it('should deliver the last message id for the W16 mark', () => {
+    expect(
+      emit({ name: 'Bia', lastMessageId: 'm9', unreadCount: 0 }),
+    ).toHaveBeenCalledWith({ name: 'Bia', lastMessageId: 'm9' });
+  });
 });
 
 describe('subscribeUnreadConversationsCount', () => {
