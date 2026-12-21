@@ -3357,3 +3357,123 @@ describe('arquivar e desarquivar (archivedAt, W18/W19, STEP-MSG-04, D-MSG-1)', (
     await assertFails(db(BOB).ref(archived).set(NOW));
   });
 });
+
+describe('apagar conversa (clearedAt, W19, STEP-MSG-05)', () => {
+  const c = chatId(ALICE.uid, BOB.uid);
+  const bobSummary = `conversations/${BOB.uid}/${c}`;
+  const cleared = `${bobSummary}/clearedAt`;
+
+  /** W19 exatamente como o app grava (Q-MSG-10 = A: sempre com archivedAt = null). */
+  const w19 = (summary = bobSummary) => ({
+    [`${summary}/clearedAt`]: NOW,
+    [`${summary}/unreadCount`]: 0,
+    [`${summary}/archivedAt`]: null,
+  });
+
+  async function read(path: string): Promise<unknown> {
+    let value: unknown;
+    await env.withSecurityRulesDisabled(async ctx => {
+      value = (await ctx.database().ref(path).get()).val();
+    });
+    return value;
+  }
+
+  /** Bob tem a conversa com Alice: m1 (createdAt 2) e m2 (createdAt 4), 2 não lidas. */
+  async function seedChat(extra: Record<string, unknown> = {}) {
+    await seedUsers();
+    await seedContacts();
+    const summary = {
+      lastMessageId: 'm2',
+      lastMessage: 'tudo bem?',
+      lastMessageType: 'text',
+      lastSenderUid: ALICE.uid,
+      updatedAt: 4,
+      unreadCount: 2,
+    };
+    await seed({
+      [`messages/${c}/m1`]: { senderUid: ALICE.uid, type: 'text', text: 'oi', createdAt: 2 },
+      [`messages/${c}/m2`]: { senderUid: ALICE.uid, type: 'text', text: 'tudo bem?', createdAt: 4 },
+      [bobSummary]: { ...summary, ...extra },
+      [`conversations/${ALICE.uid}/${c}`]: { ...summary, unreadCount: 0 },
+    });
+  }
+
+  it('should clear a non-archived conversation with the server time and zero the unread count', async () => {
+    await seedChat();
+    await assertSucceeds(db(BOB).ref().update(w19()));
+    const value = (await read(bobSummary)) as { clearedAt: number; unreadCount: number; lastMessageId: string };
+    assert.equal(typeof value.clearedAt, 'number');
+    assert.equal(value.unreadCount, 0);
+    assert.equal(value.lastMessageId, 'm2');
+  });
+
+  it('should let the owner clear again later (new server time replaces the old clearedAt)', async () => {
+    await seedChat({ clearedAt: 3 });
+    await assertSucceeds(db(BOB).ref().update(w19()));
+    assert.ok(((await read(cleared)) as number) > 3);
+  });
+
+  it('should reject clearedAt from the client clock or of the wrong type', async () => {
+    await seedChat({ clearedAt: 3 });
+    for (const value of [Date.now() - 1000, Date.now() + 60_000, 1, '1', true]) {
+      await assertFails(db(BOB).ref().update({ ...w19(), [cleared]: value }));
+    }
+    // remover clearedAt é aceito só para o dono (.validate não roda em remoção): só reexibe o
+    // próprio histórico; o app nunca faz isso. O outro participante não consegue.
+    await assertFails(db(ALICE).ref(cleared).remove());
+    await assertSucceeds(db(BOB).ref(cleared).remove());
+  });
+
+  it('should reject a W19 with a non-zero unread count', async () => {
+    await seedChat();
+    await assertFails(db(BOB).ref().update({ ...w19(), [`${bobSummary}/unreadCount`]: 1 }));
+  });
+
+  it('should reject clearing a conversation that has no summary', async () => {
+    await seedUsers();
+    await assertFails(db(BOB).ref().update(w19()));
+  });
+
+  it('should let the owner clear a read-only or blocked conversation', async () => {
+    await seedChat({ archivedAt: 5 });
+    await seed({
+      [`contacts/${ALICE.uid}/${BOB.uid}`]: null,
+      [`contacts/${BOB.uid}/${ALICE.uid}`]: null,
+      [`blocks/${BOB.uid}/${ALICE.uid}`]: { name: ALICE.name, email: ALICE.email, createdAt: 1 },
+    });
+    await assertSucceeds(db(BOB).ref().update(w19()));
+    assert.equal(await read(`${bobSummary}/archivedAt`), null);
+  });
+
+  it('should deny the other participant, Eve, anonymous and a deleted account clearing', async () => {
+    await seedChat();
+    await assertFails(db(ALICE).ref().update(w19()));
+    await assertFails(db(ALICE).ref(cleared).set(NOW));
+    await assertFails(db(EVE).ref().update(w19()));
+    await assertFails(anonDb().ref().update(w19()));
+    await seed({ [`deletedUsers/${BOB.uid}`]: { deletedAt: 1 } });
+    await assertFails(db(BOB).ref().update(w19()));
+  });
+
+  it('should keep clearedAt when a new message arrives, so only new messages show (BR-MSG-005)', async () => {
+    await seedChat();
+    await assertSucceeds(db(BOB).ref().update(w19()));
+    const clearedAt = (await read(cleared)) as number;
+    await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm3', 'voltei', false)));
+    const value = (await read(bobSummary)) as { clearedAt: number; unreadCount: number; updatedAt: number };
+    assert.equal(value.clearedAt, clearedAt);
+    assert.equal(value.unreadCount, 1);
+    assert.ok(value.updatedAt >= clearedAt);
+  });
+
+  it('should allow the 1:1 queries starting after clearedAt (open and "carregar mais antigas")', async () => {
+    await seedChat({ clearedAt: 3 });
+    const base = () => db(BOB).ref(`messages/${c}`).orderByChild('createdAt').startAt(3 + 1);
+    const open = await assertSucceeds(base().limitToLast(50).get());
+    assert.deepEqual(Object.keys(open.val() ?? {}), ['m2']);
+    const older = await assertSucceeds(base().endAt(4, 'm2').limitToLast(51).get());
+    assert.deepEqual(Object.keys(older.val() ?? {}), ['m2']);
+    await assertFails(base().get());
+    await assertFails(db(EVE).ref(`messages/${c}`).orderByChild('createdAt').startAt(4).limitToLast(50).get());
+  });
+});

@@ -10,6 +10,8 @@ type ChatMenuOptions = {
   canBlock: boolean;
   /** "Ver perfil": sempre presente, então o menu nunca fica vazio (screens.md §12.1). */
   onViewProfile: () => void;
+  /** "Apagar conversa" (screens.md §24.6): só quando o meu resumo existe (W19). */
+  onClearConversation?: () => void;
 };
 
 /**
@@ -18,7 +20,7 @@ type ChatMenuOptions = {
  */
 export function useChatContactMenu(
   contact: { id: string; name: string },
-  { canRemove, canBlock, onViewProfile }: ChatMenuOptions,
+  { canRemove, canBlock, onViewProfile, onClearConversation }: ChatMenuOptions,
 ) {
   const removeContact = useRemoveContact();
   const { confirmBlock } = useBlockUser();
@@ -37,6 +39,7 @@ export function useChatContactMenu(
       onBlock: canBlock
         ? () => confirmBlock({ id: contact.id, ...blockCopy }, contact.name)
         : undefined,
+      onClearConversation,
       onClose: () => setIsOpen(false),
     },
   };

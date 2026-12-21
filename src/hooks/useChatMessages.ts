@@ -10,6 +10,7 @@ import {
   withPending,
   type MessageHistory,
 } from '../lib/message-history';
+import { afterClearedAt } from '../lib/clear-conversation';
 import {
   hiddenAwareChatState,
   withoutHiddenMessages,
@@ -46,6 +47,17 @@ export function useChatMessages(partnerUid: string) {
     live.status === 'ready' ? live.data.hiddenIds : NO_HIDDEN_IDS;
   const [history, setHistory] =
     useState<MessageHistory<Message>>(INITIAL_HISTORY);
+  // O `clearedAt` do histórico carregado; enquanto a página recarrega
+  // (ex.: "Tentar de novo"), continua o último conhecido.
+  const [historyClearedAt, setHistoryClearedAt] = useState<number>();
+  const clearedAt =
+    live.status === 'ready' ? live.data.clearedAt : historyClearedAt;
+  // Apagou a conversa com o chat aberto: as páginas anteriores já carregadas
+  // são de antes do `clearedAt` e o histórico recomeça (BR-MSG-005).
+  if (historyClearedAt !== clearedAt) {
+    setHistoryClearedAt(clearedAt);
+    setHistory(INITIAL_HISTORY);
+  }
   const isLoading = useRef(false);
   const isMounted = useRef(true);
 
@@ -62,9 +74,10 @@ export function useChatMessages(partnerUid: string) {
 
   // Tudo o que foi carregado, inclusive o que apaguei para mim: decide o
   // cursor das anteriores, a conversa nova e a mais recente (botão "Novas mensagens").
+  // Sem nada de antes do `clearedAt`, nem de uma página pedida antes de apagar.
   const loaded = useMemo(
-    () => mergeMessages(history.older, liveMessages),
-    [history.older, liveMessages],
+    () => mergeMessages(afterClearedAt(history.older, clearedAt), liveMessages),
+    [history.older, liveMessages, clearedAt],
   );
   // Sem as que apaguei para mim (FR-MSG-004): some do chat e da busca nas carregadas.
   const shown = useMemo(
@@ -111,7 +124,7 @@ export function useChatMessages(partnerUid: string) {
     }
     isLoading.current = true;
     try {
-      const page = await loadOlderMessages(uid, partnerUid, oldest);
+      const page = await loadOlderMessages(uid, partnerUid, oldest, clearedAt);
       if (isMounted.current) {
         setHistory(current => pageLoaded(current, page));
       }
@@ -127,7 +140,7 @@ export function useChatMessages(partnerUid: string) {
     } finally {
       isLoading.current = false;
     }
-  }, [canLoad, oldest, liveMessages, isConnected, uid, partnerUid]);
+  }, [canLoad, oldest, liveMessages, isConnected, uid, partnerUid, clearedAt]);
 
   useEffect(() => {
     if (needsOlder) {

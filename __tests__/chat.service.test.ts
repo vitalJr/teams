@@ -15,6 +15,7 @@ import {
   buildSendImageUpdate,
   buildSendTextUpdate,
   chatAccess,
+  clearConversation,
   countUnreadConversations,
   createImageMessage,
   createTextMessage,
@@ -34,6 +35,7 @@ import {
   rememberShownMessages,
   sendMessage,
   subscribeChatPartnerCopy,
+  subscribeClearedAt,
   subscribeMessages,
   shouldResetUnread,
   subscribeUnreadConversationsCount,
@@ -55,6 +57,7 @@ jest.mock('firebase/database', () => {
     }),
     orderByChild: (field: string) => ({ orderByChild: field }),
     limitToLast: (limit: number) => ({ limitToLast: limit }),
+    startAt: (value: number) => ({ startAt: value }),
     endAt: (value: number, key: string) => ({ endAt: [value, key] }),
     increment: (delta: number) => ({ increment: delta }),
     onValue: require('../test-utils/firebaseMocks').onValueMock,
@@ -360,6 +363,14 @@ describe('messages kept for the Conversas search (FR-SRC-004)', () => {
     mockAuthListener?.({ uid: 'bia' });
 
     expect(findsAna('bia')).toBe(false);
+    expect(findsAna('ana')).toBe(false);
+  });
+
+  it('should forget the messages when the conversation is cleared (BR-SRC-007)', async () => {
+    rememberShownMessages('ana', 'bia', shown);
+
+    await clearConversation('ana', 'bia');
+
     expect(findsAna('ana')).toBe(false);
   });
 
@@ -697,13 +708,30 @@ describe('subscribeMessages', () => {
   beforeEach(() => resetMocks());
 
   it('should query the last page ordered by createdAt', () => {
-    subscribeMessages('bia', 'ana', jest.fn(), jest.fn());
+    subscribeMessages('bia', 'ana', undefined, jest.fn(), jest.fn());
 
     expect(onValue).toHaveBeenCalledWith(
       {
         path: 'messages/ana_bia',
         constraints: [
           { orderByChild: 'createdAt' },
+          { limitToLast: MESSAGES_PAGE_SIZE },
+        ],
+      },
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('should start right after clearedAt when the conversation was cleared (W19)', () => {
+    subscribeMessages('bia', 'ana', 1000, jest.fn(), jest.fn());
+
+    expect(onValue).toHaveBeenCalledWith(
+      {
+        path: 'messages/ana_bia',
+        constraints: [
+          { orderByChild: 'createdAt' },
+          { startAt: 1001 },
           { limitToLast: MESSAGES_PAGE_SIZE },
         ],
       },
@@ -753,6 +781,32 @@ describe('loadOlderMessages', () => {
         { limitToLast: MESSAGES_PAGE_SIZE + 1 },
       ],
     });
+  });
+
+  it('should start the older page right after clearedAt (W19)', async () => {
+    databaseMock.get.mockResolvedValueOnce(listSnapshot([]) as never);
+
+    await loadOlderMessages('bia', 'ana', cursor, 10);
+
+    expect(databaseMock.get).toHaveBeenCalledWith({
+      path: 'messages/ana_bia',
+      constraints: [
+        { orderByChild: 'createdAt' },
+        { startAt: 11 },
+        { endAt: [51, 'cursor'] },
+        { limitToLast: MESSAGES_PAGE_SIZE + 1 },
+      ],
+    });
+  });
+
+  it('should report the start of the chat when the page after clearedAt is short', async () => {
+    databaseMock.get.mockResolvedValueOnce(
+      listSnapshot(rows(5, 'cursor')) as never,
+    );
+
+    const page = await loadOlderMessages('bia', 'ana', cursor, 10);
+
+    expect(page.hasMore).toBe(false);
   });
 
   it('should drop the cursor and report more when a full page came back', async () => {
@@ -1183,6 +1237,62 @@ describe('subscribeChatPartnerCopy', () => {
     expect(
       emit({ name: 'Bia', lastMessageId: 'm9', unreadCount: 0 }),
     ).toHaveBeenCalledWith({ name: 'Bia', lastMessageId: 'm9' });
+  });
+});
+
+describe('subscribeClearedAt', () => {
+  const emit = (value: unknown) => {
+    const onData = jest.fn();
+    onValueMock.mockImplementationOnce((_query, onSnapshot) => {
+      onSnapshot(fakeSnapshot(value));
+      return () => undefined;
+    });
+    subscribeClearedAt('ana', 'bia', onData, jest.fn());
+    return onData;
+  };
+
+  it('should listen to clearedAt in my summary of the conversation', () => {
+    emit(null);
+
+    expect(onValue).toHaveBeenCalledWith(
+      'conversations/ana/ana_bia/clearedAt',
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('should deliver the time I cleared the conversation', () => {
+    expect(emit(1234)).toHaveBeenCalledWith(1234);
+  });
+
+  it('should deliver undefined when the conversation was never cleared', () => {
+    expect(emit(null)).toHaveBeenCalledWith(undefined);
+  });
+
+  it('should deliver undefined for an invalid value', () => {
+    expect(emit('ontem')).toHaveBeenCalledWith(undefined);
+  });
+});
+
+describe('clearConversation (W19)', () => {
+  beforeEach(() => resetMocks());
+
+  it('should write clearedAt, unreadCount and archivedAt in one root update', async () => {
+    await clearConversation('bia', 'ana');
+
+    expect(databaseMock.update).toHaveBeenCalledTimes(1);
+    expect(databaseMock.update).toHaveBeenCalledWith('', {
+      'conversations/bia/ana_bia/clearedAt': 0,
+      'conversations/bia/ana_bia/unreadCount': 0,
+      'conversations/bia/ana_bia/archivedAt': null,
+    });
+  });
+
+  it('should reject when the server denies the write', async () => {
+    const error = new Error('PERMISSION_DENIED');
+    databaseMock.update.mockRejectedValueOnce(error as never);
+
+    await expect(clearConversation('bia', 'ana')).rejects.toBe(error);
   });
 });
 

@@ -236,6 +236,21 @@ Novo `describe('bloqueios (blocks, STEP-CON-02)', …)` em `rules-tests/database
 | Edição da última mensagem atualiza as prévias sem mudar `unreadCount` (W14) | ✅ |
 | Edição com `unreadCount` +1 | ❌ |
 
+**STEP-MSG-05 (conferência, 2026-12-21):** sem mudança de regra; bloco "apagar conversa (clearedAt, W19, STEP-MSG-05)" (9 testes; total 298).
+
+| Caso | Esperado |
+|---|---|
+| Dono apaga conversa não arquivada (W19 com `archivedAt = null`): `clearedAt` do servidor, `unreadCount = 0`, prévia intacta | ✅ |
+| Dono apaga de novo depois (novo `clearedAt` substitui o antigo) | ✅ |
+| `clearedAt` do cliente (passado, futuro, antigo), texto, booleano | ❌ |
+| Dono remove `clearedAt` (aceito: `.validate` não roda em remoção; só reexibe o próprio histórico; o app não faz) / outro participante remove | ✅ / ❌ |
+| W19 com `unreadCount` diferente de 0 | ❌ |
+| W19 sem resumo | ❌ |
+| W19 em conversa somente leitura e com bloqueio (arquivada: sai do arquivo) | ✅ |
+| Outro participante, Eve, anônimo, conta com marcador apagam | ❌ |
+| Mensagem nova depois de apagar: `clearedAt` fica, `unreadCount = 1`, `updatedAt >= clearedAt` | ✅ |
+| Consulta 1:1 `startAt(clearedAt + 1).limitToLast(50)` e com `endAt(cursor)` (só mensagens depois do `clearedAt`) / sem limite / Eve | ✅ / ❌ / ❌ |
+
 ## 7. Editar e apagar
 
 | Caso | Esperado |

@@ -25,6 +25,7 @@ import { useComposerDraft } from '../../hooks/useComposerDraft';
 import { useContactPresence } from '../../hooks/useContactPresence';
 import { useChatMessages } from '../../hooks/useChatMessages';
 import { useChatPartnerCopy } from '../../hooks/useChatPartnerCopy';
+import { useClearConversation } from '../../hooks/useClearConversation';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useImageSend } from '../../hooks/useImageSend';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
@@ -98,12 +99,26 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
       }),
     [navigation, contactId, name],
   );
+  const { confirmClear } = useClearConversation();
+  // Assim que a gravação sai, volta para a lista de origem, que mostra o aviso.
+  const clearConversation = useCallback(() => {
+    const { routes, index } = navigation.getState();
+    confirmClear(contactId, {
+      isAboveTabBar: routes[index - 1]?.name === 'Home',
+      onStarted: () => navigation.goBack(),
+    });
+  }, [navigation, confirmClear, contactId]);
   const contactMenu = useChatContactMenu(
     { id: contactId, name },
     {
       canRemove: !isReadOnly,
       canBlock: !isBlocked,
       onViewProfile: openProfile,
+      // Vale em somente leitura e com bloqueio; o W19 precisa do resumo.
+      onClearConversation:
+        summary.status === 'ready' && summary.data !== null
+          ? clearConversation
+          : undefined,
     },
   );
   // Vale também em conversa somente leitura e com bloqueio (W16).
