@@ -11,13 +11,21 @@ type ConversationListItemProps = {
   peerUid: string;
   /** Foto do perfil público do contato (STEP-PRF-02); sem ela, iniciais. */
   photo?: string;
-  lastMessage: { type: string; text: string; senderUid: string };
+  /** `isHidden`: apaguei a última para mim; a linha fica vazia (screens.md §24.4). */
+  lastMessage: {
+    type: string;
+    text: string;
+    senderUid: string;
+    isHidden?: boolean;
+  };
   updatedAt: number;
   unreadCount: number;
   myUid: string;
   now: number;
   onPress: () => void;
 };
+
+const EMPTY_PREVIEW = '\u00A0';
 
 /** Item da aba Conversas: avatar, nome, data, prévia e contador de não lidas. */
 export function ConversationListItem({
@@ -44,7 +52,8 @@ export function ConversationListItem({
       leading={<Avatar name={name} uid={peerUid} photo={photo} />}
       title={name}
       meta={formatListDate(updatedAt, now)}
-      subtitle={preview.text}
+      // Espaço sem quebra: a linha vazia mantém a altura do item.
+      subtitle={preview.text === '' ? EMPTY_PREVIEW : preview.text}
       subtitleIcon={preview.icon}
       trailing={unreadCount > 0 ? <Badge count={unreadCount} /> : undefined}
       isUnread={unreadCount > 0}

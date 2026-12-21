@@ -28,6 +28,7 @@ import { useChatPartnerCopy } from '../../hooks/useChatPartnerCopy';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useImageSend } from '../../hooks/useImageSend';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
+import { useMessageMenu } from '../../hooks/useMessageMenu';
 import { useNow } from '../../hooks/useNow';
 import { useFailedMessageMenu, useSendMessage } from '../../hooks/useOutbox';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
@@ -46,7 +47,8 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   const user = useCurrentUser();
   const headerHeight = useHeaderHeight();
   const isOffline = useIsOffline();
-  const { live, messages, edge, loadOlder } = useChatMessages(contactId);
+  const { live, messages, newest, isEmpty, edge, loadOlder } =
+    useChatMessages(contactId);
   const chatId = chatIdFor(user.uid, contactId);
   const pressImage = useChatImages(chatId);
   const send = useSendMessage(contactId);
@@ -104,6 +106,14 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
       onViewProfile: openProfile,
     },
   );
+  // Vale também em conversa somente leitura e com bloqueio (W16).
+  // Sem o resumo lido não há "Apagar": o W16 sairia sem a marca da última.
+  const messageMenu = useMessageMenu(
+    contactId,
+    summary.status === 'ready'
+      ? summary.data?.lastMessageId ?? null
+      : undefined,
+  );
   const readOnlyNotice = useReadOnlyNotice(
     { id: contactId, name },
     blockedUsers,
@@ -131,7 +141,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
     contactMenu.open,
   ]);
 
-  const isNewChat = live.status === 'ready' && messages.length === 0;
+  const isNewChat = live.status === 'ready' && isEmpty;
   // Sem a página do servidor (ex.: abriu o chat sem internet), as minhas
   // mensagens "enviando" já aparecem; o topo mostra que o resto está carregando.
   const isPendingOnly = live.status === 'loading' && messages.length > 0;
@@ -164,12 +174,16 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
           <MessageList
             chatId={chatId}
             messages={messages}
+            newestMessage={newest}
+            canDelete={messageMenu.canDelete}
             myUid={user.uid}
             partnerName={name}
             historyEdge={isPendingOnly ? 'loading' : edge}
             onLoadOlder={loadOlder}
             onPressFailed={failedMenu.open}
             onPressImage={pressImage}
+            onLongPressMessage={messageMenu.open}
+            onMessageMenuAction={messageMenu.run}
           />
         )}
       </View>
@@ -202,6 +216,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
         />
       )}
       <ContactActionsSheet {...contactMenu.sheet} />
+      <ActionSheet {...messageMenu.sheet} />
       <FailedMessageSheet
         isVisible={failedMenu.selected !== null}
         canRetry={failedMenu.selected?.canRetry ?? false}

@@ -453,7 +453,7 @@ Arquivo `src/screens/chat/ImageViewerScreen.tsx` (rota de pilha `ImageViewer`, p
 
 ### ChatHeaderTitle [muda, PRS-01; digitando PRS-02]
 
-- Prop `subtitle?: { text: string; tone: 'default' | 'typing' }`. Com ela: coluna nome (`title`) + subtítulo (`caption`; `onSurfaceVariant` em `default`, `primary` em `typing`), ambos 1 linha com "…" e `maxFontSizeMultiplier={maxFontScale.header}`. Sem ela: igual a hoje.
+- Prop `subtitle?`. **Implementado no STEP-PRS-01 como `string`** (sempre `onSurfaceVariant`). O PRS-02 a amplia para `{ text: string; tone: 'default' | 'typing' }` (ou acrescenta `subtitleTone`). Com ela: coluna nome (`title`) + subtítulo (`caption`; `onSurfaceVariant` em `default`, `primary` em `typing`), ambos 1 linha com "…" e `maxFontSizeMultiplier={maxFontScale.header}`. Sem ela: igual a hoje.
 - Troca de texto com fade `motion.duration.fast` (sem animação com `useReduceMotion`).
 - Rótulo acessível: "{nome}, {subtítulo}" (sem as reticências; "digitando" em vez de "digitando…"). Não anuncia mudanças.
 - Quem decide o texto (presença, digitando, "{n} membros", nada) é uma função pura em `src/lib/` (prioridade: digitando > presença ou "{n} membros" > nada), com testes.
@@ -467,6 +467,7 @@ Arquivo `src/screens/chat/ImageViewerScreen.tsx` (rota de pilha `ImageViewer`, p
 - Mesma linha do `SettingsRow` (altura mínima 56, ícone `iconSize.lg` `onSurfaceVariant`, título `body` até 2 linhas, divisor), com `Switch` nativo à direita no lugar do chevron.
 - Props: `icon`, `title`, `accessibilityLabel`, `value`, `onValueChange`, `disabled?`, `hasDivider?`.
 - `Switch`: `trackColor={{ false: outline, true: primary }}`, `thumbColor` padrão no iOS e `surface` no Android, `ios_backgroundColor={outline}`.
+- Estado **salvando** (prop `disabled` enquanto a gravação não termina, PRS-01): mantém o `value` anterior (não otimista, D38); o pai só troca `value` quando o servidor confirma; sem spinner.
 - A linha inteira é o controle: tocar no título também alterna. `accessibilityRole="switch"`, `accessibilityState={{ checked: value, disabled }}`.
 
 ### BubbleMeta [muda, PRS-03 e MSG-02]

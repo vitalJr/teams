@@ -3039,3 +3039,196 @@ describe('presença e privacidade (presence + privacySettings, STEP-PRS-01)', ()
     });
   });
 });
+
+describe('apagar para mim (hiddenMessages + hiddenLastMessageId, STEP-MSG-01)', () => {
+  const c = chatId(ALICE.uid, BOB.uid);
+  const hidden = (user: TestUser, messageId: string, chat = c) =>
+    `hiddenMessages/${user.uid}/${chat}/${messageId}`;
+  const aliceSummary = `conversations/${ALICE.uid}/${c}`;
+  const bobSummary = `conversations/${BOB.uid}/${c}`;
+
+  /** W16: sempre a entrada; a marca no resumo só quando m é a última do resumo. */
+  const w16 = (user: TestUser, messageId: string, isLast: boolean, chat = c) => ({
+    [hidden(user, messageId, chat)]: true,
+    ...(isLast ? { [`conversations/${user.uid}/${chat}/hiddenLastMessageId`]: messageId } : {}),
+  });
+
+  async function read(path: string): Promise<unknown> {
+    let value: unknown;
+    await env.withSecurityRulesDisabled(async ctx => {
+      value = (await ctx.database().ref(path).get()).val();
+    });
+    return value;
+  }
+
+  const summary = (lastMessageId: string, text: string) => ({
+    lastMessageId,
+    lastMessage: text,
+    lastMessageType: 'text',
+    lastSenderUid: BOB.uid,
+    updatedAt: 2,
+    unreadCount: 0,
+  });
+
+  /** Conversa Alice–Bob com m0 (antiga) e m1 ("ok", a última), as duas de Bob. */
+  async function seedChat() {
+    await seedUsers();
+    await seedContacts();
+    await seed({
+      [`messages/${c}/m0`]: { senderUid: BOB.uid, type: 'text', text: 'oi', createdAt: 1 },
+      [`messages/${c}/m1`]: { senderUid: BOB.uid, type: 'text', text: 'ok', createdAt: 2 },
+      [aliceSummary]: summary('m1', 'ok'),
+      [bobSummary]: summary('m1', 'ok'),
+    });
+  }
+
+  describe('gravar (W16)', () => {
+    it('should hide the last message with the mark in my summary in one update', async () => {
+      await seedChat();
+      await assertSucceeds(db(ALICE).ref().update(w16(ALICE, 'm1', true)));
+      assert.equal(await read(hidden(ALICE, 'm1')), true);
+      assert.equal(await read(`${aliceSummary}/hiddenLastMessageId`), 'm1');
+      assert.equal(await read(`${aliceSummary}/unreadCount`), 0);
+      assert.equal(await read(`${bobSummary}/hiddenLastMessageId`), null);
+    });
+
+    it('should hide an older message without touching the summary', async () => {
+      await seedChat();
+      await assertSucceeds(db(ALICE).ref().update(w16(ALICE, 'm0', false)));
+      assert.equal(await read(hidden(ALICE, 'm0')), true);
+      assert.equal(await read(`${aliceSummary}/hiddenLastMessageId`), null);
+    });
+
+    it('should reject a value other than true', async () => {
+      await seedChat();
+      for (const value of [false, 1, 'true', { at: 1 }]) {
+        await assertFails(db(ALICE).ref(hidden(ALICE, 'm1')).set(value));
+      }
+    });
+
+    it('should reject hiding a message that does not exist or a chat that is not mine', async () => {
+      await seedChat();
+      const other = chatId(BOB.uid, EVE.uid);
+      await seed({ [`messages/${other}/x1`]: { senderUid: BOB.uid, type: 'text', text: 'a', createdAt: 1 } });
+      await assertFails(db(ALICE).ref(hidden(ALICE, 'nope')).set(true));
+      await assertFails(db(ALICE).ref(hidden(ALICE, 'x1', other)).set(true));
+      await assertFails(db(ALICE).ref(`hiddenMessages/${ALICE.uid}/groupid/m1`).set(true));
+    });
+
+    it('should reject writing a whole chat branch at once (one path per message)', async () => {
+      await seedChat();
+      await assertFails(db(ALICE).ref(`hiddenMessages/${ALICE.uid}/${c}`).set({ m0: true, m1: true }));
+    });
+
+    it('should keep each entry permanent: no rewrite and no single delete', async () => {
+      await seedChat();
+      await seed({ [hidden(ALICE, 'm0')]: true, [hidden(ALICE, 'm1')]: true });
+      await assertFails(db(ALICE).ref(hidden(ALICE, 'm1')).set(true));
+      await assertFails(db(ALICE).ref(hidden(ALICE, 'm1')).remove());
+    });
+
+    it('should still let the owner hide in a read-only conversation (contact removed or blocked)', async () => {
+      await seedChat();
+      await seed({
+        [`contacts/${ALICE.uid}/${BOB.uid}`]: null,
+        [`contacts/${BOB.uid}/${ALICE.uid}`]: null,
+        [`blocks/${ALICE.uid}/${BOB.uid}`]: { name: BOB.name, email: BOB.email, createdAt: 1 },
+      });
+      await assertSucceeds(db(ALICE).ref().update(w16(ALICE, 'm1', true)));
+    });
+
+    it('should deny undoing the only hidden entry (entry, chat branch or whole node) outside W30', async () => {
+      await seedChat();
+      await seed({ [hidden(ALICE, 'm1')]: true });
+      await assertFails(db(ALICE).ref(hidden(ALICE, 'm1')).remove());
+      await assertFails(db(ALICE).ref(`hiddenMessages/${ALICE.uid}/${c}`).remove());
+      await assertFails(db(ALICE).ref(`hiddenMessages/${ALICE.uid}`).remove());
+      await assertFails(db(ALICE).ref().update({ [hidden(ALICE, 'm1')]: null }));
+      assert.equal(await read(hidden(ALICE, 'm1')), true);
+    });
+
+    it('should let the deleted account (marker in the new state) remove the whole node with one entry (W30)', async () => {
+      await seedChat();
+      await seed({ [hidden(ALICE, 'm1')]: true, [`deletedUsers/${ALICE.uid}`]: { deletedAt: 1 } });
+      await assertSucceeds(db(ALICE).ref(`hiddenMessages/${ALICE.uid}`).remove());
+      assert.equal(await read(`hiddenMessages/${ALICE.uid}`), null);
+    });
+
+    it('should deny Eve and anonymous writing hidden entries of Alice', async () => {
+      await seedChat();
+      await assertFails(db(EVE).ref(hidden(ALICE, 'm1')).set(true));
+      await assertFails(db(EVE).ref(`hiddenMessages/${ALICE.uid}`).remove());
+      await assertFails(anonDb().ref(hidden(ALICE, 'm1')).set(true));
+    });
+
+    it('should deny a deleted account hiding but let it remove all its entries (W30)', async () => {
+      await seedChat();
+      await seed({ [hidden(ALICE, 'm0')]: true, [`deletedUsers/${ALICE.uid}`]: { deletedAt: 1 } });
+      await assertFails(db(ALICE).ref(hidden(ALICE, 'm1')).set(true));
+      await assertFails(db(ALICE).ref().update(w16(ALICE, 'm1', true)));
+      await assertSucceeds(db(ALICE).ref(`hiddenMessages/${ALICE.uid}`).remove());
+    });
+  });
+
+  describe('ler', () => {
+    it('should let the owner read hidden entries of one chat and deny everyone else', async () => {
+      await seedChat();
+      await seed({ [hidden(ALICE, 'm1')]: true });
+      const snapshot = await assertSucceeds(db(ALICE).ref(`hiddenMessages/${ALICE.uid}/${c}`).get());
+      assert.deepEqual(snapshot.val(), { m1: true });
+      await assertFails(db(BOB).ref(`hiddenMessages/${ALICE.uid}/${c}`).get());
+      await assertFails(db(EVE).ref(`hiddenMessages/${ALICE.uid}`).get());
+      await assertFails(anonDb().ref(`hiddenMessages/${ALICE.uid}`).get());
+      await assertFails(db(ALICE).ref('hiddenMessages').get());
+    });
+  });
+
+  describe('marca no resumo (hiddenLastMessageId, BR-MSG-009)', () => {
+    it('should reject the mark without the hidden entry in the same or a previous write', async () => {
+      await seedChat();
+      await assertFails(db(ALICE).ref(`${aliceSummary}/hiddenLastMessageId`).set('m1'));
+      await seed({ [hidden(ALICE, 'm0')]: true });
+      await assertFails(db(ALICE).ref(`${aliceSummary}/hiddenLastMessageId`).set('m1'));
+      await assertSucceeds(db(ALICE).ref(`${aliceSummary}/hiddenLastMessageId`).set('m0'));
+    });
+
+    it('should reject a mark that is not a valid message id', async () => {
+      await seedChat();
+      await seed({ [hidden(ALICE, 'm1')]: true });
+      for (const value of [1, true, '', 'a b', 'x'.repeat(41)]) {
+        await assertFails(db(ALICE).ref(`${aliceSummary}/hiddenLastMessageId`).set(value));
+      }
+    });
+
+    it('should keep the mark owner-only: Bob cannot set, change or clear it', async () => {
+      await seedChat();
+      await seed({ [hidden(ALICE, 'm1')]: true, [hidden(ALICE, 'm0')]: true });
+      await assertFails(db(BOB).ref(`${aliceSummary}/hiddenLastMessageId`).set('m1'));
+      await seed({ [`${aliceSummary}/hiddenLastMessageId`]: 'm1' });
+      await assertFails(db(BOB).ref(`${aliceSummary}/hiddenLastMessageId`).set('m0'));
+      await assertFails(db(BOB).ref(`${aliceSummary}/hiddenLastMessageId`).remove());
+    });
+
+    it('should keep the mark when a new message arrives (W11) so the new preview shows', async () => {
+      await seedChat();
+      await assertSucceeds(db(ALICE).ref().update(w16(ALICE, 'm1', true)));
+      await assertSucceeds(db(BOB).ref().update(w11(BOB, ALICE, 'm2', 'oi', false)));
+      assert.equal(await read(`${aliceSummary}/lastMessageId`), 'm2');
+      assert.equal(await read(`${aliceSummary}/hiddenLastMessageId`), 'm1');
+      assert.equal(await read(`${aliceSummary}/lastMessage`), 'oi');
+    });
+
+    it('should let the owner of the summary send a message with the mark kept (W11 by Alice)', async () => {
+      await seedChat();
+      await assertSucceeds(db(ALICE).ref().update(w16(ALICE, 'm1', true)));
+      await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm2', 'tchau', false)));
+      assert.equal(await read(`${aliceSummary}/lastMessageId`), 'm2');
+    });
+
+    it('should deny the mark for a deleted account', async () => {
+      await seedChat();
+      await seed({ [hidden(ALICE, 'm1')]: true, [`deletedUsers/${ALICE.uid}`]: { deletedAt: 1 } });
+      await assertFails(db(ALICE).ref(`${aliceSummary}/hiddenLastMessageId`).set('m1'));
+    });
+  });
+});

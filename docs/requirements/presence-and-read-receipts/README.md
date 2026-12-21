@@ -1,7 +1,7 @@
 # Online, visto por último, digitando e confirmação de leitura
 
 > Proposta aprovada: **#13**. Prefixo de IDs: `PRS`. Fase: **3**.
-> Status: **pronto para design e desenvolvimento**. **2026-12-18:** passos definidos (STEP-PRS-01 a 03, §13). **2026-12-21:** Q-PRS-1 = A (BR-PRS-007) e Q-PRS-2 = A (BR-PRS-008, S-PRS-2 reescrita); nenhum passo bloqueado. Q-PRS-3 = A (S-PRS-3 a S-PRS-5 confirmadas). Sem perguntas em aberto.
+> Status: **pronto para design e desenvolvimento**. **2026-12-18:** passos definidos (STEP-PRS-01 a 03, §13). **2026-12-21:** Q-PRS-1 = A (BR-PRS-007) e Q-PRS-2 = A (BR-PRS-008, S-PRS-2 reescrita); nenhum passo bloqueado. Q-PRS-3 = A (S-PRS-3 a S-PRS-5 confirmadas). Sem perguntas em aberto. **STEP-PRS-01 concluído em 2026-12-21 (PR #63).**
 
 ## 1. Visão geral
 
@@ -72,7 +72,7 @@ O usuário abre o chat com B. O cabeçalho mostra "online", ou "visto por últim
 - **BR-PRS-004.** A confirmação de leitura usa o `lastReadAt` do destinatário (BR-UNR-005).
 - **BR-PRS-006.** Em grupo, se algum membro desligou as confirmações de leitura, ninguém vê ✓✓ nas mensagens daquele grupo, porque não é possível saber se todos leram (S-PRS-2). Exemplo: grupo de 5, um desligou → as mensagens ficam sempre com ✓.
 - **BR-PRS-005.** As preferências de privacidade são recíprocas. "Digitando" não pode ser desligado.
-- **BR-PRS-010.** Mudar uma chave de privacidade ("Mostrar online e visto por último" ou "Confirmações de leitura") exige conexão no momento do toque; sem conexão a chave não muda e aparece "Sem conexão com a internet." (P-PRS-D2 = A; mesmo padrão da S-MSG-3). A chave só muda na tela depois que o servidor confirma a gravação. Exemplo: modo avião, toco em "Mostrar online e visto por último" (ligada) → continua ligada e vejo a mensagem.
+- **BR-PRS-010.** Mudar uma chave de privacidade ("Mostrar online e visto por último" ou "Confirmações de leitura") exige conexão no momento do toque; sem conexão a chave não muda e aparece "Sem conexão com a internet." (P-PRS-D2 = A; mesmo padrão da S-MSG-3). A chave só muda na tela depois que o servidor confirma a gravação (não há mudança otimista; decisão do usuário em 2026-12-21, no STEP-PRS-01). Exemplo: modo avião, toco em "Mostrar online e visto por último" (ligada) → continua ligada e vejo a mensagem.
 - **BR-PRS-007.** "Digitando" em grupo mostra quem digita, sem contar comigo (Q-PRS-1 = A), no subtítulo do chat do grupo e no lugar da prévia em Conversas: 1 pessoa → "{nome} está digitando…"; 2 → "{nome1} e {nome2} estão digitando…"; 3 ou mais → "{n} pessoas estão digitando…". O nome é o mesmo exibido nas mensagens do grupo (BR-PRF-006). Com 2 pessoas, os nomes aparecem na ordem em que começaram a digitar (S-PRS-3, confirmada em 2026-12-21). No 1:1 o texto continua "digitando…". Cada pessoa segue a BR-PRS-003 (1 gravação a cada 3 s, expira em 5 s).
 - **BR-PRS-008.** Em grupo, uma mensagem minha fica ✓✓ quando todos os membros que contam a leram (`lastReadAt` ≥ `createdAt`), respeitando a BR-PRS-006 (Q-PRS-2 = A). Contam os membros ativos agora (sem saída), exceto o autor, cuja entrada atual (`joinedAt`) é anterior ou igual ao `createdAt` da mensagem (os que podem vê-la, BR-GRP-003). Quem entrou depois, quem saiu ou foi removido e quem foi readmitido depois da mensagem não contam. Exemplo: mensagem às 10:00; Pedro entrou às 10:05 → não conta; Ana saiu às 10:10 → não conta; Bruno (desde 09:00) leu às 10:20 → ✓✓ às 10:20. Se nenhum membro conta, a mensagem fica com ✓ (S-PRS-5, confirmada em 2026-12-21).
 
@@ -121,7 +121,7 @@ Realtime Database (detecção de desconexão pelo servidor).
 
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
-| STEP-PRS-01 | Online, visto por último e privacidade da presença | FR-PRS-001, FR-PRS-004 (1ª opção), BR-PRS-001, BR-PRS-002, BR-PRS-005, BR-PRS-009, BR-PRS-010; BR-ACS-005 (presença offline ao sair); DM-10 (`presence`, `privacySettings`, premissa V5) | Fase 2 concluída | DADOS, UI, MOB | A fazer |
+| STEP-PRS-01 | Online, visto por último e privacidade da presença | FR-PRS-001, FR-PRS-004 (1ª opção), BR-PRS-001, BR-PRS-002, BR-PRS-005, BR-PRS-009, BR-PRS-010; BR-ACS-005 (presença offline ao sair); DM-10 (`presence`, `privacySettings`, premissa V5) | Fase 2 concluída | DADOS, UI, MOB | **Concluído** em 2026-12-21 (PR #63: 997331d docs, 1404f90 feat, merge a69a0fb; regras de `presence` e `privacySettings` publicadas em `teams-fc3ac`) |
 | STEP-PRS-02 | Digitando (1:1 e grupo) | FR-PRS-002, BR-PRS-003, BR-PRS-007, S-PRS-3, S-PRS-4, §11 (1 gravação a cada 3 s); DM-10 (`typing`, W27) | STEP-GRP-03 | DADOS, UI, MOB | A fazer |
 | STEP-PRS-03 | Confirmação de leitura (1:1 e grupo) | FR-PRS-003, FR-PRS-004 (2ª opção), BR-PRS-004, BR-PRS-006, BR-PRS-008, BR-PRS-010, S-PRS-2, S-PRS-5; DM-10 (`chatReads`, W17 completo) | STEP-PRS-01; STEP-GRP-03 | DADOS, UI, MOB | A fazer |
 
@@ -166,6 +166,7 @@ Realtime Database (detecção de desconexão pelo servidor).
 | 2026-12-21 | Resposta do usuário: "todas as recomendadas". **Q-PRS-1 = A:** criada a BR-PRS-007 e critérios no FR-PRS-002 ("Ana está digitando…", "Ana e Bruno estão digitando…", "3 pessoas estão digitando…"); glossário e §3 ajustados. **Q-PRS-2 = A:** criada a BR-PRS-008 e reescrita a S-PRS-2 (contam só os membros ativos que entraram antes da mensagem e não saíram, exceto o autor). **Q-F3-1 = A:** STEP-PRS-01 na onda 13; STEP-PRS-02 e 03 depois do STEP-GRP-03. STEP-PRS-02 e 03 desbloqueados. Novas suposições S-PRS-3 a S-PRS-5 (detalhes surgidos das respostas), aberta a Q-PRS-3. |
 | 2026-12-21 | Resposta do usuário: "aceito todas as recomendações". **Q-PRS-3 = A:** S-PRS-3, S-PRS-4 e S-PRS-5 confirmadas; §3 corrigido ("digitando" visível a todos os membros ativos do grupo). STEP-PRS-02 e 03 sem pendências. |
 | 2026-12-21 | Perguntas do `ui-designer-senior` na rodada de design de PRS (design-refresh §10, P-PRS-D1 e D2). Resposta do usuário: "todas as recomendadas". **P-PRS-D1 = B:** criada a BR-PRS-009 (formatos da BR-UNR-004: "terça às 14:05" de 2 a 6 dias, "em 05/11/2026 às 14:05" com 7 dias ou mais); exemplo do FR-PRS-001 corrigido. **P-PRS-D2 = A:** criada a BR-PRS-010 (chaves de privacidade exigem conexão) e critério no FR-PRS-004. Escolhas de design informadas, sem pedido de mudança: presença só em texto, sem ponto verde; chaves na aba Conta. Corrigidas aspas escapadas na linha anterior. |
+| 2026-12-21 | **STEP-PRS-01 concluído.** PR #63 mergeado no `master` (997331d docs, 1404f90 feat, merge a69a0fb); teste manual do dono aprovado; regras de `presence` e `privacySettings` publicadas em `teams-fc3ac`. Decisão do usuário (sem objeção à recomendação): a chave "Mostrar online e visto por último" só muda depois da confirmação do servidor, sem mudança otimista (BR-PRS-010, texto completado). |
 
 ## 15. Perguntas em aberto
 

@@ -17,6 +17,7 @@ import { useOpenChat } from '../../hooks/useOpenChat';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { conversationSearchFields } from '../../lib/format';
+import { isLastMessageHidden } from '../../lib/hidden-messages';
 import { withPublicProfiles } from '../../lib/public-profiles';
 import { filterBySearch, searchTerm } from '../../lib/search';
 import type { DirectConversation } from '../../modules/chat/chat.schema';
@@ -110,6 +111,7 @@ export function ConversationsTab() {
               type: conversation.lastMessageType,
               text: conversation.lastMessage,
               senderUid: conversation.lastSenderUid,
+              isHidden: isLastMessageHidden(conversation),
             }}
             updatedAt={conversation.updatedAt}
             unreadCount={conversation.unreadCount}

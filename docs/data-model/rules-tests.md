@@ -237,6 +237,25 @@ Novo `describe('bloqueios (blocks, STEP-CON-02)', …)` em `rules-tests/database
 | Editar ou "desapagar" mensagem apagada | ❌ |
 | Apagar para mim (W16); Eve grava `hiddenMessages/alice` | ✅ / ❌ |
 
+**STEP-MSG-01 (DM-11, parte): implementado em 2026-12-21**, bloco "apagar para mim (hiddenMessages + hiddenLastMessageId, STEP-MSG-01)" (18 testes; total 278). Helpers: `w16(user, id, isLast)`, `seedChat` (m0 antiga, m1 última, de Bob).
+
+| Caso | Esperado |
+|---|---|
+| W16 da última com a marca no meu resumo (contador e resumo do outro intactos) / de uma antiga sem a marca | ✅ / ✅ |
+| Valor diferente de `true`; mensagem inexistente; chat de outros; id de grupo (ainda sem ramo) | ❌ |
+| Gravar `hiddenMessages/me/c` inteiro; regravar ou apagar uma entrada já escondida | ❌ |
+| Com UMA entrada semeada, sem marcador: apagar a entrada, o ramo `{chatId}`, o nó `{uid}` ou via `update` na raiz | ❌ (permanente) |
+| Com o marcador em `deletedUsers` (W30): apagar o nó inteiro com uma entrada | ✅ |
+| W16 em conversa somente leitura e com bloqueio | ✅ |
+| Eve grava ou apaga `hiddenMessages/alice`; anônimo grava | ❌ |
+| Conta com marcador esconde (com ou sem a marca) / apaga `hiddenMessages/me` inteiro (W30) | ❌ / ✅ |
+| Dono lê `hiddenMessages/me/c`; Bob, Eve, anônimo, raiz `hiddenMessages` | ✅ / ❌ |
+| Marca sem a entrada escondida, ou apontando para outra mensagem não escondida / para uma escondida | ❌ / ✅ |
+| Marca não texto, vazia, com espaço, com 41 caracteres | ❌ |
+| Bob cria, troca ou apaga a marca do resumo de Alice | ❌ |
+| W11 de Bob depois do W16: `lastMessageId` muda e a marca fica (prévia volta) / W11 de Alice com a marca | ✅ / ✅ |
+| Marca por conta com marcador | ❌ |
+
 ## 8. Imagens
 
 > **STEP-ATT-01 (DM-12), 2026-12-18:** implementados em `database.rules.test.mts`, bloco "imagens (messages.image + attachments, STEP-ATT-01)" (17 testes; 232 no total, todos passam), só 1:1. Também cobertos: prévia "Foto" ou legenda diferente da mensagem, `lastMessageType: 'text'` numa imagem, legenda vazia ou com 1.001 caracteres (1 e 1.000 aceitos), miniatura e anexo fora do base64 ou só com o prefixo, anexo que não é texto, `image` ou anexo junto de mensagem de texto, anexo com id diferente do da mensagem, campo extra em `image`, apagar o anexo (negado para todos até o W15), W13 sem contato, com bloqueio nos dois sentidos, para conta excluída e por Eve; anexo legível por ex-contato e com bloqueio (FR-ATT-006); página do histórico traz a miniatura; W11 de texto sem mudança. **Fica para depois:** "membro de grupo lê anexo de antes da entrada" (passo 9, grupos) e exclusão do anexo no W15 com a premissa V7 (MSG).

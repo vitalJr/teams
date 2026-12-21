@@ -408,7 +408,7 @@ auth.uid === $uid
        : newData.child('unreadCount').val() === (data.exists() ? data.child('unreadCount').val() : 0))
 ```
 
-- `«OWNER_ONLY_OK»`: `auth.uid === $uid || (newData.child('archivedAt').val() === data.child('archivedAt').val() && newData.child('clearedAt').val() === data.child('clearedAt').val())` [V3]
+- `«OWNER_ONLY_OK»`: `auth.uid === $uid || (newData.child('archivedAt').val() === data.child('archivedAt').val() && newData.child('clearedAt').val() === data.child('clearedAt').val() && newData.child('hiddenLastMessageId').val() === data.child('hiddenLastMessageId').val())` [V3] (`hiddenLastMessageId` desde o STEP-MSG-01)
 - `«NAME_KEEP_OK»` (outro membro não apaga o nome do grupo; no 1:1 o outro pode apagar `name`/`email`, usado na exclusão de conta): `auth.uid === $uid || «DIRECT» || !data.child('name').exists() || newData.child('name').exists()`
 
 O que isso impede: texto/data falsos no resumo do outro; inflar `unreadCount` sem mensagem nova; zerar o contador do outro; arquivar/limpar a conversa do outro; apagar o resumo do outro (`newData.exists()` obrigatório); escrever no resumo de quem saiu do grupo; renomear o grupo no resumo de alguém sem ser admin (BR-GRP-008); gravar nome/e-mail do outro diferente da fonte.
@@ -465,11 +465,20 @@ Notas:
 ## 10. Mensagens ocultas e exclusão de conta
 
 ```jsonc
+// IMPLEMENTADO no STEP-MSG-01 (2026-12-21), só 1:1; texto expandido em database.rules.json.
 "hiddenMessages": { "$uid": {
   ".read":  "auth != null && auth.uid === $uid",
-  ".write": "auth != null && auth.uid === $uid && (!newData.exists() || «ALIVE»)",
-  "$chatId": { "$messageId": { ".validate": "newData.val() === true" } }
+  ".write": "auth != null && auth.uid === $uid && !newData.exists() && «NR(2)».child('deletedUsers').child(auth.uid).exists()",   // só o W30: nó inteiro com o marcador no estado novo (mesma operação ou "Concluir exclusão"). Sem o marcador, nem a única entrada pode ser apagada (FR-MSG-004, permanente)
+  "$chatId": { "$messageId": {
+    ".write": "auth != null && auth.uid === $uid && !data.exists() && «ALIVE» && «DIRECT» && «IN_DIRECT(auth.uid)» && root.child('messages').child($chatId).child($messageId).exists()",
+    ".validate": "newData.val() === true"
+  }}
 }},
+// GRP-03: trocar «DIRECT» && «IN_DIRECT(auth.uid)» por «PARTICIPANT».
+
+// conversations/$uid/$chatId (STEP-MSG-01, BR-MSG-009):
+//   «OWNER_ONLY_OK» ganha && newData.child('hiddenLastMessageId').val() === data.child('hiddenLastMessageId').val()
+"hiddenLastMessageId": { ".validate": "newData.isString() && newData.val().matches(/^[-_A-Za-z0-9]{1,40}$/) && «NR(4)».child('hiddenMessages').child($uid).child($chatId).child(newData.val()).val() === true" },
 
 "deletedUsers": { "$uid": {
   ".read":  "auth != null",

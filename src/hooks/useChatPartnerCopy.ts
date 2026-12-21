@@ -10,7 +10,7 @@ import {
   type SubscriptionResult,
 } from './useSubscription';
 
-/** `name`/`email` do meu resumo da conversa com `partnerUid`, em tempo real (`null` sem resumo). */
+/** `name`/`email` e `lastMessageId` do meu resumo da conversa com `partnerUid`, em tempo real (`null` sem resumo). */
 export function useChatPartnerCopy(
   partnerUid: string,
 ): SubscriptionResult<ChatPartnerCopy | null> {

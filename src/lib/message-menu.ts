@@ -1,0 +1,73 @@
+// Menu da mensagem ao segurar (FR-MSG-001, FR-MSG-004, BR-MSG-007, screens.md §24.1).
+
+/** Itens do STEP-MSG-01; "Editar" e "Apagar para todos" chegam no MSG-02 e 03. */
+export type MessageMenuOption = 'copy' | 'delete';
+
+export const MESSAGE_MENU_LABELS: Record<MessageMenuOption, string> = {
+  copy: 'Copiar',
+  delete: 'Apagar',
+};
+
+/** O mínimo de uma mensagem do chat para montar o menu. */
+export type MenuMessage = {
+  type: string;
+  text: string;
+  /** Imagem válida; sem ela, o balão mostra "não suportada". */
+  image?: unknown;
+  /** Minha ainda sem confirmação ("enviando" ou "falhou"). */
+  delivery?: unknown;
+};
+
+/**
+ * Texto copiado: a mensagem de texto ou a legenda inteira (BR-MSG-011);
+ * `null` quando não há o que copiar (imagem sem legenda, tipo desconhecido).
+ */
+export function copyableText(message: MenuMessage): string | null {
+  const isText = message.type === 'text';
+  const isImage = message.type === 'image' && message.image !== undefined;
+  return (isText || isImage) && message.text !== '' ? message.text : null;
+}
+
+/**
+ * Itens do menu, na ordem do design. Só mensagens enviadas têm menu: a
+ * "enviando" não tem e a "falhou" usa o menu do DLV (lista vazia).
+ * `canDelete`: falso enquanto o resumo da conversa não foi lido, para o W16
+ * não sair sem a marca da última (BR-MSG-009).
+ */
+export function messageMenuOptions(
+  message: MenuMessage,
+  { canDelete }: { canDelete: boolean },
+): MessageMenuOption[] {
+  if (message.delivery !== undefined) {
+    return [];
+  }
+  const options: MessageMenuOption[] = [];
+  if (copyableText(message) !== null) {
+    options.push('copy');
+  }
+  if (canDelete) {
+    options.push('delete');
+  }
+  return options;
+}
+
+/** Dica do leitor de tela no balão com menu (§11). */
+export const MESSAGE_ACTIONS_HINT = 'Ações disponíveis.';
+
+/** As mesmas ações do menu, para o leitor de tela (rotor no iOS, menu de ações no Android). */
+export function menuAccessibilityActions(
+  options: readonly MessageMenuOption[],
+): { name: MessageMenuOption; label: string }[] {
+  return options.map(option => ({
+    name: option,
+    label: MESSAGE_MENU_LABELS[option],
+  }));
+}
+
+/** A ação escolhida no leitor de tela, se for uma do menu. */
+export function menuOptionFromAction(
+  actionName: string,
+  options: readonly MessageMenuOption[],
+): MessageMenuOption | undefined {
+  return options.find(option => option === actionName);
+}

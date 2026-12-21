@@ -22,6 +22,12 @@ import {
 } from '../../lib/image-message';
 import type { BubblePosition } from '../../lib/message-groups';
 import {
+  menuAccessibilityActions,
+  menuOptionFromAction,
+  MESSAGE_ACTIONS_HINT,
+  type MessageMenuOption,
+} from '../../lib/message-menu';
+import {
   radius,
   sizes,
   spacing,
@@ -59,6 +65,12 @@ type ImageBubbleProps = {
   failureReason?: string | null;
   /** Envio com falha: o toque abre o menu da mensagem (FR-ATT-004). */
   onPressFailed?: () => void;
+  /** Mensagem enviada: itens do menu de segurar (vazio = sem menu, screens.md §24.1). */
+  menuOptions?: readonly MessageMenuOption[];
+  /** Segurar: abre o menu; o toque continua abrindo a imagem. */
+  onLongPress?: () => void;
+  /** Ação do menu escolhida pelo leitor de tela. */
+  onMenuAction?: (option: MessageMenuOption) => void;
 };
 
 const IMAGE_CORNER = radius.xl - 4;
@@ -91,6 +103,9 @@ export function ImageBubble({
   onPress,
   failureReason = null,
   onPressFailed,
+  menuOptions = [],
+  onLongPress,
+  onMenuAction,
 }: ImageBubbleProps) {
   const styles = useThemedStyles(createStyles);
   const window = useWindowDimensions();
@@ -103,6 +118,13 @@ export function ImageBubble({
   const hasCaption = caption !== '';
   // A falha do envio vem antes da imagem: o toque abre o menu dela, como no texto.
   const isSendFailed = status === 'failed' && onPressFailed !== undefined;
+  const options = isSendFailed ? [] : menuOptions;
+  const hasMenu = options.length > 0;
+  const hint = isSendFailed
+    ? FAILED_SEND_HINT
+    : [HINTS[state], hasMenu ? MESSAGE_ACTIONS_HINT : undefined]
+        .filter(part => part !== undefined)
+        .join(' ') || undefined;
   useAnnounceLoadFailure(state);
 
   const rowStyle = [
@@ -124,9 +146,20 @@ export function ImageBubble({
         failureReason,
         isLoading: state === 'loading',
       })}
-      accessibilityHint={isSendFailed ? FAILED_SEND_HINT : HINTS[state]}
+      accessibilityHint={hint}
       accessibilityState={{ busy: state === 'loading' }}
+      accessibilityActions={menuAccessibilityActions(options)}
+      onAccessibilityAction={event => {
+        const option = menuOptionFromAction(
+          event.nativeEvent.actionName,
+          options,
+        );
+        if (option !== undefined) {
+          onMenuAction?.(option);
+        }
+      }}
       onPress={isSendFailed ? onPressFailed : onPress}
+      onLongPress={hasMenu ? onLongPress : undefined}
       style={({ pressed }) => [rowStyle, pressed && styles.pressed]}
     >
       <View
@@ -153,7 +186,6 @@ export function ImageBubble({
         {hasCaption && (
           <View style={{ width: frame.width }}>
             <Text
-              selectable
               style={[
                 styles.caption,
                 isMine ? styles.captionMine : styles.captionTheirs,

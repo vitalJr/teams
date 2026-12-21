@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { bubbleCorners } from '../../lib/bubble-corners';
@@ -8,6 +8,12 @@ import {
   type DeliveryStatus,
 } from '../../lib/delivery-status';
 import type { BubblePosition } from '../../lib/message-groups';
+import {
+  menuAccessibilityActions,
+  menuOptionFromAction,
+  MESSAGE_ACTIONS_HINT,
+  type MessageMenuOption,
+} from '../../lib/message-menu';
 import { radius, sizes, spacing, typography, type ColorTokens } from '../theme';
 import { BubbleMeta } from './BubbleMeta';
 import { FailureLine } from './FailureLine';
@@ -26,6 +32,12 @@ type MessageBubbleProps = {
   failureReason?: string | null;
   /** Na falha: abre o menu da mensagem (FR-DLV-003). */
   onPressFailed?: () => void;
+  /** Mensagem enviada: itens do menu de segurar (vazio = sem menu, screens.md §24.1). */
+  menuOptions?: readonly MessageMenuOption[];
+  /** Segurar o balão: abre o menu da mensagem. */
+  onLongPress?: () => void;
+  /** Ação do menu escolhida pelo leitor de tela. */
+  onMenuAction?: (option: MessageMenuOption) => void;
 };
 
 /** Balão de mensagem com a hora; mensagens seguidas formam um grupo (D13). */
@@ -38,8 +50,13 @@ export function MessageBubble({
   status,
   failureReason = null,
   onPressFailed,
+  menuOptions = [],
+  onLongPress,
+  onMenuAction,
 }: MessageBubbleProps) {
   const styles = useThemedStyles(createStyles);
+  // Véu só no toque longo (screens.md §24.1): nem no toque curto nem ao rolar.
+  const [isHeld, setIsHeld] = useState(false);
   const startsGroup = position === 'single' || position === 'first';
   const isFailed = status === 'failed';
   const accessibilityLabel = bubbleAccessibilityLabel(
@@ -54,28 +71,54 @@ export function MessageBubble({
     isMine ? styles.rowMine : styles.rowTheirs,
     startsGroup ? styles.groupStart : styles.groupContinues,
   ];
-  const bubble = (
-    <View
-      style={[
-        styles.bubble,
-        isMine ? styles.mine : styles.theirs,
-        bubbleCorners(isMine, position, radius.xl, radius.xs),
-      ]}
-    >
-      <Text
-        selectable={!isFailed}
-        style={[styles.text, isMine ? styles.textMine : styles.textTheirs]}
-      >
+  const bubbleStyle = [
+    styles.bubble,
+    isMine ? styles.mine : styles.theirs,
+    bubbleCorners(isMine, position, radius.xl, radius.xs),
+  ];
+  // Sem `selectable`: a seleção do sistema disputaria o toque longo; "Copiar"
+  // copia a mensagem inteira (BR-MSG-011).
+  const content = (
+    <>
+      <Text style={[styles.text, isMine ? styles.textMine : styles.textTheirs]}>
         {text}
       </Text>
       <BubbleMeta time={time} isMine={isMine} status={status} />
-    </View>
+    </>
   );
 
   if (!isFailed) {
+    const hasMenu = menuOptions.length > 0;
     return (
-      <View accessible accessibilityLabel={accessibilityLabel} style={rowStyle}>
-        {bubble}
+      <View style={rowStyle}>
+        <Pressable
+          accessible
+          accessibilityLabel={accessibilityLabel}
+          accessibilityHint={hasMenu ? MESSAGE_ACTIONS_HINT : undefined}
+          accessibilityActions={menuAccessibilityActions(menuOptions)}
+          onAccessibilityAction={event => {
+            const option = menuOptionFromAction(
+              event.nativeEvent.actionName,
+              menuOptions,
+            );
+            if (option !== undefined) {
+              onMenuAction?.(option);
+            }
+          }}
+          onLongPress={
+            hasMenu
+              ? () => {
+                  setIsHeld(true);
+                  onLongPress?.();
+                }
+              : undefined
+          }
+          onPressOut={() => setIsHeld(false)}
+          style={bubbleStyle}
+        >
+          {content}
+          {isHeld && <View style={styles.overlay} />}
+        </Pressable>
       </View>
     );
   }
@@ -87,7 +130,7 @@ export function MessageBubble({
       onPress={onPressFailed}
       style={({ pressed }) => [rowStyle, pressed && styles.pressed]}
     >
-      {bubble}
+      <View style={bubbleStyle}>{content}</View>
       <FailureLine text={failureLineText(failureReason)} />
     </Pressable>
   );
@@ -108,6 +151,8 @@ const createStyles = (c: ColorTokens) =>
       paddingHorizontal: spacing.ms,
       paddingBottom: 6,
       borderRadius: radius.xl,
+      // Recorta o véu do toque longo nos cantos do balão.
+      overflow: 'hidden',
     },
     mine: { backgroundColor: c.bubbleMine },
     theirs: { backgroundColor: c.bubbleTheirs },
@@ -115,4 +160,6 @@ const createStyles = (c: ColorTokens) =>
     textMine: { color: c.onBubbleMine },
     textTheirs: { color: c.onBubbleTheirs },
     pressed: { opacity: PRESSED_OPACITY },
+    // Véu do toque longo sobre o balão, não sobre a linha (screens.md §24.1).
+    overlay: { ...StyleSheet.absoluteFill, backgroundColor: c.pressedOverlay },
   });
