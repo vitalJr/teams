@@ -1,6 +1,6 @@
 # Prosa: renovação de design (design-refresh)
 
-> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16; aviso "Confirme seu e-mail" revisado, STEP-ACS-02: §3.8; Trocar senha revisada, STEP-ACS-03: §3.9; Editar perfil só com o nome e nome do perfil público nas telas, STEP-PRF-01: §3.9; foto compacta, STEP-PRF-02, 2026-12-18: §3.9; Perfil do contato, STEP-PRF-03, 2026-12-18: §3.9; perfil aberto a partir de um pedido, STEP-PRF-04, 2026-12-18: §3.4 e §3.9; receber e ver imagens, STEP-ATT-01, 2026-12-18: §3.11). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
+> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16; aviso "Confirme seu e-mail" revisado, STEP-ACS-02: §3.8; Trocar senha revisada, STEP-ACS-03: §3.9; Editar perfil só com o nome e nome do perfil público nas telas, STEP-PRF-01: §3.9; foto compacta, STEP-PRF-02, 2026-12-18: §3.9; Perfil do contato, STEP-PRF-03, 2026-12-18: §3.9; perfil aberto a partir de um pedido, STEP-PRF-04, 2026-12-18: §3.4 e §3.9; receber e ver imagens, STEP-ATT-01, 2026-12-18: §3.11; avisos dentro do app revisados, STEP-PSH-01, 2026-12-21: §3.13). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
 > Requisitos: [`docs/requirements/design-refresh`](../../requirements/design-refresh/README.md) (DSG), mais as telas de UNR, DLV, HIS, SRC, REQ e ACS.
 > Detalhes: [decisões](decisions.md) · [componentes](components.md) · [telas](screens.md) · [tokens (`theme.ts`)](tokens/theme.ts) · [protótipo HTML](prototype/index.html)
 
@@ -183,11 +183,17 @@ A especificação completa de cada tela (layout, componentes, estados e textos) 
 - No chat, o nome e o avatar do autor aparecem nas mensagens dos outros, e as entradas e saídas aparecem como mensagens de sistema.
 - Em "Dados do grupo": membros e administradores, adicionar e remover membros, sair do grupo.
 
-### 3.13 Avisos dentro do app (fase 3, sem push)
+### 3.13 Avisos dentro do app (STEP-PSH-01, sem push)
 
-<img src="images/in-app-notice-light.png" alt="Aviso no topo" width="200"> <img src="images/in-app-notice-dark.png" alt="Aviso, escuro" width="200">
+<img src="images/in-app-notice-light.png" alt="Aviso de mensagem no topo" width="200"> <img src="images/in-app-notice-dark.png" alt="Aviso de mensagem, escuro" width="200"> <img src="images/in-app-notice-light-photo.png" alt="Aviso de foto" width="200"> <img src="images/in-app-notice-dark-caption.png" alt="Aviso de foto com legenda, escuro" width="200">
 
-- Cartão no topo por 4 s para nova mensagem, novo pedido ou pedido aceito. Tocar abre o destino.
+<img src="images/in-app-notice-light-request.png" alt="Aviso de novo pedido" width="200"> <img src="images/in-app-notice-light-accepted.png" alt="Aviso de pedido aceito" width="200"> <img src="images/in-app-notice-light-large-font.png" alt="Aviso com fonte em 200%" width="200"> <img src="images/in-app-notice-light-keyboard.png" alt="Aviso com o teclado aberto" width="200">
+
+<img src="images/in-app-notice-light-snackbar.png" alt="Aviso no topo e Snackbar embaixo" width="200"> <img src="images/in-app-notice-light-swipe.png" alt="Deslizando o aviso para cima" width="200"> <img src="images/in-app-notice-light-offline.png" alt="Sem conexão: sem aviso" width="200"> <img src="images/in-app-notice-light-a11y.png" alt="Aviso com leitor de tela" width="200">
+
+- Cartão no topo, abaixo da barra de status, por 4 s (8 s com leitor de tela), para nova mensagem de outra conversa, novo pedido ou pedido aceito. Tocar abre o destino; deslizar para cima dispensa; um aviso novo troca o conteúdo do atual.
+- Neste passo: conversas 1:1 e pedidos. O formato de grupo (última imagem em [screens.md §19](screens.md#19-avisos-dentro-do-app-psh-step-psh-01)) entra no STEP-GRP-03.
+- Nunca se sobrepõe ao Snackbar (que fica embaixo) nem à faixa "Sem conexão" (o aviso sai quando ela aparece). Não fecha o teclado.
 
 ### 3.14 Complete seu cadastro (STEP-SEC-02)
 
@@ -247,6 +253,7 @@ Especificação completa: [screens.md §22](screens.md#22-conversa-somente-leitu
 | `background` | `#F6F6F9` | `#121217` | Fundo das telas e do chat |
 | `surface` | `#FFFFFF` | `#1B1B22` | Listas, barras, campos, cartões |
 | `surfaceVariant` | `#EDEDF2` | `#2E2E37` | Balão recebido, busca, skeleton, separador |
+| `surfaceRaised` | `#FFFFFF` | `#2E2E37` | Cartão flutuante sobre as barras (aviso dentro do app, D35) |
 | `onSurface` | `#1B1B22` | `#EDEDF2` | Texto principal |
 | `onSurfaceVariant` | `#5E5E6B` | `#C3C3CF` | Texto secundário, ícones inativos |
 | `outline` | `#767684` | `#8C8C9A` | Bordas de campos e botões outline |
@@ -274,6 +281,8 @@ Texto exige 4,5:1; componentes e ícones exigem 3:1. **Todos os pares passam.**
 | `onSurfaceVariant` / `surface` | 6,38 | 9,81 |
 | `onSurfaceVariant` / `background` | 5,92 | 10,69 |
 | `onSurfaceVariant` / `surfaceVariant` | 5,47 | 7,70 |
+| `onSurface` / `surfaceRaised` | 17,12 | 11,52 |
+| `onSurfaceVariant` / `surfaceRaised` | 6,38 | 7,70 |
 | `outline` / `surface` (componente, 3:1) | 4,47 | 5,16 |
 | `outline` / `background` (componente, 3:1) | 4,15 | 5,63 |
 | `primary` / `surface` | 6,19 | 7,60 |
@@ -335,7 +344,7 @@ Texto exige 4,5:1; componentes e ícones exigem 3:1. **Todos os pares passam.**
 | Ícones | `sm 16 · md 20 · lg 24 · xl 32 · hero 56` |
 | Tamanhos | toque mínimo 48; botão 48 / 36 (pequeno, com toque de 48); campo 48; item de lista ≥ 72; avatar 32 / 48 / 72; badge 20; formulário com no máximo 480 de largura; balão com no máximo 80% |
 | Opacidade de estado | `stateOpacity.disabled` 0,38 · `stateOpacity.pressed` 0,6 (só área tocável sem fundo próprio, ex.: título do chat) |
-| Movimento | 120 / 200 / 300 ms, curva `standard` (0,2, 0, 0, 1); snackbar de 4 s; skeleton depois de 150 ms; "Reduzir movimento" desliga loops e rolagens animadas |
+| Movimento | 120 / 200 / 300 ms, curva `standard` (0,2, 0, 0, 1); snackbar de 4 s; aviso dentro do app `inAppNoticeMs` de 4 s (8 s com leitor de tela); skeleton depois de 150 ms; "Reduzir movimento" desliga loops e rolagens animadas |
 
 ## 6. Componentes
 
@@ -372,7 +381,7 @@ Texto exige 4,5:1; componentes e ícones exigem 3:1. **Todos os pares passam.**
 | `ProfileHeader` | novo | Avatar `xl`, nome, e-mail; slot `action` ("Editar perfil" na aba Conta, STEP-PRF-01); variante `editable` (STEP-PRF-02) |
 | `ImageBubble`, `ImageViewer`, `ImageSendPreview` | novo | Imagens no chat (fase 3) |
 | `SystemMessage`, `SenderLabel`, `SelectableListItem`, `SelectedChips` | novo | Grupos (fase 3) |
-| `InAppNotice` | novo | Avisos dentro do app (fase 3) |
+| `InAppNotice` | novo | Avisos dentro do app (STEP-PSH-01; formato de grupo no STEP-GRP-03) |
 | `Avatar` | muda (rodada 2) | + `photo`, `isDeleted`, tamanhos `xs` e `xl` |
 
 Especificação completa: [components.md](components.md).
@@ -410,6 +419,7 @@ Registro completo, com o motivo de cada uma: [decisions.md](decisions.md).
   - avatar com tamanho fixo.
 - **Reduzir movimento:** sem pulso do skeleton e sem rolagem animada.
 - **Foco visível:** anel de 2 px `primary`.
+- **Aviso dentro do app:** anunciado ao aparecer ("Nova mensagem de {nome}: {texto}"), sem roubar o foco; dura o dobro com leitor de tela; "Dispensar aviso" como ação acessível no lugar do deslizar.
 - **Toque longo nunca é o único caminho:** as ações do toque longo em Contatos também ficam no menu "…" do chat, em Perfil do contato e em `accessibilityActions`.
 - **Texto alternativo nas imagens:** "Foto enviada por {autor}, {hora}" mais ": {legenda}", quando houver; no visualizador, o mesmo rótulo; em Conversas, "Foto" ou "Foto, {legenda}" (screens.md §17.9).
 
@@ -463,6 +473,7 @@ Registro completo, com o motivo de cada uma: [decisions.md](decisions.md).
 - **STEP-PRF-02 (foto compacta):** sem token novo. `Avatar` ganha `photo?` (só aceita `data:image/jpeg;base64,`; iniciais por baixo, `onError` → iniciais; components.md §5). `ProfileHeader` ganha `photo?` e a variante `editable` (`onEditPhoto`, `isPhotoBusy`), usada em Editar perfil só com o avatar. `InlineMessage` ganha `icon?` e `action?` (components.md §4). Menu com o `ActionSheet` existente ("Foto do perfil"; "Remover foto" só com foto na tela). `expo-image-picker` (`allowsEditing`, `aspect: [1, 1]`) + `expo-image-manipulator` (128 px, JPEG, qualidade decrescente até 15 KB), instalados com `npx expo install`. Permissões pedidas por opção, separadas (câmera e fotos); negada → `InlineMessage warning` com `lock-closed-outline` e "Abrir ajustes" (`Linking.openSettings()`), reconferida em `AppState` `active`. A foto é estado pendente do formulário: "há alteração" = nome ou foto; "Salvar" dispara, no mesmo toque, duas gravações independentes só das partes pendentes: primeiro o nome (W2), depois a foto (gravar ou remover `photo`), sem uma esperar a outra; cada uma com limite de 10 s e resultado próprio (salva, falhou, não confirmada). A parte salva vira o novo valor salvo e sai do "há alteração"; a que falhou ou não foi confirmada continua pendente (a nova foto fica na tela) e é a única reenviada. Mensagens: tabelas de screens.md §13.11.4 (uma função pura com testes, entradas = o que mudou e o resultado de cada parte). Sucesso total = Conta + "Perfil atualizado."; conexão conferida no toque e `usePreventRemove` como no nome; mensagem do "Descartar" pelo que está pendente; anúncios "Preparando foto…", "Foto escolhida. Toque em Salvar para aplicar.", "Foto removida. Toque em Salvar para aplicar.". Passar `photo` do perfil público para o `Avatar` em Contatos, Conversas (1:1), Pedidos (recebidos e enviados), `ChatHeaderTitle` e o cabeçalho da aba Conta (a minha foto vem de `publicProfiles/{meu uid}`, não de `users`). **Não** passar em conversa somente leitura, `BlockedUserItem` e usuário excluído. Limite do campo `photo` nas regras: 20.503 caracteres (o app mira 15 KB). Detalhes: [screens.md §13.11](screens.md#1311-foto-step-prf-02).
 - **STEP-PRF-04 (perfil a partir de um pedido):** sem componente, token, texto visível ou dado novo. `ListItem` ganha `accessibilityHint?`; `ReceivedRequestItem` e `SentRequestItem` ganham `onOpenProfile` (o `onPress` da parte de cima, dica "Abre o perfil.", ação "Ver perfil"). Rota `ContactProfile` com `from: 'requests'` e `email?` (nome e e-mail copiados no pedido). Estado por função pura com testes (BR-PRF-015: contato > recebido > enviado > nenhum; mais "já foi contato", pergunta 26), reavaliado ao vivo a partir de contatos, `contactRequests/{eu}/{x}` e `sentRequests/{eu}/{x}`; perfil público assinado só nos estados recebido, enviado e contato. Ações pelos hooks de Pedidos com `offerChat: false` (aceite) e `onDone` = `goBack()` (recusar, cancelar, bloquear); congelar o estado exibido durante a ação. Detalhes: [screens.md §12.11](screens.md#1211-perfil-a-partir-de-um-pedido-step-prf-04-fr-prf-004) e components.md §7 e §17.
 - **STEP-ATT-01 (receber e ver imagens):** sem token novo (`media.*` e `sizes.chatImageMax` já existem). Novos: `ImageBubble` (`src/components/chat/`), tela `ImageViewer` (rota de pilha modal, params `{ chatId, messageId }`), função pura `imageFrameSize` (proporção limitada a 0,5–2, lado maior 240) e cache da sessão `messageId → data URL` (só memória, limpo ao sair da conta, como o `loaded-messages`). Muda: `ListItem` ganha `subtitleIcon?`; `MessageList` escolhe o balão pelo `type`; a prévia de Conversas, a busca da lista (`conversationSearchFields`) e a das mensagens carregadas (`isSearchable`) passam a tratar `image` (uma função pura para texto exibido, texto falado e ícone). Download: `get` único de `attachments/{chatId}/{messageId}` com limite de 15 s, conexão conferida no toque, validado pelo Zod do anexo; sem nova tentativa automática. O composer não muda. Detalhes: [screens.md §17](screens.md#17-imagens-no-chat-att) e components.md (`ImageBubble`, `ImageViewer`).
+- **STEP-PSH-01 (avisos dentro do app):** tokens novos `surfaceRaised` e `motion.inAppNoticeMs` (copiar de [`tokens/theme.ts`](tokens/theme.ts)). Novos: `InAppNoticeProvider` + `InAppNotice` em `src/components/ui/` ([components.md](components.md), InAppNotice; [screens.md §19](screens.md#19-avisos-dentro-do-app-psh-step-psh-01)). Reusar `Avatar`, `messagePreview` (`src/lib/format.ts`), `useOpenChat`, `useReduceMotion`, `useScreenReaderEnabled`, `useConnection`; gesto com `PanResponder` + `Animated` (sem dependência nova). A camada fica acima das telas, com `pointerEvents="box-none"`. Regras de convivência: D36.
 - **Imagens do documento:** geradas a partir de `prototype/index.html?s=<tela>&v=<estado>&t=<light|dark>`. A galeria completa abre sem parâmetros.
 
 ### Ordem de implementação sugerida
@@ -528,3 +539,6 @@ Perguntas em aberto para o `business-analyst-senior`:
     - **B:** sem limite: o indicador gira até o Firebase responder ou falhar (numa rede ruim, pode girar por muito tempo sem retorno).
     - **C:** 30 s.
     - O design segue a A. Sem conexão no toque, o erro aparece na hora em qualquer opção.
+29. ~~**P-PSH-D1. Mensagens que chegam quando a conexão volta (STEP-PSH-01).**~~ **Respondida (A, 2026-12-21, "1A 2A 3B"):** sem aviso na volta da conexão; só contadores e listas mudam (BR-PSH-006, FR-PSH-004).
+30. ~~**P-PSH-D2. Aviso com menu, prévia de imagem, visualizador ou `Alert` aberto (STEP-PSH-01).**~~ **Respondida (A):** nenhum aviso enquanto um deles estiver aberto, nem depois de fechar; o evento fica só nos contadores (BR-PSH-007, FR-PSH-004).
+31. ~~**P-PSH-D3. Pedido recebido com Pedidos → Recebidos na tela (STEP-PSH-01).**~~ **Respondida (B):** o aviso aparece normalmente; só o chat da própria conversa suprime avisos (BR-PSH-008).

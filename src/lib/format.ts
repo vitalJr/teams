@@ -177,3 +177,66 @@ export function conversationAccessibilityLabel(parts: {
 export function countedLabel(title: string, count: number | undefined): string {
   return count === undefined ? title : `${title} (${count})`;
 }
+
+/** Reticências do corte de uma prévia (BR-PSH-001). */
+export const ELLIPSIS = '…';
+
+const ZERO_WIDTH_JOINER = 0x200d;
+
+/** Código que se junta ao caractere anterior (acentos, seletor de variação, tom de pele, tags, keycap). */
+function joinsPrevious(codePoint: number): boolean {
+  return (
+    (codePoint >= 0x0300 && codePoint <= 0x036f) ||
+    (codePoint >= 0x1ab0 && codePoint <= 0x1aff) ||
+    (codePoint >= 0x1dc0 && codePoint <= 0x1dff) ||
+    (codePoint >= 0x20d0 && codePoint <= 0x20ff) ||
+    (codePoint >= 0xfe00 && codePoint <= 0xfe0f) ||
+    (codePoint >= 0xfe20 && codePoint <= 0xfe2f) ||
+    (codePoint >= 0x1f3fb && codePoint <= 0x1f3ff) ||
+    (codePoint >= 0xe0020 && codePoint <= 0xe007f) ||
+    codePoint === ZERO_WIDTH_JOINER
+  );
+}
+
+const isRegionalIndicator = (codePoint: number) =>
+  codePoint >= 0x1f1e6 && codePoint <= 0x1f1ff;
+
+/**
+ * Caracteres visíveis de um texto: um emoji composto (família, tom de pele,
+ * bandeira) ou uma letra com acento combinado contam como um só. O Hermes não
+ * tem `Intl.Segmenter`, por isso a regra aproximada aqui.
+ */
+export function visibleCharacters(text: string): string[] {
+  const characters: string[] = [];
+  let previousCodePoint: number | undefined;
+  let isOpenFlag = false;
+  for (const symbol of text) {
+    const codePoint = symbol.codePointAt(0) ?? 0;
+    const lastIndex = characters.length - 1;
+    const joinsLast =
+      lastIndex >= 0 &&
+      (joinsPrevious(codePoint) ||
+        previousCodePoint === ZERO_WIDTH_JOINER ||
+        (isOpenFlag && isRegionalIndicator(codePoint)));
+    if (joinsLast) {
+      characters[lastIndex] += symbol;
+      isOpenFlag = false;
+    } else {
+      characters.push(symbol);
+      isOpenFlag = isRegionalIndicator(codePoint);
+    }
+    previousCodePoint = codePoint;
+  }
+  return characters;
+}
+
+/**
+ * Prévia numa linha: quebras de linha viram espaço e, acima de `maxLength`
+ * caracteres visíveis, ficam os primeiros `maxLength` + "…" (BR-PSH-001).
+ */
+export function truncatePreview(text: string, maxLength: number): string {
+  const characters = visibleCharacters(text.replace(/\r\n|\r|\n/g, ' '));
+  return characters.length > maxLength
+    ? `${characters.slice(0, maxLength).join('')}${ELLIPSIS}`
+    : characters.join('');
+}

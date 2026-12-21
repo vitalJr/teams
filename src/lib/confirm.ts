@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import { showAlert } from './blocking-overlays';
 
 type ConfirmOptions = {
   title: string;
@@ -33,7 +33,7 @@ function showConfirm(
   }: ConfirmOptions,
   confirmStyle: 'default' | 'destructive',
 ): void {
-  Alert.alert(title, message, [
+  showAlert(title, message, [
     { text: cancelLabel, style: 'cancel' },
     { text: confirmLabel, style: confirmStyle, onPress: onConfirm },
   ]);

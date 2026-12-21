@@ -23,6 +23,8 @@ import { ImageViewerScreen } from '../screens/chat/ImageViewerScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { ProfileErrorScreen } from '../screens/auth/ProfileErrorScreen';
 import { SignUpScreen } from '../screens/auth/SignUpScreen';
+import { InAppNoticeWatcher } from './InAppNoticeWatcher';
+import { navigationRef } from './navigationRef';
 import { navigationThemeFor } from './navigationTheme';
 import type { RootScreenProps, RootStackParamList } from './types';
 
@@ -52,7 +54,7 @@ export function RootNavigator() {
   }
 
   return (
-    <NavigationContainer theme={navigationTheme}>
+    <NavigationContainer ref={navigationRef} theme={navigationTheme}>
       <Stack.Navigator screenOptions={screenOptions}>
         {user === null ? (
           <>
@@ -130,6 +132,7 @@ export function RootNavigator() {
           </>
         )}
       </Stack.Navigator>
+      {user !== null && profile.status === 'complete' && <InAppNoticeWatcher />}
     </NavigationContainer>
   );
 }

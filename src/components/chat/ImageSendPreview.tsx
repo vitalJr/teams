@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBlockingOverlay } from '../../hooks/useBlockingOverlay';
 import { useCounterAnnouncements } from '../../hooks/useCounterAnnouncements';
 import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { characterCounter } from '../../lib/composer';
@@ -51,6 +52,7 @@ export function ImageSendPreview({
   onSend,
 }: ImageSendPreviewProps) {
   const insets = useSafeAreaInsets();
+  useBlockingOverlay(true);
   const isKeyboardVisible = useKeyboardHeight() > 0;
   const counter = characterCounter(caption.length, maxLength);
   useCounterAnnouncements(counter?.label ?? null, counter?.isAtLimit ?? false);

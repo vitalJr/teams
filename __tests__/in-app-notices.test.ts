@@ -1,0 +1,235 @@
+import {
+  noticeContentFor,
+  shouldShowNotice,
+  type NoticeContext,
+} from '../src/modules/notices/in-app-notices';
+import type {
+  MessageNoticeEvent,
+  NoticeEvent,
+} from '../src/modules/notices/notice-events';
+
+const MY_UID = 'me';
+const ANA_UID = 'ana';
+
+const messageFromAna: MessageNoticeEvent = {
+  kind: 'message',
+  peerUid: ANA_UID,
+  senderUid: ANA_UID,
+  name: 'Ana',
+  messageType: 'text',
+  text: 'Oi, tudo bem?',
+};
+
+const requestFromBia: NoticeEvent = {
+  kind: 'requestReceived',
+  fromUid: 'bia',
+  name: 'Bia',
+};
+
+const acceptedByCaio: NoticeEvent = {
+  kind: 'requestAccepted',
+  contactUid: 'caio',
+  name: 'Caio',
+};
+
+/** App aberto, conectado, nas abas, com Ana e Caio nos contatos. */
+const idleContext: NoticeContext = {
+  myUid: MY_UID,
+  openChatPeerUid: null,
+  contactIds: new Set([ANA_UID, 'caio']),
+  isQuiet: false,
+  isOfflineBannerVisible: false,
+  isBlockingOverlayOpen: false,
+};
+
+const contextWith = (changes: Partial<NoticeContext>): NoticeContext => ({
+  ...idleContext,
+  ...changes,
+});
+
+describe('shouldShowNotice', () => {
+  describe('new message (FR-PSH-001)', () => {
+    it('should show a message from a contact while I am on another tab', () => {
+      expect(shouldShowNotice(messageFromAna, idleContext)).toBe(true);
+    });
+
+    it('should show a message while another chat is open', () => {
+      expect(
+        shouldShowNotice(
+          messageFromAna,
+          contextWith({ openChatPeerUid: 'caio' }),
+        ),
+      ).toBe(true);
+    });
+
+    it('should not show a message while that same chat is open', () => {
+      expect(
+        shouldShowNotice(
+          messageFromAna,
+          contextWith({ openChatPeerUid: ANA_UID }),
+        ),
+      ).toBe(false);
+    });
+
+    it('should not show my own message sent from another device (BR-PSH-002)', () => {
+      expect(
+        shouldShowNotice({ ...messageFromAna, senderUid: MY_UID }, idleContext),
+      ).toBe(false);
+    });
+
+    it('should not show a message from someone I blocked (BR-PSH-002)', () => {
+      expect(
+        shouldShowNotice(
+          messageFromAna,
+          contextWith({ contactIds: new Set(['caio']) }),
+        ),
+      ).toBe(false);
+    });
+  });
+
+  describe('for every kind of event', () => {
+    const allEvents: [string, NoticeEvent][] = [
+      ['message', messageFromAna],
+      ['request received', requestFromBia],
+      ['request accepted', acceptedByCaio],
+    ];
+
+    it.each(allEvents)(
+      'should not show a %s while the app is in the background or reconnecting (FR-PSH-003, BR-PSH-006)',
+      (_label, event) => {
+        expect(shouldShowNotice(event, contextWith({ isQuiet: true }))).toBe(
+          false,
+        );
+      },
+    );
+
+    it.each(allEvents)(
+      'should not show a %s while an ActionSheet, preview, viewer or Alert is open (BR-PSH-007)',
+      (_label, event) => {
+        expect(
+          shouldShowNotice(event, contextWith({ isBlockingOverlayOpen: true })),
+        ).toBe(false);
+      },
+    );
+
+    it.each(allEvents)(
+      'should not show a %s while the "Sem conexão" banner is visible (D36)',
+      (_label, event) => {
+        expect(
+          shouldShowNotice(
+            event,
+            contextWith({ isOfflineBannerVisible: true }),
+          ),
+        ).toBe(false);
+      },
+    );
+  });
+
+  describe('requests (FR-PSH-002)', () => {
+    it('should show a received request on any screen, including Recebidos (BR-PSH-008)', () => {
+      expect(shouldShowNotice(requestFromBia, idleContext)).toBe(true);
+    });
+
+    it('should show a received request while a chat is open', () => {
+      expect(
+        shouldShowNotice(
+          requestFromBia,
+          contextWith({ openChatPeerUid: ANA_UID }),
+        ),
+      ).toBe(true);
+    });
+
+    it('should show that my request was accepted', () => {
+      expect(shouldShowNotice(acceptedByCaio, idleContext)).toBe(true);
+    });
+  });
+});
+
+describe('noticeContentFor (screens.md §19)', () => {
+  it('should show the name and the text of a text message', () => {
+    expect(noticeContentFor(messageFromAna)).toEqual({
+      leading: { kind: 'avatar', name: 'Ana', uid: ANA_UID, photo: undefined },
+      title: 'Ana',
+      text: 'Oi, tudo bem?',
+      textIcon: undefined,
+      announcement: 'Nova mensagem de Ana: Oi, tudo bem?',
+      hint: 'Abre a conversa.',
+      target: { kind: 'chat', contactId: ANA_UID, name: 'Ana' },
+    });
+  });
+
+  it('should cut a 150-character text at 100 characters plus "…" (BR-PSH-001)', () => {
+    const content = noticeContentFor({
+      ...messageFromAna,
+      text: 'a'.repeat(150),
+    });
+
+    expect(content.text).toBe(`${'a'.repeat(100)}…`);
+    expect(content.announcement).toBe(
+      `Nova mensagem de Ana: ${'a'.repeat(100)}…`,
+    );
+  });
+
+  it('should keep a text of exactly 100 characters whole', () => {
+    const text = 'b'.repeat(100);
+
+    expect(noticeContentFor({ ...messageFromAna, text }).text).toBe(text);
+  });
+
+  it('should show "Foto" with the image icon for an image without caption', () => {
+    const content = noticeContentFor({
+      ...messageFromAna,
+      messageType: 'image',
+      text: '',
+    });
+
+    expect(content.text).toBe('Foto');
+    expect(content.textIcon).toBe('image-outline');
+    expect(content.announcement).toBe('Nova mensagem de Ana: Foto');
+  });
+
+  it('should show the caption with the image icon for an image with caption', () => {
+    const content = noticeContentFor({
+      ...messageFromAna,
+      messageType: 'image',
+      text: 'Praia',
+    });
+
+    expect(content.text).toBe('Praia');
+    expect(content.textIcon).toBe('image-outline');
+    expect(content.announcement).toBe('Nova mensagem de Ana: Foto, Praia');
+  });
+
+  it('should use the contact photo when it is known', () => {
+    const content = noticeContentFor({ ...messageFromAna, photo: 'data:x' });
+
+    expect(content.leading).toEqual({
+      kind: 'avatar',
+      name: 'Ana',
+      uid: ANA_UID,
+      photo: 'data:x',
+    });
+  });
+
+  it('should describe a received request and open Pedidos → Recebidos', () => {
+    expect(noticeContentFor(requestFromBia)).toEqual({
+      leading: { kind: 'icon', icon: 'person-add-outline' },
+      title: 'Novo pedido',
+      text: 'Bia quer adicionar você.',
+      announcement: 'Novo pedido. Bia quer adicionar você.',
+      hint: 'Abre os pedidos recebidos.',
+      target: { kind: 'receivedRequests' },
+    });
+  });
+
+  it('should describe an accepted request and open the chat', () => {
+    expect(noticeContentFor(acceptedByCaio)).toEqual({
+      leading: { kind: 'icon', icon: 'people-outline' },
+      title: 'Pedido aceito',
+      text: 'Caio aceitou seu pedido.',
+      announcement: 'Pedido aceito. Caio aceitou seu pedido.',
+      hint: 'Abre a conversa.',
+      target: { kind: 'chat', contactId: 'caio', name: 'Caio' },
+    });
+  });
+});

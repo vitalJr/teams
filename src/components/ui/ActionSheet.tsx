@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createDeferredAction } from '../../lib/deferred-action';
+import { useBlockingOverlay } from '../../hooks/useBlockingOverlay';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import {
@@ -64,6 +65,7 @@ export function ActionSheet({
   // O item escolhido roda uma única vez: quando o Modal some, quando passa o
   // tempo de reserva ou quando a folha é desmontada, o que vier primeiro.
   const [chosen] = useState(createDeferredAction);
+  useBlockingOverlay(isVisible);
 
   // Ao abrir de novo, nada pendente de uma escolha anterior.
   useEffect(() => {

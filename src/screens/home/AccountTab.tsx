@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Alert, ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import type { ColorTokens } from '../../components/theme';
 import { AccountProfile } from '../../components/account/AccountProfile';
 import { SettingsGroup, SettingsRow } from '../../components/ui';
@@ -9,6 +9,7 @@ import { useMyProfile } from '../../hooks/useMyProfile';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useSnackbar } from '../../hooks/useSnackbar';
 import { useThemedStyles } from '../../hooks/useTheme';
+import { showAlert } from '../../lib/blocking-overlays';
 import { confirmDestructive } from '../../lib/confirm';
 import { toUserMessage } from '../../lib/errors';
 import { signOut } from '../../modules/auth/auth.service';
@@ -123,7 +124,7 @@ function confirmSignOut() {
 // Após sair, o RootNavigator volta para o login sozinho.
 function handleSignOut() {
   signOut().catch(error =>
-    Alert.alert('Não foi possível sair', toUserMessage(error)),
+    showAlert('Não foi possível sair', toUserMessage(error)),
   );
 }
 
