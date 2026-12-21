@@ -38,7 +38,10 @@ export function shouldShowNotice(
     // Pedido recebido avisa em qualquer tela, até em Recebidos (BR-PSH-008).
     return true;
   }
+  // Arquivada continua arquivada ao receber mensagem e não avisa, inclusive
+  // as mensagens de sistema de grupo (BR-PSH-002, D-MSG-1).
   return (
+    !event.isArchived &&
     event.senderUid !== context.myUid &&
     context.contactIds.has(event.peerUid) &&
     context.openChatPeerUid !== event.peerUid

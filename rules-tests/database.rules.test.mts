@@ -3232,3 +3232,128 @@ describe('apagar para mim (hiddenMessages + hiddenLastMessageId, STEP-MSG-01)', 
     });
   });
 });
+
+describe('arquivar e desarquivar (archivedAt, W18/W19, STEP-MSG-04, D-MSG-1)', () => {
+  const c = chatId(ALICE.uid, BOB.uid);
+  const bobSummary = `conversations/${BOB.uid}/${c}`;
+  const archived = `${bobSummary}/archivedAt`;
+
+  async function read(path: string): Promise<unknown> {
+    let value: unknown;
+    await env.withSecurityRulesDisabled(async ctx => {
+      value = (await ctx.database().ref(path).get()).val();
+    });
+    return value;
+  }
+
+  /** Bob tem a conversa com Alice; última mensagem m1 de Alice, 2 não lidas. */
+  async function seedChat(extra: Record<string, unknown> = {}) {
+    await seedUsers();
+    await seedContacts();
+    const summary = {
+      lastMessageId: 'm1',
+      lastMessage: 'oi',
+      lastMessageType: 'text',
+      lastSenderUid: ALICE.uid,
+      updatedAt: 2,
+      unreadCount: 2,
+    };
+    await seed({
+      [`messages/${c}/m1`]: { senderUid: ALICE.uid, type: 'text', text: 'oi', createdAt: 2 },
+      [bobSummary]: { ...summary, ...extra },
+      [`conversations/${ALICE.uid}/${c}`]: { ...summary, unreadCount: 0 },
+    });
+  }
+
+  it('should archive with the server time, keeping preview and unread count (W18)', async () => {
+    await seedChat();
+    await assertSucceeds(db(BOB).ref(archived).set(NOW));
+    const value = (await read(bobSummary)) as { archivedAt: number; unreadCount: number };
+    assert.equal(typeof value.archivedAt, 'number');
+    assert.equal(value.unreadCount, 2);
+  });
+
+  it('should unarchive and undo ("Desfazer") by removing archivedAt, and archive again later', async () => {
+    await seedChat({ archivedAt: 5 });
+    await assertSucceeds(db(BOB).ref(archived).remove());
+    assert.equal(await read(archived), null);
+    await assertSucceeds(db(BOB).ref(archived).set(NOW));
+    await assertSucceeds(db(BOB).ref(archived).set(NOW));
+  });
+
+  it('should reject archivedAt from the client clock or of the wrong type', async () => {
+    await seedChat();
+    for (const value of [Date.now() - 1000, Date.now() + 60_000, 1, '1', true]) {
+      await assertFails(db(BOB).ref(archived).set(value));
+    }
+  });
+
+  it('should reject archiving a conversation that has no summary', async () => {
+    await seedUsers();
+    await assertFails(db(BOB).ref(archived).set(NOW));
+  });
+
+  it('should let the owner archive a read-only or blocked conversation', async () => {
+    await seedChat();
+    await seed({
+      [`contacts/${ALICE.uid}/${BOB.uid}`]: null,
+      [`contacts/${BOB.uid}/${ALICE.uid}`]: null,
+      [`blocks/${BOB.uid}/${ALICE.uid}`]: { name: ALICE.name, email: ALICE.email, createdAt: 1 },
+    });
+    await assertSucceeds(db(BOB).ref(archived).set(NOW));
+  });
+
+  it('should deny the other participant, Eve and anonymous archiving or unarchiving', async () => {
+    await seedChat();
+    await assertFails(db(ALICE).ref(archived).set(NOW));
+    await assertFails(db(EVE).ref(archived).set(NOW));
+    await assertFails(anonDb().ref(archived).set(NOW));
+    await seed({ [archived]: 5 });
+    await assertFails(db(ALICE).ref(archived).remove());
+    await assertFails(db(EVE).ref(archived).remove());
+  });
+
+  it('should keep the conversation archived when a message arrives (D-MSG-1: archivedAt untouched)', async () => {
+    await seedChat({ archivedAt: 5 });
+    await assertSucceeds(db(ALICE).ref().update(w11(ALICE, BOB, 'm2', 'voltei', false)));
+    const value = (await read(bobSummary)) as { archivedAt: number; unreadCount: number };
+    assert.equal(value.archivedAt, 5);
+    assert.equal(value.unreadCount, 3);
+  });
+
+  it('should keep the conversation archived when the owner sends a message (D-MSG-1)', async () => {
+    await seedChat({ archivedAt: 5 });
+    await assertSucceeds(db(BOB).ref().update(w11(BOB, ALICE, 'm2', 'eu', false)));
+    assert.equal(await read(archived), 5);
+  });
+
+  it('should clear the conversation and unarchive it in the same update (W19, Q-MSG-10 = A)', async () => {
+    await seedChat({ archivedAt: 5 });
+    await assertSucceeds(
+      db(BOB).ref().update({
+        [`${bobSummary}/clearedAt`]: NOW,
+        [`${bobSummary}/unreadCount`]: 0,
+        [archived]: null,
+      }),
+    );
+    assert.equal(await read(archived), null);
+    assert.equal(typeof (await read(`${bobSummary}/clearedAt`)), 'number');
+    await assertFails(
+      db(ALICE).ref().update({ [`${bobSummary}/clearedAt`]: NOW, [archived]: null }),
+    );
+  });
+
+  it('should deny the sender clearing or moving archivedAt of the other summary with a message', async () => {
+    await seedChat({ archivedAt: 5 });
+    const base = w11(ALICE, BOB, 'm2', 'voltei', false);
+    await assertFails(db(ALICE).ref().update({ ...base, [archived]: null }));
+    await assertFails(db(ALICE).ref().update({ ...base, [archived]: NOW }));
+  });
+
+  it('should deny a deleted account archiving or unarchiving', async () => {
+    await seedChat({ archivedAt: 5 });
+    await seed({ [`deletedUsers/${BOB.uid}`]: { deletedAt: 1 } });
+    await assertFails(db(BOB).ref(archived).remove());
+    await assertFails(db(BOB).ref(archived).set(NOW));
+  });
+});

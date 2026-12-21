@@ -1,75 +1,65 @@
 import { useNavigation } from '@react-navigation/native';
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ConversationListItem } from '../../components/chat/ConversationListItem';
+import { ArchivedRow } from '../../components/chat/ArchivedRow';
+import { DirectConversationItem } from '../../components/chat/DirectConversationItem';
 import { spacing, type ColorTokens } from '../../components/theme';
 import {
+  ActionSheet,
   SearchField,
   SubscriptionList,
   type EmptyStateProps,
 } from '../../components/ui';
 import { useCurrentUser } from '../../hooks/useAuth';
-import { useContacts } from '../../hooks/useContacts';
-import { useConversations } from '../../hooks/useConversations';
+import { useConversationLists } from '../../hooks/useConversationLists';
+import { useConversationMenu } from '../../hooks/useConversationMenu';
 import { useLoadedMessages } from '../../hooks/useLoadedMessages';
 import { useNow } from '../../hooks/useNow';
 import { useOpenChat } from '../../hooks/useOpenChat';
-import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { conversationSearchFields } from '../../lib/format';
-import { isLastMessageHidden } from '../../lib/hidden-messages';
-import { withPublicProfiles } from '../../lib/public-profiles';
+import { archivedRowSummary } from '../../lib/archive';
 import { filterBySearch, searchTerm } from '../../lib/search';
-import type { DirectConversation } from '../../modules/chat/chat.schema';
-
-const peerUid = (conversation: DirectConversation) => conversation.peerUid;
-
 export function ConversationsTab() {
   const styles = useThemedStyles(createStyles);
-  const conversations = useConversations();
-  // Só quem tem conversa e é contato atual: a conversa somente leitura fica
-  // com o nome do resumo (BR-PRF-005), e assim nenhum listener é negado.
-  const contacts = useContacts();
-  const publicProfiles = usePublicProfiles(
-    conversations.status === 'ready' && contacts.status === 'ready'
-      ? conversations.data
-          .map(peerUid)
-          .filter(peerId =>
-            contacts.data.some(contact => contact.id === peerId),
-          )
-      : [],
-  );
+  const { main, archived } = useConversationLists();
   const loadedMessages = useLoadedMessages();
   const { uid } = useCurrentUser();
   const now = useNow();
   const openChat = useOpenChat();
   const navigation = useNavigation();
+  const menu = useConversationMenu('main');
   // Fica no estado da aba, que continua montada ao trocar de aba.
   const [query, setQuery] = useState('');
   const term = searchTerm(query);
 
   // Refiltra a cada atualização em tempo real, mantendo a ordem por data. Só a
-  // lista principal: arquivadas não entram (BR-SRC-006).
+  // lista principal: as arquivadas saem antes da busca (BR-SRC-006).
   const filtered = useMemo(
     () =>
-      conversations.status === 'ready'
+      main.status === 'ready'
         ? {
-            ...conversations,
+            ...main,
             data: filterBySearch(
-              withPublicProfiles(conversations.data, publicProfiles, peerUid),
+              main.data,
               query,
               conversationSearchFields,
               (conversation, needle) =>
                 loadedMessages.hasMatch(uid, conversation.id, needle),
             ),
           }
-        : conversations,
-    [conversations, publicProfiles, query, loadedMessages, uid],
+        : main,
+    [main, query, loadedMessages, uid],
   );
 
+  // Linha "Arquivadas" só com ao menos 1 arquivada e sem texto na busca (D43).
+  const archivedSummary =
+    archived.status === 'ready' && term === ''
+      ? archivedRowSummary(archived.data)
+      : null;
+
   // A busca só aparece quando há conversas (não em carregando, vazio ou erro).
-  const hasConversations =
-    conversations.status === 'ready' && conversations.data.length > 0;
+  const hasConversations = main.status === 'ready' && main.data.length > 0;
 
   const empty: EmptyStateProps =
     hasConversations && term !== ''
@@ -102,27 +92,28 @@ export function ConversationsTab() {
         state={filtered}
         extraData={now}
         empty={empty}
+        ListHeaderComponent={
+          archivedSummary === null ? undefined : (
+            <ArchivedRow
+              unreadConversations={archivedSummary.unreadConversations}
+              onPress={() => navigation.navigate('ArchivedConversations')}
+            />
+          )
+        }
         renderItem={conversation => (
-          <ConversationListItem
-            name={conversation.name}
-            peerUid={conversation.peerUid}
-            photo={conversation.photo}
-            lastMessage={{
-              type: conversation.lastMessageType,
-              text: conversation.lastMessage,
-              senderUid: conversation.lastSenderUid,
-              isHidden: isLastMessageHidden(conversation),
-            }}
-            updatedAt={conversation.updatedAt}
-            unreadCount={conversation.unreadCount}
+          <DirectConversationItem
+            conversation={conversation}
             myUid={uid}
             now={now}
             onPress={() =>
               openChat({ id: conversation.peerUid, name: conversation.name })
             }
+            onLongPress={() => menu.open(conversation)}
+            accessibilityActions={menu.actionsFor(conversation)}
           />
         )}
       />
+      <ActionSheet {...menu.sheet} />
     </View>
   );
 }

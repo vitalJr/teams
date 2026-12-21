@@ -12,6 +12,7 @@ import {
   update,
 } from 'firebase/database';
 import { db } from '../../config/firebase';
+import { isArchived } from '../../lib/archive';
 import { combineSubscriptions } from '../../lib/combine-subscriptions';
 import { AppError, isPermissionDenied } from '../../lib/errors';
 import { UNKNOWN_CONTACT_NAME } from '../../lib/format';
@@ -768,12 +769,16 @@ export function toDirectConversations(
   );
 }
 
-/** Quantas conversas têm não lidas: o badge da aba conta conversas, não mensagens (S-UNR-2). */
+/**
+ * Quantas conversas têm não lidas: o badge da aba conta conversas, não
+ * mensagens (S-UNR-2), e não conta as arquivadas (BR-MSG-008, D-MSG-1).
+ */
 export function countUnreadConversations(
-  conversations: readonly Pick<Conversation, 'unreadCount'>[],
+  conversations: readonly Pick<Conversation, 'unreadCount' | 'archivedAt'>[],
 ): number {
-  return conversations.filter(conversation => conversation.unreadCount > 0)
-    .length;
+  return conversations.filter(
+    conversation => conversation.unreadCount > 0 && !isArchived(conversation),
+  ).length;
 }
 
 /**

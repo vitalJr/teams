@@ -1,3 +1,4 @@
+import { isArchived } from '../../lib/archive';
 import type { DirectConversation } from '../chat/chat.schema';
 import type {
   Contact,
@@ -17,6 +18,8 @@ export type MessageNoticeEvent = {
   photo?: string;
   messageType: string;
   text: string;
+  /** A conversa está arquivada: sem aviso (BR-PSH-002, D-MSG-1). */
+  isArchived: boolean;
 };
 
 /** Novo pedido recebido (FR-PSH-002). */
@@ -91,6 +94,7 @@ export function createNoticeEventTracker() {
           name: conversation.name,
           messageType: conversation.lastMessageType,
           text: conversation.lastMessage,
+          isArchived: isArchived(conversation),
         }));
     },
 
@@ -102,7 +106,9 @@ export function createNoticeEventTracker() {
         list === undefined
           ? undefined
           : new Set(list.map(request => request.id));
-      list?.forEach(request => lastRequestDirection.set(request.id, 'received'));
+      list?.forEach(request =>
+        lastRequestDirection.set(request.id, 'received'),
+      );
       if (previous === undefined || list === undefined) {
         return [];
       }
