@@ -1,7 +1,7 @@
 # Editar e apagar mensagens; arquivar e apagar conversas
 
 > Proposta aprovada: **#14**. Prefixo de IDs: `MSG`. Fase: **3**.
-> Status: **pronto para design e desenvolvimento**. **2026-12-18:** passos definidos (STEP-MSG-01 a 05, §13). **2026-12-21:** Q-MSG-1 = A, Q-MSG-2 = B, Q-MSG-3 = B e Q-MSG-4 = A (S-MSG-3 e S-MSG-4 confirmadas); nenhum passo bloqueado. Q-MSG-5 = A (S-MSG-5 confirmada). Sem perguntas em aberto.
+> Status: **pronto para design e desenvolvimento**. **2026-12-18:** passos definidos (STEP-MSG-01 a 05, §13). **2026-12-21:** Q-MSG-1 = A, Q-MSG-2 = B, Q-MSG-3 = B e Q-MSG-4 = A (S-MSG-3 e S-MSG-4 confirmadas); nenhum passo bloqueado. Q-MSG-5 = A (S-MSG-5 confirmada). Sem perguntas em aberto. **STEP-MSG-01: Implementado; teste manual do dono aprovado em 2026-12-21; regras publicadas em `teams-fc3ac` em 2026-12-21; commit em preparação.** Aberta a Q-MSG-6 (§15).
 
 ## 1. Visão geral
 
@@ -100,6 +100,9 @@
 | O prazo expira com o menu aberto | O servidor rejeita e o app mostra "O prazo para esta ação expirou." |
 | Editar uma mensagem que está em "falhou" | Não permitido. Só "Tentar de novo" ou "Apagar". |
 | Apagar para todos a última mensagem | A prévia em Conversas passa a "Mensagem apagada" (exceto para quem já tinha apagado essa mensagem para si, BR-MSG-009). |
+| Conexão cai depois do toque em "Apagar para mim", antes da resposta do servidor (L-MSG-1) | A mensagem fica escondida na tela; aos 10 s aparece "Sem conexão com a internet."; a gravação é aplicada quando a conexão volta (o Firebase não permite cancelar). Tratamento em decisão: Q-MSG-6. |
+| Falha ao ler as mensagens escondidas ao abrir o chat | O chat mostra o estado de erro com "Tentar de novo"; nunca mostra as mensagens escondidas (decisão S2, 2026-12-21). |
+| Resumo da conversa ainda não carregou | "Apagar" não aparece no menu da mensagem até o resumo carregar (necessário para a prévia da BR-MSG-009; decisão de 2026-12-21). |
 | Sem conexão ao tocar em editar, apagar para todos, apagar para mim, arquivar, desarquivar ou apagar conversa | "Sem conexão com a internet." e nada muda; a ação não fica guardada para depois (S-MSG-3). |
 | Imagem aberta em tela cheia é apagada para todos pelo autor | O visualizador fecha e o balão passa a "Mensagem apagada" (S-MSG-4). |
 
@@ -129,7 +132,7 @@ Apenas o Realtime Database.
 
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
-| STEP-MSG-01 | Menu da mensagem: Copiar e Apagar para mim | FR-MSG-001, FR-MSG-004, BR-MSG-007 (menu por tipo), BR-MSG-009, BR-MSG-011, BR-MSG-012 (segurar), BR-DSG-004, S-MSG-3, §11; DM-11 (`hiddenMessages`, W16) | Fase 2 concluída | DADOS, UI, MOB | A fazer |
+| STEP-MSG-01 | Menu da mensagem: Copiar e Apagar para mim | FR-MSG-001, FR-MSG-004, BR-MSG-007 (menu por tipo), BR-MSG-009, BR-MSG-011, BR-MSG-012 (segurar), BR-DSG-004, S-MSG-3, §11; DM-11 (`hiddenMessages`, W16) | Fase 2 concluída | DADOS, UI, MOB | **Implementado; teste manual do dono aprovado em 2026-12-21; regras publicadas em `teams-fc3ac` em 2026-12-21; commit em preparação** |
 | STEP-MSG-02 | Editar (1:1 e grupo) | FR-MSG-002, BR-MSG-001, BR-MSG-002, BR-MSG-006, BR-MSG-007, §9; DM-11 (W14) | STEP-MSG-01; STEP-GRP-03 | DADOS, UI, MOB | A fazer |
 | STEP-MSG-03 | Apagar para todos, com a imagem (1:1 e grupo) | FR-MSG-003, BR-MSG-003, BR-MSG-006, BR-MSG-007, BR-ATT-004, §9; DM-11 (W15, premissa V7) | STEP-MSG-02 (mesmas regras de `messages`) | DADOS, UI, MOB | A fazer |
 | STEP-MSG-04 | Arquivar e desarquivar conversa | FR-MSG-005, BR-MSG-004, BR-MSG-008, BR-MSG-010, BR-MSG-012, BR-SRC-006, BR-PSH-002 (arquivadas), S-MSG-5; W18 | Fase 2 concluída | DADOS (só conferir), UI, MOB | A fazer |
@@ -197,7 +200,14 @@ Apenas o Realtime Database.
 | 2026-12-21 | Resposta do usuário: "todas as recomendadas". **Q-MSG-1 = A:** BR-MSG-007 ajustada (mensagem de sistema só com "Apagar para mim"); FR-MSG-001 e FR-MSG-003 com critérios novos. **Q-MSG-2 = B:** criada a BR-MSG-008 (arquivada com não lidas conta no badge; "Arquivadas (n)" = nº de conversas arquivadas). **Q-MSG-3 = B:** criada a BR-MSG-009 (prévia sem texto até a próxima mensagem). **Q-MSG-4 = A:** S-MSG-3 e S-MSG-4 confirmadas e levadas ao §9. **Q-F3-1 = A:** STEP-MSG-01, 04 e 05 antes do STEP-GRP-03; MSG-02 e 03 depois. Todos os passos desbloqueados. Nova suposição S-MSG-5 (item "Arquivadas" só com n ≥ 1), aberta a Q-MSG-5. Pendência técnica para o DADOS: como a aba Conversas sabe que a última mensagem foi escondida (STEP-MSG-01). |
 | 2026-12-21 | Resposta do usuário: "aceito todas as recomendações". **Q-MSG-5 = A:** S-MSG-5 confirmada ("Arquivadas (n)" só aparece com n ≥ 1). Sem perguntas em aberto. |
 | 2026-12-21 | Pergunta do `ui-designer-senior` na rodada de design de MSG (design-refresh §10, P-MSG-D1). Resposta do usuário: "todas as recomendadas". **P-MSG-D1 = C:** criada a BR-MSG-010 ("Arquivadas (n)" em negrito quando alguma arquivada tem não lidas, sem número extra). Escolhas de design informadas e aceitas sem pedido de mudança, registradas como regra: BR-MSG-011 (texto do balão não selecionável por partes; "Copiar" copia a mensagem inteira) e BR-MSG-012 (menus ao segurar, sem deslizar; "Desfazer" depois de arquivar). Fluxo do §5, FR-MSG-001, FR-MSG-005 e STEP-MSG-04 ajustados ("deslizar ou segurar" passa a "segurar"). Corrigidas aspas escapadas na linha anterior. |
+| 2026-12-21 | Início do STEP-MSG-01 a pedido do usuário. Status: Em andamento (2026-12-21). Nenhuma regra alterada. |
+| 2026-12-21 | **STEP-MSG-01 implementado** (menu Copiar/Apagar para mim; `hiddenMessages` e `hiddenLastMessageId` no resumo para a BR-MSG-009). Resposta do usuário: "pode fazer commit ja testei, ode abrir o PR". Situação: Implementado; teste manual do dono aprovado em 2026-12-21; regras publicadas em `teams-fc3ac` em 2026-12-21; commit em preparação. Decisões do usuário em 2026-12-21: biblioteca `expo-clipboard` para "Copiar"; S2 = falha ao ler as escondidas mostra o erro do chat com "Tentar de novo", nunca as mensagens escondidas; "Apagar" só aparece depois que o resumo da conversa carregou (§9). Limitação L-MSG-1 (conexão cai no meio do "Apagar para mim") registrada no §9, sem decisão: aberta a Q-MSG-6. |
 
 ## 15. Perguntas em aberto
 
-Nenhuma. Q-MSG-1 a Q-MSG-4 respondidas em 2026-12-21; Q-MSG-5 respondida no mesmo dia (A, §14).
+Q-MSG-1 a Q-MSG-4 respondidas em 2026-12-21; Q-MSG-5 respondida no mesmo dia (A, §14).
+
+- **Q-MSG-6 — "Apagar para mim" quando a conexão cai no meio da ação (limitação L-MSG-1, STEP-MSG-01).** O app confere a conexão no toque (S-MSG-3), mas se ela cair entre essa conferência e a resposta do servidor, o Firebase não permite cancelar a gravação: a mensagem já fica escondida na tela, aos 10 s aparece "Sem conexão com a internet." e a gravação é aplicada quando a conexão volta. Ou seja, o aviso diz que nada mudou, mas a mensagem será apagada.
+  - **A)** Aceitar e registrar como exceção da S-MSG-3, mantendo o comportamento e o texto atuais.
+  - **B)** Manter o comportamento, mas trocar o texto do aviso nesse caso para "Será apagada quando a conexão voltar".
+  - **Recomendado: A**, porque o caso é raro (a conexão precisa cair nos poucos segundos da gravação) e o resultado final é o que a pessoa pediu.

@@ -1476,9 +1476,10 @@ Só pares já aprovados (README §4): texto e status `onSurfaceVariant` / `surfa
   |---|---|
   | Carregando a preferência | `Switch` desabilitado na posição "ligado" (padrão) até a leitura chegar; sem spinner. |
   | Ligado / desligado | `Switch` nativo com `trackColor.true = primary`, `thumbColor` do sistema no iOS e `surface` no Android; trilho desligado `outline` (4,47 / 5,16 contra `surface`). |
-  | Salvando | O `Switch` muda na hora (otimista) e fica desabilitado até a confirmação; sem spinner. |
+  | Salvando | **Não otimista** (BR-PRS-010, W28; revisado no STEP-PRS-01, D38): o `Switch` fica **desabilitado na posição anterior** e só muda quando o servidor confirma; sem spinner. Leitor de tela: estado "desabilitado" com o valor anterior. |
   | Sem conexão no toque | Não muda; Snackbar "Sem conexão com a internet." (ícone `cloud-offline-outline`), como as outras ações (pergunta 33 = A). |
-  | Falha ou 10 s sem resposta | Volta à posição anterior; Snackbar "Não foi possível salvar. Tente de novo.". |
+  | Recusa do servidor | Continua na posição anterior, volta a ficar habilitado; Snackbar "Não foi possível salvar. Tente de novo.". |
+  | 10 s sem resposta | Snackbar "Não foi possível salvar. Tente de novo."; o `Switch` **continua desabilitado** até a gravação terminar e então mostra o valor real (o que o servidor tiver gravado). |
   | Erro ao ler | Linha visível, `Switch` desabilitado e o rodapé troca para "Não foi possível carregar suas preferências." com `Button text sm` "Tentar de novo". |
 
 - **Leitor de tela:** a linha é um `Switch` só (`accessibilityRole="switch"`, `accessibilityState={{ checked, disabled }}`), rótulo "Mostrar online e visto por último" / "Confirmações de leitura" (o título visual é mais curto). O rodapé é lido depois das linhas.
