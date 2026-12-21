@@ -1,6 +1,6 @@
 # Prosa: renovação de design (design-refresh)
 
-> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16; aviso "Confirme seu e-mail" revisado, STEP-ACS-02: §3.8; Trocar senha revisada, STEP-ACS-03: §3.9; Editar perfil só com o nome e nome do perfil público nas telas, STEP-PRF-01: §3.9; foto compacta, STEP-PRF-02, 2026-12-18: §3.9; Perfil do contato, STEP-PRF-03, 2026-12-18: §3.9; perfil aberto a partir de um pedido, STEP-PRF-04, 2026-12-18: §3.4 e §3.9; receber e ver imagens, STEP-ATT-01, 2026-12-18: §3.11; avisos dentro do app revisados, STEP-PSH-01, 2026-12-21: §3.13). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
+> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16; aviso "Confirme seu e-mail" revisado, STEP-ACS-02: §3.8; Trocar senha revisada, STEP-ACS-03: §3.9; Editar perfil só com o nome e nome do perfil público nas telas, STEP-PRF-01: §3.9; foto compacta, STEP-PRF-02, 2026-12-18: §3.9; Perfil do contato, STEP-PRF-03, 2026-12-18: §3.9; perfil aberto a partir de um pedido, STEP-PRF-04, 2026-12-18: §3.4 e §3.9; receber e ver imagens, STEP-ATT-01, 2026-12-18: §3.11; avisos dentro do app revisados, STEP-PSH-01, 2026-12-21: §3.13; presença, digitando e leitura (PRS) e menu da mensagem, edição, apagar e arquivadas (MSG), 2026-12-21: §3.17 e §3.18). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
 > Requisitos: [`docs/requirements/design-refresh`](../../requirements/design-refresh/README.md) (DSG), mais as telas de UNR, DLV, HIS, SRC, REQ e ACS.
 > Detalhes: [decisões](decisions.md) · [componentes](components.md) · [telas](screens.md) · [tokens (`theme.ts`)](tokens/theme.ts) · [protótipo HTML](prototype/index.html)
 
@@ -19,6 +19,8 @@ Login ─► Criar conta ─► (Home)
   └──► Recuperar senha ─► Login
 Home (abas inferiores)
   ├─ Conversas ─► Chat ─► Perfil do contato | Dados do grupo
+  │     ├─ [Arquivadas (n)] ─► Arquivadas ─► Chat   (toque longo: Desarquivar · Apagar conversa)
+  │     └─ toque longo no item: Arquivar · Apagar conversa; no chat, toque longo na mensagem: Copiar · Editar · Apagar
   │     └─ [Nova conversa] ─► Novo grupo ─► Nome do grupo ─► Chat do grupo
   │                        └► Adicionar contato
   ├─ Contatos  ─► Chat   (toque longo: Ver perfil · Remover · Bloquear)
@@ -237,6 +239,31 @@ Especificação completa: [screens.md §22](screens.md#22-conversa-somente-leitu
 - "Enviar pedido" abre Adicionar contato com o e-mail já preenchido. Nada é enviado até tocar em "Enviar pedido" nessa tela.
 - Enquanto as informações chegam, o aviso aparece sem botão. Ele muda sozinho quando um pedido é enviado, aceito, cancelado ou recusado.
 
+### 3.17 Online, visto por último, digitando e confirmação de leitura (PRS)
+
+Especificação completa: [screens.md §23](screens.md#23-presença-digitando-e-confirmação-de-leitura-prs).
+
+<img src="images/prs-header-light-online.png" alt="Online no cabeçalho" width="200"> <img src="images/prs-header-dark-lastseen.png" alt="Visto por último, escuro" width="200"> <img src="images/prs-privacy-light.png" alt="Privacidade na aba Conta" width="200"> <img src="images/prs-privacy-dark-prs03.png" alt="Privacidade com as duas opções, escuro" width="200">
+
+<img src="images/prs-typing-light-chat.png" alt="Digitando no chat" width="200"> <img src="images/prs-typing-light-list.png" alt="Digitando em Conversas" width="200"> <img src="images/prs-typing-light-group.png" alt="Digitando no grupo" width="200"> <img src="images/prs-read-light.png" alt="Mensagem lida" width="200">
+
+- Abaixo do nome, no chat 1:1: "online" ou "visto por último hoje às 14:05". Some quando a informação não é permitida ou não é confiável (sem conexão).
+- Na aba Conta, em Privacidade: chaves para mostrar online e visto por último e para as confirmações de leitura. Quem desliga também deixa de ver a dos outros.
+- "digitando…" em destaque no cabeçalho e no lugar da prévia em Conversas; nos grupos, com o nome de quem digita.
+- ✓ enviada e ✓✓ lida, em ciano claro, nas minhas mensagens.
+
+### 3.18 Menu da mensagem, edição, mensagem apagada e conversas arquivadas (MSG)
+
+Especificação completa: [screens.md §24](screens.md#24-menu-da-mensagem-edição-apagar-e-conversas-arquivadas-msg).
+
+<img src="images/msg-menu-light-mine.png" alt="Menu da mensagem" width="200"> <img src="images/msg-delete-light-both.png" alt="Apagar para todos ou para mim" width="200"> <img src="images/msg-edit-light.png" alt="Editando mensagem" width="200"> <img src="images/msg-deleted-dark.png" alt="Mensagem apagada, escuro" width="200">
+
+<img src="images/msg-archived-row-light.png" alt="Linha Arquivadas" width="200"> <img src="images/msg-conv-menu-light.png" alt="Menu da conversa" width="200"> <img src="images/msg-archived-list-light.png" alt="Tela Arquivadas" width="200"> <img src="images/msg-clear-confirm-light.png" alt="Apagar conversa" width="200">
+
+- Segurar uma mensagem abre Copiar, Editar (até 15 min, só texto) e Apagar; a confirmação escolhe "para mim" ou "para todos" (até 60 min).
+- A mensagem editada mostra "(editada)"; a apagada vira "Mensagem apagada" para todos.
+- Segurar uma conversa permite arquivar ou apagar. As arquivadas ficam em "Arquivadas (n)", no topo da lista.
+
 ## 4. Paleta de cores
 
 ![Escalas e avatares](images/tokens-scales.png)
@@ -269,6 +296,7 @@ Especificação completa: [screens.md §22](screens.md#22-conversa-somente-leitu
 | `bubbleMine` / `onBubbleMine` / `…Muted` | `#5458AF` / `#FFFFFF` / `#E3E3F6` | `#454892` / `#FFFFFF` / `#E3E3F6` | Meu balão, a hora dentro dele |
 | `bubbleTheirs` / `on…` / `…Muted` | `#EDEDF2` / `#1B1B22` / `#5E5E6B` | `#2E2E37` / `#EDEDF2` / `#C3C3CF` | Balão recebido |
 | `badge` / `onBadge` | `#C5221F` / `#FFFFFF` | `#F2B8B5` / `#601410` | Contadores |
+| `readReceipt` | `#9BE7FF` | `#9BE7FF` | ✓✓ lida sobre o meu balão (D40) |
 
 ### Contraste (WCAG 2.2 AA, calculado pela fórmula de luminância relativa)
 
@@ -305,6 +333,8 @@ Texto exige 4,5:1; componentes e ícones exigem 3:1. **Todos os pares passam.**
 | `onBubbleTheirs` / `bubbleTheirs` | 14,67 | 11,52 |
 | `onBubbleTheirsMuted` / `bubbleTheirs` (hora) | 5,47 | 7,70 |
 | `onBadge` / `badge` | 5,80 | 7,66 |
+| `readReceipt` / `bubbleMine` (ícone, 3:1) | 4,50 | 5,88 |
+| `readReceipt` / pílula de hora da imagem, pior caso | 3,45 | 3,45 |
 
 **Avatares** (branco sobre a cor):
 - iris 6,19 · azul 6,09 · verde-azulado 6,61 · verde 5,13;
@@ -382,6 +412,8 @@ Texto exige 4,5:1; componentes e ícones exigem 3:1. **Todos os pares passam.**
 | `ImageBubble`, `ImageViewer`, `ImageSendPreview` | novo | Imagens no chat (fase 3) |
 | `SystemMessage`, `SenderLabel`, `SelectableListItem`, `SelectedChips` | novo | Grupos (fase 3) |
 | `InAppNotice` | novo | Avisos dentro do app (STEP-PSH-01; formato de grupo no STEP-GRP-03) |
+| `ChatHeaderTitle`, `SettingsGroup`, `BubbleMeta`, `MessageBubble`, `ImageBubble`, `MessageComposer`, `ConversationListItem` | muda | Subtítulo de presença e digitando, rodapé, ✓✓ e "(editada)", menu e "Mensagem apagada", modo de edição, prévias novas (PRS, MSG) |
+| `SettingsSwitchRow`, `MessageActionsSheet`, `EditingBar`, `ArchivedRow`, `ConversationActionsSheet` | novo | Privacidade, menu da mensagem, edição, arquivadas (PRS, MSG) |
 | `Avatar` | muda (rodada 2) | + `photo`, `isDeleted`, tamanhos `xs` e `xl` |
 
 Especificação completa: [components.md](components.md).
@@ -399,6 +431,8 @@ Registro completo, com o motivo de cada uma: [decisions.md](decisions.md).
 - **Avatar de iniciais** (custo zero, sem Storage).
 - **Confirmações com `Alert` nativo**; sucesso com Snackbar.
 - **Botões de formulário sempre habilitados** e validação no campo.
+- **Presença em texto simples**, "digitando…" em destaque e ✓✓ em ciano claro (D37 a D40).
+- **Menus por toque longo** na mensagem e na conversa; a confirmação de apagar escolhe "para mim" ou "para todos" (D41, D42).
 
 ## 8. Acessibilidade
 
@@ -416,9 +450,12 @@ Registro completo, com o motivo de cada uma: [decisions.md](decisions.md).
   - títulos de lista ficam em 1 linha com "…";
   - ações dos pedidos em linha própria;
   - tab bar e badges limitados a 1,5×;
+  - cabeçalho do chat com subtítulo limitado a 1,15× (altura fixa do cabeçalho nativo; o texto completo fica no rótulo acessível);
   - avatar com tamanho fixo.
 - **Reduzir movimento:** sem pulso do skeleton e sem rolagem animada.
 - **Foco visível:** anel de 2 px `primary`.
+- **Presença, digitando e leitura:** rótulos "{nome}, online", "Enviada." / "Lida."; mudanças de presença, digitando e leitura não são anunciadas (seriam ruído).
+- **Menus de toque longo** também como `accessibilityActions` na mensagem e na conversa (Copiar, Editar, Apagar; Arquivar, Apagar conversa).
 - **Aviso dentro do app:** anunciado ao aparecer ("Nova mensagem de {nome}: {texto}"), sem roubar o foco; dura o dobro com leitor de tela; "Dispensar aviso" como ação acessível no lugar do deslizar.
 - **Toque longo nunca é o único caminho:** as ações do toque longo em Contatos também ficam no menu "…" do chat, em Perfil do contato e em `accessibilityActions`.
 - **Texto alternativo nas imagens:** "Foto enviada por {autor}, {hora}" mais ": {legenda}", quando houver; no visualizador, o mesmo rótulo; em Conversas, "Foto" ou "Foto, {legenda}" (screens.md §17.9).
@@ -473,6 +510,10 @@ Registro completo, com o motivo de cada uma: [decisions.md](decisions.md).
 - **STEP-PRF-02 (foto compacta):** sem token novo. `Avatar` ganha `photo?` (só aceita `data:image/jpeg;base64,`; iniciais por baixo, `onError` → iniciais; components.md §5). `ProfileHeader` ganha `photo?` e a variante `editable` (`onEditPhoto`, `isPhotoBusy`), usada em Editar perfil só com o avatar. `InlineMessage` ganha `icon?` e `action?` (components.md §4). Menu com o `ActionSheet` existente ("Foto do perfil"; "Remover foto" só com foto na tela). `expo-image-picker` (`allowsEditing`, `aspect: [1, 1]`) + `expo-image-manipulator` (128 px, JPEG, qualidade decrescente até 15 KB), instalados com `npx expo install`. Permissões pedidas por opção, separadas (câmera e fotos); negada → `InlineMessage warning` com `lock-closed-outline` e "Abrir ajustes" (`Linking.openSettings()`), reconferida em `AppState` `active`. A foto é estado pendente do formulário: "há alteração" = nome ou foto; "Salvar" dispara, no mesmo toque, duas gravações independentes só das partes pendentes: primeiro o nome (W2), depois a foto (gravar ou remover `photo`), sem uma esperar a outra; cada uma com limite de 10 s e resultado próprio (salva, falhou, não confirmada). A parte salva vira o novo valor salvo e sai do "há alteração"; a que falhou ou não foi confirmada continua pendente (a nova foto fica na tela) e é a única reenviada. Mensagens: tabelas de screens.md §13.11.4 (uma função pura com testes, entradas = o que mudou e o resultado de cada parte). Sucesso total = Conta + "Perfil atualizado."; conexão conferida no toque e `usePreventRemove` como no nome; mensagem do "Descartar" pelo que está pendente; anúncios "Preparando foto…", "Foto escolhida. Toque em Salvar para aplicar.", "Foto removida. Toque em Salvar para aplicar.". Passar `photo` do perfil público para o `Avatar` em Contatos, Conversas (1:1), Pedidos (recebidos e enviados), `ChatHeaderTitle` e o cabeçalho da aba Conta (a minha foto vem de `publicProfiles/{meu uid}`, não de `users`). **Não** passar em conversa somente leitura, `BlockedUserItem` e usuário excluído. Limite do campo `photo` nas regras: 20.503 caracteres (o app mira 15 KB). Detalhes: [screens.md §13.11](screens.md#1311-foto-step-prf-02).
 - **STEP-PRF-04 (perfil a partir de um pedido):** sem componente, token, texto visível ou dado novo. `ListItem` ganha `accessibilityHint?`; `ReceivedRequestItem` e `SentRequestItem` ganham `onOpenProfile` (o `onPress` da parte de cima, dica "Abre o perfil.", ação "Ver perfil"). Rota `ContactProfile` com `from: 'requests'` e `email?` (nome e e-mail copiados no pedido). Estado por função pura com testes (BR-PRF-015: contato > recebido > enviado > nenhum; mais "já foi contato", pergunta 26), reavaliado ao vivo a partir de contatos, `contactRequests/{eu}/{x}` e `sentRequests/{eu}/{x}`; perfil público assinado só nos estados recebido, enviado e contato. Ações pelos hooks de Pedidos com `offerChat: false` (aceite) e `onDone` = `goBack()` (recusar, cancelar, bloquear); congelar o estado exibido durante a ação. Detalhes: [screens.md §12.11](screens.md#1211-perfil-a-partir-de-um-pedido-step-prf-04-fr-prf-004) e components.md §7 e §17.
 - **STEP-ATT-01 (receber e ver imagens):** sem token novo (`media.*` e `sizes.chatImageMax` já existem). Novos: `ImageBubble` (`src/components/chat/`), tela `ImageViewer` (rota de pilha modal, params `{ chatId, messageId }`), função pura `imageFrameSize` (proporção limitada a 0,5–2, lado maior 240) e cache da sessão `messageId → data URL` (só memória, limpo ao sair da conta, como o `loaded-messages`). Muda: `ListItem` ganha `subtitleIcon?`; `MessageList` escolhe o balão pelo `type`; a prévia de Conversas, a busca da lista (`conversationSearchFields`) e a das mensagens carregadas (`isSearchable`) passam a tratar `image` (uma função pura para texto exibido, texto falado e ícone). Download: `get` único de `attachments/{chatId}/{messageId}` com limite de 15 s, conexão conferida no toque, validado pelo Zod do anexo; sem nova tentativa automática. O composer não muda. Detalhes: [screens.md §17](screens.md#17-imagens-no-chat-att) e components.md (`ImageBubble`, `ImageViewer`).
+- **STEP-PRS-01 (online e visto por último):** token novo `maxFontScale.header`. `ChatHeaderTitle` ganha `subtitle`; `SettingsGroup` ganha `footer`; novo `SettingsSwitchRow` ([components.md §18](components.md#18-componentes-de-prs-e-msg-fase-3-rodada-de-2026-12-21)). Telas: [screens.md §23.1 e §23.2](screens.md#23-presença-digitando-e-confirmação-de-leitura-prs). Função pura para o texto do subtítulo e o formatador do "visto por último" (formatos da BR-UNR-004, pergunta 32 = B), com testes. Reusar `useConnection` (subtítulo some sem conexão) e o Snackbar.
+- **STEP-PRS-02 (digitando):** `subtitle` com `tone: 'typing'` e prévia `typing` no `ConversationListItem` (screens.md §23.3).
+- **STEP-PRS-03 (lida):** token novo `readReceipt`; `BubbleMeta` ganha o status `read`; segunda linha em Privacidade (screens.md §23.4, §23.2).
+- **STEP-MSG-01 a 05:** screens.md §24 e components.md §18 (`MessageActionsSheet`, `EditingBar`, `ArchivedRow`, `ConversationActionsSheet`). MSG-01: menu (Copiar, Apagar para mim), texto sem `selectable`, prévia vazia. MSG-02: modo de edição e "(editada)". MSG-03: "Apagar para todos" e "Mensagem apagada". MSG-04: menu da conversa, "Arquivadas (n)", tela Arquivadas. MSG-05: "Apagar conversa" nos menus. Sem dependência nova (sem deslizar).
 - **STEP-PSH-01 (avisos dentro do app):** tokens novos `surfaceRaised` e `motion.inAppNoticeMs` (copiar de [`tokens/theme.ts`](tokens/theme.ts)). Novos: `InAppNoticeProvider` + `InAppNotice` em `src/components/ui/` ([components.md](components.md), InAppNotice; [screens.md §19](screens.md#19-avisos-dentro-do-app-psh-step-psh-01)). Reusar `Avatar`, `messagePreview` (`src/lib/format.ts`), `useOpenChat`, `useReduceMotion`, `useScreenReaderEnabled`, `useConnection`; gesto com `PanResponder` + `Animated` (sem dependência nova). A camada fica acima das telas, com `pointerEvents="box-none"`. Regras de convivência: D36.
 - **Imagens do documento:** geradas a partir de `prototype/index.html?s=<tela>&v=<estado>&t=<light|dark>`. A galeria completa abre sem parâmetros.
 
@@ -542,3 +583,6 @@ Perguntas em aberto para o `business-analyst-senior`:
 29. ~~**P-PSH-D1. Mensagens que chegam quando a conexão volta (STEP-PSH-01).**~~ **Respondida (A, 2026-12-21, "1A 2A 3B"):** sem aviso na volta da conexão; só contadores e listas mudam (BR-PSH-006, FR-PSH-004).
 30. ~~**P-PSH-D2. Aviso com menu, prévia de imagem, visualizador ou `Alert` aberto (STEP-PSH-01).**~~ **Respondida (A):** nenhum aviso enquanto um deles estiver aberto, nem depois de fechar; o evento fica só nos contadores (BR-PSH-007, FR-PSH-004).
 31. ~~**P-PSH-D3. Pedido recebido com Pedidos → Recebidos na tela (STEP-PSH-01).**~~ **Respondida (B):** o aviso aparece normalmente; só o chat da própria conversa suprime avisos (BR-PSH-008).
+32. ~~**P-PRS-D1. Formato do "visto por último" de 2 a 6 dias e de outro ano (STEP-PRS-01).**~~ **Respondida (B, 2026-12-21, "todas as recomendadas"):** formatos da BR-UNR-004, iguais às listas: "visto por último terça às 14:05" e "visto por último em 05/11/2026 às 14:05".
+33. ~~**P-PRS-D2. Mudar a privacidade sem conexão (STEP-PRS-01).**~~ **Respondida (A):** exige conexão no toque; a chave não muda e aparece "Sem conexão com a internet.".
+34. ~~**P-MSG-D1. Indicar não lidas na linha "Arquivadas (n)" (STEP-MSG-04).**~~ **Respondida (C):** "Arquivadas (n)" em negrito quando alguma arquivada tem não lidas, sem número a mais; o leitor de tela diz "com mensagens não lidas".

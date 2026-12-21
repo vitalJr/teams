@@ -446,3 +446,60 @@ Arquivo `src/screens/chat/ImageViewerScreen.tsx` (rota de pilha `ImageViewer`, p
 - **Estados:** oculto, entrando, visível, pressionado (`pressedOverlay`), arrastando, substituído, saindo; reduzir movimento; fonte grande.
 - **Acessibilidade:** `announceForAccessibility(announcement)` ao mostrar e ao substituir (sem `accessibilityLiveRegion`); cartão `accessible`, `accessibilityRole="button"`, `accessibilityLabel={announcement}`, `accessibilityHint={hint}`; `accessibilityActions` `activate` e `dismiss` ("Dispensar aviso") + `onAccessibilityEscape` no iOS. Não move o foco.
 - **Convivência:** a camada usa `pointerEvents="box-none"`; não reage ao teclado; sai quando o `ConnectionBanner` aparece e não mostra avisos enquanto ele estiver visível; Snackbar fica embaixo e não interage (D36).
+
+## 18. Componentes de PRS e MSG (fase 3, rodada de 2026-12-21)
+
+> Telas e estados: [screens.md §23 e §24](screens.md#23-presença-digitando-e-confirmação-de-leitura-prs). Decisões D37 a D42. Tokens novos: `readReceipt`, `maxFontScale.header`.
+
+### ChatHeaderTitle [muda, PRS-01; digitando PRS-02]
+
+- Prop `subtitle?: { text: string; tone: 'default' | 'typing' }`. Com ela: coluna nome (`title`) + subtítulo (`caption`; `onSurfaceVariant` em `default`, `primary` em `typing`), ambos 1 linha com "…" e `maxFontSizeMultiplier={maxFontScale.header}`. Sem ela: igual a hoje.
+- Troca de texto com fade `motion.duration.fast` (sem animação com `useReduceMotion`).
+- Rótulo acessível: "{nome}, {subtítulo}" (sem as reticências; "digitando" em vez de "digitando…"). Não anuncia mudanças.
+- Quem decide o texto (presença, digitando, "{n} membros", nada) é uma função pura em `src/lib/` (prioridade: digitando > presença ou "{n} membros" > nada), com testes.
+
+### SettingsGroup [muda, PRS-01]
+
+- Prop `footer?: ReactNode` (normalmente um texto `bodySmall`, `onSurfaceVariant`), abaixo do cartão, padding `spacing.sm` (topo) × `spacing.xl` (lados). Pode conter um `Button text sm` (estado de erro).
+
+### SettingsSwitchRow [novo, PRS-01]
+
+- Mesma linha do `SettingsRow` (altura mínima 56, ícone `iconSize.lg` `onSurfaceVariant`, título `body` até 2 linhas, divisor), com `Switch` nativo à direita no lugar do chevron.
+- Props: `icon`, `title`, `accessibilityLabel`, `value`, `onValueChange`, `disabled?`, `hasDivider?`.
+- `Switch`: `trackColor={{ false: outline, true: primary }}`, `thumbColor` padrão no iOS e `surface` no Android, `ios_backgroundColor={outline}`.
+- A linha inteira é o controle: tocar no título também alterna. `accessibilityRole="switch"`, `accessibilityState={{ checked: value, disabled }}`.
+
+### BubbleMeta [muda, PRS-03 e MSG-02]
+
+- `status` ganha `read`: ícone `checkmark-done` em `readReceipt`; rótulo "Lida". `sent` continua `checkmark` ("Enviada").
+- Prop `isEdited?`: mostra "(editada)" antes da hora, mesmo estilo da hora.
+- Na pílula de hora da imagem (`ImageFrame` `timePill`), `read` usa o mesmo `readReceipt`.
+
+### MessageBubble e ImageBubble [muda, MSG-01 a 03]
+
+- `onLongPress?` (abre o menu da mensagem) e `accessibilityActions` com os itens permitidos; balão pressionado com `pressedOverlay` sobre o balão (não na linha inteira).
+- `Text` sem `selectable`.
+- Variante `isDeleted`: ícone `ban-outline` `iconSize.sm` + "Mensagem apagada" (`body`, `fontStyle: 'italic'`, cor `on*Muted`), meta só com a hora. `ImageBubble` apagada renderiza essa variante.
+- Rótulo acessível: "…, editada" quando `isEdited`; "Lida." / "Enviada." no fim.
+
+### MessageActionsSheet [novo, MSG-01]
+
+- Envolve o `ActionSheet` (sem título). Recebe as opções já calculadas por uma função pura (tipo, autor, idade, estado, conta excluída → `copy` | `edit` | `delete` | `deleteForMeOnly`), com testes. Os `Alert` de apagar ficam num helper (`confirmDeleteMessage`), com as duas variantes de screens.md §24.1.
+
+### MessageComposer [muda, MSG-02] e EditingBar [novo]
+
+- Prop `editing?: { originalText: string; onCancel: () => void }`. Com ela: mostra a `EditingBar` acima do campo, esconde o clipe, troca o botão para `checkmark` com rótulo "Salvar edição" e desabilita com texto vazio ou igual a `originalText`.
+- `EditingBar`: linha com padding `spacing.sm` × `spacing.ms`, ícone `create-outline` (`primary`, `iconSize.md`), coluna "Editando mensagem" (`labelSmall`, `primary`) + original (`bodySmall`, `onSurfaceVariant`, 1 linha), `IconButton standard` `close` "Cancelar edição" (área 48). Borda esquerda de 3 px `primary` na coluna (indica "citação"). Fundo `surface`.
+
+### ConversationListItem [muda, PRS-02, MSG-01, MSG-03 a 05]
+
+- `preview` aceita: texto normal; `typing` (texto em `primary`, sem "Você:" nem ícone); `deleted` (ícone `ban-outline` + "Mensagem apagada"); `empty` (linha vazia com a altura reservada, BR-MSG-009).
+- `onLongPress` + `accessibilityActions` (Arquivar / Desarquivar, Apagar conversa), repassados ao `ListItem` (já aceita os dois).
+
+### ArchivedRow [novo, MSG-04]
+
+- `ListItem` compacto: `leading` círculo de 40 `surfaceVariant` com `archive-outline` `iconSize.md` (`onSurfaceVariant`); título "Arquivadas ({n})"; `trailing` `chevron-forward` `outline`; altura mínima 56; `isUnread` (negrito) quando alguma arquivada tem não lidas (pergunta 34 = C). Rótulo "Arquivadas, {n} conversas" (singular "1 conversa").
+
+### ConversationActionsSheet [novo, MSG-04 e 05]
+
+- `ActionSheet` com título = nome da conversa. Lista principal: "Arquivar", "Apagar conversa". Arquivadas: "Desarquivar", "Apagar conversa". O `Alert` de apagar conversa é o de screens.md §24.6.

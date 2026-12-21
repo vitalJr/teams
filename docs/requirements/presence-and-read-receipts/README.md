@@ -43,7 +43,7 @@ O usuário abre o chat com B. O cabeçalho mostra "online", ou "visto por últim
 
 **FR-PRS-001 — Online e visto por último** (BR-PRS-001, BR-PRS-002)
 - Dado que B está com o app aberto, então vejo "online".
-- Dado que B fechou o app ou perdeu a conexão às 14:05 de hoje, então vejo "visto por último hoje às 14:05". Ontem: "ontem às 14:05". Mais antigo: "em 05/11 às 14:05".
+- Dado que B fechou o app ou perdeu a conexão às 14:05 de hoje, então vejo "visto por último hoje às 14:05". Ontem: "visto por último ontem às 14:05". De 2 a 6 dias: "visto por último terça às 14:05". 7 dias ou mais: "visto por último em 05/11/2026 às 14:05" (BR-PRS-002, BR-UNR-004).
 
 **FR-PRS-002 — Digitando** (BR-PRS-003)
 - Dado que B está digitando na nossa conversa, então vejo "digitando…" no cabeçalho do chat e no lugar da prévia em Conversas.
@@ -59,17 +59,20 @@ O usuário abre o chat com B. O cabeçalho mostra "online", ou "visto por últim
 - Dado uma mensagem minha num grupo, então ela mostra ✓✓ só quando todos os membros que contam a leram (BR-PRS-008). Exemplo: mensagem às 10:00 num grupo com Ana, Bruno e Pedro; Pedro entrou às 10:05 e Ana saiu às 10:10 → fica ✓✓ quando Bruno a ler.
 
 **FR-PRS-004 — Privacidade** (BR-PRS-005)
-- Em Minha conta → Privacidade, posso desligar "Mostrar online e visto por último" e "Confirmações de leitura" (ambos ligados por padrão).
+- Na aba Conta (Minha conta) → Privacidade, posso desligar "Mostrar online e visto por último" e "Confirmações de leitura" (ambos ligados por padrão).
 - Dado que desliguei uma opção, então também deixo de ver essa informação dos outros (regra recíproca).
+- Dado que estou sem conexão, quando toco numa das chaves, então a chave não muda e vejo "Sem conexão com a internet." (BR-PRS-010).
 
 ## 7. Regras de negócio
 
 - **BR-PRS-001.** O usuário fica online quando o app vai para o primeiro plano e está conectado. Fica offline ao ir para o segundo plano, ao fechar ou ao perder a conexão (detectado pelo servidor em até 60 s).
 - **BR-PRS-002.** O "visto por último" usa o horário do servidor e os formatos da BR-UNR-004.
+- **BR-PRS-009.** Texto do "visto por último", nas faixas de data da BR-UNR-004, sempre com a hora em 24 h (P-PRS-D1 = B): hoje → "visto por último hoje às 14:05"; ontem → "visto por último ontem às 14:05"; 2 a 6 dias → "visto por último {dia da semana} às 14:05" (ex.: "terça"); 7 dias ou mais → "visto por último em 05/11/2026 às 14:05" (sempre com o ano). Exemplo: hoje é sexta 20/11/2026 e B foi visto pela última vez na terça 17/11 às 09:30 → "visto por último terça às 09:30"; em 05/11/2026 às 14:05 → "visto por último em 05/11/2026 às 14:05". A presença aparece só como texto, sem ponto verde no avatar (decisão de design D37 a D39).
 - **BR-PRS-003.** O sinal de "digitando" é enviado no máximo 1 vez a cada 3 s enquanto se digita e expira em 5 s sem atualização.
 - **BR-PRS-004.** A confirmação de leitura usa o `lastReadAt` do destinatário (BR-UNR-005).
 - **BR-PRS-006.** Em grupo, se algum membro desligou as confirmações de leitura, ninguém vê ✓✓ nas mensagens daquele grupo, porque não é possível saber se todos leram (S-PRS-2). Exemplo: grupo de 5, um desligou → as mensagens ficam sempre com ✓.
 - **BR-PRS-005.** As preferências de privacidade são recíprocas. "Digitando" não pode ser desligado.
+- **BR-PRS-010.** Mudar uma chave de privacidade ("Mostrar online e visto por último" ou "Confirmações de leitura") exige conexão no momento do toque; sem conexão a chave não muda e aparece "Sem conexão com a internet." (P-PRS-D2 = A; mesmo padrão da S-MSG-3). A chave só muda na tela depois que o servidor confirma a gravação. Exemplo: modo avião, toco em "Mostrar online e visto por último" (ligada) → continua ligada e vejo a mensagem.
 - **BR-PRS-007.** "Digitando" em grupo mostra quem digita, sem contar comigo (Q-PRS-1 = A), no subtítulo do chat do grupo e no lugar da prévia em Conversas: 1 pessoa → "{nome} está digitando…"; 2 → "{nome1} e {nome2} estão digitando…"; 3 ou mais → "{n} pessoas estão digitando…". O nome é o mesmo exibido nas mensagens do grupo (BR-PRF-006). Com 2 pessoas, os nomes aparecem na ordem em que começaram a digitar (S-PRS-3, confirmada em 2026-12-21). No 1:1 o texto continua "digitando…". Cada pessoa segue a BR-PRS-003 (1 gravação a cada 3 s, expira em 5 s).
 - **BR-PRS-008.** Em grupo, uma mensagem minha fica ✓✓ quando todos os membros que contam a leram (`lastReadAt` ≥ `createdAt`), respeitando a BR-PRS-006 (Q-PRS-2 = A). Contam os membros ativos agora (sem saída), exceto o autor, cuja entrada atual (`joinedAt`) é anterior ou igual ao `createdAt` da mensagem (os que podem vê-la, BR-GRP-003). Quem entrou depois, quem saiu ou foi removido e quem foi readmitido depois da mensagem não contam. Exemplo: mensagem às 10:00; Pedro entrou às 10:05 → não conta; Ana saiu às 10:10 → não conta; Bruno (desde 09:00) leu às 10:20 → ✓✓ às 10:20. Se nenhum membro conta, a mensagem fica com ✓ (S-PRS-5, confirmada em 2026-12-21).
 
@@ -114,19 +117,19 @@ Realtime Database (detecção de desconexão pelo servidor).
 > Agentes: **BA** = `business-analyst-senior` · **DADOS** = `data-architect-nosql-senior` · **UI** = `ui-designer-senior` · **MOB** = `dev-mobile-senior`.
 > **RG** = entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair, no Android e no iOS. **DM-10** = passo 10 do [data-model §11](../../data-model/README.md) (W17 completo, W26 a W28 em [write-sets](../../data-model/write-sets.md); regras em [rules-design](../../data-model/rules-design.md) §9). Ordem entre funcionalidades: [índice §4.3](../README.md#43-ordem-de-implementação-da-fase-3).
 > Regras do banco e app do mesmo passo são publicados juntos. Rollback padrão: reverter o commit do passo e, se ele mudou `database.rules.json`, publicar a versão anterior das regras.
-> **Design:** ainda não existe para PRS (screens.md §8 só cita "Futuro (PRS): um subtítulo"). O UI desenha cada parte no passo: subtítulo do cabeçalho, "digitando…" na lista, ✓✓ e a tela/grupo Privacidade na aba Conta (que já tem "Usuários bloqueados").
+> **Design:** desenhado na rodada do STEP-DSG-10 de 2026-12-21 (design-refresh, decisões D37 a D40). Antes, ainda não existia para PRS. O UI revisa cada parte no passo: subtítulo do cabeçalho, "digitando…" na lista, ✓✓ e a tela/grupo Privacidade na aba Conta (que já tem "Usuários bloqueados").
 
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
-| STEP-PRS-01 | Online, visto por último e privacidade da presença | FR-PRS-001, FR-PRS-004 (1ª opção), BR-PRS-001, BR-PRS-002, BR-PRS-005; BR-ACS-005 (presença offline ao sair); DM-10 (`presence`, `privacySettings`, premissa V5) | Fase 2 concluída | DADOS, UI, MOB | A fazer |
+| STEP-PRS-01 | Online, visto por último e privacidade da presença | FR-PRS-001, FR-PRS-004 (1ª opção), BR-PRS-001, BR-PRS-002, BR-PRS-005, BR-PRS-009, BR-PRS-010; BR-ACS-005 (presença offline ao sair); DM-10 (`presence`, `privacySettings`, premissa V5) | Fase 2 concluída | DADOS, UI, MOB | A fazer |
 | STEP-PRS-02 | Digitando (1:1 e grupo) | FR-PRS-002, BR-PRS-003, BR-PRS-007, S-PRS-3, S-PRS-4, §11 (1 gravação a cada 3 s); DM-10 (`typing`, W27) | STEP-GRP-03 | DADOS, UI, MOB | A fazer |
-| STEP-PRS-03 | Confirmação de leitura (1:1 e grupo) | FR-PRS-003, FR-PRS-004 (2ª opção), BR-PRS-004, BR-PRS-006, BR-PRS-008, S-PRS-2, S-PRS-5; DM-10 (`chatReads`, W17 completo) | STEP-PRS-01; STEP-GRP-03 | DADOS, UI, MOB | A fazer |
+| STEP-PRS-03 | Confirmação de leitura (1:1 e grupo) | FR-PRS-003, FR-PRS-004 (2ª opção), BR-PRS-004, BR-PRS-006, BR-PRS-008, BR-PRS-010, S-PRS-2, S-PRS-5; DM-10 (`chatReads`, W17 completo) | STEP-PRS-01; STEP-GRP-03 | DADOS, UI, MOB | A fazer |
 
 ### STEP-PRS-01 — Online, visto por último e privacidade da presença
 
 - **Escopo:**
   - **Dados (DM-10, parte):** `presence/{uid}` (conexões por sessão e `lastSeenAt` do servidor, W26, com `onDisconnect`; premissa V5), legível só por contatos e só se o dono tem `showPresence` ligado; `privacySettings/{uid}` (W28, os dois campos já criados, ligados por padrão quando o nó não existe, S-PRS-1). Testes de regras: não contato não lê, dono com presença desligada não é lido, `lastSeenAt` não aceita data do cliente.
-  - **App:** subtítulo no cabeçalho do chat 1:1: "online", "visto por último hoje às 14:05", "ontem às 14:05", "em 05/11 às 14:05" (FR-PRS-001, BR-PRS-002); nada em conversa somente leitura, com bloqueio ou com não contato (§3, §9); dois aparelhos: online enquanto um estiver em primeiro plano (§9). Online ao ir para o primeiro plano com conexão; offline ao ir para o segundo plano, ao fechar e ao perder a conexão (BR-PRS-001). **Ao sair da conta: grava offline antes de encerrar a sessão** (BR-ACS-005, pendência do STEP-ACS-01). Aba Conta → Privacidade: "Mostrar online e visto por último" (ligado por padrão); desligado = ninguém me vê e eu não vejo ninguém (BR-PRS-005).
+  - **App:** subtítulo no cabeçalho do chat 1:1: "online", "visto por último hoje às 14:05", "ontem às 14:05", "terça às 14:05", "em 05/11/2026 às 14:05" (FR-PRS-001, BR-PRS-002, BR-PRS-009); só texto, sem ponto verde; nada em conversa somente leitura, com bloqueio ou com não contato (§3, §9); dois aparelhos: online enquanto um estiver em primeiro plano (§9). Online ao ir para o primeiro plano com conexão; offline ao ir para o segundo plano, ao fechar e ao perder a conexão (BR-PRS-001). **Ao sair da conta: grava offline antes de encerrar a sessão** (BR-ACS-005, pendência do STEP-ACS-01). Aba Conta → Privacidade: "Mostrar online e visto por último" (ligado por padrão); desligado = ninguém me vê e eu não vejo ninguém (BR-PRS-005); sem conexão a chave não muda (BR-PRS-010).
   - A opção "Confirmações de leitura" aparece só no STEP-PRS-03.
 - **Depende de:** fase 2 concluída. Independente de grupos (o "visto por último" não aparece em grupos, §9).
 - **Agentes:** DADOS (regras, V5, testes, Zod), UI (subtítulo, Privacidade), MOB.
@@ -161,7 +164,8 @@ Realtime Database (detecção de desconexão pelo servidor).
 | 2026-12-10 | Revisão do modelo de dados: BA-11 e BA-17 confirmados (BR-PRS-006). |
 | 2026-12-18 | Planejamento da fase 3 (pedido do usuário: analisar a ordem, sem implementar): adicionada a §13 "Ordem de implementação" (STEP-PRS-01 a 03); seções seguintes renumeradas (14 e 15). A presença offline ao sair (parte da BR-ACS-005, pendente desde o STEP-ACS-01) entra no STEP-PRS-01. Abertas Q-PRS-1 (digitando em grupo) e Q-PRS-2 (quem conta no "lida por todos"). Nenhuma regra de negócio alterada. |
 | 2026-12-21 | Resposta do usuário: "todas as recomendadas". **Q-PRS-1 = A:** criada a BR-PRS-007 e critérios no FR-PRS-002 ("Ana está digitando…", "Ana e Bruno estão digitando…", "3 pessoas estão digitando…"); glossário e §3 ajustados. **Q-PRS-2 = A:** criada a BR-PRS-008 e reescrita a S-PRS-2 (contam só os membros ativos que entraram antes da mensagem e não saíram, exceto o autor). **Q-F3-1 = A:** STEP-PRS-01 na onda 13; STEP-PRS-02 e 03 depois do STEP-GRP-03. STEP-PRS-02 e 03 desbloqueados. Novas suposições S-PRS-3 a S-PRS-5 (detalhes surgidos das respostas), aberta a Q-PRS-3. |
-| 2026-12-21 | Resposta do usuário: \"aceito todas as recomendações\". **Q-PRS-3 = A:** S-PRS-3, S-PRS-4 e S-PRS-5 confirmadas; §3 corrigido (\"digitando\" visível a todos os membros ativos do grupo). STEP-PRS-02 e 03 sem pendências. |
+| 2026-12-21 | Resposta do usuário: "aceito todas as recomendações". **Q-PRS-3 = A:** S-PRS-3, S-PRS-4 e S-PRS-5 confirmadas; §3 corrigido ("digitando" visível a todos os membros ativos do grupo). STEP-PRS-02 e 03 sem pendências. |
+| 2026-12-21 | Perguntas do `ui-designer-senior` na rodada de design de PRS (design-refresh §10, P-PRS-D1 e D2). Resposta do usuário: "todas as recomendadas". **P-PRS-D1 = B:** criada a BR-PRS-009 (formatos da BR-UNR-004: "terça às 14:05" de 2 a 6 dias, "em 05/11/2026 às 14:05" com 7 dias ou mais); exemplo do FR-PRS-001 corrigido. **P-PRS-D2 = A:** criada a BR-PRS-010 (chaves de privacidade exigem conexão) e critério no FR-PRS-004. Escolhas de design informadas, sem pedido de mudança: presença só em texto, sem ponto verde; chaves na aba Conta. Corrigidas aspas escapadas na linha anterior. |
 
 ## 15. Perguntas em aberto
 

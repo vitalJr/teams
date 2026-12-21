@@ -196,6 +196,18 @@ svg.i.s20{width:20px;height:20px}svg.i.s16{width:16px;height:16px;stroke-width:2
 .inapp .clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .inapp .ianic{width:32px;height:32px;border-radius:999px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--primaryContainer);color:var(--onPrimaryContainer)}
 .inapp .pv{display:flex;align-items:center;gap:4px}
+.sw{width:51px;height:31px;border-radius:999px;background:var(--primary);position:relative;flex:none;margin-left:auto}
+.sw:after{content:"";position:absolute;top:2px;right:2px;width:27px;height:27px;border-radius:999px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sw.off{background:var(--outline)}.sw.off:after{right:auto;left:2px}.sw.dis{opacity:.38}
+.gfoot{padding:8px 32px 0;font-size:14px;line-height:20px;color:var(--onSurfaceVariant)}
+.chsub{font-size:12px;line-height:16px;color:var(--onSurfaceVariant)}.chsub.typing{color:var(--primary)}
+.b .del{display:flex;align-items:center;gap:6px;font-style:italic}.mine .del{color:var(--onBubbleMineMuted)}.theirs .del{color:var(--onBubbleTheirsMuted)}
+.rr{color:#9BE7FF}
+.b.pressed{box-shadow:inset 0 0 0 999px var(--pressOv)}
+.editbar{display:flex;align-items:center;gap:10px;padding:8px 4px 8px 12px;background:var(--surface)}
+.editbar .q{flex:1;min-width:0;border-left:3px solid var(--primary);padding-left:8px}
+.arch{display:flex;align-items:center;gap:16px;min-height:56px;padding:8px 16px;position:relative}
+.arch .ci{width:40px;height:40px;border-radius:999px;background:var(--surfaceVariant);color:var(--onSurfaceVariant);display:flex;align-items:center;justify-content:center;margin-left:4px}
 .kbd{flex:none;height:291px;background:#D1D3D9;padding:8px 3px 0;display:flex;flex-direction:column;gap:11px}
 [data-theme=dark] .kbd{background:#2B2B2E}
 .kbd .r{display:flex;gap:6px;justify-content:center}.kbd .k{height:42px;flex:0 0 32px;border-radius:5px;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.3)}
@@ -247,6 +259,9 @@ const P={
  mailUnread:'<rect x="3" y="6" width="15" height="13" rx="2.5"/><path d="m4 8 7 5 5-3.5"/><circle cx="19" cy="6" r="2.6" fill="currentColor"/>',
  chev:'<path d="m9 5 7 7-7 7"/>',
  person:'<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5"/>',
+ checkDone:'<path d="M2.5 12.5l4 4 9-9.5"/><path d="M10.5 16l1 .5 9-9.5"/>',
+ archive:'<rect x="3.5" y="4" width="17" height="4.5" rx="1"/><path d="M5 8.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5M10 12.5h4"/>',
+ undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
  closeX:'<path d="M6 6l12 12M18 6 6 18"/>',
  checkCircle:'<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>',
 };
@@ -823,6 +838,78 @@ psh01:(v)=>{
  return '';
 }});
 LIST_EXTRA.push(...['','long','photo','caption','request','accepted','large','keyboard','snackbar','pressed','swipe','offline','a11y','group'].map(v=>v?['psh01',v]:['psh01']));
+/* ---------- STEP-DSG-10: PRS e MSG ---------- */
+const chHeadS=(name='Ana Souza',ini='AS',ci=4,sub='',tone='',big=false)=>`<div class="chathead"><div class="iconbtn primary">${ic('back')}</div><div class="who">${av(ini,ci,32)}<div style="min-width:0">${`<div class="title ellip" ${big?'style="font-size:19.5px;line-height:25px"':''}>${name}</div>`}${sub?`<div class="chsub ellip ${tone}" ${big?'style="font-size:14px;line-height:18px"':''}>${sub}</div>`:''}</div></div><div class="iconbtn">${ic('more')}</div></div>`;
+const SW=(on=true,dis=false)=>`<span class="sw ${on?'':'off'} ${dis?'dis':''}" role="switch" aria-checked="${on}"></span>`;
+const PRSMSGS=(rr='check')=>`<div class="sep">Hoje</div>${txB('Bom dia! Tudo certo para hoje?',false,'single','09:12')}${txB('Tudo, chego às 10h.',true,'first','09:14','')}`.replace('09:14</div>','09:14 '+ic('check','s14')+'</div>')+(rr==='read'?`<div class="b mine last">Levo o notebook.<div class="meta">09:15 <span class="rr" style="display:inline-flex">${ic('checkDone','s14')}</span></div></div>`:`<div class="b mine last">Levo o notebook.<div class="meta">09:15 ${ic('check','s14')}</div></div>`);
+const chatX=({sub='',tone='',msgs=PRSMSGS(),foot=chComposer(),over='',off=false,big=false,name,ini,ci})=>`${status()}${chHeadS(name,ini,ci,sub,tone,big)}${off?OFFB:''}<div class="msgs">${msgs}</div>${foot}${over}`;
+const privGroup=({v1=true,v2=null,dis=false,err=false,big=false})=>`${slabel('Privacidade')}<div class="group">${`<div class="row56" ${big?'style="font-size:32px;line-height:40px;padding:12px 16px"':''}>${ic('eye')}<span>Online e visto por último</span>${SW(v1,dis||err)}</div>`}${v2===null?'':`<div class="row56" ${big?'style="font-size:32px;line-height:40px;padding:12px 16px"':''}>${ic('checkDone')}<span>Confirmações de leitura</span>${SW(v2,dis||err)}</div>`}${srow('ban','Usuários bloqueados',{val:'2'})}</div><div class="gfoot" ${big?'style="font-size:28px;line-height:38px"':''}>${err?'Não foi possível carregar suas preferências. <span style="color:var(--primary);font-weight:600">Tentar de novo</span>':'Se você desligar, também não verá essas informações dos seus contatos.'}</div>`;
+const OLDPRIV=()=>`${slabel('Privacidade')}<div class="group">${srow('ban','Usuários bloqueados',{val:'2'})}</div>`;
+const accPriv=(o,over='')=>{let a=S.account().replace(OLDPRIV(),privGroup(o));if(o.big)a=a.replace('<div class="hero"','<div class="hero" style="display:none"');return a.replace(/(<\/div>\s*)$/,'$1')+over;};
+const CONVX=[['Ana Souza','AS',4,'Combinado! Te vejo amanhã às 9h.','14:05',2,0],['Bruno Lima','BL',1,'Você: Mandei o arquivo por e-mail','13:22',0,0],['Carla Mendes','CM',2,'Obrigada pela ajuda 😊','Ontem',1,0],['Diego Rocha','DR',5,'Você: Fechado, até sexta','terça',0,0],['Fernanda Alves','FA',3,'Foto','02/11/2026',0,1],['Gustavo Pereira','GP',7,'Você: Até mais!','28/10/2026',0,0]];
+const convX=(c,{typing='',empty=false,deleted=false,pressed=false}={})=>{let h=convItem01(c);
+ if(typing) h=h.replace(/<span class="bodySmall prev muted ellip"[\s\S]*?<\/span><\/span>/,`<span class="bodySmall prev ellip" style="color:var(--primary);font-weight:400">${typing}</span>`);
+ if(empty) h=h.replace(/<span class="bodySmall prev muted ellip"[\s\S]*?<\/span><\/span>/,`<span class="bodySmall prev" style="min-height:20px;flex:1"></span>`);
+ if(deleted) h=h.replace(/<span class="bodySmall prev muted ellip"[\s\S]*?<\/span><\/span>/,`<span class="bodySmall prev muted ellip" style="display:flex;gap:4px;align-items:center;font-style:italic">${ic('ban','s16')}<span>Mensagem apagada</span></span>`);
+ if(pressed) h=h.replace('<div class="li ','<div style="background:var(--pressOv)" class="li ');
+ return h;};
+const ARCH=(n=2,unread=true)=>`<div class="arch" role="button">${`<div class="ci">${ic('archive','s20')}</div>`}<span class="body" style="font-size:16px;${unread?'font-weight:700':''}">Arquivadas (${n})</span><span style="margin-left:auto;color:var(--outline)">${ic('chev','s20')}</span></div>`;
+const convList=(items,{arch=null,over='',off=false}={})=>`${status()}${lt('Conversas',{act:'create',search:''})}${off?OFFB:''}<div class="list">${arch!==null?arch:''}${items.join('')}</div>${tabs(0,{conv:'2',req:'1'})}${over}`;
+const DLGX=(t,m,btns)=>`<div class="scrim"><div class="dialog" role="alertdialog"><div class="title" style="font-size:20px;line-height:26px">${t}</div>${m?`<div class="bodySmall muted" style="margin-top:8px">${m}</div>`:''}<div class="acts" style="${btns.length>2?'flex-direction:column;align-items:flex-end':''}">${btns.map(([b,d])=>`<div class="btn text" style="${d?'color:var(--error)':''}">${b}</div>`).join('')}</div></div></div>`;
+const MSGMSGS=({pressed='',edited=false,deleted=false,delTheirs=false,img=false,sys=false}={})=>{
+ const mine2=deleted?`<div class="b mine last"><div class="del">${ic('ban','s16')}Mensagem apagada</div><div class="meta">09:15</div></div>`:`<div class="b mine last ${pressed==='mine'?'pressed':''}">${edited?'Levo o notebook e o carregador.':'Levo o notebook.'}<div class="meta">${edited?'(editada) ':''}09:15 ${ic('check','s14')}</div></div>`;
+ const th=delTheirs?`<div class="b theirs gstart"><div class="del">${ic('ban','s16')}Mensagem apagada</div><div class="meta">09:16</div></div>`:`<div class="b theirs gstart ${pressed==='theirs'?'pressed':''}">Perfeito, obrigada!<div class="meta">09:16</div></div>`;
+ return `<div class="sep">Hoje</div>${sys?'<div class="sysmsg" style="background:var(--pressOv);border-radius:8px;padding:2px 8px"><b>Ana Souza</b> adicionou <b>Diego Rocha</b></div>':''}${txB('Bom dia! Tudo certo para hoje?',false,'single','09:12')}<div class="b mine first">Tudo, chego às 10h.<div class="meta">09:14 ${ic('check','s14')}</div></div>${mine2}${img?imB({pos:'single',st:'loaded',cap:'Vista do escritório novo',time:'09:17',w:1024,h:576}).replace('class="','class="pressed '):th}`;};
+const editComposer=(big=false)=>`<div class="composer" style="padding-top:0"><div class="editbar" ${big?'style="font-size:200%"':''}>${`<span style="color:var(--primary);display:inline-flex">${ic('create','s20')}</span>`}<div class="q"><div class="labelSmall" style="color:var(--primary);${big?'font-size:28px;line-height:36px':''}">Editando mensagem</div><div class="bodySmall muted ellip" style="${big?'font-size:28px;line-height:40px':''}">Levo o notebook.</div></div><div class="iconbtn" aria-label="Cancelar edição">${ic('close','s20')}</div></div><div class="row"><div class="field2" style="${big?'font-size:32px;line-height:40px':''}">Levo o notebook e o carregador.<span style="border-left:2px solid var(--primary);margin-left:1px"></span></div><div class="send" aria-label="Salvar edição">${ic('check','s20')}</div></div></div>`;
+Object.assign(S,{
+prsHeader:(v)=>{
+ if(v==='lastseen') return chatX({sub:'visto por último hoje às 14:05'});
+ if(v==='none') return chatX({});
+ if(v==='offline') return chatX({off:true});
+ if(v==='large') return chatX({sub:'visto por último hoje às 14:05',big:true,msgs:PRSMSGS().replace(/font-size/g,'x')}).replace('<div class="msgs">','<div class="msgs" style="font-size:32px;line-height:40px">').replace(/class="b /g,'style="font-size:32px;line-height:40px" class="b ')+ANNO('Cabeçalho limitado a 1,15× (altura fixa); o restante da tela segue até 200%. Rótulo: “Ana Souza, visto por último hoje às 14:05”.',120);
+ return chatX({sub:'online'});},
+prsPrivacy:(v)=>{
+ if(v==='off') return accPriv({v1:false});
+ if(v==='offline') return accPriv({v1:true},snk('Sem conexão com a internet.',96,'offline'));
+ if(v==='error') return accPriv({err:true});
+ if(v==='large') return accPriv({v1:true,big:true});
+ if(v==='prs03') return accPriv({v1:true,v2:true});
+ return accPriv({v1:true});},
+prsTyping:(v)=>{
+ if(v==='list') return convList([convX(CONVX[0],{typing:'digitando…'}),...CONVX.slice(1).map(c=>convX(c))]);
+ if(v==='group') return S.chat('group').replace('<div class="caption muted">4 membros</div>','<div class="chsub typing">Ana e Bruno estão digitando…</div>');
+ return chatX({sub:'digitando…',tone:'typing'});},
+prsRead:(v)=>{
+ if(v==='image') return chatX({sub:'online',msgs:`<div class="sep">Hoje</div>${imB({mine:true,pos:'single',st:'loaded',w:1024,h:768,time:'09:20',stat:'check',hue:200})}`.replace(/(09:20)\s*<svg[\s\S]*?<\/svg>/,`$1 <span class="rr" style="display:inline-flex">${ic('checkDone','s14')}</span>`)});
+ return chatX({sub:'online',msgs:PRSMSGS('read')});},
+msgMenu:(v)=>{
+ if(v==='theirs') return chatX({sub:'online',msgs:MSGMSGS({pressed:'theirs'})})+sheetM('',[['copy','Copiar'],['trash','Apagar',1]]);
+ if(v==='image') return chatX({sub:'online',msgs:MSGMSGS({img:true})})+sheetM('',[['copy','Copiar'],['trash','Apagar',1]]);
+ if(v==='system') return S.chat('group').replace('<div class="sysmsg"><b>Ana Souza</b> adicionou','<div class="sysmsg" style="background:var(--pressOv);border-radius:8px;padding:2px 8px"><b>Ana Souza</b> adicionou')+sheetM('',[['trash','Apagar para mim',1]]);
+ if(v==='deleteBoth') return chatX({sub:'online',msgs:MSGMSGS({pressed:'mine'})})+DLGX('Apagar mensagem?','Escolha para quem apagar.',[['Apagar para todos',1],['Apagar para mim',1],['Cancelar']]);
+ if(v==='deleteMe') return chatX({sub:'online',msgs:MSGMSGS({pressed:'theirs'})})+DLGX('Apagar mensagem?','Ela será apagada só para você.',[['Cancelar'],['Apagar',1]]);
+ if(v==='copied') return chatX({sub:'online',msgs:MSGMSGS()})+snk('Copiado.',92,'copy');
+ if(v==='a11y') return chatX({sub:'online',msgs:MSGMSGS()})+SR('Balão: “Você, 09:15: Levo o notebook. Enviada.” · Ações disponíveis: Copiar, Editar, Apagar.<br>iOS: rotor “Ações”. Android: menu de ações (toque duplo e segure, ou gesto de ações).');
+ return chatX({sub:'online',msgs:MSGMSGS({pressed:'mine'})})+sheetM('',[['copy','Copiar'],['create','Editar'],['trash','Apagar',1]]);},
+msgEdit:(v)=>{
+ if(v==='done') return chatX({sub:'online',msgs:MSGMSGS({edited:true})});
+ if(v==='large') return `${status()}${chHeadS('Ana Souza','AS',4,'online','',true)}<div class="msgs">${txB('Tudo, chego às 10h.',true,'single','09:14','check')}</div>${editComposer(true)}${KBD}`;
+ return `${status()}${chHeadS('Ana Souza','AS',4,'online')}<div class="msgs">${MSGMSGS()}</div>${editComposer()}${KBD}`;},
+msgDeleted:()=>chatX({sub:'online',msgs:MSGMSGS({deleted:true,delTheirs:true})}),
+msgPreview:(v)=>convList([convX(CONVX[0]),convX(['Bruno Lima','BL',1,'','14:05',0,0],{empty:true}),convX(['Carla Mendes','CM',2,'','13:40',0,0],{deleted:true}),...CONVX.slice(3).map(c=>convX(c))]),
+msgArchived:(v)=>{
+ const items=CONVX.slice(1).map(c=>convX(c));
+ if(v==='menu') return convList([convX(CONVX[0],{pressed:true}),...items],{arch:ARCH(2,true)})+sheetM('Ana Souza',[['archive','Arquivar'],['trash','Apagar conversa',1]]);
+ if(v==='snackbar') return convList(items,{arch:ARCH(3,true)},)+snk('Conversa arquivada.',96,'').replace('</span></div>','</span><b>Desfazer</b></div>');
+ if(v==='list') return `${status()}<div class="navh"><div class="iconbtn primary">${ic('back')}</div><div class="t">Arquivadas</div></div><div class="list">${convX(['Helena Costa','HC',0,'Te mando o orçamento amanhã','11:02',4,0])}${convX(['Igor Martins','IM',1,'Você: Valeu!','Ontem',0,0])}</div>${home()}`;
+ if(v==='listMenu') return S.msgArchived('list')+sheetM('Helena Costa',[['undo','Desarquivar'],['trash','Apagar conversa',1]]);
+ if(v==='empty') return `${status()}<div class="navh"><div class="iconbtn primary">${ic('back')}</div><div class="t">Arquivadas</div></div><div class="state"><div class="ic">${ic('archive','s56')}</div><div class="bodySmall muted">Nenhuma conversa arquivada.</div></div>${snk('Conversa desarquivada.',40,'checkCircle')}${home()}`;
+ return convList([convX(CONVX[0]),...items],{arch:ARCH(2,true)});},
+msgClear:(v)=>{
+ if(v==='chatMenu') return chatX({sub:'online',msgs:MSGMSGS()})+sheetM('Ana Souza',[['person','Ver perfil'],['personRemove','Remover contato',1],['ban','Bloquear',1],['trash','Apagar conversa',1]]);
+ return convList([convX(CONVX[0],{pressed:true}),...CONVX.slice(1).map(c=>convX(c))],{arch:ARCH(2,true)})+DLGX('Apagar conversa?','As mensagens serão apagadas só para você.',[['Cancelar'],['Apagar',1]]);},
+});
+LIST_EXTRA.push(...['','lastseen','none','offline','large'].map(v=>v?['prsHeader',v]:['prsHeader']),...['','off','offline','error','large','prs03'].map(v=>v?['prsPrivacy',v]:['prsPrivacy']),['prsTyping'],['prsTyping','list'],['prsTyping','group'],['prsRead'],['prsRead','image'],...['','theirs','image','system','deleteBoth','deleteMe','copied','a11y'].map(v=>v?['msgMenu',v]:['msgMenu']),['msgEdit'],['msgEdit','done'],['msgEdit','large'],['msgDeleted'],['msgPreview'],...['','menu','snackbar','list','listMenu','empty'].map(v=>v?['msgArchived',v]:['msgArchived']),['msgClear'],['msgClear','chatMenu']);
 /* ---------- roteamento ---------- */
 const q=new URLSearchParams(location.search);
 const LIST=[['login'],['login','error'],['loginLoading'],['signup'],['signup','error'],['forgot'],['forgot','success'],['completeProfile'],['completeProfile','error'],['completeProfile','saving'],['completeProfile','taken'],['completeProfile','offline'],['completeProfile','loadfail'],['conversations'],['conversations','loading'],['conversations','empty'],['conversations','error'],['conversations','search'],['contacts'],['contactsEmpty'],['requests'],['requests','sent'],['account'],['account','confirm'],['chat'],['chat','empty'],['chat','failed'],['chatFailedSheet'],['chat','scroll'],['chat','long'],['addContact'],['addContact','error'],['addContact','success'],['conversations','unverified'],['account','unverified'],['chatMenu'],['chat','readonly'],['chat','blocked'],['chat','deleted'],['contactProfile'],['editProfile'],['editProfile','sheet'],['changePassword'],['blockedUsers'],['deleteAccount'],['deleteAccount','confirm'],['login','deleted'],['chat','images'],['imagePreview'],['imageViewer'],['newGroupSelect'],['newGroupName'],['chat','group'],['groupInfo'],['inAppNotice'],['con02ContactsSheet'],['con02ChatMenu'],['con02RequestSheet'],['con02BlockConfirm'],['con02BlockConfirm','request'],['con02RequestBusy'],['con02RequestDone'],['con02ChatBlocked'],['con02ChatBlocked','confirm'],['con02ChatBlocked','busy'],['con02ChatBlocked','unblocked'],['con02ChatBlocked','offline'],['con02Account'],['con02Blocked'],['con02Blocked','loading'],['con02Blocked','empty'],['con02Blocked','error'],['con02Blocked','offline'],['con02Blocked','confirm'],['con02Blocked','busy'],['con02Blocked','done'],['con02AddContactBlocked'],['con02ChatReadOnlyMenu'],['con02ChatAfterBlock'],['con02AddContactBlocker'],['con03Notice','removed'],['con03Notice','sent'],['con03Notice','sentSnack'],['con03Notice','received'],['con03Notice','blocked'],['con03Notice','loading'],['con03AddContactPrefilled'],['con03AddContactNeutral'],['acs02'],['acs02','checking'],['acs02','notyet'],['acs02','resent'],['acs02','countdown'],['acs02','toomany'],['acs02','offline'],['acs02','large'],['acs02Account'],['acs02Account','countdown'],['acs03'],['acs03','filled'],['acs03','visible'],['acs03','errors'],['acs03','same'],['acs03','wrong'],['acs03','busy'],['acs03','offline'],['acs03','toomany'],['acs03','unconfirmed'],['acs03','large'],['acs03Account'],['acs03Account','done'],['prf01'],['prf01','changed'],['prf01','empty'],['prf01','long'],['prf01','saving'],['prf01','offline'],['prf01','unconfirmed'],['prf01','discard'],['prf01','large'],['prf01Account'],['prf01Account','done'],['prf02'],['prf02','sheet'],['prf02','sheetNoPhoto'],['prf02','processing'],['prf02','newPhoto'],['prf02','removed'],['prf02','tooBig'],['prf02','noCamera'],['prf02','noGallery'],['prf02','saving'],['prf02','saveFail'],['prf02','discard'],['prf02','nameOkPhotoFail'],['prf02','photoOkNameFail'],['prf02','bothFail'],['prf02','timeoutPhoto'],['prf02','timeoutRemoval'],['prf02','timeoutBoth'],['prf02','nameOkPhotoTimeout'],['prf02','large'],['prf02Account'],['prf02Lists'],['prf02Lists','conversations'],['prf02Lists','requests'],['prf02Lists','chat']];

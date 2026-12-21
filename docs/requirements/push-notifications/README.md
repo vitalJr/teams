@@ -1,7 +1,7 @@
 # Notificações dentro do app
 
 > Proposta aprovada: **#6**, **reduzida** a avisos dentro do app (Q2 = B, Q3 = B). Prefixo de IDs: `PSH`. Fase: **3**.
-> Status: **pronto para design e desenvolvimento**. **2026-12-18:** passo definido (STEP-PSH-01, §13). **2026-12-21:** Q-PSH-1 = A (BR-PSH-005); Q-F3-1 = A: o STEP-PSH-01 é o primeiro passo da onda 13 — **Implementado; teste manual do dono aprovado em 2026-12-21; commit em preparação**. Sem perguntas em aberto.
+> Status: **pronto para design e desenvolvimento**. **2026-12-18:** passo definido (STEP-PSH-01, §13). **2026-12-21:** Q-PSH-1 = A (BR-PSH-005); Q-F3-1 = A: o STEP-PSH-01 é o primeiro passo da onda 13 — **Concluído** em 2026-12-21 (PR #62: b05819b docs, 1ef3ec3 feat, merge c182ef7). Sem perguntas em aberto.
 
 ## 1. Visão geral
 
@@ -108,7 +108,7 @@ Nenhuma (usa as assinaturas do Realtime Database que já existem).
 
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
-| STEP-PSH-01 | Avisos dentro do app (mensagens 1:1 e pedidos) | FR-PSH-001 (1:1, texto e imagem), FR-PSH-002, FR-PSH-003, FR-PSH-004, BR-PSH-001 a BR-PSH-004, BR-PSH-006 a BR-PSH-009, S-PSH-2, §11 | Fase 2 concluída (e STEP-ATT-01, já concluído, para "Foto") | UI, MOB | **Implementado; teste manual do dono aprovado em 2026-12-21; commit em preparação** |
+| STEP-PSH-01 | Avisos dentro do app (mensagens 1:1 e pedidos) | FR-PSH-001 (1:1, texto e imagem), FR-PSH-002, FR-PSH-003, FR-PSH-004, BR-PSH-001 a BR-PSH-004, BR-PSH-006 a BR-PSH-009, S-PSH-2, §11 | Fase 2 concluída (e STEP-ATT-01, já concluído, para "Foto") | UI, MOB | **Concluído** em 2026-12-21 (PR #62: b05819b docs, 1ef3ec3 feat, merge c182ef7) |
 | (fase 3) | Avisos de grupo | FR-PSH-001 (grupo), BR-PSH-005 | STEP-GRP-03 | — | Entregue no [STEP-GRP-03](../group-chats/README.md#13-ordem-de-implementação) (este passo vem antes, Q-F3-1 = A) |
 | (fase 3) | Sem aviso de conversa arquivada | BR-PSH-002 (arquivadas) | STEP-MSG-04 | — | Entregue no [STEP-MSG-04](../message-and-conversation-management/README.md#13-ordem-de-implementação) (este passo vem antes, Q-F3-1 = A) |
 
@@ -138,6 +138,7 @@ Nenhuma (usa as assinaturas do Realtime Database que já existem).
 | 2026-12-21 | Pedido do usuário: começar o STEP-PSH-01. Status: Em andamento (2026-12-21). Nenhuma regra alterada. |
 | 2026-12-21 | Perguntas do `ui-designer-senior` para o STEP-PSH-01 (design-refresh §10, P-PSH-D1 a D3). Resposta do usuário: "1A 2A 3B". **P-PSH-D1 = A:** BR-PSH-006 (sem aviso na volta da conexão). **P-PSH-D2 = A:** BR-PSH-007 (sem aviso com ActionSheet, prévia de imagem, visualizador ou Alert aberto; não mostrado depois). **P-PSH-D3 = B:** BR-PSH-008 (pedido recebido avisa mesmo com Recebidos na tela). Criado o FR-PSH-004; critério novo no FR-PSH-002; §9 e STEP-PSH-01 atualizados. A BR-PSH-003 ("acima de qualquer tela") passa a ter as exceções da BR-PSH-007. |
 | 2026-12-21 | Implementação do STEP-PSH-01: o `dev-mobile-senior` usou um silêncio de 3 s (`RESUME_QUIET_MS`) após voltar do segundo plano ou a conexão voltar. Resposta do usuário: "testei manualmente. Aceito os 3 segundos. E pode fazer o commit das alterações". Criada a BR-PSH-009 (ligada a FR-PSH-003 e BR-PSH-006), com critério no FR-PSH-003 e caso na §9. STEP-PSH-01: Implementado; teste manual do dono aprovado em 2026-12-21; commit em preparação. |
+| 2026-12-21 | **STEP-PSH-01 concluído.** PR #62 mergeado no `master` (b05819b docs, 1ef3ec3 feat, merge c182ef7); teste manual do dono aprovado. Marcado como concluído a pedido do usuário. Nenhuma regra alterada. |
 
 ## 15. Perguntas em aberto
 

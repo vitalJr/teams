@@ -1,7 +1,7 @@
 # Telas: especificação
 
 > Parte do [design-refresh](README.md). Componentes em [components.md](components.md); tokens em [tokens/theme.ts](tokens/theme.ts). Imagens em [images/](images/).
-> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03); aviso "Confirme seu e-mail" revisado (seção 11, STEP-ACS-02); Trocar senha revisada (seção 14, STEP-ACS-03); Editar perfil e nome do perfil público revisados (seção 13, STEP-PRF-01); foto compacta (seção 13.11, STEP-PRF-02, 2026-12-18); Perfil do contato revisado (seção 12, STEP-PRF-03, 2026-12-18); perfil aberto a partir de um pedido (seção 12.11, STEP-PRF-04, 2026-12-18); avisos dentro do app revisados (seção 19, STEP-PSH-01, 2026-12-21). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
+> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03); aviso "Confirme seu e-mail" revisado (seção 11, STEP-ACS-02); Trocar senha revisada (seção 14, STEP-ACS-03); Editar perfil e nome do perfil público revisados (seção 13, STEP-PRF-01); foto compacta (seção 13.11, STEP-PRF-02, 2026-12-18); Perfil do contato revisado (seção 12, STEP-PRF-03, 2026-12-18); perfil aberto a partir de um pedido (seção 12.11, STEP-PRF-04, 2026-12-18); avisos dentro do app revisados (seção 19, STEP-PSH-01, 2026-12-21); presença, digitando e leitura (seção 23, PRS) e menu da mensagem, edição, apagar e arquivadas (seção 24, MSG), 2026-12-21. Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
 
 ## 0. Navegação
 
@@ -171,7 +171,7 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
   - `ProfileHeader` (avatar `xl` com foto ou iniciais, nome, e-mail) + `Button tonal sm` "Editar perfil";
   - grupos `SettingsGroup`:
     - **CONTA:** "Editar perfil" (`person-outline`), "Trocar senha" (`key-outline`);
-    - **PRIVACIDADE:** "Usuários bloqueados" (`ban-outline`, com o número de bloqueados como `value`). "Privacidade" (presença, PRS) entra aqui na fase 4;
+    - **PRIVACIDADE:** "Online e visto por último" (PRS-01) e "Confirmações de leitura" (PRS-03), com `Switch` e rodapé (§23.2); "Usuários bloqueados" (`ban-outline`, com o número de bloqueados como `value`);
     - **SESSÃO:** "Sair" (destrutivo, `log-out-outline`);
     - grupo final sem rótulo: "Excluir conta" (destrutivo, `trash-outline`). Fica separado de "Sair" para não ser tocado por engano;
   - rodapé: "Prosa {versão}".
@@ -191,7 +191,7 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
     - Em conversa 1:1 somente leitura, o menu mostra "Ver perfil" (STEP-PRF-03) e "Bloquear" (Q-CON-4 = A; some se eu já bloqueei, §21.1).
   - **Remover:** `Alert` "Remover {nome} dos contatos?", com os botões "Cancelar" e "Remover" (destrutivo). Depois, o chat passa a somente leitura e aparece o Snackbar "{nome} foi removido dos contatos.".
   - **Bloquear:** `Alert` "Bloquear {nome}?", com a mensagem "Esta pessoa não poderá te enviar pedidos nem mensagens. Ela não será avisada." e os botões "Cancelar" e "Bloquear" (destrutivo). Depois, o Snackbar "Você bloqueou {nome}." e o chat fica somente leitura com "Vocês não são mais contatos." sem botão; "Você bloqueou {nome}." com "Desbloquear" chega no STEP-CON-03 (D20, D28). Estados e erros: §21.
-  - Futuro (PRS): um subtítulo "online" / "visto por último".
+  - Subtítulo "online" / "visto por último" / "digitando…": §23 (PRS). Último item do menu "…": "Apagar conversa" (destrutivo, §24.6, MSG-05).
 - **Lista de mensagens:**
   - `FlatList` **invertida** (`inverted`), com fundo `background` e padding horizontal `spacing.ms`;
   - `DateSeparator` quando o dia muda;
@@ -1436,3 +1436,155 @@ Só pares já aprovados (README §4): texto e status `onSurfaceVariant` / `surfa
 
 1. **Depois de enviar pelo atalho.** **Resposta: A.** Hoje, o sucesso em Adicionar contato limpa o campo e fica na tela, com o Snackbar e a ação "Ver enviados" (§9). Vindo do chat: A) voltar para o chat, que já mostra "Pedido enviado", com o mesmo Snackbar sem "Ver enviados" (**recomendado**: a pessoa volta para onde estava e vê o resultado); B) manter o comportamento atual (fica em Adicionar contato).
 2. **"Pedido enviado" pode ser tocado?** **Resposta: A.** A) Só status, sem toque (**recomendado**: é o texto literal da FR-CON-004 e não cria um caminho novo para cancelar); B) botão que abre Pedidos → Enviados, onde dá para cancelar.
+
+## 23. Presença, digitando e confirmação de leitura (PRS)
+
+> 2026-12-21, rodada do STEP-DSG-10 para PRS (FR-PRS-001 a 004, BR-PRS-001 a 008, §9 e §11 de [presence-and-read-receipts](../../requirements/presence-and-read-receipts/README.md)). Decisões D37 a D40. Cada item traz o passo que o usa: **[PRS-01]**, **[PRS-02]**, **[PRS-03]**; o formato de grupo depende também do **[GRP-03]**. Perguntas 32 (B) e 33 (A), respondidas em 2026-12-21 ([README §10](README.md#10-pendências-e-perguntas)).
+
+### 23.1 Subtítulo do cabeçalho do chat 1:1 [PRS-01]
+
+<img src="images/prs-header-light-online.png" width="200"> <img src="images/prs-header-dark-online.png" width="200"> <img src="images/prs-header-light-lastseen.png" width="200"> <img src="images/prs-header-dark-lastseen.png" width="200"> <img src="images/prs-header-light-none.png" width="200"> <img src="images/prs-header-light-offline.png" width="200"> <img src="images/prs-header-light-large-font.png" width="200">
+
+- **Onde:** `ChatHeaderTitle` ganha `subtitle?` (components.md). Coluna à direita do `Avatar sm`: nome (`title`, `onSurface`, 1 linha) e, embaixo, o subtítulo (`caption`, `onSurfaceVariant`, 1 linha com "…"). Sem subtítulo, o nome volta a ficar centralizado na vertical (como hoje).
+- **Textos** (FR-PRS-001, BR-PRS-002 com os formatos da BR-UNR-004, pergunta 32 = B; dias de calendário; horário do servidor, fuso do aparelho):
+
+  | Situação | Subtítulo |
+  |---|---|
+  | Online | "online" |
+  | Offline, visto hoje | "visto por último hoje às 14:05" |
+  | Ontem | "visto por último ontem às 14:05" |
+  | De 2 a 6 dias | "visto por último terça às 14:05" (dia da semana minúsculo, sem "-feira", como nas listas) |
+  | 7 dias ou mais | "visto por último em 05/11/2026 às 14:05" |
+
+- **Sem subtítulo** (nada, sem "carregando" e sem espaço reservado): enquanto a presença não chegou; se a leitura falhar; se eu desliguei "Mostrar online e visto por último" (BR-PRS-005, recíproco); se o outro desligou ou nunca teve presença; conversa somente leitura, bloqueio (dos dois lados), não contato, conta excluída (§3, §9); **enquanto o meu `ConnectionBanner` estiver visível** (sem conexão, o "online" do outro não é confiável; D37).
+- **Mudança ao vivo:** troca de texto com fade `motion.duration.fast` (sem fade com "Reduzir movimento"). A data ("hoje"/"ontem") é recalculada ao focar a tela e ao voltar para o primeiro plano, como nas listas.
+- **Cor:** texto simples, sem ponto verde e sem cor especial para "online" (a palavra já diz; nada depende de cor). Contraste `onSurfaceVariant`/`surface`: 6,38 (claro) e 9,81 (escuro).
+- **Fonte grande:** o cabeçalho nativo tem altura fixa (44 pt no iOS). Com subtítulo, nome e subtítulo usam `maxFontSizeMultiplier = maxFontScale.header` (1,15, token novo) para caberem em 2 linhas; sem subtítulo, o nome mantém o comportamento atual. O texto completo continua no rótulo acessível e no leitor de tela (D37).
+- **Leitor de tela:** o título é um único elemento: rótulo "{nome}, {subtítulo}" (ex.: "Ana Souza, online"; "Ana Souza, visto por último hoje às 14:05"), dica "Abre o perfil.". Mudanças de presença **não** são anunciadas (seriam ruído).
+- **Grupo [GRP-03]:** sem presença; o subtítulo continua "{n} membros" (§18).
+
+### 23.2 Privacidade na aba Conta [PRS-01; 2ª opção no PRS-03]
+
+<img src="images/prs-privacy-light.png" width="200"> <img src="images/prs-privacy-dark.png" width="200"> <img src="images/prs-privacy-light-off.png" width="200"> <img src="images/prs-privacy-light-offline.png" width="200"> <img src="images/prs-privacy-light-error.png" width="200"> <img src="images/prs-privacy-light-large-font.png" width="200"> <img src="images/prs-privacy-light-prs03.png" width="200"> <img src="images/prs-privacy-dark-prs03.png" width="200">
+
+- **Onde:** no grupo **PRIVACIDADE** da aba Conta (§7), sem tela nova. Ordem: "Online e visto por último" **[PRS-01]**, "Confirmações de leitura" **[PRS-03]**, "Usuários bloqueados" (já existe).
+- **Linhas:** `SettingsSwitchRow` (components.md, novo): ícone (`eye-outline` para presença, `checkmark-done-outline` para leitura) + título `body` + `Switch` nativo à direita. Ligado por padrão (S-PRS-1, nó ausente = ligado).
+- **Rodapé do grupo** (`SettingsGroup footer`, `bodySmall`, `onSurfaceVariant`, padding `spacing.sm` × `spacing.xl`): "Se você desligar, também não verá essas informações dos seus contatos." (BR-PRS-005). No PRS-01, com só a presença, o mesmo texto vale ("essas informações" = online e visto por último).
+- **Estados da linha:**
+
+  | Estado | Comportamento |
+  |---|---|
+  | Carregando a preferência | `Switch` desabilitado na posição "ligado" (padrão) até a leitura chegar; sem spinner. |
+  | Ligado / desligado | `Switch` nativo com `trackColor.true = primary`, `thumbColor` do sistema no iOS e `surface` no Android; trilho desligado `outline` (4,47 / 5,16 contra `surface`). |
+  | Salvando | O `Switch` muda na hora (otimista) e fica desabilitado até a confirmação; sem spinner. |
+  | Sem conexão no toque | Não muda; Snackbar "Sem conexão com a internet." (ícone `cloud-offline-outline`), como as outras ações (pergunta 33 = A). |
+  | Falha ou 10 s sem resposta | Volta à posição anterior; Snackbar "Não foi possível salvar. Tente de novo.". |
+  | Erro ao ler | Linha visível, `Switch` desabilitado e o rodapé troca para "Não foi possível carregar suas preferências." com `Button text sm` "Tentar de novo". |
+
+- **Leitor de tela:** a linha é um `Switch` só (`accessibilityRole="switch"`, `accessibilityState={{ checked, disabled }}`), rótulo "Mostrar online e visto por último" / "Confirmações de leitura" (o título visual é mais curto). O rodapé é lido depois das linhas.
+- **Fonte grande:** o título quebra em até 2 linhas; o `Switch` não escala e fica centralizado na vertical.
+
+### 23.3 Digitando [PRS-02; grupo também GRP-03]
+
+<img src="images/prs-typing-light-chat.png" width="200"> <img src="images/prs-typing-dark-chat.png" width="200"> <img src="images/prs-typing-light-list.png" width="200"> <img src="images/prs-typing-dark-list.png" width="200"> <img src="images/prs-typing-light-group.png" width="200">
+
+- **Textos:** 1:1 "digitando…"; grupo "Ana está digitando…", "Ana e Bruno estão digitando…", "3 pessoas estão digitando…" (BR-PRS-007; nome como nas mensagens do grupo; ordem de início, S-PRS-3; eu não conto).
+- **Chat:** substitui o subtítulo (presença no 1:1, "{n} membros" no grupo) enquanto alguém digita; some ao expirar (5 s) ou ao chegar a mensagem. Cor `primary` (6,19 / 7,60 contra `surface`), `caption`, 1 linha com "…" (com 2 nomes longos, corta no fim). Aparece mesmo com a presença desligada (BR-PRS-005: "digitando" não se desliga) e mesmo sem presença (não contato num grupo, S-PRS-4).
+- **Conversas:** substitui a prévia (inclusive "Você:" e o ícone de foto) pelo mesmo texto em `primary`, peso normal (com não lidas, mantém o negrito do nome e o badge). Data, ordem e contador não mudam.
+- **Sem animação** de três pontos (sem custo de render e nada a desligar); a palavra já indica.
+- **Leitor de tela:** não anuncia. No cabeçalho, o rótulo vira "{nome}, digitando"; na lista, a prévia falada vira "digitando" / "Ana está digitando".
+- **Arquivada [MSG-04]:** a conversa arquivada mostra "digitando…" só na lista de Arquivadas.
+
+### 23.4 ✓ enviada e ✓✓ lida [PRS-03; grupo também GRP-03]
+
+<img src="images/prs-read-light.png" width="200"> <img src="images/prs-read-dark.png" width="200"> <img src="images/prs-read-light-image.png" width="200">
+
+- **Ícones na meta das minhas mensagens** (`BubbleMeta`): `sending` relógio, `sent` ✓ `checkmark` (`onBubbleMineMuted`), **`read` ✓✓ `checkmark-done` na cor `readReceipt`** (token novo, `#9BE7FF` nos dois temas: 4,50 sobre `bubbleMine` claro e 5,88 no escuro; 3,45 sobre a pílula de hora da imagem no pior caso). A forma (1 ou 2 traços) diferencia sem depender da cor.
+- **Quando:** 1:1, `lastReadAt` do outro ≥ `createdAt`; grupo, todos os que contam (BR-PRS-008, S-PRS-5); nunca se eu desliguei, se o outro desligou (recíproco) ou, em grupo, se algum membro desligou (BR-PRS-006). Nesses casos fica ✓.
+- **Mudança ao vivo:** ✓ → ✓✓ sem animação.
+- **Leitor de tela:** rótulos "Enviada." e "Lida." no fim do rótulo do balão (§11 dos requisitos); a mudança não é anunciada.
+- **Conversas:** sem ✓ na prévia (fora do escopo; "Você:" continua).
+
+## 24. Menu da mensagem, edição, apagar e conversas arquivadas (MSG)
+
+> 2026-12-21, rodada do STEP-DSG-10 para MSG (FR-MSG-001 a 006, BR-MSG-001 a 009, S-MSG-3 a 5, §9 e §11 de [message-and-conversation-management](../../requirements/message-and-conversation-management/README.md)). Decisões D41 e D42. Passos: **[MSG-01]** a **[MSG-05]**; mensagens de sistema dependem do **[GRP-03]**. Pergunta 34 (C), respondida em 2026-12-21 ([README §10](README.md#10-pendências-e-perguntas)).
+
+### 24.1 Menu da mensagem [MSG-01; Editar MSG-02; Apagar para todos MSG-03]
+
+<img src="images/msg-menu-light-mine.png" width="200"> <img src="images/msg-menu-dark-mine.png" width="200"> <img src="images/msg-menu-light-theirs.png" width="200"> <img src="images/msg-menu-light-image.png" width="200"> <img src="images/msg-menu-light-system.png" width="200">
+
+<img src="images/msg-delete-light-both.png" width="200"> <img src="images/msg-delete-dark-both.png" width="200"> <img src="images/msg-delete-light-me.png" width="200"> <img src="images/msg-copied-light.png" width="200"> <img src="images/msg-menu-light-a11y.png" width="200">
+
+- **Abrir:** segurar (`onLongPress`, `delayLongPress` padrão de 500 ms) uma mensagem **enviada**, minha ou do outro, texto ou imagem. Durante o toque o balão fica com `pressedOverlay`. "enviando" não tem menu; "falhou" continua com o menu do DLV (toque). Na imagem, tocar continua abrindo o visualizador.
+- O texto do balão deixa de ser `selectable` (a seleção do sistema disputaria o mesmo gesto); "Copiar" substitui.
+- **`ActionSheet` sem título**, itens nesta ordem (cada um só quando permitido, calculado ao abrir):
+
+  | Item | Ícone | Aparece quando | Passo |
+  |---|---|---|---|
+  | Copiar | `copy-outline` | texto, ou imagem com legenda (BR-MSG-007) | MSG-01 |
+  | Editar | `create-outline` | minha, **texto**, < 15 min (BR-MSG-001, BR-MSG-007), conta não excluída (BR-MSG-006) | MSG-02 |
+  | Apagar | `trash-outline`, destrutivo | sempre | MSG-01 |
+
+  - Mensagem de sistema **[GRP-03]**: o menu tem um único item, "Apagar para mim" (destrutivo), que vai direto à confirmação "só para mim".
+  - "Mensagem apagada": só "Apagar" (para mim).
+- **Copiar:** copia o texto ou a legenda; Snackbar "Copiado." (ícone `copy-outline`). Funciona sem conexão.
+- **Apagar → `Alert`** (confirmação, BR-DSG-004; D41):
+  - Só para mim (mensagem do outro, minha depois de 60 min, sistema, apagada): título "Apagar mensagem?", mensagem "Ela será apagada só para você.", botões "Cancelar" e "Apagar" (destrutivo).
+  - Minha, < 60 min **[MSG-03]**: título "Apagar mensagem?", mensagem "Escolha para quem apagar.", botões "Apagar para todos" (destrutivo), "Apagar para mim" (destrutivo) e "Cancelar". No STEP-MSG-01 (sem "para todos"), usa a variante "só para mim".
+- **Depois de confirmar:** com conexão, aplica na hora (a mensagem some ou vira "Mensagem apagada"), sem Snackbar de sucesso. Sem conexão no toque de confirmar: nada muda, Snackbar "Sem conexão com a internet." (S-MSG-3). Recusa por prazo (o prazo venceu com o menu ou o `Alert` aberto, §9): o estado volta e Snackbar "O prazo para esta ação expirou.". Outra recusa: volta e "Não foi possível apagar a mensagem. Tente de novo.". O prazo é conferido também no app ao tocar: vencido → a mesma mensagem, sem gravar.
+- **Leitor de tela (§11):** o balão (não falho) ganha `accessibilityActions` com os mesmos itens ("Copiar", "Editar", "Apagar") e `accessibilityHint` "Ações disponíveis." no iOS (rotor) e no menu de ações do Android. A ação "Apagar" abre o mesmo `Alert`.
+- **Fonte grande:** o `ActionSheet` já quebra os itens; nada novo.
+
+### 24.2 Modo de edição e "(editada)" [MSG-02]
+
+<img src="images/msg-edit-light.png" width="200"> <img src="images/msg-edit-dark.png" width="200"> <img src="images/msg-edited-light.png" width="200"> <img src="images/msg-edit-light-large-font.png" width="200">
+
+- **Entrar:** "Editar" no menu. O composer mostra, acima do campo, a faixa de edição (`EditingBar`, components.md): ícone `create-outline` (`primary`) + "Editando mensagem" (`labelSmall`, `primary`) e o texto original em 1 linha (`bodySmall`, `onSurfaceVariant`), com `IconButton` "Cancelar edição" (`close`) à direita. O campo recebe o texto original, com foco e cursor no fim; o rascunho que estava no campo é guardado e volta ao sair da edição.
+- **Durante:** o clipe de anexar some; o botão de enviar troca o ícone para `checkmark` e o rótulo para "Salvar edição"; fica desabilitado com texto vazio ou igual ao original (FR-MSG-002, D12). Contador 900/1000 igual ao do envio.
+- **Salvar:** sem conexão no toque → "Sem conexão com a internet." e continua editando (S-MSG-3). Prazo vencido → "O prazo para esta ação expirou." e sai da edição (o rascunho volta). Sucesso → sai da edição, o balão mostra o texto novo e "(editada)", sem Snackbar.
+- **Sair sem salvar:** "Cancelar edição", voltar ou abrir outra conversa: sai sem perguntar (o original não muda).
+- **"(editada)":** na meta do balão, antes da hora: "(editada) 14:05" (`caption`, mesma cor da hora). Vale para todos os participantes. Rótulo acessível do balão termina com ", editada" antes do status. A prévia em Conversas não mostra "(editada)".
+- **Leitor de tela:** ao entrar, anuncia "Editando mensagem."; ao sair, o foco volta ao campo.
+
+### 24.3 "Mensagem apagada" [MSG-03]
+
+<img src="images/msg-deleted-light.png" width="200"> <img src="images/msg-deleted-dark.png" width="200">
+
+- **Balão:** mesmo lado, mesmas cores do autor, largura do conteúdo; ícone `ban-outline` (`iconSize.sm`) + "Mensagem apagada" em `body` **itálico**, cor `on*Muted` (4,89 / 6,39 minhas; 5,47 / 7,70 do outro); hora na meta, sem status nem "(editada)". Imagem apagada vira esse mesmo balão (sem miniatura). Rótulo: "{autor}, {hora}: Mensagem apagada".
+- **Conversas:** prévia com o ícone `ban-outline` + "Mensagem apagada", sem "Você:" e sem autor; exceto para quem tinha apagado essa mensagem para si (BR-MSG-009: prévia vazia).
+- **Visualizador aberto (S-MSG-4):** fecha sozinho (sem animação extra) e anuncia "A imagem foi apagada.".
+
+### 24.4 Prévia sem texto [MSG-01]
+
+<img src="images/msg-preview-empty-light.png" width="200">
+
+- Quando a última mensagem do resumo foi apagada por mim (BR-MSG-009): o item mantém nome, avatar, data, ordem, negrito e badge; a linha da prévia fica **vazia, com a altura reservada** (o item não muda de tamanho). Leitor de tela: "{nome}, {n não lidas}, {data falada}" sem prévia.
+
+### 24.5 Arquivar, "Arquivadas (n)" e lista de arquivadas [MSG-04]
+
+<img src="images/msg-archived-row-light.png" width="200"> <img src="images/msg-archived-row-dark.png" width="200"> <img src="images/msg-conv-menu-light.png" width="200"> <img src="images/msg-archived-snackbar-light.png" width="200"> <img src="images/msg-archived-list-light.png" width="200"> <img src="images/msg-archived-list-dark.png" width="200"> <img src="images/msg-archived-list-menu-light.png" width="200"> <img src="images/msg-archived-empty-light.png" width="200">
+
+- **Menu da conversa:** segurar o item em Conversas (como em Contatos; D42) → `ActionSheet` com título = nome da conversa: "Arquivar" (`archive-outline`) **[MSG-04]** e "Apagar conversa" (`trash-outline`, destrutivo) **[MSG-05]**. Sem gesto de deslizar neste passo. Leitor de tela: `accessibilityActions` "Arquivar" e "Apagar conversa" no item.
+- **Depois de arquivar:** o item sai da lista; Snackbar "Conversa arquivada." com a ação "Desfazer" (desarquiva; mesma regra de conexão). Sem conexão: nada muda, "Sem conexão com a internet.".
+- **Item "Arquivadas (n)":** primeira linha da lista, abaixo da busca, só com n ≥ 1 (S-MSG-5). `ListItem` compacto (altura mínima 56): círculo de 40 em `surfaceVariant` com `archive-outline` (`onSurfaceVariant`), título "Arquivadas (3)" (`body`), `chevron-forward` em `outline`. n = conversas arquivadas (BR-MSG-008). Com alguma arquivada com não lidas: título em negrito, sem número a mais (pergunta 34 = C). Some enquanto há texto na busca (as arquivadas não entram na busca, BR-SRC-006). Leitor de tela: "Arquivadas, 3 conversas" (+ ", com mensagens não lidas"), botão.
+- **Tela "Arquivadas"** (rota de pilha, cabeçalho nativo "Arquivadas", voltar): a mesma lista de `ConversationListItem` (prévia, data, badge, digitando), ordem por `updatedAt`. Tocar abre o chat. Segurar → `ActionSheet` "Desarquivar" (`arrow-undo-outline`) e "Apagar conversa" (destrutivo). Desarquivar: o item sai da lista; Snackbar "Conversa desarquivada.". Estados: `SkeletonList` ao carregar; `ErrorState` + "Tentar de novo"; `ConnectionBanner`; vazio (quando a última sai): ícone `archive-outline` + "Nenhuma conversa arquivada." e a tela fica aberta.
+- **Mensagem nova numa arquivada:** ela volta para Conversas sozinha (BR-MSG-004), sem Snackbar; na tela Arquivadas, o item sai da lista.
+
+### 24.6 Apagar conversa [MSG-05]
+
+<img src="images/msg-clear-confirm-light.png" width="200"> <img src="images/msg-clear-confirm-dark.png" width="200"> <img src="images/msg-chat-menu-light.png" width="200">
+
+- **Onde:** menu da conversa (Conversas e Arquivadas) e "Mais opções" do chat, como último item, destrutivo (1:1, grupo, somente leitura).
+- **`Alert`:** título "Apagar conversa?", mensagem "As mensagens serão apagadas só para você." (FR-MSG-006), botões "Cancelar" e "Apagar" (destrutivo).
+- **Depois:** a conversa some da lista; Snackbar "Conversa apagada.". Do chat: volta para a lista de origem e mostra o Snackbar lá. Sem conexão: nada muda, "Sem conexão com a internet.". Ao abrir de novo (por mensagem nova), o chat começa em "Início da conversa" com só as novas.
+
+### 24.7 Contraste (pares novos)
+
+| Par | Claro | Escuro |
+|---|---|---|
+| `readReceipt` / `bubbleMine` (ícone, 3:1) | 4,50 | 5,88 |
+| `readReceipt` / pílula da imagem, pior caso | 3,45 | 3,45 |
+| "digitando…" `primary` / `surface` | 6,19 | 7,60 |
+| "Mensagem apagada" `onBubbleMineMuted` / `bubbleMine` | 4,89 | 6,39 |
+| "Mensagem apagada" `onBubbleTheirsMuted` / `bubbleTheirs` | 5,47 | 7,70 |
+| Trilho do `Switch` desligado `outline` / `surface` | 4,47 | 5,16 |
