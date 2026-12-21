@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
-import { Alert, Linking } from 'react-native';
+import { Linking } from 'react-native';
 import type { ActionSheetItem } from '../components/ui';
+import { showAlert } from '../lib/blocking-overlays';
 import { sendImage } from '../modules/chat/chat.service';
 import {
   createImageSendFlow,
@@ -24,10 +25,10 @@ type ChatField = {
 /** Permissão negada → explicação + "Abrir ajustes"; seletor que não abriu → erro genérico. */
 function showNotice(notice: ImageSendNotice) {
   if (notice.kind === 'unavailable') {
-    Alert.alert(PICKER_UNAVAILABLE_MESSAGE);
+    showAlert(PICKER_UNAVAILABLE_MESSAGE);
     return;
   }
-  Alert.alert(PHOTO_PERMISSION_MESSAGES[notice.source], undefined, [
+  showAlert(PHOTO_PERMISSION_MESSAGES[notice.source], undefined, [
     { text: 'Cancelar', style: 'cancel' },
     {
       text: 'Abrir ajustes',
@@ -41,7 +42,7 @@ function showNotice(notice: ImageSendNotice) {
 /** `Alert` sobre a prévia; resolve quando ele fecha (OK ou toque fora). */
 const alertRefused = (message: string) =>
   new Promise<void>(resolve => {
-    Alert.alert(
+    showAlert(
       message,
       undefined,
       [{ text: 'OK', onPress: () => resolve() }],

@@ -1,7 +1,7 @@
 # Conversas em grupo
 
 > Proposta aprovada: **#16**. Prefixo de IDs: `GRP`. Fase: **3**. A estrutura de dados (§8) é implantada no início da fase 1 (Q11 = A).
-> Status: **pronto para design e desenvolvimento** (Q11 = A, Q17 = A, Q18 = A, Q19 = A, Q20 = A).
+> Status: **pronto para design e desenvolvimento** (Q11 = A, Q17 = A, Q18 = A, Q19 = A, Q20 = A). STEP-GRP-01 e 02 (fase 1) concluídos. **2026-12-18:** passos da fase 3 definidos (STEP-GRP-03 a 05, §13). **2026-12-21:** Q-GRP-1 = A (FR-GRP-007 criada) e Q-PSH-1 = A (avisos de sistema só sobre mim); nenhum passo bloqueado. Q-GRP-2 = A (S-GRP-1 confirmada). Sem perguntas em aberto.
 
 ## 1. Visão geral
 
@@ -44,6 +44,8 @@
 
 **Sair:** menu do grupo → "Sair do grupo" → confirmação.
 
+**Promover (FR-GRP-007):** Dados do grupo → tocar num membro que não é administrador → "Tornar administrador". Todos veem "{ator} tornou {nome} administrador".
+
 ## 6. Requisitos funcionais
 
 **FR-GRP-001 — Criar grupo** (BR-GRP-001, BR-GRP-002)
@@ -72,6 +74,15 @@ Como administrador, quero renomear o grupo, para refletir o assunto atual.
 - Dado um nome vazio ou com mais de 60 caracteres, então vejo a mensagem de validação e nada muda.
 - Dado o mesmo nome atual, então o botão "Salvar" fica desabilitado.
 
+**FR-GRP-007 — Promover a administrador** (BR-GRP-004, BR-GRP-012; Q18 = A, Q-GRP-1 = A)
+Como administrador, quero tornar outro membro administrador, para dividir a administração do grupo.
+- Dado que sou administrador, quando abro Dados do grupo, toco num membro ativo que não é administrador e escolho "Tornar administrador", então ele passa a ter as permissões de administrador (§3) e todos os membros ativos veem a mensagem de sistema "{ator} tornou {nome} administrador". Exemplo: "Ana tornou Bruno administrador".
+- Dado um membro que já é administrador, então a opção "Tornar administrador" não aparece para ele.
+- Dado que não sou administrador, então a opção não aparece para nenhum membro.
+- Dado que deixei de ser administrador antes de confirmar (por exemplo, fui removido por outro administrador), então nada muda e vejo "Você não é mais administrador." (§9).
+- Não existe "Remover como administrador" nem "Deixar de ser administrador" (fora do escopo, BR-GRP-012).
+- Dado que o último administrador sai e o app promove o membro mais antigo (BR-GRP-005), então não há mensagem de sistema de promoção; só a de saída ("{nome} saiu").
+
 **FR-GRP-005 — Bloqueio em grupo** (BR-GRP-006)
 - Dado que bloqueei um usuário, quando ele está no mesmo grupo que eu, então ainda vejo as mensagens dele no grupo e ele não pode me adicionar a novos grupos.
 
@@ -80,13 +91,14 @@ Como administrador, quero renomear o grupo, para refletir o assunto atual.
 - **BR-GRP-001.** Um grupo tem de 3 a 20 membros, contando o criador (Q17 = A). Exemplo: criador + 19 contatos = 20, permitido; + 20 contatos = 21, rejeitado.
 - **BR-GRP-002.** Só podem ser adicionados contatos de quem adiciona (Q19 = A).
 - **BR-GRP-003.** Um novo membro vê só as mensagens com `createdAt` ≥ seu `joinedAt` (Q20 = A). Exemplo: entrou às 10:00 → não vê a mensagem das 09:59. Garantido pela consulta e pelas regras.
-- **BR-GRP-004.** Toda alteração de membros ou de nome gera uma mensagem de sistema com o horário do servidor. Exemplo: Ana renomeia "Projeto" para "Projeto 2027" → mensagem "Ana renomeou o grupo para "Projeto 2027"".
+- **BR-GRP-004.** Toda alteração de membros, de nome ou de administrador feita por uma pessoa gera uma mensagem de sistema com o horário do servidor. Exemplos: Ana renomeia "Projeto" para "Projeto 2027" → "Ana renomeou o grupo para "Projeto 2027""; Ana promove Bruno → "Ana tornou Bruno administrador". Exceção: a promoção automática da BR-GRP-005 não gera mensagem própria (W23). Mensagens de sistema só podem ser apagadas "para mim" (BR-MSG-007).
 - **BR-GRP-005.** O grupo sempre tem pelo menos 1 administrador enquanto houver membros.
 - **BR-GRP-006.** Quem me bloqueou ou quem eu bloqueei não pode me adicionar a um grupo, nem ser adicionado por mim.
 - **BR-GRP-008.** Só administradores renomeiam o grupo. O nome tem de 1 a 60 caracteres, sem espaços nas pontas. Numa única operação, a renomeação grava o novo nome em `chats/{chatId}/name`, atualiza `name` no resumo de cada membro (`conversations/{uid}/{chatId}`, até 20) e grava a mensagem de sistema.
 - **BR-GRP-009.** O grupo não tem foto. O avatar do grupo mostra as iniciais do nome do grupo (BR-DSG-001), com a cor derivada do `chatId` (BR-DSG-002).
 - **BR-GRP-007.** Exclusão de conta: o usuário sai de todos os grupos, sem gerar mensagem de sistema, e as mensagens dele permanecem (Q8). Na lista de membros e nas mensagens antigas ele aparece como "Usuário excluído".
 - **BR-GRP-010.** Os limites de 3 a 20 membros (BR-GRP-001) e a regra de sempre haver um administrador (BR-GRP-005) são aplicados pelo app, não pelas regras do banco (limitação técnica). Risco aceito: um app adulterado poderia ultrapassá-los, mas só adicionando os próprios contatos.
+- **BR-GRP-012.** Só administradores promovem, e só membros ativos que ainda não são administradores (Q-GRP-1 = A). O papel de administrador não pode ser retirado nem abandonado; um administrador deixa de sê-lo só ao sair ou ser removido do grupo. Exemplo: Ana (administradora) promove Bruno → Bruno não pode ser rebaixado por Ana nem por si mesmo.
 - **BR-GRP-011.** Quem saiu ou foi removido continua vendo o histórico até a saída, o nome do grupo e a lista de membros, inclusive renomeações e mudanças de membros posteriores (necessário para exibir os nomes no histórico). Não vê mensagens enviadas depois da saída.
 
 ## 8. Dados (impacto alto)
@@ -107,6 +119,7 @@ Essa estrutura é adotada no início da fase 1 (Q11 = A), **só para grupos**. A
 | Dois administradores removem um ao outro ao mesmo tempo | Vale só a primeira remoção. A segunda é rejeitada e quem tentou vê "Você não é mais administrador." |
 | Membro removido com o chat aberto | O campo de envio some e aparece "Você não faz mais parte deste grupo." |
 | Adicionar quem já é membro | Sem efeito, sem erro. |
+| Promover quem saiu, foi removido ou já foi promovido por outro administrador no mesmo instante | Sem efeito, sem erro; a lista de membros é atualizada (S-GRP-1, confirmada em 2026-12-21). |
 
 ## 10. Integrações
 
@@ -122,7 +135,7 @@ Apenas o Realtime Database (Q2 = B, custo zero):
 
 ## 12. Suposições
 
-Nenhuma; os pontos pendentes estão nas perguntas.
+- S-GRP-1 (**confirmada em 2026-12-21**, Q-GRP-2 = A): promover um membro que saiu, foi removido ou já foi promovido por outro administrador no mesmo instante não tem efeito nem mostra erro; a lista de membros é atualizada. Mesmo padrão de "adicionar quem já é membro" (§9).
 
 ## 13. Ordem de implementação
 
@@ -130,13 +143,15 @@ Nenhuma; os pontos pendentes estão nas perguntas.
 > **RG** = fluxos essenciais que todo passo precisa manter funcionando, no Android e no iOS: entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair (aba Conta). **DM-n** = passo n da ordem do modelo de dados ([`data-model` §11](../../data-model/README.md)). Ordem entre funcionalidades: [índice §4.1](../README.md#41-ordem-de-implementação-da-fase-1).
 > Regras do banco e app do mesmo passo são publicados juntos (data-model §9). Rollback padrão: reverter o commit do passo e, se o passo mudou `database.rules.json`, publicar a versão anterior das regras.
 
-Esta funcionalidade é entregue em duas fases. **Só os passos da fase 1 estão definidos agora** (a estrutura de dados, Q11 = A). Os passos da fase 3 (o recurso de grupos visível para o usuário) serão definidos quando a fase 3 for planejada.
+Esta funcionalidade é entregue em duas fases: a estrutura de dados na fase 1 (STEP-GRP-01 e 02, Q11 = A) e o recurso visível na fase 3 (STEP-GRP-03 a 05, definidos em 2026-12-18). Ordem da fase 3 entre funcionalidades: [índice §4.3](../README.md#43-ordem-de-implementação-da-fase-3).
 
 | ID | Fase | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|---|
 | STEP-GRP-01 | **1** | Fundação: premissas das regras no emulador e chaves de conversa | §8 (`chatId` com `_` = 1:1); DM-0, DM-1 | — | DADOS, MOB | **Concluído** (PR #24, 7a0d8d7) |
 | STEP-GRP-02 | **1** | Resumos de conversa chaveados por `chatId` | §8 (`conversations/{uid}/{chatId}`), BA-12, BA-13; entrega também FR-SEC-001, BR-SEC-001, BR-SEC-003 (resumos) e os dados de FR-UNR-001/004; DM-4 | STEP-GRP-01, STEP-SEC-03 | DADOS, MOB | **Concluído** (PR #27, 8ddefe5) |
-| STEP-GRP-03 em diante | **3** | Grupos: criar, membros, sair, renomear, mensagens de sistema | FR-GRP-001 a 006, BR-GRP-001 a 011; DM-9 | fase 1 e fase 2 concluídas | — | **A definir na fase 3** |
+| STEP-GRP-03 | **3** | Regras de grupo, ver e conversar em grupo (criação ainda oculta) | FR-GRP-004, FR-GRP-005 (ver mensagens de bloqueado), BR-GRP-003, BR-GRP-004 (textos), BR-GRP-009, BR-GRP-011; BR-PRF-006 (exibição); W13 em grupo (attachments); FR-PSH-001 em grupo; DM-9 | fase 2; STEP-ATT-02 | DADOS, UI, MOB | A fazer |
+| STEP-GRP-04 | **3** | Criar grupo, Dados do grupo (ver) e sair | FR-GRP-001, FR-GRP-003, BR-GRP-001, BR-GRP-002, BR-GRP-005, BR-GRP-006 (criar), BR-GRP-010; BR-PRF-006 (cópia do nome) | STEP-GRP-03 | UI, MOB | A fazer |
+| STEP-GRP-05 | **3** | Administrar: adicionar, remover, renomear, promover | FR-GRP-002, FR-GRP-006, FR-GRP-007, BR-GRP-003, BR-GRP-004, BR-GRP-006 (adicionar), BR-GRP-008, BR-GRP-012, S-GRP-1 | STEP-GRP-04 | UI, MOB | A fazer |
 
 ### STEP-GRP-01 — Fundação: premissas das regras e chaves de conversa (fase 1)
 
@@ -166,9 +181,48 @@ Esta funcionalidade é entregue em duas fases. **Só os passos da fase 1 estão 
 - **Pronto quando:** testes de regra cobrem gravar só o resumo (rejeitado), texto diferente da mensagem (rejeitado), data falsa (rejeitada), somar mais de 1 em `unreadCount` (rejeitado), outro usuário zerar meu contador (rejeitado); teste manual de envio entre duas contas nos dois sistemas.
 - **Riscos e rollback:** é a mudança de maior impacto da fase 1 (chave de todas as conversas). Rollback: reverter o commit e as regras. Atenção: os dados de chat apagados na publicação (D-WIPE) não são recuperados pelo rollback; isso é aceito porque não há conversas importantes. Depois do rollback, o app antigo também começa com a aba Conversas vazia. Por isso, validar todo o passo no emulador antes de publicar e só então apagar `conversations` e `messages`.
 
-### Fase 3 (a definir)
+### Fase 3 — visão geral (definida em 2026-12-18)
 
-Os passos de criação de grupo, membros, administradores, renomear, sair e mensagens de sistema (FR-GRP-001 a FR-GRP-006, DM-9) serão definidos pela BA quando a fase 3 for planejada, a partir de STEP-GRP-03.
+- **Mudança de dados (DADOS):** todo o DM-9 entra no STEP-GRP-03: `chats`, `chatMembers` (com `name`, BR-PRF-006), `newGroupId()` e os ramos de grupo em `messages` (inclusive `type: 'system'`), `conversations` e `attachments`, aceitando W12, W13 (grupo) e W20 a W25 ([write-sets](../../data-model/write-sets.md), [rules-design](../../data-model/rules-design.md) §6–§8). As regras só acrescentam ramos (ids sem `_` hoje são negados), então são compatíveis com a versão atual do app. Os STEP-GRP-04 e 05 são só app.
+- **Design (UI):** existe em [screens.md §18](../../design/design-refresh/screens.md) (Novo grupo, chat do grupo, Dados do grupo). Faltam e são desenhados pelo UI no passo: aviso "Você não faz mais parte deste grupo." (§9), "Renomear" em Dados do grupo (FR-GRP-006), o item "Tornar administrador" com a mensagem de sistema de promoção (FR-GRP-007) e o ponto de entrada "Novo grupo" na aba Conversas (hoje não há botão de nova conversa).
+- **Fora destes passos:** exclusão de conta em grupos (BR-GRP-007, fase 4). Editar e apagar para todos em grupo, "digitando" e "lida" em grupo ficam nos passos de MSG e PRS, que vêm depois do STEP-GRP-03 e já cobrem 1:1 e grupo (índice §4.3).
+
+### STEP-GRP-03 — Regras de grupo, ver e conversar em grupo (fase 3)
+
+- **Escopo:**
+  - **Dados (DM-9):** conforme a visão geral acima. Decisão técnica já dada pelo negócio (FR-GRP-005): o envio em grupo **não** falha por bloqueio entre dois membros, então `«NO_BLOCK_OWNER»` fica só no ramo 1:1 (rules-design §8). Leitura de mensagens e anexos de grupo só a partir do `joinedAt` (BR-GRP-003) e até o `leftAt` (BR-GRP-011), com `«START»` = max(`joinedAt`, `clearedAt` + 1). Zod de grupo, membro e mensagem de sistema. Testes de regras de GRP §11 e do anexo "membro lê anexo de antes da entrada" (negado), pendente do STEP-ATT-01.
+  - **App, ver:** a aba Conversas reconhece conversas de grupo (id sem `_`): avatar com as iniciais do grupo e cor do `chatId` (BR-GRP-009), nome do grupo, prévia "{autor}: {texto}", "Você: …" ou "Foto"/legenda (FR-ATT-003), contador de não lidas, busca pelo nome do grupo. Chat do grupo: cabeçalho com "{n} membros", nome e avatar do autor em cada mensagem de outro membro (FR-GRP-004; foto só de quem é contato, nome copiado em `chatMembers` para os demais, BR-PRF-006), mensagens de sistema com os textos da BR-GRP-004 montados no app (BA-5), "Você entrou no grupo" no topo para quem entrou depois (BR-GRP-003), carregar mais antigas até o `joinedAt`, mensagens de bloqueado visíveis (FR-GRP-005).
+  - **App, conversar:** envio de texto (W12) e de imagem (W13 em grupo, até 20 membros), com status, "falhou", "Tentar de novo", fila sem conexão e texto devolvido ao sair da conta, iguais ao 1:1 (FR-GRP-004). Quem saiu ou foi removido vê o histórico somente leitura com "Você não faz mais parte deste grupo." no lugar do composer (§9, BR-GRP-011).
+  - **Avisos no app (o STEP-PSH-01 vem antes, Q-F3-1 = A):** mensagem de grupo mostra "{grupo} · {autor}: {texto}" ou "Foto"/legenda (FR-PSH-001); mensagens de sistema só quando são sobre mim: "{grupo}: {ator} adicionou você." e "{grupo}: {ator} criou o grupo."; as demais não geram aviso (BR-PSH-005, Q-PSH-1 = A).
+  - **Menu da mensagem de sistema (o STEP-MSG-01 vem antes):** segurar uma mensagem de sistema mostra só "Apagar para mim" (BR-MSG-007, Q-MSG-1 = A).
+  - **Ainda oculto:** criar grupo (STEP-GRP-04). Sem botão "Novo grupo".
+- **Depende de:** fase 2 concluída; STEP-ATT-02 (W13 é estendido a grupos).
+- **Agentes:** DADOS (regras DM-9, testes, Zod), UI (revisa chat do grupo, `SenderLabel`, `SystemMessage`, aviso de quem saiu), MOB.
+- **O que deve continuar funcionando:** RG; conversas 1:1 inteiras: envio de texto e imagem, status e fila (DLV, ATT), carregar mais antigas (HIS), busca na lista e nas mensagens carregadas (SRC), não lidas e badges (UNR), somente leitura e bloqueio (CON), nomes e fotos (PRF), ver e salvar imagem (ATT); avisos no app, se já existirem (PSH).
+- **Como verificar:** typecheck, lint, testes unitários (textos das mensagens de sistema, prévia de grupo, rótulos acessíveis); testes de regras no emulador: não membro não lê nem grava, membro novo não lê mensagem nem anexo de antes da entrada, quem saiu não envia e não lê mensagens posteriores, resumo de outro membro só com prévia verdadeira, envio entre membros que se bloquearam continua aceito; envio 1:1 de texto e imagem sem mudança. Teste manual no Android e no iOS com um grupo criado no **emulador** por script de teste (W20; nunca no projeto real): lista, chat, envio de texto e imagem, sem conexão, autor e avatar, mensagens de sistema, membro que saiu.
+- **Riscos e rollback:** maior mudança de regras da fase 3; um erro no ramo de grupo de `conversations` pode negar o envio 1:1 → coberto pelos testes 1:1 existentes. Gravação de até ~120 caminhos por mensagem (W12). Rollback padrão (regras e app juntos); como nenhum grupo existe no projeto real antes do STEP-GRP-04, não há dado a limpar.
+
+### STEP-GRP-04 — Criar grupo, Dados do grupo (ver) e sair (fase 3)
+
+- **Escopo:**
+  - "Novo grupo" na aba Conversas: passo 1 escolhe de 2 a 19 contatos (sem bloqueados nos dois sentidos, BR-GRP-006; só contatos, BR-GRP-002), passo 2 dá o nome (1 a 60 caracteres, sem espaços nas pontas); "Criar" grava W20 e abre o chat com "{criador} criou o grupo" (FR-GRP-001, BR-GRP-001, screens.md §18).
+  - Dados do grupo (tocar no cabeçalho ou "Mais opções" → "Dados do grupo"): avatar, nome, "{n} membros", lista de membros com "Administrador", "Ver perfil" só para contatos. Sem ações de administração (STEP-GRP-05).
+  - Sair do grupo (FR-GRP-003, BR-GRP-005, BR-GRP-010): confirmação "Sair do grupo {nome}?"; W23 promove o membro ativo mais antigo quando sai o último administrador; o último membro a sair encerra o grupo; depois, histórico somente leitura.
+  - Cópia do nome (BR-PRF-006): ao editar o nome em Editar perfil, o W2 também atualiza `chatMembers/{g}/{eu}/name` de cada grupo em que estou ativo, na mesma operação.
+- **Depende de:** STEP-GRP-03.
+- **Agentes:** UI (Novo grupo, Dados do grupo, entrada na aba Conversas), MOB. Sem mudança de regras (aceitas no STEP-GRP-03); se o DADOS precisar ajustar algo, o passo passa a publicar regras e app juntos.
+- **O que deve continuar funcionando:** tudo do STEP-GRP-03; Editar perfil (nome e foto), Perfil do contato, menu "Mais opções" do chat 1:1.
+- **Como verificar:** testes unitários (seleção de 2 a 19, limite com o Snackbar "Um grupo pode ter no máximo 20 membros.", validação do nome, escolha do novo administrador por menor `joinedAt`, mapa do W2 com grupos); teste manual com 3 contas no Android e no iOS: criar, conversar, sair como membro, sair como último administrador (o mais antigo vira administrador), último membro sai, editar o nome e conferir a cópia no grupo.
+- **Riscos e rollback:** W2 maior para quem está em muitos grupos (até um caminho por grupo); rollback = reverter o commit (os grupos criados continuam legíveis pelo app do STEP-GRP-03).
+
+### STEP-GRP-05 — Administrar: adicionar, remover, renomear, promover (fase 3)
+
+- **Escopo:** em Dados do grupo, só para administradores: "Adicionar membros" (reusa o passo 1 do Novo grupo, sem quem já é membro; W21; o novo membro só vê mensagens a partir da entrada, BR-GRP-003; readmissão de quem saiu), "Remover do grupo" com confirmação (W22), renomear (W24, FR-GRP-006, BR-GRP-008: "Salvar" desabilitado com o mesmo nome), "Tornar administrador" só para membros ativos que não são administradores (W25, FR-GRP-007, BR-GRP-012; mensagem "{ator} tornou {nome} administrador"; sem rebaixar). Cada ação gera a mensagem de sistema (BR-GRP-004). Casos do §9: remoção simultânea entre administradores ("Você não é mais administrador."), adicionar quem já é membro (sem efeito), membro removido com o chat aberto. BR-GRP-006: quem bloqueou ou foi bloqueado não aparece para ser adicionado.
+- **Depende de:** STEP-GRP-04.
+- **Agentes:** UI (ações e confirmações em Dados do grupo, renomear), MOB. Sem mudança de regras (aceitas no STEP-GRP-03).
+- **O que deve continuar funcionando:** tudo dos STEP-GRP-03 e 04.
+- **Como verificar:** testes unitários (permissões por papel, textos de sistema, validação do nome); teste manual com 3 a 4 contas: adicionar (o novo membro não vê o histórico anterior), remover (o removido fica somente leitura na hora), renomear (nome novo na lista e no cabeçalho de todos), promover (mensagem de sistema para todos; sem opção para quem já é administrador nem para não administradores), dois administradores removendo um ao outro, tentar adicionar um bloqueado.
+- **Riscos e rollback:** corrida entre administradores; rollback = reverter o commit (só app).
 
 ## 14. Registro de decisões
 
@@ -183,7 +237,10 @@ Os passos de criação de grupo, membros, administradores, renomear, sair e mens
 | 2026-12-10 | **D-WIPE** (decisão do usuário): o app não foi lançado e não há conversas importantes, então os dados de chat do projeto Firebase real são apagados na publicação do STEP-GRP-02 e o app recomeça do zero. Substitui a abordagem da BA-13 (resumos antigos ignorados e apagados pelo app do dono; conversas antigas fora da aba Conversas até a próxima mensagem): não há limpeza tardia nem tratamento de resumos no formato antigo. Alcance da limpeza (só `conversations` ou também `messages`) pendente de confirmação com o usuário na publicação. Atualizados §8 e STEP-GRP-02 (escopo, agentes, regressão, comportamento aceito, riscos e rollback). Nenhuma outra regra de negócio alterada. |
 | 2026-12-11 | **D-WIPE, alcance confirmado** (decisão do usuário: "o app não foi lançado, o Firebase pode começar do zero"): no projeto real são apagados `conversations` e `messages`. Atualizados §8 e STEP-GRP-02 (escopo, agentes, regressão, comportamento aceito, riscos); pendência de alcance removida da seção de perguntas em aberto. Nenhuma regra de negócio alterada. |
 | 2026-12-12 | Status dos passos atualizado a partir do histórico do git: STEP-GRP-01 concluído (PR #24, 7a0d8d7, 2026-12-10) e STEP-GRP-02 concluído (PR #27, 8ddefe5, 2026-12-11). Só documentação. |
+| 2026-12-18 | Planejamento da fase 3 (pedido do usuário: analisar a ordem, sem implementar): definidos STEP-GRP-03 a 05 (§13), com todo o DM-9 no STEP-GRP-03. Encontrada a lacuna da promoção a administrador (permitida pela Q18 = A e desenhada, mas sem FR): aberta a Q-GRP-1. Nenhuma regra de negócio alterada. |
+| 2026-12-21 | Resposta do usuário: "todas as recomendadas". **Q-GRP-1 = A:** criada a FR-GRP-007 e a BR-GRP-012 (promover sem rebaixar; mensagem "{ator} tornou {nome} administrador"); BR-GRP-004 inclui a promoção e a exceção da promoção automática; fluxo no §5. **Q-PSH-1 = A** e **Q-MSG-1 = A** refletidas no STEP-GRP-03 (aviso só quando me adicionam ou me incluem na criação; mensagem de sistema só com "Apagar para mim"). **Q-F3-1 = A:** STEP-PSH-01 e STEP-MSG-01 vêm antes do STEP-GRP-03. STEP-GRP-05 desbloqueado. Nova suposição S-GRP-1 (caso-limite da promoção simultânea), aberta a Q-GRP-2. |
+| 2026-12-21 | Resposta do usuário: \"aceito todas as recomendações\". **Q-GRP-2 = A:** S-GRP-1 confirmada (promoção simultânea sem efeito e sem erro). Sem perguntas em aberto. |
 
 ## 15. Perguntas em aberto
 
-Nenhuma.
+Nenhuma. Q-GRP-1 e Q-PSH-1 respondidas em 2026-12-21; Q-GRP-2 respondida no mesmo dia (A, §14).

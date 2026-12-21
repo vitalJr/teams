@@ -22,6 +22,7 @@ describe('confirmDestructive', () => {
       'Sair da conta?',
       'Você precisará entrar de novo com seu e-mail e senha.',
       expect.any(Array),
+      expect.any(Object),
     );
     expect(shownButtons().map(({ text, style }) => ({ text, style }))).toEqual([
       { text: 'Cancelar', style: 'cancel' },

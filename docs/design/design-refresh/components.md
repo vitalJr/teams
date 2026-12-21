@@ -431,9 +431,18 @@ Arquivo `src/screens/chat/ImageViewerScreen.tsx` (rota de pilha `ImageViewer`, p
 
 - Faixa rolável na horizontal acima da lista: cada chip tem `Avatar xs`, o primeiro nome e um "x" para remover. Altura de 36, `radius.pill`, `surfaceVariant`. O "x" tem 48 de área de toque e o rótulo "Remover {nome}".
 
-### InAppNotice [novo] (fase 3, PSH)
+### InAppNotice [novo] (fase 3, STEP-PSH-01)
 
-- Cartão no topo: `insets.top + spacing.sm`, margem lateral `spacing.sm`, `radius.lg`, fundo `surface` (no escuro, `neutral-850`), `elevation.level2` e borda de 1 px `outlineVariant`.
-- Conteúdo: `Avatar sm` + título `labelSmall` (nome; num grupo, "{grupo} · {autor}") + 1 linha `bodySmall` (texto com até 100 caracteres e "…", ou "Foto").
-- Entra deslizando de cima (`motion.duration.normal`). Dura `motion.snackbarMs`. Tocar abre o destino; deslizar para cima dispensa. Um novo aviso substitui o atual e reinicia o tempo.
-- **Acessibilidade:** `announceForAccessibility("Nova mensagem de {nome}: {texto}")`; com o leitor de tela ativo, o tempo dobra.
+> Revisado em 2026-12-21 (D35, D36). Tela, textos, estados e regras de convivência: [screens.md §19](screens.md#19-avisos-dentro-do-app-psh-step-psh-01).
+
+- **Peças:** `InAppNoticeProvider` (camada única, montada no topo do app, acima da navegação e dentro do `SafeAreaProvider`) + `InAppNotice` (o cartão). Um por vez; um novo substitui o atual e reinicia o tempo (sem empilhar). A decisão "avisar ou não" fica num ponto único, fora do componente, para o STEP-GRP-03 e o STEP-MSG-04 estenderem.
+- **Props do cartão:** `leading` (`{ kind: 'avatar', name, uid, photo? }` ou `{ kind: 'icon', icon: 'person-add-outline' | 'people-outline' }`), `title`, `text`, `textIcon?` (`image-outline`), `announcement`, `hint`, `onPress`, `onDismiss`.
+- **Cartão:** `position: absolute`, topo `insets.top + spacing.sm`, laterais `spacing.sm` (+ `insets.left/right`), `maxWidth: sizes.formMaxWidth`, centralizado; `radius.lg`; fundo `surfaceRaised` (token novo); borda 1 `outlineVariant`; `elevation.level2`; padding `spacing.ms`; linha com gap `spacing.ms`, itens centralizados; altura mínima 62.
+- **Esquerda:** `Avatar sm` (32) ou círculo de 32 em `primaryContainer` com o ícone `iconSize.md` em `onPrimaryContainer`. Decorativo.
+- **Título:** `labelSmall`, `onSurface`, `numberOfLines={1}`. **Texto:** `bodySmall`, `onSurfaceVariant`, `numberOfLines` 1 (ou 2 com `fontScale ≥ 1,3`), `ellipsizeMode="tail"`; `textIcon` em `iconSize.sm` antes do texto, gap `spacing.xs`. `maxFontSizeMultiplier = maxFontScale.default` em ambos.
+- **Tempo:** `motion.inAppNoticeMs` (4000, token novo, separado do Snackbar); × 2 com leitor de tela ativo. Pausa enquanto o dedo está no cartão.
+- **Animação:** entrada deslizando de cima + opacidade (`motion.duration.normal`, `easing.standard`); saída para cima + opacidade (`fast`); troca de conteúdo com fade `fast`; volta do arraste com `normal`. Com "Reduzir movimento" (`useReduceMotion`): só opacidade, `fast`.
+- **Gestos:** `PanResponder`: toque (< 8 de movimento) → `onPress`; arraste vertical para cima segue o dedo; solta com dy ≤ −24 ou vy ≤ −0,5 → dispensa; senão volta. Para baixo, resistência de no máximo 8.
+- **Estados:** oculto, entrando, visível, pressionado (`pressedOverlay`), arrastando, substituído, saindo; reduzir movimento; fonte grande.
+- **Acessibilidade:** `announceForAccessibility(announcement)` ao mostrar e ao substituir (sem `accessibilityLiveRegion`); cartão `accessible`, `accessibilityRole="button"`, `accessibilityLabel={announcement}`, `accessibilityHint={hint}`; `accessibilityActions` `activate` e `dismiss` ("Dispensar aviso") + `onAccessibilityEscape` no iOS. Não move o foco.
+- **Convivência:** a camada usa `pointerEvents="box-none"`; não reage ao teclado; sai quando o `ConnectionBanner` aparece e não mostra avisos enquanto ele estiver visível; Snackbar fica embaixo e não interage (D36).

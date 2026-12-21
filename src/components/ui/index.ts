@@ -10,6 +10,8 @@ export { EmptyState, type EmptyStateProps } from './EmptyState';
 export { ErrorState } from './ErrorState';
 export { FormScreen } from './FormScreen';
 export { IconButton } from './IconButton';
+export { InAppNotice, type InAppNoticeContent } from './InAppNotice';
+export { InAppNoticeProvider } from './InAppNoticeProvider';
 export type { IconName } from './icons';
 export { InlineMessage } from './InlineMessage';
 export { ListItem, type ListItemAccessibilityAction } from './ListItem';

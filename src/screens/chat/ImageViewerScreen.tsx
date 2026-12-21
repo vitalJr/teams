@@ -9,6 +9,7 @@ import {
 import { ZoomableImage } from '../../components/chat/ZoomableImage';
 import { media, motion } from '../../components/theme';
 import { Snackbar } from '../../components/ui/Snackbar';
+import { useBlockingOverlay } from '../../hooks/useBlockingOverlay';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useSaveImage } from '../../hooks/useSaveImage';
 import { useScreenReaderEnabled } from '../../hooks/useScreenReaderEnabled';
@@ -35,6 +36,7 @@ export function ImageViewerScreen({
   const image = useMessageImage(chatId, messageId);
   const delivery = usePendingDelivery(messageId);
   const isReducedMotion = useReduceMotion();
+  useBlockingOverlay(true);
   const isScreenReaderOn = useScreenReaderEnabled();
   const [areControlsShown, setAreControlsShown] = useState(true);
   // Com leitor de tela, os controles ficam sempre visíveis.

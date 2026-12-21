@@ -80,6 +80,8 @@ export type ColorTokens = {
   background: string;
   /** Cartões, listas, campos, barras (header, tab bar, composer). */
   surface: string;
+  /** Cartão flutuante sobre as barras (aviso dentro do app, D35). No escuro, mais claro que `surface`. */
+  surfaceRaised: string;
   /** Superfícies secundárias: balão recebido, chips, skeleton, campo de busca. */
   surfaceVariant: string;
   /** Texto e ícones principais. */
@@ -135,6 +137,7 @@ const { iris, neutral, red, green, amber } = palette;
 export const lightColors: ColorTokens = {
   background: neutral[50],
   surface: neutral[0],
+  surfaceRaised: neutral[0],
   surfaceVariant: neutral[100],
   onSurface: neutral[900],
   onSurfaceVariant: neutral[600],
@@ -178,6 +181,7 @@ export const lightColors: ColorTokens = {
 export const darkColors: ColorTokens = {
   background: neutral[950],
   surface: neutral[900],
+  surfaceRaised: neutral[800],
   surfaceVariant: neutral[800],
   onSurface: neutral[100],
   onSurfaceVariant: neutral[300],
@@ -361,6 +365,8 @@ export const motion = {
   easing: { standard: [0.2, 0, 0, 1] },
   /** Snackbar visível por padrão. */
   snackbarMs: 4000,
+  /** Aviso dentro do app visível (S-PSH-2); dobra com leitor de tela ativo (D35). */
+  inAppNoticeMs: 4000,
   /** Atraso antes de mostrar skeleton (evita "piscar" em respostas rápidas). */
   skeletonDelayMs: 150,
 } as const;

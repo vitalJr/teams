@@ -17,7 +17,7 @@
   --error:#C5221F;--onError:#FFFFFF;--errorContainer:#FCE8E6;--onErrorContainer:#8C1D18;--success:#137333;--successContainer:#E6F4EA;--onSuccessContainer:#0D5223;
   --warning:#8A5300;--warningContainer:#FEF3D6;--onWarningContainer:#5C3A00;--inverseSurface:#2E2E37;--inverseOnSurface:#F6F6F9;--inversePrimary:#A6A8E2;
   --bubbleMine:#5458AF;--onBubbleMine:#FFFFFF;--onBubbleMineMuted:#E3E3F6;--bubbleTheirs:#EDEDF2;--onBubbleTheirs:#1B1B22;--onBubbleTheirsMuted:#5E5E6B;
-  --badge:#C5221F;--onBadge:#FFFFFF;--scrim:rgba(18,18,23,.5);
+  --badge:#C5221F;--onBadge:#FFFFFF;--scrim:rgba(18,18,23,.5);--surfaceRaised:#FFFFFF;--pressOv:rgba(27,27,34,.08);
   --shadow1:0 1px 3px rgba(0,0,0,.08);--shadow2:0 2px 6px rgba(0,0,0,.14);
 }
 [data-theme=dark]{
@@ -26,7 +26,7 @@
   --error:#F2B8B5;--onError:#601410;--errorContainer:#5C1A16;--onErrorContainer:#F9DEDC;--success:#81C995;--successContainer:#0F3D1E;--onSuccessContainer:#C4EED0;
   --warning:#FDD663;--warningContainer:#4A3300;--onWarningContainer:#FEF3D6;--inverseSurface:#EDEDF2;--inverseOnSurface:#1B1B22;--inversePrimary:#5458AF;
   --bubbleMine:#454892;--onBubbleMine:#FFFFFF;--onBubbleMineMuted:#E3E3F6;--bubbleTheirs:#2E2E37;--onBubbleTheirs:#EDEDF2;--onBubbleTheirsMuted:#C3C3CF;
-  --badge:#F2B8B5;--onBadge:#601410;--scrim:rgba(0,0,0,.6);
+  --badge:#F2B8B5;--onBadge:#601410;--scrim:rgba(0,0,0,.6);--surfaceRaised:#2E2E37;--pressOv:rgba(237,237,242,.12);
   --shadow1:none;--shadow2:none;
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -191,8 +191,16 @@ svg.i.s20{width:20px;height:20px}svg.i.s16{width:16px;height:16px;stroke-width:2
 .chk.on{background:var(--primary);border-color:var(--primary);color:var(--onPrimary)}
 .chips{display:flex;gap:8px;padding:8px 16px;overflow:hidden;background:var(--surface)}
 .chip{height:36px;border-radius:999px;background:var(--surfaceVariant);display:flex;align-items:center;gap:6px;padding:0 4px 0 4px;font-size:14px;flex:none}
-.inapp{position:absolute;left:8px;right:8px;top:55px;background:var(--surface);border:1px solid var(--outlineVariant);border-radius:16px;box-shadow:var(--shadow2);padding:12px;display:flex;gap:12px;align-items:center}
-[data-theme=dark] .inapp{background:#24242C}
+.inapp{position:absolute;left:8px;right:8px;top:55px;z-index:5;background:var(--surfaceRaised);border:1px solid var(--outlineVariant);border-radius:16px;box-shadow:var(--shadow2);padding:12px;display:flex;gap:12px;align-items:center}
+[data-theme=dark] .inapp{background:var(--surfaceRaised)}
+.inapp .clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.inapp .ianic{width:32px;height:32px;border-radius:999px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--primaryContainer);color:var(--onPrimaryContainer)}
+.inapp .pv{display:flex;align-items:center;gap:4px}
+.kbd{flex:none;height:291px;background:#D1D3D9;padding:8px 3px 0;display:flex;flex-direction:column;gap:11px}
+[data-theme=dark] .kbd{background:#2B2B2E}
+.kbd .r{display:flex;gap:6px;justify-content:center}.kbd .k{height:42px;flex:0 0 32px;border-radius:5px;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,.3)}
+[data-theme=dark] .kbd .k{background:#6B6B6E}
+.anno{position:absolute;left:16px;right:16px;background:#1B1B22;color:#fff;border-radius:12px;padding:10px 12px;font-size:12px;line-height:16px;z-index:6}
 .media{background:#000;color:#fff}
 .bullet{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:20px}
 .note{position:absolute;left:50%;transform:translateX(-50%);top:14px;font:600 10px sans-serif;background:#ffeb99;color:#5c3a00;padding:2px 6px;border-radius:4px}
@@ -786,6 +794,35 @@ att01List:(v)=>{
  return `${status()}${lt('Conversas',{act:'create',search:''})}<div class="list">${CONV01.map(convItem01).join('')}</div>${tabs(0,{conv:'1'})}`;},
 });
 LIST_EXTRA.push(...['','loading','error','offline','placeholder','mine','readonly','blocked','large','a11y'].map(v=>v?['att01Chat',v]:['att01Chat']),...['','hidden','zoom','nocaption','mine','error','large','a11y'].map(v=>v?['att01Viewer',v]:['att01Viewer']),['att01List'],['att01List','search'],['att01List','a11y']);
+/* ---------- STEP-PSH-01: InAppNotice ---------- */
+const IAN=({lead=av('BL',1,32),title='Bruno Lima',text='Oi! Você vem amanhã para a reunião?',icon='',big=false,style='',pressed=false})=>{
+ const tS=big?'font-size:28px;line-height:36px':'';const bS=big?'font-size:28px;line-height:40px':'';
+ const body=icon?`<div class="pv bodySmall muted" style="${bS}">${ic(icon,'s16')}<span class="${big?'clamp2':'ellip'}" style="min-width:0">${text}</span></div>`:`<div class="bodySmall muted ${big?'clamp2':'ellip'}" style="${bS}">${text}</div>`;
+ return `<div class="inapp" role="button" style="${pressed?'background-image:linear-gradient(var(--pressOv),var(--pressOv));':''}${style}">${lead}<div style="min-width:0;flex:1"><div class="labelSmall ellip" style="${tS}">${title}</div>${body}</div></div>`;};
+const IANREQ=(n='person-add')=>`<div class="ianic" aria-hidden="true">${ic(n==='people'?'people':'personAdd','s20')}</div>`;
+const KBD=`<div class="kbd" aria-hidden="true">${[10,9,9,5].map((n,i)=>`<div class="r">${Array.from({length:n},(_,j)=>`<div class="k" style="${i===3&&j===2?'flex:0 0 170px':''}${i===2&&(j===0||j===8)?'flex:0 0 44px':''}"></div>`).join('')}</div>`).join('')}</div>`;
+const LONGTXT='Oi! Consegue revisar o relatório até amanhã cedo? Preciso mandar para o cliente antes do almoço, e ainda falta conferir os números da última página…';
+const ANNO=(t,top)=>`<div class="anno" style="top:${top}px">${t}</div>`;
+Object.assign(S,{
+psh01:(v)=>{
+ const pv=v||'text';
+ if(pv==='text') return S.contacts()+IAN({});
+ if(pv==='long') return S.contacts()+IAN({text:LONGTXT});
+ if(pv==='photo') return S.contacts()+IAN({icon:'image',text:'Foto'});
+ if(pv==='caption') return S.contacts()+IAN({icon:'image',text:'Vista do escritório novo 😍'});
+ if(pv==='request') return S.conversations()+IAN({lead:IANREQ(),title:'Novo pedido',text:'Helena Costa quer adicionar você.'});
+ if(pv==='accepted') return S.conversations()+IAN({lead:IANREQ('people'),title:'Pedido aceito',text:'Igor Martins aceitou seu pedido.'});
+ if(pv==='large') return S.contacts()+IAN({text:LONGTXT,big:true});
+ if(pv==='keyboard') return `${status()}${chHead()}<div class="msgs">${txB('Bom dia! Tudo certo para hoje?',false,'single','09:12')}${txB('Tudo, chego às 10h.',true,'single','09:14','check')}</div><div class="composer" style="padding-bottom:8px"><div class="row"><div class="field2">Combinado, até já<span style="border-left:2px solid var(--primary);margin-left:1px"></span></div><div class="send" aria-label="Enviar mensagem">${ic('send','s20')}</div></div></div>${KBD}`+IAN({});
+ if(pv==='snackbar') return S.requests()+IAN({})+snk('Pedido enviado com sucesso! Aguarde até o usuário aceitar.',96);
+ if(pv==='pressed') return S.contacts()+IAN({pressed:true});
+ if(pv==='swipe') return S.contacts()+IAN({style:'transform:translateY(-30px);opacity:.75'})+ANNO('Deslizando para cima: o cartão segue o dedo. Solto após 24 px (ou rápido para cima) → sai pelo topo; antes disso → volta.',140);
+ if(pv==='offline') return `${status()}${chHead()}${OFFB}<div class="msgs">${txB('Bom dia! Tudo certo para hoje?',false,'single','09:12')}</div>${chComposer()}`+ANNO('Ao aparecer a faixa “Sem conexão”, o aviso que estiver na tela sai na hora (sem sobreposição) e nenhum novo aparece enquanto ela estiver visível.',170);
+ if(pv==='a11y') return S.contacts()+IAN({style:'outline:3px solid var(--primary);outline-offset:2px'})+SR('Anúncio: “Nova mensagem de Bruno Lima: Oi! Você vem amanhã para a reunião?”<br>Foco no aviso: “Nova mensagem de Bruno Lima: Oi! Você vem amanhã para a reunião?” · Botão · “Abre a conversa.” Ações: Ativar · Dispensar aviso.<br>Fica 8 s com o leitor de tela ativo.');
+ if(pv==='group') return S.contacts()+IAN({lead:av('EF',6,32),title:'Equipe Projeto Final · Ana Souza',text:'Subi a versão nova do relatório'})+ANNO('Fora do STEP-PSH-01: entra no STEP-GRP-03.',140);
+ return '';
+}});
+LIST_EXTRA.push(...['','long','photo','caption','request','accepted','large','keyboard','snackbar','pressed','swipe','offline','a11y','group'].map(v=>v?['psh01',v]:['psh01']));
 /* ---------- roteamento ---------- */
 const q=new URLSearchParams(location.search);
 const LIST=[['login'],['login','error'],['loginLoading'],['signup'],['signup','error'],['forgot'],['forgot','success'],['completeProfile'],['completeProfile','error'],['completeProfile','saving'],['completeProfile','taken'],['completeProfile','offline'],['completeProfile','loadfail'],['conversations'],['conversations','loading'],['conversations','empty'],['conversations','error'],['conversations','search'],['contacts'],['contactsEmpty'],['requests'],['requests','sent'],['account'],['account','confirm'],['chat'],['chat','empty'],['chat','failed'],['chatFailedSheet'],['chat','scroll'],['chat','long'],['addContact'],['addContact','error'],['addContact','success'],['conversations','unverified'],['account','unverified'],['chatMenu'],['chat','readonly'],['chat','blocked'],['chat','deleted'],['contactProfile'],['editProfile'],['editProfile','sheet'],['changePassword'],['blockedUsers'],['deleteAccount'],['deleteAccount','confirm'],['login','deleted'],['chat','images'],['imagePreview'],['imageViewer'],['newGroupSelect'],['newGroupName'],['chat','group'],['groupInfo'],['inAppNotice'],['con02ContactsSheet'],['con02ChatMenu'],['con02RequestSheet'],['con02BlockConfirm'],['con02BlockConfirm','request'],['con02RequestBusy'],['con02RequestDone'],['con02ChatBlocked'],['con02ChatBlocked','confirm'],['con02ChatBlocked','busy'],['con02ChatBlocked','unblocked'],['con02ChatBlocked','offline'],['con02Account'],['con02Blocked'],['con02Blocked','loading'],['con02Blocked','empty'],['con02Blocked','error'],['con02Blocked','offline'],['con02Blocked','confirm'],['con02Blocked','busy'],['con02Blocked','done'],['con02AddContactBlocked'],['con02ChatReadOnlyMenu'],['con02ChatAfterBlock'],['con02AddContactBlocker'],['con03Notice','removed'],['con03Notice','sent'],['con03Notice','sentSnack'],['con03Notice','received'],['con03Notice','blocked'],['con03Notice','loading'],['con03AddContactPrefilled'],['con03AddContactNeutral'],['acs02'],['acs02','checking'],['acs02','notyet'],['acs02','resent'],['acs02','countdown'],['acs02','toomany'],['acs02','offline'],['acs02','large'],['acs02Account'],['acs02Account','countdown'],['acs03'],['acs03','filled'],['acs03','visible'],['acs03','errors'],['acs03','same'],['acs03','wrong'],['acs03','busy'],['acs03','offline'],['acs03','toomany'],['acs03','unconfirmed'],['acs03','large'],['acs03Account'],['acs03Account','done'],['prf01'],['prf01','changed'],['prf01','empty'],['prf01','long'],['prf01','saving'],['prf01','offline'],['prf01','unconfirmed'],['prf01','discard'],['prf01','large'],['prf01Account'],['prf01Account','done'],['prf02'],['prf02','sheet'],['prf02','sheetNoPhoto'],['prf02','processing'],['prf02','newPhoto'],['prf02','removed'],['prf02','tooBig'],['prf02','noCamera'],['prf02','noGallery'],['prf02','saving'],['prf02','saveFail'],['prf02','discard'],['prf02','nameOkPhotoFail'],['prf02','photoOkNameFail'],['prf02','bothFail'],['prf02','timeoutPhoto'],['prf02','timeoutRemoval'],['prf02','timeoutBoth'],['prf02','nameOkPhotoTimeout'],['prf02','large'],['prf02Account'],['prf02Lists'],['prf02Lists','conversations'],['prf02Lists','requests'],['prf02Lists','chat']];

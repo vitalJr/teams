@@ -1,7 +1,7 @@
 # Telas: especificação
 
 > Parte do [design-refresh](README.md). Componentes em [components.md](components.md); tokens em [tokens/theme.ts](tokens/theme.ts). Imagens em [images/](images/).
-> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03); aviso "Confirme seu e-mail" revisado (seção 11, STEP-ACS-02); Trocar senha revisada (seção 14, STEP-ACS-03); Editar perfil e nome do perfil público revisados (seção 13, STEP-PRF-01); foto compacta (seção 13.11, STEP-PRF-02, 2026-12-18); Perfil do contato revisado (seção 12, STEP-PRF-03, 2026-12-18); perfil aberto a partir de um pedido (seção 12.11, STEP-PRF-04, 2026-12-18). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
+> Os textos estão em pt-BR. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; telas de perfil, conta, imagens, grupos e avisos acrescentadas (seções 11 a 19). Rodada 3 (2026-12-11): tela "Complete seu cadastro" (seção 20, STEP-SEC-02). 2026-12-17: bloquear e desbloquear (seção 21, STEP-CON-02) e variações do aviso de somente leitura (seção 22, STEP-CON-03); aviso "Confirme seu e-mail" revisado (seção 11, STEP-ACS-02); Trocar senha revisada (seção 14, STEP-ACS-03); Editar perfil e nome do perfil público revisados (seção 13, STEP-PRF-01); foto compacta (seção 13.11, STEP-PRF-02, 2026-12-18); Perfil do contato revisado (seção 12, STEP-PRF-03, 2026-12-18); perfil aberto a partir de um pedido (seção 12.11, STEP-PRF-04, 2026-12-18); avisos dentro do app revisados (seção 19, STEP-PSH-01, 2026-12-21). Os IDs (FR-…, BR-…) apontam para `docs/requirements/`.
 
 ## 0. Navegação
 
@@ -1103,21 +1103,65 @@ Respondidas em 2026-12-18 ("27A 28A"): 27 = A, ícone de foto na prévia também
   - "Adicionar membros" (`person-add-outline`, só para administradores): reaproveita o passo 1, sem quem já é membro;
   - no fim, "Sair do grupo" (destrutivo): `Alert` "Sair do grupo {nome}?", com os botões "Cancelar" e "Sair". Depois, o chat fica somente leitura (D19).
 
-## 19. Avisos dentro do app (PSH, fase 3)
+## 19. Avisos dentro do app (PSH, STEP-PSH-01)
 
-<img src="images/in-app-notice-light.png" width="240"> <img src="images/in-app-notice-dark.png" width="240">
+> Revisado em 2026-12-21 para o STEP-PSH-01 (D35, D36; FR-PSH-004, BR-PSH-006 a BR-PSH-008). **Neste passo:** só conversas 1:1 e pedidos. Linhas marcadas **[GRP-03]** ficam especificadas, mas entram no STEP-GRP-03; a exclusão das arquivadas entra no STEP-MSG-04.
 
-- **Componente:** `InAppNotice` (D25), montado uma vez acima do navegador (provider). Não aparece com o chat daquela conversa aberto, nem para eventos anteriores à abertura do app (BR-PSH-004).
-- **Textos:**
+<img src="images/in-app-notice-light.png" width="200"> <img src="images/in-app-notice-dark.png" width="200"> <img src="images/in-app-notice-light-long.png" width="200"> <img src="images/in-app-notice-light-photo.png" width="200">
 
-  | Evento | Título | Texto | Destino |
-  |---|---|---|---|
-  | Mensagem 1:1 | "{nome}" | "{texto}" (até 100 caracteres) ou "Foto" | Chat |
-  | Mensagem de grupo | "{grupo} · {autor}" | "{texto}" | Chat do grupo |
-  | Pedido recebido | "Novo pedido" | "{nome} quer adicionar você." | Pedidos → Recebidos |
-  | Pedido aceito | "Pedido aceito" | "{nome} aceitou seu pedido." | Chat |
+<img src="images/in-app-notice-dark-caption.png" width="200"> <img src="images/in-app-notice-light-request.png" width="200"> <img src="images/in-app-notice-dark-request.png" width="200"> <img src="images/in-app-notice-light-accepted.png" width="200">
 
-- **Pedidos:** os avisos de pedido usam o ícone `person-add` em `primaryContainer` no lugar do avatar.
+<img src="images/in-app-notice-light-large-font.png" width="200"> <img src="images/in-app-notice-dark-large-font.png" width="200"> <img src="images/in-app-notice-light-keyboard.png" width="200"> <img src="images/in-app-notice-dark-keyboard.png" width="200">
+
+<img src="images/in-app-notice-light-snackbar.png" width="200"> <img src="images/in-app-notice-light-pressed.png" width="200"> <img src="images/in-app-notice-light-swipe.png" width="200"> <img src="images/in-app-notice-light-offline.png" width="200">
+
+<img src="images/in-app-notice-light-a11y.png" width="200"> <img src="images/in-app-notice-light-group.png" width="200">
+
+- **Objetivo:** avisar, com o app aberto, de algo novo fora da tela atual. **Ação principal:** tocar para abrir o destino. Não é uma tela: é a camada `InAppNotice` (components.md), montada uma vez no topo do app.
+- **Textos e destinos:**
+
+  | Evento | À esquerda | Título (1 linha) | Texto | Destino do toque | Anúncio e rótulo (leitor de tela) |
+  |---|---|---|---|---|---|
+  | Mensagem 1:1, texto | `Avatar sm` do contato (foto ou iniciais) | "{nome}" | "{texto}" | Chat com a pessoa | "Nova mensagem de {nome}: {texto}" |
+  | Mensagem 1:1, imagem sem legenda | idem | "{nome}" | ícone `image-outline` + "Foto" | Chat | "Nova mensagem de {nome}: Foto" |
+  | Mensagem 1:1, imagem com legenda | idem | "{nome}" | ícone `image-outline` + "{legenda}" | Chat | "Nova mensagem de {nome}: Foto, {legenda}" |
+  | Pedido recebido | círculo 32 `primaryContainer` com `person-add-outline` (`onPrimaryContainer`) | "Novo pedido" | "{nome} quer adicionar você." | Pedidos → Recebidos | "Novo pedido. {nome} quer adicionar você." |
+  | Pedido aceito | círculo 32 `primaryContainer` com `people-outline` | "Pedido aceito" | "{nome} aceitou seu pedido." | Chat com a pessoa | "Pedido aceito. {nome} aceitou seu pedido." |
+  | **[GRP-03]** Mensagem de grupo | `Avatar sm` do grupo | "{grupo} · {autor}" | "{texto}" / "Foto" / legenda | Chat do grupo | "Nova mensagem no grupo {grupo}, de {autor}: {texto}" |
+  | **[GRP-03]** Me adicionaram / criaram o grupo comigo | `Avatar sm` do grupo | "{grupo}" | "{ator} adicionou você." / "{ator} criou o grupo." | Chat do grupo | "{grupo}: {ator} adicionou você." / "…criou o grupo." |
+
+  - `{nome}`: o mesmo nome exibido nas listas (perfil público, com a cópia do resumo como reserva, D33; nos pedidos, o nome do item de Recebidos/Enviados, ou o e-mail quando não há nome).
+  - Texto e legenda: a prévia da lista de conversas (`messagePreview` em `src/lib/format.ts`) com quebras de linha trocadas por espaço e cortada em 100 caracteres + "…" (BR-PSH-001), contando caracteres visíveis (não corta emoji ao meio). O mesmo texto cortado vai para o anúncio. Na tela, o corte visual por linha (abaixo) pode acontecer antes; nunca aparecem dois "…".
+  - Foto do contato só para contatos (BR-PRF-006): nos pedidos, sempre o ícone.
+- **Layout:** cartão flutuante, sem empurrar o conteúdo. Topo em `insets.top + spacing.sm` (nunca cobre barra de status, entalhe ou Dynamic Island; no Android edge-to-edge, `insets.top` já é a barra de status). Laterais `spacing.sm` + `insets.left/right`, largura máxima `sizes.formMaxWidth`, centralizado. Conteúdo em linha: elemento à esquerda (32, centralizado na vertical), gap `spacing.ms`, coluna com título e texto. Altura mínima 62 (sempre ≥ 48 de toque). Cobre o cabeçalho da tela de baixo enquanto visível (inclusive o "voltar" do chat); quem precisar dele desliza o aviso para cima.
+- **Linhas e fonte grande:** título sempre 1 linha. Texto em 1 linha; com `fontScale ≥ 1,3`, até 2 linhas. Corte com "…" no fim (`ellipsizeMode="tail"`). Fonte acompanha o sistema até 200% (`maxFontSizeMultiplier = maxFontScale.default`). Altura máxima resultante ≈ 140 (200%: 36 + 2 × 40 + 24).
+- **Temas:** fundo `surfaceRaised` (claro: branco; escuro: `neutral-800`, mais claro que as barras `surface`, porque no escuro a sombra não aparece), borda de 1 `outlineVariant`, `elevation.level2`. Título `onSurface`, texto e ícone `onSurfaceVariant`.
+- **Estados:**
+
+  | Estado | Aparência / comportamento |
+  |---|---|
+  | Oculto | Nada na tela; o resto do app recebe toques normalmente (`pointerEvents="box-none"` na camada). |
+  | Entrando | Desce de cima, partindo de fora da tela (`translateY` de −(altura + `insets.top` + `spacing.sm`) a 0), com opacidade 0 → 1, `motion.duration.normal`, curva `standard`. |
+  | Visível | Fica `motion.inAppNoticeMs` (4 s); **8 s** com leitor de tela ativo. |
+  | Pressionado | Sobreposição `pressedOverlay` no cartão inteiro. O tempo pausa enquanto o dedo está no cartão e volta a contar (o que faltava) ao soltar. |
+  | Arrastando | Segue o dedo para cima 1:1; para baixo, no máximo 8 (resistência). Tempo pausado. |
+  | Substituído | Novo evento com o aviso na tela: o cartão fica parado, o conteúdo troca com fade `motion.duration.fast`, o tempo reinicia e o novo conteúdo é anunciado. Se estava saindo, volta para 0. Nunca empilha. |
+  | Saindo | Por tempo: sobe para fora com opacidade 1 → 0, `motion.duration.fast`. Por toque: some com fade `fast` enquanto o destino abre. |
+  | Reduzir movimento | Sem deslizar na entrada e na saída: só opacidade, `fast`. O arraste continua seguindo o dedo; ao soltar, só fade. |
+- **Gestos:** tocar (movimento < 8 nos dois eixos) abre o destino e fecha o aviso. Deslizar para cima dispensa ao soltar com deslocamento ≤ −24 ou velocidade para cima ≥ 0,5 px/ms; abaixo disso, volta à posição com `normal`. Arraste horizontal não faz nada. Usa `PanResponder` + `Animated` (sem biblioteca nova; Expo Go).
+- **Abrir o destino:** chat pelo mesmo caminho da lista (`useOpenChat`); com outro chat aberto, troca para o novo. Pedidos: aba Pedidos com o seletor em Recebidos (o aviso aparece mesmo com essa aba na tela, BR-PSH-008). O rascunho do chat de onde saiu continua salvo (`useComposerDraft`).
+- **Convivência (regra: os três nunca se sobrepõem):**
+  - **Teclado:** o aviso fica no topo e não muda de posição com o teclado; não pega o foco nem chama `Keyboard.dismiss` (o texto digitado continua). Só a navegação do toque fecha o teclado.
+  - **Snackbar:** sempre embaixo (acima da tab bar ou do teclado); o aviso, sempre em cima. Podem aparecer juntos; cada um tem o seu tempo e a sua fila (um por vez cada). Não se tocam nem no pior caso (iPhone SE, 200%, teclado aberto: aviso termina em ≈ 170, Snackbar começa em ≈ 250).
+  - **Faixa "Sem conexão" (`ConnectionBanner`):** fica logo abaixo do cabeçalho, na área que o aviso pode cobrir. Quando ela aparece, o aviso visível sai na hora (saída por tempo) e nenhum aviso novo aparece enquanto ela estiver visível. O evento continua nos contadores.
+  - **Modais** (`ActionSheet`, prévia de envio de imagem, visualizador de imagem, `Alert` nativo): ficam acima da camada do aviso. Enquanto um deles estiver aberto, nenhum evento gera aviso, nem depois de fechar; o evento fica só nos contadores (BR-PSH-007). Se um aviso já estiver na tela quando um deles abre, ele continua o seu tempo por baixo, sem ação extra.
+- **Quando não aparece:** com o chat daquela conversa em foco (a tela Chat dela está no topo da navegação); eventos anteriores à abertura do app (BR-PSH-004) ou ocorridos em segundo plano (FR-PSH-003); mensagens minhas de outro aparelho ou de bloqueados (BR-PSH-002); edições e mensagens apagadas; sem internet (§9 dos requisitos) e eventos recebidos na volta da conexão (BR-PSH-006); com `ActionSheet`, prévia de imagem, visualizador ou `Alert` aberto (BR-PSH-007). **[MSG-04]** conversas arquivadas.
+- **Acessibilidade:**
+  - Ao aparecer ou ser substituído: `AccessibilityInfo.announceForAccessibility(anúncio)` (coluna "Anúncio" acima). Sem `accessibilityLiveRegion` no cartão, para não ler duas vezes. O foco do leitor **não** é movido para o aviso.
+  - Cartão: `accessible`, `accessibilityRole="button"`, `accessibilityLabel` = o anúncio, `accessibilityHint` = "Abre a conversa." (mensagens e pedido aceito) ou "Abre os pedidos recebidos." (pedido recebido). Avatar e ícones decorativos.
+  - Alternativa ao deslizar: `accessibilityActions` = `activate` (abre) e `dismiss` com rótulo "Dispensar aviso"; no iOS, também o gesto de escape (`onAccessibilityEscape`). Sem leitor, o próprio tempo dispensa o aviso.
+  - Tempo de 8 s com leitor de tela ativo (`useScreenReaderEnabled`).
+- **Contraste:** título `onSurface`/`surfaceRaised` 17,12:1 (claro) e 11,52:1 (escuro); texto e ícone `onSurfaceVariant`/`surfaceRaised` 6,38:1 e 7,70:1; ícone de pedido `onPrimaryContainer`/`primaryContainer` 10,34:1 e 8,17:1. Todos AA.
 
 ## 20. Complete seu cadastro (SEC, STEP-SEC-02)
 
