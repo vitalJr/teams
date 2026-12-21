@@ -1,7 +1,7 @@
 # Teams — índice de requisitos
 
-> Atualizado em 2026-12-18. Responsável: `business-analyst-senior`.
-> **Status: fases 1 e 2 concluídas. Fase 3 em planejamento parcial (§4.3): imagens (ATT) priorizadas pelo usuário em 2026-12-18; seletor de emojis cancelado no mesmo dia. STEP-ATT-01 concluído em 2026-12-18 (commit aprovado pelo usuário sem o teste manual no aparelho; o teste manual fica para depois do STEP-ATT-02); STEP-ATT-02 e 03 prontos para desenvolvimento.**
+> Atualizado em 2026-12-21. Responsável: `business-analyst-senior`.
+> **Status: fases 1 e 2 concluídas. Fase 3: imagens (ATT) concluídas em 2026-12-18 (STEP-ATT-01 a 03; PR #59, #60 e a correção #61, no `master`); seletor de emojis cancelado no mesmo dia. O restante da fase 3 (GRP, PRS, MSG, PSH e STEP-DSG-10) foi planejado em 2026-12-18 (§4.3, ondas 13–16) e as perguntas foram respondidas em 2026-12-21 (§9). A onda 13 começou pelo STEP-PSH-01. Recomendada antes da onda 13 uma rodada do `ui-designer-senior` para PRS e MSG (§4.3). As confirmações seguintes (Q-GRP-2, Q-PRS-3, Q-MSG-5) também foram aceitas no mesmo dia; não há perguntas em aberto na fase 3. **STEP-PSH-01: Implementado; teste manual do dono aprovado em 2026-12-21; commit em preparação.** Fase 4 a planejar.**
 
 ## 1. Contexto e restrições
 
@@ -17,7 +17,7 @@
 
 ## 2. Como está organizado
 
-Cada funcionalidade tem seu documento em `docs/requirements/<funcionalidade>/README.md`. Os documentos das fases 1 e 2 têm 15 seções, com a §13 "Ordem de implementação"; os das fases 3 e 4 ainda têm 14 e ganham essa seção quando forem planejados (já tem: attachments).
+Cada funcionalidade tem seu documento em `docs/requirements/<funcionalidade>/README.md`. Os documentos das fases 1 e 2 têm 15 seções, com a §13 "Ordem de implementação"; os da fase 3 também têm a §13 (attachments, group-chats, presence-and-read-receipts, message-and-conversation-management, push-notifications); o da fase 4 (account-deletion) ainda tem 14 e ganha essa seção quando for planejado.
 Os IDs têm prefixo por funcionalidade (por exemplo, `FR-REQ-003`, `BR-DEL-002`), para serem citados por design e desenvolvimento.
 A linha de base do comportamento atual está em [`current/`](current/README.md) (as-is).
 
@@ -57,11 +57,11 @@ A linha de base do comportamento atual está em [`current/`](current/README.md) 
 | 2 | #3 | Remover e bloquear | [contact-management](contact-management/README.md) | Pronto |
 | 2 | #9 | Conta mais segura + Minha conta | [account-security](account-security/README.md) | Pronto |
 | 2 | #10 | Perfil (nome + foto compacta) | [profile](profile/README.md) | Pronto |
-| 3 | #16 | Conversas em grupo | [group-chats](group-chats/README.md) | Pronto |
-| 3 | #13 | Online, digitando, lida | [presence-and-read-receipts](presence-and-read-receipts/README.md) | Pronto |
-| 3 | #14 | Editar/apagar mensagens, arquivar | [message-and-conversation-management](message-and-conversation-management/README.md) | Pronto |
-| 3 | #6 | Notificações dentro do app (reduzida) | [push-notifications](push-notifications/README.md) | Pronto |
-| 3 | #15 | Imagens comprimidas (reduzida) | [attachments](attachments/README.md) | STEP-ATT-01 concluído; STEP-ATT-02 e 03 prontos |
+| 3 | #16 | Conversas em grupo | [group-chats](group-chats/README.md) | Pronto; passos STEP-GRP-03 a 05 definidos (§4.3); Q-GRP-1 = A (FR-GRP-007) em 2026-12-21; S-GRP-1 confirmada (Q-GRP-2 = A) |
+| 3 | #13 | Online, digitando, lida | [presence-and-read-receipts](presence-and-read-receipts/README.md) | Pronto; passos STEP-PRS-01 a 03 definidos (§4.3); Q-PRS-1 e Q-PRS-2 = A em 2026-12-21; S-PRS-3 a 5 confirmadas (Q-PRS-3 = A) |
+| 3 | #14 | Editar/apagar mensagens, arquivar | [message-and-conversation-management](message-and-conversation-management/README.md) | Pronto; passos STEP-MSG-01 a 05 definidos (§4.3); Q-MSG-1 a 4 respondidas em 2026-12-21; S-MSG-5 confirmada (Q-MSG-5 = A) |
+| 3 | #6 | Notificações dentro do app (reduzida) | [push-notifications](push-notifications/README.md) | Pronto; passo STEP-PSH-01 definido (§4.3); Q-PSH-1 = A em 2026-12-21; **STEP-PSH-01: Implementado; teste manual do dono aprovado em 2026-12-21; commit em preparação** |
+| 3 | #15 | Imagens comprimidas (reduzida) | [attachments](attachments/README.md) | **Concluído** em 2026-12-18: STEP-ATT-01 (PR #59), STEP-ATT-02 e 03 (PR #60, 7b64aeb) e correção do rótulo do visualizador (PR #61, b475811), no `master` |
 | 3 | novo (2026-12-18) | Seletor de emojis no chat, como no WhatsApp | [emoji-picker](emoji-picker/README.md) | **Cancelado** em 2026-12-18 (emojis já vêm do teclado do aparelho; achados em L-DLV-4) |
 | 4 | #1 | Exclusão de conta | [account-deletion](account-deletion/README.md) | Pronto |
 
@@ -110,7 +110,7 @@ Independentes, a qualquer momento: SRC-01, UNR-03
 
 **Comportamento aceito na publicação do STEP-GRP-02 (D-WIPE, substitui a abordagem da BA-13):** os dados de chat do projeto Firebase real são apagados e o app recomeça do zero; a aba Conversas começa vazia para todos. Não há limpeza tardia nem tratamento de resumos no formato antigo. Alcance confirmado pelo usuário em 2026-12-11: são apagados **`conversations` e `messages`** (o histórico anterior deixa de existir). Usuários, índice de e-mails, contatos e pedidos não são afetados.
 
-**Passos das fases 3 e 4:** a fase 3 está sendo planejada por partes (§4.3: imagens primeiro). Os demais passos (STEP-GRP-03 em diante, PRS, MSG, PSH e STEP-DSG-10 a 12) e a fase 4 serão definidos depois. A fase 2 está na §4.2.
+**Passos das fases 3 e 4:** a fase 3 está na §4.3 (imagens concluídas; GRP, PRS, MSG, PSH e STEP-DSG-10 planejados em 2026-12-18). A fase 4 (e o STEP-DSG-11) será definida depois; o STEP-DSG-12 fica para depois da fase 4. A fase 2 está na §4.2.
 
 ### 4.2 Ordem de implementação da fase 2
 
@@ -127,7 +127,7 @@ Cada documento da fase 2 tem a §13 com os passos em detalhe: [contact-requests]
 | — | ~~STEP-DSG-09~~ (concluído em 2026-12-18 com os 10 passos originais de ACS, REQ, CON e PRF; o STEP-PRF-04, criado depois, faz a própria revisão visual e não reabre o DSG-09) | ondas 7–9 | — |
 | backlog | STEP-REQ-02 (expiração e intervalo após recusa, **adiado**) | STEP-REQ-01, STEP-CON-02 | `declinedRequests` e regras de prazo |
 
-Ficam para outras fases: FR-CON-004 "conta excluída", o perfil público apagado e o pedido de quem excluiu a conta (fase 4); BR-PRF-006, nome copiado em grupos (fase 3); presença offline ao sair, parte da BR-ACS-005 (fase 3). Sem fase definida: STEP-REQ-02.
+Ficam para outras fases: FR-CON-004 "conta excluída", o perfil público apagado e o pedido de quem excluiu a conta (fase 4); BR-PRF-006, nome copiado em grupos (fase 3, STEP-GRP-04); presença offline ao sair, parte da BR-ACS-005 (fase 3, STEP-PRS-01). Sem fase definida: STEP-REQ-02.
 
 ```
 ACS-01 (concluído) ─┬─ ACS-02 (concluído)
@@ -155,29 +155,62 @@ Nesses casos, fazer em sequência ou combinar a ordem dos merges.
 
 **Publicação do STEP-REQ-01 (Q-REQ-1 = A, mantida em 2026-12-14):** os pedidos pendentes (`contactRequests`) do projeto Firebase real são apagados na publicação, como na D-WIPE. Sem expiração, um pedido antigo sem `sentRequests` travaria o reenvio para sempre, então a limpeza continua necessária. Usuários, índice de e-mails, contatos, conversas e mensagens não são afetados.
 
-### 4.3 Ordem de implementação da fase 3 (parcial)
+### 4.3 Ordem de implementação da fase 3
 
-Pedido do usuário em 2026-12-18: "Gostaria de envio de emojis nas mensagens e gostaria tambem de envio de imagens". Imagens ([attachments](attachments/README.md#13-ordem-de-implementação)) vêm antes do restante da fase 3. O seletor de emojis foi cancelado no mesmo dia ("ja é possivel enviar pelo teclado do aparelho pode cancelar esta feature"; registro em [emoji-picker](emoji-picker/README.md)). Mesmas regras da §4.1. Pré-requisito: fase 2 concluída.
+Pedido do usuário em 2026-12-18: "Gostaria de envio de emojis nas mensagens e gostaria tambem de envio de imagens". Imagens ([attachments](attachments/README.md#13-ordem-de-implementação)) vieram antes do restante da fase 3 e estão **concluídas**. O seletor de emojis foi cancelado no mesmo dia ("ja é possivel enviar pelo teclado do aparelho pode cancelar esta feature"; registro em [emoji-picker](emoji-picker/README.md)). O restante da fase 3 foi planejado em 2026-12-18 (pedido do usuário: "analisar a ordem de implementação. Não implementar nada agora"). Mesmas regras da §4.1: cada passo deixa o app funcionando e pode ser publicado sozinho; regras do banco e app do mesmo passo são publicados juntos. Pré-requisito: fase 2 concluída.
 
-| Onda | Passos (paralelos dentro da onda) | Depende de | Dados (DM) |
-|---|---|---|---|
-| 11 | ~~STEP-ATT-01~~ (concluído em 2026-12-18; commit aprovado pelo usuário sem o teste manual no aparelho; o teste manual fica para depois do STEP-ATT-02) | fase 2 | DM-12 (publicado em `teams-fc3ac`) |
-| 12 | STEP-ATT-02 (enviar imagem) · STEP-ATT-03 (salvar no aparelho) | STEP-ATT-01 | — |
+Detalhes de cada passo: [group-chats §13](group-chats/README.md#13-ordem-de-implementação) (GRP), [presence-and-read-receipts §13](presence-and-read-receipts/README.md#13-ordem-de-implementação) (PRS), [message-and-conversation-management §13](message-and-conversation-management/README.md#13-ordem-de-implementação) (MSG), [push-notifications §13](push-notifications/README.md#13-ordem-de-implementação) (PSH) e [design-refresh §13](design-refresh/README.md#13-ordem-de-implementação) (STEP-DSG-10).
+
+**Ondas** (Q-F3-1 = A, confirmada pelo usuário em 2026-12-21):
+
+| Onda | Passos (paralelos dentro da onda) | Depende de | Dados (DM) | Bloqueado por |
+|---|---|---|---|---|
+| 11 | ~~STEP-ATT-01~~ (concluído, PR #59) | fase 2 | DM-12 (publicado em `teams-fc3ac`) | — |
+| 12 | ~~STEP-ATT-02~~ · ~~STEP-ATT-03~~ (concluídos, PR #60; correção PR #61) | STEP-ATT-01 | — | — |
+| 13 | STEP-PSH-01 (implementado; teste manual do dono aprovado em 2026-12-21; commit em preparação) · STEP-PRS-01 · STEP-MSG-01 · STEP-MSG-04 (nenhum depende de grupos) | fase 2 | DM-10 (`presence`, `privacySettings`, V5) · DM-11 (`hiddenMessages`) · `archivedAt` já existe | — |
+| 14 | STEP-GRP-03 · STEP-MSG-05 | STEP-ATT-02 (GRP-03); STEP-MSG-04 (MSG-05) | **DM-9** (grupos, completo) · `clearedAt` já existe | — |
+| 15 | STEP-GRP-04 · STEP-MSG-02 · STEP-PRS-02 | STEP-GRP-03 (todos); STEP-MSG-01 (MSG-02) | DM-11 (W14) · DM-10 (`typing`) | — |
+| 16 | STEP-GRP-05 · STEP-MSG-03 · STEP-PRS-03 | STEP-GRP-04 (GRP-05); STEP-MSG-02 (MSG-03); STEP-PRS-01 e STEP-GRP-03 (PRS-03) | DM-11 (W15, V7, apagar anexo) · DM-10 (`chatReads`, W17 completo) | — |
+| — | STEP-DSG-10 (sem entrega isolada: concluído quando os passos acima estiverem prontos e o UI revisar) | ondas 11–16 | — | — |
 
 ```
-ATT-01 (concluído) ─┬─ ATT-02
-                    └─ ATT-03
+ATT-01 ─┬─ ATT-02 ── GRP-03 ─┬─ GRP-04 ── GRP-05
+        └─ ATT-03            ├─ PRS-02
+                             ├─ MSG-02 (+ MSG-01) ── MSG-03
+                             └─ PRS-03 (+ PRS-01)
+Sem dependência de grupos: PSH-01 · PRS-01 · MSG-01 · MSG-04 ── MSG-05
+(ATT-01 a 03 concluídos)
 ```
 
-**Ordem sequencial recomendada:** ~~ATT-01~~ → ATT-02 → ATT-03. Motivo: o ATT-01 deixa quem recebe pronto antes de alguém enviar; o ATT-03 é independente do ATT-02.
+**Ordem sequencial recomendada** (um passo por vez, para quem trabalha sozinho; confirmada com a Q-F3-1 = A em 2026-12-21; **PSH-01**: implementado; teste manual do dono aprovado em 2026-12-21; commit em preparação): ~~ATT-01~~ → ~~ATT-02~~ → ~~ATT-03~~ → PSH-01 → PRS-01 → MSG-01 → MSG-04 → MSG-05 → GRP-03 → GRP-04 → GRP-05 → MSG-02 → MSG-03 → PRS-02 → PRS-03. Motivo:
+1. Primeiro o que não depende de grupos, é pequeno e bem visível: avisos no app (só app, sem dado novo), online e visto por último (fecha a pendência da BR-ACS-005), menu da mensagem, arquivar e apagar conversa (`archivedAt` e `clearedAt` já estão nas regras).
+2. Depois os grupos (a maior mudança de regras da fase 3, DM-9), em três passos: conversar, criar e sair, administrar.
+3. Por último o que precisa valer igual no 1:1 e no grupo (editar, apagar para todos, digitando, lida). Feitos depois do STEP-GRP-03, cada um é construído e testado uma vez só para os dois tipos de conversa, sem voltar ao código depois.
 
-**Cuidados no paralelismo:** ATT-02 e ATT-03 tocam o `ImageViewer`/`ImageBubble` criados no ATT-01; `MessageComposer`/`ChatFooter`, `chat.service.ts` e outbox só no ATT-02. Combinar a ordem dos merges.
+**Mudanças de dados (para o `data-architect-nosql-senior`):** STEP-PRS-01 (`presence`, `privacySettings`, V5), STEP-MSG-01 (`hiddenMessages`, e como a aba Conversas sabe que a última mensagem foi escondida por mim, BR-MSG-009), STEP-GRP-03 (DM-9 completo: `chats`, `chatMembers`, ramos de grupo de `messages`, `conversations` e `attachments`, W12, W13 em grupo, W20–W25), STEP-MSG-02 (edição, W14), STEP-PRS-02 (`typing`), STEP-MSG-03 (W15, V7, exclusão de anexo), STEP-PRS-03 (`chatReads`). STEP-MSG-04 e 05 só conferem os testes de `archivedAt`/`clearedAt`. STEP-PSH-01, STEP-GRP-04 e STEP-GRP-05: só app.
 
-**Dependências com o restante da fase 3 (ainda sem passos):**
-- MSG "apagar para todos" precisa apagar também `attachments` (BR-ATT-004): vem depois do STEP-ATT-01.
-- Grupos precisam estender o envio de imagem (W13) para até 20 membros: o passo de mensagens em grupo vem depois do STEP-ATT-02, ou o inclui.
-- Avisos dentro do app (PSH) mostram "Foto" ou a legenda: depois do STEP-ATT-01.
-- O planejamento desses itens pode ficar para depois sem mudar a ordem acima.
+**Design (para o `ui-designer-senior`):** pronto para PSH (screens.md §19) e quase pronto para GRP (screens.md §18; faltam o aviso de quem saiu, a entrada "Novo grupo", renomear e o texto da promoção). **Não existe para PRS nem para MSG**: recomendada (mantida em 2026-12-21) uma rodada do UI para os dois antes da onda 13, já com os textos decididos (BR-PRS-007, BR-MSG-007 a 009) (lista em [design-refresh §13, STEP-DSG-10](design-refresh/README.md#step-dsg-10--partes-visuais-da-fase-3)).
+
+**Custo (Spark, Expo Go):** nenhum passo precisa de serviço pago nem de build nativo; não há corte de escopo recomendado por custo. Pontos a acompanhar no console do Firebase: envio em grupo grava até ~120 caminhos por mensagem e cada mensagem é baixada por até 19 membros (as imagens completas só ao tocar); "digitando" grava no máximo 1 vez a cada 3 s por pessoa digitando; a presença não abre conexões novas (usa a mesma do app).
+
+**Cuidados no paralelismo:** passos da mesma onda tocam os mesmos arquivos:
+- `database.rules.json` e `rules-tests/`: PRS-01 e MSG-01 (onda 13); GRP-03 (14); MSG-02 e PRS-02 (15); MSG-03 e PRS-03 (16). Fazer em sequência ou combinar a ordem dos merges; MSG-02 e MSG-03 mexem na mesma regra de `messages` e são sempre sequenciais.
+- `ConversationsTab`/`ConversationListItem`: MSG-04, MSG-05, GRP-03, PRS-02 ("digitando" na prévia).
+- `ChatScreen`, `MessageList`, `MessageBubble`: MSG-01, GRP-03, MSG-02, MSG-03, PRS-03. `ChatHeaderTitle`: PRS-01, PRS-02, GRP-03.
+- `chat.service.ts` (W11, W12, W13): GRP-03, PRS-02 (linha de `typing`), MSG-02, MSG-03.
+- Aba Conta (Privacidade): PRS-01 e PRS-03. `RootNavigator` e `navigation/types.ts`: PSH-01 (provider), MSG-04 (Arquivadas), GRP-04 (Novo grupo, Dados do grupo).
+
+**Itens entre funcionalidades (onde ficam):**
+- MSG "apagar para todos" apaga também `attachments` (BR-ATT-004) → STEP-MSG-03.
+- Envio de imagem (W13) em grupos de até 20 membros → STEP-GRP-03.
+- Aviso no app com "Foto" ou a legenda → STEP-PSH-01; formato de grupo e avisos de sistema só sobre mim (BR-PSH-005) → STEP-GRP-03; sem aviso de arquivadas → STEP-MSG-04.
+- Mensagem de sistema só com "Apagar para mim" (BR-MSG-007): menu no STEP-GRP-03 (o STEP-MSG-01 vem antes); recusa de "apagar para todos" no STEP-MSG-03.
+- BR-PRF-006 (nome copiado em grupos) → STEP-GRP-04. Presença offline ao sair (BR-ACS-005) → STEP-PRS-01.
+- Pendências do STEP-SRC-03: arquivada fora da busca (BR-SRC-006) → STEP-MSG-04; `forget()` ao apagar conversa (BR-SRC-007) → STEP-MSG-05.
+- "Histórico somente leitura até apagar a conversa" de quem saiu do grupo (FR-GRP-003) → apagar conversa vem do STEP-MSG-05.
+- Verificação visual do STEP-DSG-08 (fase 1) → feita junto com a do STEP-DSG-10, no fim da fase 3 (Q-DSG-1 = A).
+
+**Regressão em todo passo (RG):** a mesma da §4.1, mais o que cada passo lista em "O que deve continuar funcionando".
 
 ## 5. Funcionalidades reduzidas pelo custo zero
 
@@ -218,7 +251,11 @@ As perguntas abertas em 2026-12-14 (Q-REQ-2, Q-REQ-3, Q-CON-2) foram respondidas
 
 As perguntas do STEP-CON-02 abertas em 2026-12-17 (Q-CON-3, Q-CON-4, Q-CON-5) foram respondidas no mesmo dia (seção 9).
 
-As perguntas das imagens (Q-ATT-1, Q-ATT-2) foram respondidas em 2026-12-18 e as suposições S-ATT-2 a S-ATT-5 aceitas sem objeção ([attachments §14](attachments/README.md#14-registro-de-decisões)). As do seletor de emojis foram retiradas com o cancelamento. **Nenhuma em aberto.**
+As perguntas das imagens (Q-ATT-1, Q-ATT-2) foram respondidas em 2026-12-18 e as suposições S-ATT-2 a S-ATT-5 aceitas sem objeção ([attachments §14](attachments/README.md#14-registro-de-decisões)). As do seletor de emojis foram retiradas com o cancelamento.
+
+As perguntas do planejamento do restante da fase 3 (Q-F3-1, Q-GRP-1, Q-PSH-1, Q-PRS-1, Q-PRS-2, Q-MSG-1 a Q-MSG-4, Q-DSG-1) foram respondidas em 2026-12-21 (seção 9). **Nenhuma pergunta da fase 3 bloqueia o início da onda 13.**
+
+As confirmações abertas no mesmo dia (Q-MSG-5, Q-GRP-2, Q-PRS-3) foram aceitas em 2026-12-21 ("aceito todas as recomendações", seção 9). **Não há perguntas em aberto.**
 
 ## 8. Suposições (todas confirmadas em 2026-12-10, Q16 = A)
 
@@ -240,11 +277,15 @@ As perguntas das imagens (Q-ATT-1, Q-ATT-2) foram respondidas em 2026-12-18 e as
 | S-PRF-1 | Foto compacta de 128 px, até 15 KB. |
 | S-PSH-2 | A faixa do aviso no app dura 4 s. |
 | S-PRS-1 | A privacidade de presença e leitura é recíproca e vem ligada por padrão. |
-| S-PRS-2 | Em grupo, ✓✓ só quando todos leram. |
+| S-PRS-2 | Em grupo, ✓✓ só quando todos os membros que contam leram: ativos que entraram até o horário da mensagem e não saíram, exceto o autor (reescrita em 2026-12-21, Q-PRS-2 = A, BR-PRS-008). |
 | S-MSG-1 | Editar em até 15 min; apagar para todos em até 60 min. |
 | S-MSG-2 | "Apagar para todos" remove o texto do banco (exceção à Q8, por ação do autor). |
 | S-ATT-1 | Imagem completa de até 150 KB / 1024 px; miniatura de até 4 KB (alterada pela BA-9). |
 | S-ATT-2 a S-ATT-5 | Prazo de 15 s para imagem; sem edição na prévia; imagem baixada só na memória; legenda na busca. **Aceitas sem objeção em 2026-12-18** ([attachments §12](attachments/README.md#12-suposições)). |
+
+**Confirmadas em 2026-12-21 (Q-MSG-4 = A):** S-MSG-3 (as ações de MSG pedem conexão no toque) e S-MSG-4 (o visualizador fecha se a imagem aberta é apagada para todos). Ver [message-and-conversation-management §12](message-and-conversation-management/README.md#12-suposições).
+
+**Confirmadas em 2026-12-21 (Q-MSG-5, Q-GRP-2 e Q-PRS-3 = A):** S-MSG-5 ("Arquivadas (n)" só com n ≥ 1), S-GRP-1 (promoção simultânea sem efeito e sem erro), S-PRS-3 (ordem dos nomes de quem digita), S-PRS-4 ("digitando" visível a todos os membros ativos do grupo; §3 de PRS corrigido), S-PRS-5 (sem membro que conte, fica ✓).
 
 Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora do escopo).
 
@@ -295,3 +336,9 @@ Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora d
 | 2026-12-18 | **Seletor de emojis cancelado (EMJ)** | Resposta do usuário: "ja é possivel enviar pelo teclado do aparelho pode cancelar esta feature". [emoji-picker](emoji-picker/README.md) mantido só como registro, marcado como cancelado; STEP-EMJ-01/02 e Q-EMJ-1 a 6 retirados da §4.3 e da §7; dependências do STEP-ATT-02 com EMJ retiradas. Achados sobre emojis no texto registrados como limitação L-DLV-4 em [message-delivery-status](message-delivery-status/README.md) §11, sem trabalho novo. Nenhuma regra de negócio alterada. |
 | 2026-12-18 | **Q-ATT-1 = A, Q-ATT-2 = B (ATT)** | Resposta do usuário: "ATT-1A ATT-2B". Imagem pendente descartada ao sair da conta, com a legenda devolvida ao campo se for a última pendente (BR-ATT-008); texto do campo vira legenda inicial e volta ao cancelar (BR-ATT-012). S-ATT-2 a S-ATT-5 aceitas sem objeção. STEP-ATT-02 desbloqueado; STEP-ATT-01 a 03 prontos. Nenhuma pergunta em aberto. |
 | 2026-12-18 | **STEP-ATT-01 concluído (ATT)** | Pedido do usuário: "pode comitar então para que eu possa fazer o merge." — commit aprovado pelo usuário sem o teste manual no aparelho; o teste manual fica para depois do STEP-ATT-02. Regras DM-12 já publicadas em `teams-fc3ac`. Verificações automáticas, revisão de código e limitações em [attachments §13](attachments/README.md#13-ordem-de-implementação). Ainda sem commit e sem PR. Nenhuma regra de negócio alterada. |
+| 2026-12-18 | **STEP-ATT-02 e 03 concluídos; imagens concluídas (ATT)** | STEP-ATT-01 no `master` (PR #59); STEP-ATT-02 e 03 juntos no PR #60 (7b64aeb, merge 17c4520), com teste manual do dono aprovado; correção do rótulo de status do visualizador no PR #61 (b475811, merge 26684f7). Status da §4 e da primeira linha corrigidos. Nenhuma regra alterada. |
+| 2026-12-18 | **Planejamento do restante da fase 3 (GRP, PRS, MSG, PSH, DSG)** | Pedido do usuário: "analisar a ordem de implementação. Não implementar nada agora". Adicionada a §13 em presence-and-read-receipts (STEP-PRS-01 a 03), message-and-conversation-management (STEP-MSG-01 a 05) e push-notifications (STEP-PSH-01), com seções renumeradas para 15; STEP-GRP-03 a 05 em group-chats; STEP-DSG-10 a 12 em design-refresh. §4.3 completada (ondas 13–16, ordem sequencial, dados, design, custo, paralelismo). Abertas Q-F3-1, Q-GRP-1, Q-PSH-1, Q-PRS-1, Q-PRS-2, Q-MSG-1 a Q-MSG-4 e Q-DSG-1 (§7). Suposições novas a confirmar: S-MSG-3 e S-MSG-4. Nenhuma regra de negócio alterada; nada implementado. |
+| 2026-12-21 | **Respostas do planejamento do restante da fase 3** | Resposta do usuário: "todas as recomendadas". Q-F3-1 = A (ondas 13–16 como na §4.3) · Q-GRP-1 = A (criada a FR-GRP-007 e a BR-GRP-012: promover sem rebaixar, "{ator} tornou {nome} administrador") · Q-PSH-1 = A (BR-PSH-005: aviso só quando me adicionam ou me incluem na criação) · Q-PRS-1 = A (BR-PRS-007: "Ana está digitando…", "Ana e Bruno estão digitando…", "3 pessoas estão digitando…") · Q-PRS-2 = A (BR-PRS-008 e S-PRS-2 reescrita: contam só membros que entraram antes da mensagem e não saíram) · Q-MSG-1 = A (BR-MSG-007: mensagem de sistema só com "Apagar para mim") · Q-MSG-2 = B (BR-MSG-008: arquivada com não lidas conta no badge; "Arquivadas (n)" = nº de conversas arquivadas) · Q-MSG-3 = B (BR-MSG-009: prévia sem texto até a próxima mensagem) · Q-MSG-4 = A (S-MSG-3 e S-MSG-4 confirmadas) · Q-DSG-1 = A (verificação do STEP-DSG-08 junto com a do STEP-DSG-10, no fim da fase 3). Coluna "Bloqueado por" e status da §4 atualizados; fase 3 pronta para começar pela onda 13 (próximo: STEP-PSH-01), com a rodada do UI para PRS e MSG recomendada antes. Novas suposições a confirmar, sem bloquear o início: S-MSG-5 (Q-MSG-5), S-GRP-1 (Q-GRP-2), S-PRS-3 a 5 (Q-PRS-3). Pendência técnica para o DADOS no STEP-MSG-01 (como saber que a última mensagem foi escondida). Nada implementado. |
+| 2026-12-21 | **Confirmações da fase 3; início do STEP-PSH-01** | Resposta do usuário: "aceito todas as recomendações". Q-MSG-5 = A (S-MSG-5) · Q-GRP-2 = A (S-GRP-1) · Q-PRS-3 = A (S-PRS-3, S-PRS-4, S-PRS-5; §3 de PRS corrigido). Notas de "Bloqueado por" da §4.3 retiradas; nenhuma pergunta em aberto. Na mesma mensagem o usuário mandou começar o STEP-PSH-01: status Em andamento (2026-12-21). |
+| 2026-12-21 | **Perguntas do design do STEP-PSH-01 (PSH)** | Perguntas P-PSH-D1 a D3 do `ui-designer-senior` (design-refresh §10). Resposta do usuário: "1A 2A 3B". Criados em [push-notifications](push-notifications/README.md): BR-PSH-006 (mensagens que chegam na volta da conexão não geram faixa; só contadores), BR-PSH-007 (com ActionSheet, prévia de imagem, visualizador ou Alert aberto, não há faixa, nem depois de fechar), BR-PSH-008 (pedido recebido gera faixa mesmo com Pedidos → Recebidos na tela) e FR-PSH-004. STEP-PSH-01 continua em andamento. |
+| 2026-12-21 | **STEP-PSH-01 implementado (PSH)** | Resposta do usuário: "testei manualmente. Aceito os 3 segundos. E pode fazer o commit das alterações". Criada a BR-PSH-009 em [push-notifications](push-notifications/README.md): nos 3 s após voltar ao primeiro plano ou a conexão voltar, nenhum evento gera faixa, só contadores (ligada a FR-PSH-003 e BR-PSH-006). Situação: Implementado; teste manual do dono aprovado em 2026-12-21; commit em preparação; ainda não concluído. |

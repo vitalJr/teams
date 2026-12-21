@@ -1,7 +1,7 @@
 # Envio de imagens
 
 > Proposta aprovada: **#15**, **reduzida** pela Q2 = B (sem Storage). Prefixo de IDs: `ATT`. Fase: **3**.
-> Status: **Funcionalidade concluída: todos os passos (STEP-ATT-01 a 03) no `master`. STEP-ATT-01: PR #59, commit cc04f9a. STEP-ATT-02 e STEP-ATT-03: juntos no PR #60 (commit 7b64aeb, merge 17c4520); teste manual do dono aprovado em 2026-12-18.** Q-ATT-1 = A e Q-ATT-2 = B respondidas em 2026-12-18; S-ATT-2 a S-ATT-5 aceitas sem objeção.
+> Status: **Funcionalidade concluída: todos os passos (STEP-ATT-01 a 03) no `master`. STEP-ATT-01: PR #59, commit cc04f9a. STEP-ATT-02 e STEP-ATT-03: juntos no PR #60 (commit 7b64aeb, merge 17c4520); teste manual do dono aprovado em 2026-12-18. Correção do rótulo de status do visualizador: PR #61 (commit b475811).** Q-ATT-1 = A e Q-ATT-2 = B respondidas em 2026-12-18; S-ATT-2 a S-ATT-5 aceitas sem objeção.
 > **2026-12-18:** documento conferido contra o código atual (fases 1 e 2 concluídas). Acrescentados: §13 "Ordem de implementação" (STEP-ATT-01 a 03; seções renumeradas para 15), FR-ATT-004 a FR-ATT-006, BR-ATT-007 a BR-ATT-012, S-ATT-2 a S-ATT-5 e as perguntas Q-ATT-1 e Q-ATT-2. BR-ATT-004 ajustada (a parte de "apagar para todos" só vale quando a MSG existir).
 
 ## 1. Visão geral
@@ -160,7 +160,7 @@ Detalhes técnicos: [data-model](../../data-model/README.md) (passo 12, W13 em [
 ## 13. Ordem de implementação
 
 > Agentes: **BA** = `business-analyst-senior` · **DADOS** = `data-architect-nosql-senior` · **UI** = `ui-designer-senior` · **MOB** = `dev-mobile-senior`.
-> **RG** = entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair, no Android e no iOS. **DM-12** = passo 12 do [data-model §11](../../data-model/README.md). Ordem entre funcionalidades: [índice §4.3](../README.md#43-ordem-de-implementação-da-fase-3-parcial).
+> **RG** = entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair, no Android e no iOS. **DM-12** = passo 12 do [data-model §11](../../data-model/README.md). Ordem entre funcionalidades: [índice §4.3](../README.md#43-ordem-de-implementação-da-fase-3).
 > Regras do banco e app do mesmo passo são publicados juntos. Rollback padrão: reverter o commit do passo e, se ele mudou `database.rules.json`, publicar a versão anterior das regras.
 > Design já existe: [components.md](../../design/design-refresh/components.md) (`ImageBubble`, `ImageViewer`, `ImageSendPreview`) e [screens.md §17](../../design/design-refresh/screens.md). A UI revisa o visual dentro de cada passo.
 

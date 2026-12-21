@@ -83,7 +83,7 @@ Nenhuma.
 > **RG** = fluxos essenciais que todo passo precisa manter funcionando, no Android e no iOS: entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair (aba Conta). **DM-n** = passo n da ordem do modelo de dados ([`data-model` §11](../../data-model/README.md)). Ordem entre funcionalidades: [índice §4.1](../README.md#41-ordem-de-implementação-da-fase-1).
 > Regras do banco e app do mesmo passo são publicados juntos (data-model §9). Rollback padrão: reverter o commit do passo e, se o passo mudou `database.rules.json`, publicar a versão anterior das regras.
 
-Os passos seguem a numeração da "Ordem de implementação sugerida" do design ([`docs/design/design-refresh/README.md`](../../design/design-refresh/README.md) §9): `STEP-DSG-NN` = passo NN do design. As fases 1 e 2 estão definidas aqui; os passos 10–12 serão detalhados quando as fases 3 e 4 forem planejadas. Ordem da fase 2 entre funcionalidades: [índice §4.2](../README.md#42-ordem-de-implementação-da-fase-2).
+Os passos seguem a numeração da "Ordem de implementação sugerida" do design ([`docs/design/design-refresh/README.md`](../../design/design-refresh/README.md) §9): `STEP-DSG-NN` = passo NN do design. As fases 1, 2 e 3 estão definidas aqui (o STEP-DSG-10 em 2026-12-18; ordem da fase 3 em [índice §4.3](../README.md#43-ordem-de-implementação-da-fase-3)); o STEP-DSG-11 será detalhado com a fase 4, e o STEP-DSG-12 fica para depois dela. Ordem da fase 2 entre funcionalidades: [índice §4.2](../README.md#42-ordem-de-implementação-da-fase-2).
 
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
@@ -94,9 +94,11 @@ Os passos seguem a numeração da "Ordem de implementação sugerida" do design 
 | STEP-DSG-05 | Estados de lista, avatares, faixa sem internet, snackbar | FR-DSG-001, FR-DSG-002, BR-DSG-001, BR-DSG-002 | DSG-04 | UI, MOB | **Concluído** (16b3c8a) |
 | STEP-DSG-06 | Chat: bolhas agrupadas, hora e separadores de data | FR-DSG-002; parte visual de FR-UNR-003 (hora na mensagem e separadores) | DSG-05 | UI, MOB | **Concluído** (16a8c3a) |
 | STEP-DSG-07 | Adicionar contato: erro no campo e snackbar | FR-DSG-002, BR-DSG-003 | DSG-05 | UI, MOB | **Concluído** (f80effc) |
-| STEP-DSG-08 | Partes visuais que dependem de outros requisitos da fase 1 | ver detalhe | passos de UNR, DLV, HIS, SRC | UI, MOB | A fazer (só `src/lib/dates.ts` existe) |
+| STEP-DSG-08 | Partes visuais que dependem de outros requisitos da fase 1 | ver detalhe | passos de UNR, DLV, HIS, SRC | UI, MOB | Passos da tabela concluídos; falta a verificação visual do UI, feita junto com a do STEP-DSG-10, no fim da fase 3 (Q-DSG-1 = A) |
 | STEP-DSG-09 | Partes visuais da fase 2 (rodada 2) | ver detalhe; BR-DSG-004 | passos de ACS, REQ, CON, PRF | UI, MOB | **Concluído** (2026-12-18, com os passos originais de ACS, REQ, CON e PRF; o STEP-PRF-04 fica fora) |
-| STEP-DSG-10 a 12 | Fase 3, fase 4 e limpeza final | — | fases 3–4 | — | A definir quando cada fase for planejada |
+| STEP-DSG-10 | Partes visuais da fase 3 (e verificação do STEP-DSG-08) | ver detalhe; BR-DSG-004, BR-DSG-005 | passos de ATT, PSH, PRS, MSG, GRP | UI, MOB | Em andamento (itens de ATT concluídos) |
+| STEP-DSG-11 | Partes visuais da fase 4 (exclusão de conta) | — | passos de DEL | UI, MOB | A definir quando a fase 4 for planejada |
+| STEP-DSG-12 | Limpeza final: imagens e dependências antigas; revisão do tema escuro e da fonte de 200% em todas as telas | §11 | STEP-DSG-10 e STEP-DSG-11 | UI, MOB | A fazer, depois da fase 4 (design §9, passo 12) |
 
 ### Passos concluídos (STEP-DSG-01 a 07)
 
@@ -121,7 +123,7 @@ Observação: o commit 0cf8b66 (anterior ao design) bloqueia o pedido cruzado **
 - **Depende de:** os passos listados na tabela acima.
 - **Agentes:** UI (revisa a tela de cada passo contra `docs/design/design-refresh/`), MOB.
 - **O que deve continuar funcionando:** RG e tudo o que foi listado nos passos concluídos.
-- **Pronto quando:** todos os passos da tabela (exceto fase 2) estão concluídos e o UI confirmou que as telas seguem o design nos temas claro e escuro e com fonte do sistema a 200% (§11).
+- **Pronto quando:** todos os passos da tabela (exceto fase 2) estão concluídos e o UI confirmou que as telas seguem o design nos temas claro e escuro e com fonte do sistema a 200% (§11). **Decisão de 2026-12-21 (Q-DSG-1 = A):** essa confirmação é feita na mesma revisão do UI que fecha o STEP-DSG-10, no fim da fase 3; os dois passos são concluídos juntos.
 
 ### STEP-DSG-09 — Partes visuais da fase 2 (rodada 2)
 
@@ -146,6 +148,34 @@ Observação: o commit 0cf8b66 (anterior ao design) bloqueia o pedido cruzado **
 - **O que deve continuar funcionando:** RG e tudo o que foi listado nos passos concluídos.
 - **Pronto quando:** todos os passos da tabela estão concluídos e o UI confirmou que as telas da fase 2 seguem o design nos temas claro e escuro e com fonte do sistema a 200% (§11), e que toda ação destrutiva nova (remover, bloquear, cancelar pedido, descartar alterações) pede confirmação com o botão destrutivo identificado (BR-DSG-004).
 
+### STEP-DSG-10 — Partes visuais da fase 3
+
+- **Escopo:** o passo 10 do design (imagens, grupos, `InAppNotice`), mais as partes de PRS e MSG, que o design ainda não tem. **Não é uma entrega isolada:** como nos STEP-DSG-08 e 09, cada item é construído dentro do passo da funcionalidade, que já lista UI e MOB:
+
+  | Item do design | Situação do design | Entregue em |
+  |---|---|---|
+  | `ImageBubble`, `ImageViewer`, prévia "Foto" | Pronto (screens.md §17) | STEP-ATT-01 (**concluído**) |
+  | Clipe, `ImageSendPreview` | Pronto | STEP-ATT-02 (**concluído**) |
+  | "Salvar no aparelho" | Pronto | STEP-ATT-03 (**concluído**) |
+  | `InAppNotice` | Pronto (screens.md §19) | STEP-PSH-01 |
+  | Subtítulo "online"/"visto por último" e Privacidade na aba Conta | **A desenhar** | STEP-PRS-01 |
+  | "digitando…" no chat e em Conversas; em grupo "Ana está digitando…", "Ana e Bruno estão digitando…", "3 pessoas estão digitando…" (BR-PRS-007) | **A desenhar** | STEP-PRS-02 |
+  | ✓✓ lida e a segunda opção de Privacidade | **A desenhar** | STEP-PRS-03 |
+  | Menu da mensagem (Copiar, Apagar para mim; menu por tipo, BR-MSG-007) e prévia sem texto (BR-MSG-009) | **A desenhar** | STEP-MSG-01 |
+  | Modo de edição e "(editada)" | **A desenhar** | STEP-MSG-02 |
+  | Balão e prévia "Mensagem apagada" | **A desenhar** | STEP-MSG-03 |
+  | Arquivar, "Arquivadas (n)" (n = conversas arquivadas, BR-MSG-008) e lista de arquivadas | **A desenhar** | STEP-MSG-04 |
+  | Apagar conversa | **A desenhar** (confirmação já definida em FR-MSG-006) | STEP-MSG-05 |
+  | Conversas e chat de grupo, `SenderLabel`, `SystemMessage`, "Você não faz mais parte deste grupo." | Pronto, menos o aviso de quem saiu (screens.md §18) | STEP-GRP-03 |
+  | Novo grupo, entrada na aba Conversas, Dados do grupo (ver), Sair | Pronto, menos a entrada (screens.md §18) | STEP-GRP-04 |
+  | Adicionar, remover, renomear, tornar administrador | Pronto, menos renomear e a mensagem de sistema da promoção (texto definido na FR-GRP-007) | STEP-GRP-05 |
+
+- **Recomendação (mantida em 2026-12-21):** o UI desenha os itens de PRS e MSG numa só rodada antes da onda 13 (antes do STEP-PRS-01 e do STEP-MSG-01), para manter o menu e os subtítulos coerentes entre si. O STEP-PSH-01 já tem design e não depende dessa rodada.
+- **Depende de:** os passos listados na tabela.
+- **Agentes:** UI (desenha o que falta e revisa a tela de cada passo contra `docs/design/design-refresh/`), MOB.
+- **O que deve continuar funcionando:** RG e tudo o que foi listado nos passos concluídos (DSG-01 a 09).
+- **Pronto quando:** todos os passos da tabela estão concluídos e o UI confirmou que as telas da fase 3 seguem o design nos temas claro e escuro e com fonte do sistema a 200% (§11), e que toda ação destrutiva nova (apagar mensagem, apagar conversa, sair do grupo, remover membro) pede confirmação com o botão destrutivo identificado (BR-DSG-004). A mesma revisão confirma as telas da fase 1 do STEP-DSG-08 (Q-DSG-1 = A).
+
 ## 14. Registro de decisões
 
 | Data | Decisão |
@@ -156,7 +186,9 @@ Observação: o commit 0cf8b66 (anterior ao design) bloqueia o pedido cruzado **
 | 2026-12-10 | Adicionada a §13 "Ordem de implementação" (fase 1), alinhada ao data-model §11 e ao design. Passos STEP-DSG-01 a 07 marcados como concluídos (commits 977c76a a f80effc). As seções seguintes foram renumeradas (14 e 15). Nenhuma regra de negócio foi alterada. |
 | 2026-12-12 | Definido o STEP-DSG-09 (fase 2, rodada 2), distribuído pelos passos de ACS, REQ, CON e PRF, como o STEP-DSG-08. O STEP-DSG-08 não foi alterado (verificação visual ainda pendente). Nenhuma regra de negócio foi alterada. |
 | 2026-12-18 | **STEP-DSG-09 concluído** com o STEP-PRF-03, último dos 10 passos originais da fase 2 (ACS, REQ, CON, PRF). O STEP-PRF-04 (FR-PRF-004), criado depois, faz a própria revisão visual e não reabre este passo. Nenhuma regra de negócio alterada. |
+| 2026-12-18 | Planejamento da fase 3: definido o STEP-DSG-10, distribuído pelos passos de ATT (concluídos), PSH, PRS, MSG e GRP, como os STEP-DSG-08 e 09. STEP-DSG-11 fica com a fase 4 e STEP-DSG-12 (limpeza) depois dela. Aberta a Q-DSG-1 (verificação visual pendente do STEP-DSG-08). Nenhuma regra de negócio alterada. |
+| 2026-12-21 | Resposta do usuário: "todas as recomendadas". **Q-DSG-1 = A:** a verificação visual do STEP-DSG-08 é feita junto com a do STEP-DSG-10, no fim da fase 3; os dois passos fecham juntos. Tabela do STEP-DSG-10 atualizada com os textos decididos (BR-PRS-007, BR-MSG-007 a 009, FR-GRP-007). Mantida a recomendação de uma rodada do UI para PRS e MSG antes da onda 13. Nenhuma regra de negócio de design alterada. |
 
 ## 15. Perguntas em aberto
 
-Nenhuma. Todas as perguntas foram respondidas em 2026-12-10.
+Nenhuma. A Q-DSG-1 foi respondida em 2026-12-21 (A, §14).
