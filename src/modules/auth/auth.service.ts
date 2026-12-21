@@ -20,6 +20,7 @@ import {
   isPermissionDenied,
 } from '../../lib/errors';
 import type { Unsubscribe } from '../../lib/realtime';
+import { endPresenceBeforeSignOut } from '../presence/presence.service';
 import { signUpProfileWrite } from '../profile/profile.writes';
 import { TimeoutError, withTimeout } from '../../lib/timeout';
 import { parseInput } from '../../lib/validation';
@@ -165,7 +166,15 @@ export async function signIn(input: unknown): Promise<void> {
 }
 
 export async function signOut(): Promise<void> {
-  await firebaseSignOut(auth);
+  // Ainda logado: as regras só aceitam a gravação offline do próprio dono.
+  const resumePresence = await endPresenceBeforeSignOut();
+  try {
+    await firebaseSignOut(auth);
+  } catch (error) {
+    // Continua logado: a presença volta a funcionar.
+    resumePresence();
+    throw error;
+  }
   profileCache = null;
 }
 

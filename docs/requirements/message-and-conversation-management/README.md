@@ -32,12 +32,12 @@
 
 **Editar:** segurar a minha mensagem → "Editar" → o campo é preenchido → alterar → enviar. A mensagem mostra "(editada)".
 **Apagar:** segurar → "Apagar" → escolher "Apagar para mim" ou "Apagar para todos" (este só dentro do prazo).
-**Arquivar:** na aba Conversas, deslizar ou segurar o item → "Arquivar". O item "Arquivadas (n)" aparece no topo da lista, com n = número de conversas arquivadas (BR-MSG-008).
+**Arquivar:** na aba Conversas, segurar o item → "Arquivar" (sem gesto de deslizar). Aparece "Conversa arquivada." com "Desfazer". O item "Arquivadas (n)" aparece no topo da lista, com n = número de conversas arquivadas (BR-MSG-008).
 
 ## 6. Requisitos funcionais
 
 **FR-MSG-001 — Copiar texto**
-- Dado uma mensagem de texto ou uma imagem com legenda, quando escolho "Copiar", então o texto (ou a legenda) vai para a área de transferência e vejo "Copiado".
+- Dado uma mensagem de texto ou uma imagem com legenda, quando escolho "Copiar", então o texto inteiro (ou a legenda inteira) vai para a área de transferência e vejo "Copiado" (BR-MSG-011).
 - Dado uma imagem sem legenda ou uma mensagem de sistema, então "Copiar" não aparece (BR-MSG-007).
 
 **FR-MSG-002 — Editar** (BR-MSG-001, BR-MSG-002, BR-MSG-007)
@@ -56,11 +56,13 @@
 - Dado que a mensagem que apaguei para mim é a última da conversa, então a prévia em Conversas fica sem texto (só nome e data), sem mudar a ordem nem o contador, até chegar outra mensagem (BR-MSG-009). Exemplo: apago "ok" (última) → o item mostra só "Bruno" e "14:05"; Bruno envia "oi" → a prévia mostra "oi".
 
 **FR-MSG-005 — Arquivar conversa** (BR-MSG-004)
-- Dado uma conversa, quando arquivo, então ela sai da lista principal e aparece em "Arquivadas".
+- Dado uma conversa, quando seguro o item e escolho "Arquivar", então ela sai da lista principal e aparece em "Arquivadas", e vejo "Conversa arquivada." com a ação "Desfazer" (BR-MSG-012).
+- Dado que toquei em "Desfazer", então a conversa volta para a lista principal (mesma regra de conexão, S-MSG-3).
 - Dado que chega uma nova mensagem numa conversa arquivada, então ela volta para a lista principal.
 - Dado uma conversa arquivada, quando escolho "Desarquivar", então ela volta para a lista principal.
 - Dado que arquivo uma conversa com 2 mensagens não lidas, então ela continua contando no badge de Conversas (BR-UNR-003, BR-MSG-008) até eu abri-la na lista de arquivadas.
-- Dado 3 conversas arquivadas, 1 delas com não lidas, então o item mostra "Arquivadas (3)" (BR-MSG-008).
+- Dado 3 conversas arquivadas, 1 delas com não lidas, então o item mostra "Arquivadas (3)" (BR-MSG-008) em negrito, e o leitor de tela diz "com mensagens não lidas" (BR-MSG-010).
+- Dado que nenhuma arquivada tem não lidas, então "Arquivadas (n)" aparece sem negrito.
 - Dado uma conversa arquivada com uma mensagem antiga "orçamento" já carregada, quando busco "orçamento" na aba Conversas, então ela não aparece; ao desarquivar, volta a aparecer (BR-SRC-006). Condição técnica: a busca só percorre a lista principal que recebe, então as arquivadas devem sair dessa lista **antes** da busca. *Pendência do STEP-SRC-03 (search §16.3), verificar ao implementar.*
 
 **FR-MSG-006 — Apagar conversa** (BR-MSG-005)
@@ -78,6 +80,9 @@
 - **BR-MSG-007.** Só mensagens de texto podem ser editadas. Mensagens de imagem (inclusive a legenda) não têm "Editar" e podem ser apagadas para todos conforme a BR-MSG-003. Mensagens de sistema só têm "Apagar para mim": sem "Copiar", sem "Editar" e sem "Apagar para todos", para ninguém (Q-MSG-1 = A). Exemplos: foto com legenda "praia" → menu mostra Copiar e Apagar, sem Editar; "Ana removeu Pedro" → menu mostra só "Apagar para mim", inclusive para a Ana.
 - **BR-MSG-006.** Mensagens de contas excluídas não podem ser editadas nem apagadas para todos por ninguém.
 - **BR-MSG-008.** Conversa arquivada com mensagens não lidas continua contando no badge de Conversas; a BR-UNR-003 não muda (Q-MSG-2 = B). O item "Arquivadas (n)" mostra o número de conversas arquivadas, com ou sem não lidas, e aparece só quando n ≥ 1 (S-MSG-5, confirmada em 2026-12-21). Exemplo: 2 arquivadas, uma com 4 não lidas, e nenhuma outra não lida → badge de Conversas = 1 e item "Arquivadas (2)".
+- **BR-MSG-010.** O item "Arquivadas (n)" fica em negrito quando ao menos uma conversa arquivada tem não lidas, sem número extra; o leitor de tela anuncia "com mensagens não lidas" (P-MSG-D1 = C). Exemplo: 2 arquivadas, uma com 4 não lidas → "Arquivadas (2)" em negrito; ao abrir e ler essa conversa → "Arquivadas (2)" sem negrito.
+- **BR-MSG-011.** O texto do balão não pode ser selecionado por partes; "Copiar" copia sempre o texto (ou a legenda) inteiro. Exemplo: balão "Reunião às 15h na sala 2" → "Copiar" copia a frase toda. Decisão de design aceita pelo usuário em 2026-12-21.
+- **BR-MSG-012.** O menu da mensagem e o da conversa abrem ao segurar (não há gesto de deslizar). Depois de arquivar, aparece "Conversa arquivada." com "Desfazer", que desarquiva; sem conexão, "Desfazer" segue a S-MSG-3 (nada muda e "Sem conexão com a internet."). Decisão de design aceita pelo usuário em 2026-12-21.
 - **BR-MSG-009.** Quando a última mensagem do resumo de uma conversa é uma que apaguei para mim, a prévia em Conversas fica sem texto (sem "Você:", sem "Foto"), mantendo nome, avatar, data, ordem e contador, até chegar uma mensagem nova; vale também se essa mensagem for depois editada ou apagada para todos pelo autor (Q-MSG-3 = B). Exemplo: apago "ok" (última, 14:05) → item "Bruno · 14:05" sem prévia; Bruno edita o "ok" → continua sem prévia; Bruno envia "oi" → prévia "oi".
 
 ## 8. Dados
@@ -119,15 +124,15 @@ Apenas o Realtime Database.
 > Agentes: **BA** = `business-analyst-senior` · **DADOS** = `data-architect-nosql-senior` · **UI** = `ui-designer-senior` · **MOB** = `dev-mobile-senior`.
 > **RG** = entrar → abas (Conversas, Contatos, Pedidos, Conta) → abrir um chat → enviar mensagem → sair, no Android e no iOS. **DM-11** = passo 11 do [data-model §11](../../data-model/README.md) (W14 a W19 em [write-sets](../../data-model/write-sets.md)). Ordem entre funcionalidades: [índice §4.3](../README.md#43-ordem-de-implementação-da-fase-3).
 > Regras do banco e app do mesmo passo são publicados juntos. Rollback padrão: reverter o commit do passo e, se ele mudou `database.rules.json`, publicar a versão anterior das regras.
-> **Design:** ainda não existe para MSG. O UI desenha cada parte no passo: menu da mensagem (segurar), modo de edição no composer e "(editada)", balão "Mensagem apagada", deslizar/segurar em Conversas, item "Arquivadas (n)" e a lista de arquivadas, confirmação de apagar conversa (BR-DSG-004).
+> **Design:** desenhado na rodada do STEP-DSG-10 de 2026-12-21 (design-refresh, decisões D41 e D42; screens.md). Antes, ainda não existia para MSG. O UI revisa cada parte no passo: menu da mensagem (segurar), modo de edição no composer e "(editada)", balão "Mensagem apagada", deslizar/segurar em Conversas, item "Arquivadas (n)" e a lista de arquivadas, confirmação de apagar conversa (BR-DSG-004).
 > **Já pronto no banco:** `archivedAt` e `clearedAt` em `conversations` existem nas regras desde o STEP-GRP-02 (DM-4). Os passos de arquivar e apagar conversa só conferem e completam os testes.
 
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
-| STEP-MSG-01 | Menu da mensagem: Copiar e Apagar para mim | FR-MSG-001, FR-MSG-004, BR-MSG-007 (menu por tipo), BR-MSG-009, BR-DSG-004, S-MSG-3, §11; DM-11 (`hiddenMessages`, W16) | Fase 2 concluída | DADOS, UI, MOB | A fazer |
+| STEP-MSG-01 | Menu da mensagem: Copiar e Apagar para mim | FR-MSG-001, FR-MSG-004, BR-MSG-007 (menu por tipo), BR-MSG-009, BR-MSG-011, BR-MSG-012 (segurar), BR-DSG-004, S-MSG-3, §11; DM-11 (`hiddenMessages`, W16) | Fase 2 concluída | DADOS, UI, MOB | A fazer |
 | STEP-MSG-02 | Editar (1:1 e grupo) | FR-MSG-002, BR-MSG-001, BR-MSG-002, BR-MSG-006, BR-MSG-007, §9; DM-11 (W14) | STEP-MSG-01; STEP-GRP-03 | DADOS, UI, MOB | A fazer |
 | STEP-MSG-03 | Apagar para todos, com a imagem (1:1 e grupo) | FR-MSG-003, BR-MSG-003, BR-MSG-006, BR-MSG-007, BR-ATT-004, §9; DM-11 (W15, premissa V7) | STEP-MSG-02 (mesmas regras de `messages`) | DADOS, UI, MOB | A fazer |
-| STEP-MSG-04 | Arquivar e desarquivar conversa | FR-MSG-005, BR-MSG-004, BR-MSG-008, BR-SRC-006, BR-PSH-002 (arquivadas), S-MSG-5; W18 | Fase 2 concluída | DADOS (só conferir), UI, MOB | A fazer |
+| STEP-MSG-04 | Arquivar e desarquivar conversa | FR-MSG-005, BR-MSG-004, BR-MSG-008, BR-MSG-010, BR-MSG-012, BR-SRC-006, BR-PSH-002 (arquivadas), S-MSG-5; W18 | Fase 2 concluída | DADOS (só conferir), UI, MOB | A fazer |
 | STEP-MSG-05 | Apagar conversa | FR-MSG-006, BR-MSG-005, BR-SRC-007; W19 | STEP-MSG-04 (mesmo menu da aba Conversas) | DADOS (só conferir), UI, MOB | A fazer |
 
 ### STEP-MSG-01 — Menu da mensagem: Copiar e Apagar para mim
@@ -162,7 +167,7 @@ Apenas o Realtime Database.
 
 ### STEP-MSG-04 — Arquivar e desarquivar
 
-- **Escopo:** na aba Conversas, deslizar ou segurar o item → "Arquivar" (W18: `archivedAt` do servidor). A conversa sai da lista principal e vai para "Arquivadas (n)", no topo da lista, que abre a lista das arquivadas com "Desarquivar". Uma mensagem nova desarquiva sozinha (`archivedAt` < `updatedAt`, BR-MSG-004). As arquivadas saem da lista **antes** da busca (BR-SRC-006, pendência do STEP-SRC-03). Sem avisos no app de conversas arquivadas (BR-PSH-002), se o STEP-PSH-01 já existir. Arquivada com não lidas continua contando no badge de Conversas (BR-UNR-003 sem mudança); "Arquivadas (n)" = número de conversas arquivadas, visível só com n ≥ 1 (BR-MSG-008, S-MSG-5). Sem conexão no toque: nada muda (S-MSG-3). Arquivar é individual: o outro não sabe.
+- **Escopo:** na aba Conversas, segurar o item → "Arquivar" (W18: `archivedAt` do servidor), sem gesto de deslizar; depois, "Conversa arquivada." com "Desfazer" (BR-MSG-012). "Arquivadas (n)" em negrito quando alguma arquivada tem não lidas (BR-MSG-010). A conversa sai da lista principal e vai para "Arquivadas (n)", no topo da lista, que abre a lista das arquivadas com "Desarquivar". Uma mensagem nova desarquiva sozinha (`archivedAt` < `updatedAt`, BR-MSG-004). As arquivadas saem da lista **antes** da busca (BR-SRC-006, pendência do STEP-SRC-03). Sem avisos no app de conversas arquivadas (BR-PSH-002), se o STEP-PSH-01 já existir. Arquivada com não lidas continua contando no badge de Conversas (BR-UNR-003 sem mudança); "Arquivadas (n)" = número de conversas arquivadas, visível só com n ≥ 1 (BR-MSG-008, S-MSG-5). Sem conexão no toque: nada muda (S-MSG-3). Arquivar é individual: o outro não sabe.
 - **Dados:** `archivedAt` já aceito pelas regras (DM-4). O DADOS só confere os testes (só o dono grava, `=== now` ou `null`).
 - **Depende de:** fase 2 concluída. Independente de grupos.
 - **Agentes:** DADOS (conferir), UI (gesto, item "Arquivadas", lista), MOB.
@@ -190,7 +195,8 @@ Apenas o Realtime Database.
 | 2026-12-11 | Pendências vindas da busca (STEP-SRC-03), fechado a pedido do usuário para fazer o commit: critérios novos em FR-MSG-005 (arquivada não é encontrada pela mensagem) e FR-MSG-006 (apagar conversa chama `forget(uid, chatId)`). |
 | 2026-12-18 | Planejamento da fase 3 (pedido do usuário: analisar a ordem, sem implementar): adicionada a §13 "Ordem de implementação" (STEP-MSG-01 a 05); seções seguintes renumeradas (14 e 15). A exclusão do anexo em "apagar para todos" (BR-ATT-004) fica no STEP-MSG-03. Abertas Q-MSG-1 a Q-MSG-4 (com as suposições S-MSG-3 e S-MSG-4). Nenhuma regra de negócio alterada. |
 | 2026-12-21 | Resposta do usuário: "todas as recomendadas". **Q-MSG-1 = A:** BR-MSG-007 ajustada (mensagem de sistema só com "Apagar para mim"); FR-MSG-001 e FR-MSG-003 com critérios novos. **Q-MSG-2 = B:** criada a BR-MSG-008 (arquivada com não lidas conta no badge; "Arquivadas (n)" = nº de conversas arquivadas). **Q-MSG-3 = B:** criada a BR-MSG-009 (prévia sem texto até a próxima mensagem). **Q-MSG-4 = A:** S-MSG-3 e S-MSG-4 confirmadas e levadas ao §9. **Q-F3-1 = A:** STEP-MSG-01, 04 e 05 antes do STEP-GRP-03; MSG-02 e 03 depois. Todos os passos desbloqueados. Nova suposição S-MSG-5 (item "Arquivadas" só com n ≥ 1), aberta a Q-MSG-5. Pendência técnica para o DADOS: como a aba Conversas sabe que a última mensagem foi escondida (STEP-MSG-01). |
-| 2026-12-21 | Resposta do usuário: \"aceito todas as recomendações\". **Q-MSG-5 = A:** S-MSG-5 confirmada (\"Arquivadas (n)\" só aparece com n ≥ 1). Sem perguntas em aberto. |
+| 2026-12-21 | Resposta do usuário: "aceito todas as recomendações". **Q-MSG-5 = A:** S-MSG-5 confirmada ("Arquivadas (n)" só aparece com n ≥ 1). Sem perguntas em aberto. |
+| 2026-12-21 | Pergunta do `ui-designer-senior` na rodada de design de MSG (design-refresh §10, P-MSG-D1). Resposta do usuário: "todas as recomendadas". **P-MSG-D1 = C:** criada a BR-MSG-010 ("Arquivadas (n)" em negrito quando alguma arquivada tem não lidas, sem número extra). Escolhas de design informadas e aceitas sem pedido de mudança, registradas como regra: BR-MSG-011 (texto do balão não selecionável por partes; "Copiar" copia a mensagem inteira) e BR-MSG-012 (menus ao segurar, sem deslizar; "Desfazer" depois de arquivar). Fluxo do §5, FR-MSG-001, FR-MSG-005 e STEP-MSG-04 ajustados ("deslizar ou segurar" passa a "segurar"). Corrigidas aspas escapadas na linha anterior. |
 
 ## 15. Perguntas em aberto
 

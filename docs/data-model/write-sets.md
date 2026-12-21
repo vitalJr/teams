@@ -332,16 +332,57 @@ messages/g/m                   = { …, event: 'adminPromoted', targetUid: x }
 
 ## Presença e privacidade
 
-**W26 — Ficar online** (app em primeiro plano e `.info/connected === true`)
-```
-presence/me/connections/{connId} = true     // connId = push().key por sessão
-onDisconnect: presence/me/connections/{connId} = null ; presence/me/lastSeenAt = TS
-```
-Ao ir para segundo plano ou sair (BR-ACS-005): `presence/me/connections/{connId} = null`, `presence/me/lastSeenAt = TS`, e cancelar os `onDisconnect`.
+> **STEP-PRS-01 (2026-12-21): W26, W26b e W28 implementados nas regras** (`database.rules.json`; testes em [rules-tests](rules-tests.md) §10). `typing` (W27) é do STEP-PRS-02.
 
-**W27 — Digitando** (no máximo a cada 3 s): `typing/c/me = { updatedAt: TS }` com `onDisconnect().remove()`.
+Formato (`TS` = `serverTimestamp()`):
+```
+presence/alice = {
+  connections: { "-Nx1aB…": true, "-Nx9cD…": true },   // 1 por sessão em primeiro plano (aparelho); some ao sair
+  lastSeenAt: 1797844073597                           // horário do servidor; nunca do cliente
+}
+privacySettings/alice = { showPresence: false, showReadReceipts: true, updatedAt: 1797844073597 }
+```
+Online = `connections` com ao menos 1 filho. Offline = sem `connections` → "visto por último" com `lastSeenAt` (BR-PRS-009). Nó ausente → nada no subtítulo.
 
-**W28 — Privacidade**: `privacySettings/me = { showPresence, showReadReceipts, updatedAt: TS }`.
+**W26 — Ficar online** (app em primeiro plano **e** `.info/connected === true`; repetir a cada `connected` que volta a `true`)
+```
+connId = push(ref(db, 'presence/me/connections')).key   // novo a cada (re)conexão
+1) onDisconnect(ref 'presence/me').update({ ['connections/' + connId]: null, lastSeenAt: TS })   // esperar a promessa
+2) presence/me/connections/{connId} = true
+```
+Registrar o `onDisconnect` **antes** de gravar a conexão (se a conexão cair entre os dois, nada fica "online" para sempre). Um `connId` novo por (re)conexão evita que o `onDisconnect` de uma conexão antiga apague a nova.
+
+**W26b — Ficar offline pelo app** (AppState `background`/`inactive`→`background`, e **sair da conta**, BR-ACS-005)
+```
+update(ref(db), {
+  'presence/me/connections/{connId}': null,
+  'presence/me/lastSeenAt': TS,
+})
+onDisconnect(ref 'presence/me').cancel()
+```
+- Segundo plano: no iOS o app é suspenso e a queda só seria notada pelo servidor em até 60 s, com um `lastSeenAt` atrasado; por isso o app grava W26b na mudança de estado e cancela o `onDisconnect`. Ao voltar ao primeiro plano, W26 de novo.
+- **Sair da conta:** W26b **antes** do `signOut()`: se `.info/connected` é `true`, esperar a gravação (com limite curto, ex.: 3 s, sem travar a saída se falhar) e depois `cancel()`; só então encerrar assinaturas e chamar `signOut()`. Sem conexão: não gravar (a gravação ficaria na fila e seria negada depois sem login); o servidor já rodou ou vai rodar o `onDisconnect` da conexão caída (≤ 60 s, BR-PRS-001).
+- Exclusão de conta (fase 4, W30): fazer W26b (ou só o `cancel()`) **antes** do W30. No emulador, um `onDisconnect` registrado antes do marcador não grava depois dele (V5), mas não dependemos disso.
+
+**W28 — Privacidade** (BR-PRS-005, BR-PRS-010): sempre o nó inteiro.
+```
+set(ref 'privacySettings/me', { showPresence, showReadReceipts, updatedAt: TS })
+```
+- No PRS-01 só existe a chave "Mostrar online e visto por último": gravar `showReadReceipts` com o valor atual (ausente = `true`). Ausente = tudo ligado (S-PRS-1); não é preciso gravar nada na criação da conta.
+- BR-PRS-010: conferir `.info/connected === true` antes; sem conexão, não gravar e mostrar "Sem conexão com a internet.". A chave só muda na tela quando a promessa do `set` resolve (o RTDB não resolve a promessa offline). Se negar ou demorar além de um limite, a chave volta.
+- Desligar `showPresence` não apaga `presence/me` e o app continua gravando W26/W26b: as regras escondem o nó de todos; ao religar, os contatos voltam a ver o estado atual.
+
+**Presença no app (leituras, STEP-PRS-01)**
+- **Minha preferência:** listener em `privacySettings/me` (aba Conta → Privacidade e decisão abaixo).
+- **Cabeçalho do chat 1:1 aberto com X** (só se X é contato, sem bloqueio e conversa não somente leitura): listener em `privacySettings/X`; se `X.showPresence !== false` **e** `me.showPresence !== false`, abrir listener em `presence/X`; senão, não abrir e não mostrar subtítulo. Ao mudar qualquer uma das duas, fechar/reabrir.
+- Se o listener de `presence/X` ou de `privacySettings/X` for cancelado (`permission_denied`: contato removido, bloqueio, X desligou), esconder o subtítulo na hora e não tentar de novo até a próxima mudança (`privacySettings`) ou nova abertura do chat. Não mostrar erro.
+- Grupos: sem presença (§9 dos requisitos). Lista de Conversas e Contatos: sem presença no PRS-01.
+- Fechar todos os listeners ao sair do chat e ao sair da conta.
+- **Custo:** nenhuma conexão extra (a mesma do app). Gravações: ~2 por ida e volta do segundo plano por aparelho. Leituras: até 3 listeners pequenos (~100 B cada) por chat aberto.
+- **Zod (MOB):** `PresenceSchema = z.object({ connections: z.record(z.string(), z.literal(true)).optional(), lastSeenAt: z.number().optional() })`; `PrivacySettingsSchema = z.object({ showPresence: z.boolean(), showReadReceipts: z.boolean(), updatedAt: z.number() })`; leitura tolerante (valor inválido = tratar como ausente/ligado).
+
+**W27 — Digitando** (STEP-PRS-02; no máximo a cada 3 s): `typing/c/me = { updatedAt: TS }` com `onDisconnect().remove()`.
+
 
 ## Exclusão de conta
 
@@ -367,5 +408,6 @@ chatMembers/g/y/role = 'admin'                // se eu era o último admin (BR-G
 // marcador
 deletedUsers/me = { deletedAt: TS }
 ```
+Antes do W30 também: W26b / `onDisconnect().cancel()` da presença (STEP-PRS-01).
 Depois: `deleteUser()` no Auth. Se falhar, o marcador faz o app oferecer só "Concluir exclusão" (BR-DEL-005), que não grava nada no banco.
 Tamanho: ~3 caminhos por contato + 2 por conversa; 500 contatos ≈ 2.500 caminhos, bem abaixo do limite de 16 MB por escrita.

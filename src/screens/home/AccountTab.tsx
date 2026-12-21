@@ -2,10 +2,15 @@ import React, { useEffect } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import type { ColorTokens } from '../../components/theme';
 import { AccountProfile } from '../../components/account/AccountProfile';
-import { SettingsGroup, SettingsRow } from '../../components/ui';
+import {
+  SettingsGroup,
+  SettingsRow,
+  SettingsSwitchRow,
+} from '../../components/ui';
 import { useCurrentUser } from '../../hooks/useAuth';
 import { useBlockedUsers } from '../../hooks/useBlockedUsers';
 import { useMyProfile } from '../../hooks/useMyProfile';
+import { usePresencePrivacy } from '../../hooks/usePresencePrivacy';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useSnackbar } from '../../hooks/useSnackbar';
 import { useThemedStyles } from '../../hooks/useTheme';
@@ -31,6 +36,7 @@ export function AccountTab({
   // A minha foto vem do meu perfil público, não de `users`.
   const myPhoto = usePublicProfiles([uid]).get(uid)?.photo;
   const blockedUsers = useBlockedUsers();
+  const presencePrivacy = usePresencePrivacy();
   const showSnackbar = useSnackbar();
   const successMessage = returnedSuccessMessage(route.params);
   const openEditProfile = () => navigation.navigate('EditProfile');
@@ -71,7 +77,28 @@ export function AccountTab({
           onPress={() => navigation.navigate('ChangePassword')}
         />
       </SettingsGroup>
-      <SettingsGroup label="Privacidade">
+      <SettingsGroup
+        label="Privacidade"
+        footer={
+          presencePrivacy.status === 'error'
+            ? 'Não foi possível carregar suas preferências.'
+            : 'Se você desligar, também não verá essas informações dos seus contatos.'
+        }
+        footerAction={
+          presencePrivacy.status === 'error'
+            ? { title: 'Tentar de novo', onPress: presencePrivacy.retry }
+            : undefined
+        }
+      >
+        <SettingsSwitchRow
+          icon="eye-outline"
+          title="Online e visto por último"
+          accessibilityLabel="Mostrar online e visto por último"
+          value={presencePrivacy.value}
+          onValueChange={presencePrivacy.onValueChange}
+          disabled={presencePrivacy.isDisabled}
+          hasDivider
+        />
         <SettingsRow
           icon="ban-outline"
           title="Usuários bloqueados"

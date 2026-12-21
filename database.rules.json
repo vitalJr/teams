@@ -158,6 +158,30 @@
           ".validate": "newData.isString() && newData.val().length <= 200000 && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().matches(/^data:image\\/jpeg;base64,[A-Za-z0-9+\\/]+={0,2}$/)"
         }
       }
+    },
+
+    "presence": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (root.child('contacts').child(auth.uid).child($uid).exists() && root.child('contacts').child($uid).child(auth.uid).exists() && root.child('privacySettings').child($uid).child('showPresence').val() !== false && root.child('privacySettings').child(auth.uid).child('showPresence').val() !== false))",
+        ".write": "auth != null && auth.uid === $uid && (!newData.exists() || !root.child('deletedUsers').child(auth.uid).exists())",
+        "connections": {
+          "$connId": { ".validate": "$connId.matches(/^[-_A-Za-z0-9]{1,40}$/) && newData.val() === true" }
+        },
+        "lastSeenAt": { ".validate": "newData.isNumber() && newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "privacySettings": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (root.child('contacts').child(auth.uid).child($uid).exists() && root.child('contacts').child($uid).child(auth.uid).exists()))",
+        ".write": "auth != null && auth.uid === $uid && (!newData.exists() || !root.child('deletedUsers').child(auth.uid).exists())",
+        ".validate": "newData.hasChildren(['showPresence', 'showReadReceipts', 'updatedAt']) && newData.child('updatedAt').val() === now",
+        "showPresence": { ".validate": "newData.isBoolean()" },
+        "showReadReceipts": { ".validate": "newData.isBoolean()" },
+        "updatedAt": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
     }
   }
 }

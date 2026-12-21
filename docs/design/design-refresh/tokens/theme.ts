@@ -47,6 +47,10 @@ export const palette = {
   },
   red: { 50: '#FCE8E6', 200: '#F2B8B5', 100: '#F9DEDC', 600: '#C5221F', 800: '#8C1D18', 900: '#601410', 950: '#5C1A16' },
   green: { 50: '#E6F4EA', 100: '#C4EED0', 300: '#81C995', 700: '#137333', 900: '#0D5223', 950: '#0F3D1E' },
+  /** Só para o ✓✓ lida (`readReceipt`). */
+  cyan: {
+    200: '#9BE7FF',
+  },
   amber: { 50: '#FEF3D6', 300: '#FDD663', 700: '#8A5300', 900: '#5C3A00', 950: '#4A3300' },
 } as const;
 
@@ -101,6 +105,9 @@ export type ColorTokens = {
   onBubbleTheirs: string;
   onBubbleTheirsMuted: string;
 
+  /** ✓✓ lida (sobre `bubbleMine` e na pílula de hora da imagem, D40). */
+  readReceipt: string;
+
   /** Contador (abas e conversas não lidas). */
   badge: string;
   onBadge: string;
@@ -111,7 +118,7 @@ export type ColorTokens = {
   pressedOverlay: string;
 };
 
-const { iris, neutral, red, green, amber } = palette;
+const { iris, neutral, red, green, amber, cyan } = palette;
 
 export const lightColors: ColorTokens = {
   background: neutral[50],
@@ -149,6 +156,8 @@ export const lightColors: ColorTokens = {
   bubbleTheirs: neutral[100],
   onBubbleTheirs: neutral[900],
   onBubbleTheirsMuted: neutral[600],
+
+  readReceipt: cyan[200],
 
   badge: red[600],
   onBadge: neutral[0],
@@ -193,6 +202,8 @@ export const darkColors: ColorTokens = {
   bubbleTheirs: neutral[800],
   onBubbleTheirs: neutral[100],
   onBubbleTheirsMuted: neutral[300],
+
+  readReceipt: cyan[200],
 
   badge: red[200],
   onBadge: red[900],
@@ -252,7 +263,8 @@ export const typography = {
 } as const;
 
 /** Limite de ampliação para textos em espaços fixos (tab bar, badge). */
-export const maxFontScale = { fixed: 1.5, default: 2 } as const;
+/** `header`: título + subtítulo no cabeçalho nativo do chat (altura fixa de 44 pt no iOS, D37). */
+export const maxFontScale = { fixed: 1.5, default: 2, header: 1.15 } as const;
 
 /* ------------------------------------------------------------------ */
 /* Espaçamento (grade de 4)                                             */

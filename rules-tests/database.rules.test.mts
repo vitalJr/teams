@@ -2744,3 +2744,298 @@ describe('imagens (messages.image + attachments, STEP-ATT-01)', () => {
     await assertFails(db(ALICE).ref().update(emptyPreview));
   });
 });
+
+describe('presença e privacidade (presence + privacySettings, STEP-PRS-01)', () => {
+  const CONN = '-NconnAlice01';
+  const presencePath = `presence/${ALICE.uid}`;
+  const privacyPath = (user: TestUser) => `privacySettings/${user.uid}`;
+  const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+  /** W26 (ficar online): registra o onDisconnect e depois grava a conexão. */
+  async function w26(user: TestUser, database = db(user), connId = CONN) {
+    const ref = database.ref(`presence/${user.uid}`);
+    await ref.onDisconnect().update({ [`connections/${connId}`]: null, lastSeenAt: NOW });
+    await ref.child(`connections/${connId}`).set(true);
+  }
+  /** W26b (segundo plano, sair da conta): sai da lista e grava o "visto por último". */
+  const w26Offline = (user: TestUser, connId = CONN) => ({
+    [`presence/${user.uid}/connections/${connId}`]: null,
+    [`presence/${user.uid}/lastSeenAt`]: NOW,
+  });
+  /** W28 (privacidade): sempre o nó inteiro. */
+  const w28 = (showPresence: boolean, showReadReceipts = true) => ({
+    showPresence,
+    showReadReceipts,
+    updatedAt: NOW,
+  });
+
+  async function read(path: string): Promise<unknown> {
+    let value: unknown;
+    await env.withSecurityRulesDisabled(async ctx => {
+      value = (await ctx.database().ref(path).get()).val();
+    });
+    return value;
+  }
+
+  const seedPresence = () =>
+    seed({ [presencePath]: { connections: { [CONN]: true }, lastSeenAt: 1 } });
+  const seedPrivacy = (user: TestUser, showPresence: boolean) =>
+    seed({ [privacyPath(user)]: { showPresence, showReadReceipts: true, updatedAt: 1 } });
+
+  describe('gravar presence (W26, W26b)', () => {
+    it('should let the owner go online with onDisconnect and the connection (W26)', async () => {
+      await seedUsers();
+      await assertSucceeds(w26(ALICE));
+      assert.deepEqual(await read(`${presencePath}/connections`), { [CONN]: true });
+    });
+
+    it('should let the owner go offline with the server time (W26b) and keep other connections', async () => {
+      await seedUsers();
+      await seed({ [presencePath]: { connections: { [CONN]: true, '-NconnPhone2': true } } });
+      const startedAt = Date.now();
+      await assertSucceeds(db(ALICE).ref().update(w26Offline(ALICE)));
+      assert.deepEqual(await read(`${presencePath}/connections`), { '-NconnPhone2': true });
+      const lastSeenAt = await read(`${presencePath}/lastSeenAt`);
+      assert.equal(typeof lastSeenAt, 'number');
+      assert.ok((lastSeenAt as number) >= startedAt - 5000);
+    });
+
+    it('should write lastSeenAt at the moment the server runs the onDisconnect', async () => {
+      await seedUsers();
+      const alice = db(ALICE);
+      await w26(ALICE, alice);
+      const registeredAt = Date.now();
+      await sleep(300);
+      alice.goOffline();
+      const start = Date.now();
+      let value = (await read(presencePath)) as { lastSeenAt?: number; connections?: unknown } | null;
+      while (value?.lastSeenAt === undefined && Date.now() - start < 3000) {
+        await sleep(50);
+        value = (await read(presencePath)) as typeof value;
+      }
+      assert.equal(value?.connections, undefined);
+      assert.ok((value?.lastSeenAt ?? 0) >= registeredAt + 250);
+    });
+
+    it('should reject lastSeenAt from the client clock (past, future), text or boolean', async () => {
+      await seedUsers();
+      const ref = db(ALICE).ref(`${presencePath}/lastSeenAt`);
+      // O "agora" do relógio local pode coincidir com o `now` do emulador local
+      // no mesmo milissegundo; por isso os casos usam 1 s para trás e 1 min para a frente.
+      await assertFails(ref.set(Date.now() - 1000));
+      await assertFails(ref.set(Date.now() + 60_000));
+      await assertFails(ref.set('agora'));
+      await assertFails(ref.set(true));
+      await assertFails(
+        db(ALICE).ref(presencePath).onDisconnect().update({ lastSeenAt: Date.now() - 60_000 }),
+      );
+    });
+
+    it('should reject a connection value other than true and a malformed connection id', async () => {
+      await seedUsers();
+      const connections = db(ALICE).ref(`${presencePath}/connections`);
+      await assertFails(connections.child(CONN).set(false));
+      await assertFails(connections.child(CONN).set(1));
+      await assertFails(connections.child(CONN).set('on'));
+      await assertFails(connections.child(CONN).set(NOW));
+      await assertFails(connections.child(CONN).set({ at: 1 }));
+      await assertFails(connections.child('x'.repeat(41)).set(true));
+      await assertFails(connections.child('conn id').set(true));
+    });
+
+    it('should reject an extra field in presence', async () => {
+      await seedUsers();
+      await assertFails(db(ALICE).ref(`${presencePath}/isOnline`).set(true));
+      await assertFails(
+        db(ALICE).ref(presencePath).set({ connections: { [CONN]: true }, location: 'x' }),
+      );
+    });
+
+    it('should deny Eve and anonymous writing or removing presence of Alice', async () => {
+      await seedUsers();
+      await seedPresence();
+      await assertFails(db(EVE).ref(`${presencePath}/connections/${CONN}`).set(true));
+      await assertFails(db(EVE).ref().update(w26Offline(ALICE)));
+      await assertFails(db(EVE).ref(presencePath).remove());
+      await assertFails(db(EVE).ref(presencePath).onDisconnect().update({ lastSeenAt: NOW }));
+      await assertFails(anonDb().ref(`${presencePath}/connections/${CONN}`).set(true));
+    });
+
+    it('should deny a deleted account going online but let it remove its own presence (W30)', async () => {
+      await seedUsers();
+      await seedPresence();
+      await seed({ [`deletedUsers/${ALICE.uid}`]: { deletedAt: 1 } });
+      await assertFails(db(ALICE).ref(`${presencePath}/connections/-Nnew`).set(true));
+      await assertFails(db(ALICE).ref().update(w26Offline(ALICE)));
+      await assertSucceeds(db(ALICE).ref(presencePath).remove());
+    });
+  });
+
+  describe('ler presence (contatos, privacidade recíproca)', () => {
+    it('should let a mutual contact read presence when no privacy node exists (default on)', async () => {
+      await seedUsers();
+      await seedContacts();
+      await seedPresence();
+      const snapshot = await assertSucceeds(db(BOB).ref(presencePath).get());
+      assert.deepEqual(snapshot.val(), { connections: { [CONN]: true }, lastSeenAt: 1 });
+    });
+
+    it('should let a mutual contact read presence when both show presence', async () => {
+      await seedUsers();
+      await seedContacts();
+      await seedPresence();
+      await seedPrivacy(ALICE, true);
+      await seedPrivacy(BOB, true);
+      await assertSucceeds(db(BOB).ref(presencePath).get());
+    });
+
+    it('should deny the contact when the owner hides presence, but the owner still reads it', async () => {
+      await seedUsers();
+      await seedContacts();
+      await seedPresence();
+      await seedPrivacy(ALICE, false);
+      await assertFails(db(BOB).ref(presencePath).get());
+      await assertSucceeds(db(ALICE).ref(presencePath).get());
+    });
+
+    it('should deny the reader who hides their own presence (reciprocal, BR-PRS-005)', async () => {
+      await seedUsers();
+      await seedContacts();
+      await seedPresence();
+      await seedPrivacy(BOB, false);
+      await assertFails(db(BOB).ref(presencePath).get());
+    });
+
+    it('should deny a non-contact, a one-sided contact, a blocked user and anonymous', async () => {
+      await seedUsers();
+      await seedPresence();
+      await assertFails(db(EVE).ref(presencePath).get());
+      await seed({
+        [`contacts/${EVE.uid}/${ALICE.uid}`]: { name: ALICE.name, email: ALICE.email, createdAt: 1 },
+      });
+      await assertFails(db(EVE).ref(presencePath).get());
+      await seed({
+        [`blocks/${ALICE.uid}/${BOB.uid}`]: { name: BOB.name, email: BOB.email, createdAt: 1 },
+      });
+      await assertFails(db(BOB).ref(presencePath).get());
+      await assertFails(anonDb().ref(presencePath).get());
+    });
+
+    it('should deny reading the presence root', async () => {
+      await seedUsers();
+      await seedContacts();
+      await seedPresence();
+      await assertFails(db(BOB).ref('presence').get());
+    });
+
+    it('should cancel the open presence listener when the owner hides presence (W28)', async () => {
+      await seedUsers();
+      await seedContacts();
+      await seedPresence();
+      const bob = db(BOB);
+      const events: string[] = [];
+      bob.ref(presencePath).on(
+        'value',
+        () => events.push('value'),
+        () => events.push('cancel'),
+      );
+      await sleep(300);
+      await assertSucceeds(db(ALICE).ref(privacyPath(ALICE)).set(w28(false)));
+      const start = Date.now();
+      while (!events.includes('cancel') && Date.now() - start < 3000) {
+        await sleep(50);
+      }
+      assert.deepEqual(events, ['value', 'cancel']);
+      bob.ref(presencePath).off();
+    });
+
+    it('should cancel the open presence listener when the contact is removed (W8 sides)', async () => {
+      await seedUsers();
+      await seedContacts();
+      await seedPresence();
+      const bob = db(BOB);
+      const events: string[] = [];
+      bob.ref(presencePath).on(
+        'value',
+        () => events.push('value'),
+        () => events.push('cancel'),
+      );
+      await sleep(300);
+      await seed({ [`contacts/${ALICE.uid}/${BOB.uid}`]: null, [`contacts/${BOB.uid}/${ALICE.uid}`]: null });
+      const start = Date.now();
+      while (!events.includes('cancel') && Date.now() - start < 3000) {
+        await sleep(50);
+      }
+      assert.deepEqual(events, ['value', 'cancel']);
+      bob.ref(presencePath).off();
+    });
+  });
+
+  describe('privacySettings (W28)', () => {
+    it('should let the owner save the whole node with the server time and change it again', async () => {
+      await seedUsers();
+      await assertSucceeds(db(ALICE).ref(privacyPath(ALICE)).set(w28(false)));
+      assert.equal(await read(`${privacyPath(ALICE)}/showPresence`), false);
+      assert.equal(typeof (await read(`${privacyPath(ALICE)}/updatedAt`)), 'number');
+      await assertSucceeds(db(ALICE).ref(privacyPath(ALICE)).set(w28(true)));
+      assert.equal(await read(`${privacyPath(ALICE)}/showPresence`), true);
+    });
+
+    it('should reject the first save without both switches or without updatedAt', async () => {
+      await seedUsers();
+      const ref = db(ALICE).ref(privacyPath(ALICE));
+      await assertFails(ref.set({ showPresence: false, updatedAt: NOW }));
+      await assertFails(ref.set({ showPresence: false, showReadReceipts: true }));
+    });
+
+    it('should reject a change that does not renew updatedAt with the server time', async () => {
+      await seedUsers();
+      await seedPrivacy(ALICE, true);
+      const ref = db(ALICE).ref(privacyPath(ALICE));
+      await assertFails(ref.update({ showPresence: false }));
+      await assertFails(ref.update({ showPresence: false, updatedAt: Date.now() - 1000 }));
+      await assertFails(ref.update({ showPresence: false, updatedAt: 1 }));
+      await assertSucceeds(ref.update({ showPresence: false, updatedAt: NOW }));
+    });
+
+    it('should reject non-boolean switches and extra fields', async () => {
+      await seedUsers();
+      const ref = db(ALICE).ref(privacyPath(ALICE));
+      await assertFails(ref.set({ ...w28(true), showPresence: 'false' }));
+      await assertFails(ref.set({ ...w28(true), showPresence: 0 }));
+      await assertFails(ref.set({ ...w28(true), showReadReceipts: 'yes' }));
+      await assertFails(ref.set({ ...w28(true), showTyping: false }));
+    });
+
+    it('should deny Eve and anonymous writing the settings of Alice', async () => {
+      await seedUsers();
+      await seedPrivacy(ALICE, true);
+      await assertFails(db(EVE).ref(privacyPath(ALICE)).set(w28(false)));
+      await assertFails(db(EVE).ref(privacyPath(ALICE)).remove());
+      await assertFails(anonDb().ref(privacyPath(ALICE)).set(w28(false)));
+    });
+
+    it('should deny a deleted account saving settings but let it remove them (W30)', async () => {
+      await seedUsers();
+      await seedPrivacy(ALICE, true);
+      await seed({ [`deletedUsers/${ALICE.uid}`]: { deletedAt: 1 } });
+      await assertFails(db(ALICE).ref(privacyPath(ALICE)).set(w28(false)));
+      await assertSucceeds(db(ALICE).ref(privacyPath(ALICE)).remove());
+    });
+
+    it('should let the owner and mutual contacts read, and deny everyone else', async () => {
+      await seedUsers();
+      await seedContacts();
+      await seedPrivacy(ALICE, false);
+      await assertSucceeds(db(ALICE).ref(privacyPath(ALICE)).get());
+      await assertSucceeds(db(BOB).ref(privacyPath(ALICE)).get());
+      await assertFails(db(EVE).ref(privacyPath(ALICE)).get());
+      await seed({
+        [`contacts/${EVE.uid}/${ALICE.uid}`]: { name: ALICE.name, email: ALICE.email, createdAt: 1 },
+      });
+      await assertFails(db(EVE).ref(privacyPath(ALICE)).get());
+      await assertFails(anonDb().ref(privacyPath(ALICE)).get());
+      await assertFails(db(BOB).ref('privacySettings').get());
+    });
+  });
+});

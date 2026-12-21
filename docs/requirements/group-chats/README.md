@@ -239,7 +239,7 @@ Esta funcionalidade é entregue em duas fases: a estrutura de dados na fase 1 (S
 | 2026-12-12 | Status dos passos atualizado a partir do histórico do git: STEP-GRP-01 concluído (PR #24, 7a0d8d7, 2026-12-10) e STEP-GRP-02 concluído (PR #27, 8ddefe5, 2026-12-11). Só documentação. |
 | 2026-12-18 | Planejamento da fase 3 (pedido do usuário: analisar a ordem, sem implementar): definidos STEP-GRP-03 a 05 (§13), com todo o DM-9 no STEP-GRP-03. Encontrada a lacuna da promoção a administrador (permitida pela Q18 = A e desenhada, mas sem FR): aberta a Q-GRP-1. Nenhuma regra de negócio alterada. |
 | 2026-12-21 | Resposta do usuário: "todas as recomendadas". **Q-GRP-1 = A:** criada a FR-GRP-007 e a BR-GRP-012 (promover sem rebaixar; mensagem "{ator} tornou {nome} administrador"); BR-GRP-004 inclui a promoção e a exceção da promoção automática; fluxo no §5. **Q-PSH-1 = A** e **Q-MSG-1 = A** refletidas no STEP-GRP-03 (aviso só quando me adicionam ou me incluem na criação; mensagem de sistema só com "Apagar para mim"). **Q-F3-1 = A:** STEP-PSH-01 e STEP-MSG-01 vêm antes do STEP-GRP-03. STEP-GRP-05 desbloqueado. Nova suposição S-GRP-1 (caso-limite da promoção simultânea), aberta a Q-GRP-2. |
-| 2026-12-21 | Resposta do usuário: \"aceito todas as recomendações\". **Q-GRP-2 = A:** S-GRP-1 confirmada (promoção simultânea sem efeito e sem erro). Sem perguntas em aberto. |
+| 2026-12-21 | Resposta do usuário: "aceito todas as recomendações". **Q-GRP-2 = A:** S-GRP-1 confirmada (promoção simultânea sem efeito e sem erro). Sem perguntas em aberto. |
 
 ## 15. Perguntas em aberto
 
