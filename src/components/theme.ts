@@ -273,7 +273,7 @@ export const typography = {
 } as const;
 
 /** Limite de ampliação para textos em espaços fixos (tab bar, badge). */
-export const maxFontScale = { fixed: 1.5, default: 2 } as const;
+export const maxFontScale = { fixed: 1.5, default: 2, header: 1.15 } as const;
 
 /* ------------------------------------------------------------------ */
 /* Espaçamento (grade de 4)                                             */

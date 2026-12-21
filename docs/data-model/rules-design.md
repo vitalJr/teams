@@ -434,18 +434,20 @@ O que isso impede: texto/data falsos no resumo do outro; inflar `unreadCount` se
   }
 }},
 
+// «MUTUAL($uid)» = root.child('contacts').child(auth.uid).child($uid).exists() && root.child('contacts').child($uid).child(auth.uid).exists()
+// IMPLEMENTADO no STEP-PRS-01 (2026-12-21), texto expandido em database.rules.json.
 "presence": { "$uid": {
-  ".read":  "auth != null && (auth.uid === $uid || (root.child('contacts').child(auth.uid).child($uid).exists() && root.child('privacySettings').child($uid).child('showPresence').val() !== false && root.child('privacySettings').child(auth.uid).child('showPresence').val() !== false))",
+  ".read":  "auth != null && (auth.uid === $uid || («MUTUAL($uid)» && root.child('privacySettings').child($uid).child('showPresence').val() !== false && root.child('privacySettings').child(auth.uid).child('showPresence').val() !== false))",
   ".write": "auth != null && auth.uid === $uid && (!newData.exists() || «ALIVE»)",
-  "connections": { "$connId": { ".validate": "newData.val() === true" } },
-  "lastSeenAt":  { ".validate": "newData.isNumber() && newData.val() <= now" },
+  "connections": { "$connId": { ".validate": "$connId.matches(/^[-_A-Za-z0-9]{1,40}$/) && newData.val() === true" } },
+  "lastSeenAt":  { ".validate": "newData.isNumber() && newData.val() === now" },   // V5 confirmada: vale também no onDisconnect
   "$other": { ".validate": false }
 }},
 
 "privacySettings": { "$uid": {
-  ".read":  "auth != null",
+  ".read":  "auth != null && (auth.uid === $uid || «MUTUAL($uid)»)",   // PRS-03 reavalia para membros de grupo (BR-PRS-006)
   ".write": "auth != null && auth.uid === $uid && (!newData.exists() || «ALIVE»)",
-  ".validate": "newData.hasChildren(['showPresence','showReadReceipts','updatedAt'])",
+  ".validate": "newData.hasChildren(['showPresence','showReadReceipts','updatedAt']) && newData.child('updatedAt').val() === now",
   "showPresence":     { ".validate": "newData.isBoolean()" },
   "showReadReceipts": { ".validate": "newData.isBoolean()" },
   "updatedAt":        { ".validate": "newData.val() === now" },
@@ -454,7 +456,10 @@ O que isso impede: texto/data falsos no resumo do outro; inflar `unreadCount` se
 ```
 
 Notas:
-- Quando a regra recusa um listener (privacidade desligada, contato removido), o SDK cancela o listener. O app escuta `privacySettings/{uid}` do outro (legível por todos os logados) e só abre o listener de `presence`/`chatReads` quando ele é permitido; ao mudar, reabre.
+- Quando a regra recusa um listener (privacidade desligada, contato removido, bloqueio), o servidor cancela o listener **na hora** (testado no emulador em 2026-12-21: `permission_denied` logo após a mudança do dado de que a regra depende). O app escuta `privacySettings/{uid}` do contato (legível pelo dono e por contatos nos dois lados) e o próprio, e só abre o listener de `presence` quando os dois `showPresence` são diferentes de `false`; ao mudar, reabre. `chatReads` segue a mesma ideia no PRS-03.
+- `presence`: contato **nos dois lados** (igual a `publicProfiles`). O bloqueio não precisa de teste próprio na regra: W9 apaga os dois lados de `contacts`, e não há contato sem passar por pedido, que o bloqueio impede. Conta excluída: W30 apaga `presence/me` e os contatos.
+- `lastSeenAt === now`: o rascunho usava `<= now` por medo de o `onDisconnect` ser validado só no registro. No emulador (V5) o `onDisconnect` com `serverTimestamp()` passa com `=== now` e grava o horário da queda; `<= now` aceitaria qualquer data passada do cliente.
+- `privacySettings`: o rascunho abria a leitura a qualquer logado (qualquer um que soubesse o uid, obtido por `userEmails`, saberia se a pessoa esconde a presença). Para o PRS-01 bastam o dono e os contatos. No PRS-03, membros de grupo que não são contatos precisam saber se alguém desligou as confirmações (BR-PRS-006): decidir então entre abrir a leitura a qualquer logado ou copiar a preferência para `chatMembers`.
 - "Digitando": o app trata cada evento como "digitando agora" e esconde após 5 s pelo relógio local (evita diferença de relógio com `updatedAt`).
 
 ## 10. Mensagens ocultas e exclusão de conta

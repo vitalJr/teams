@@ -25,6 +25,7 @@ import { ProfileErrorScreen } from '../screens/auth/ProfileErrorScreen';
 import { SignUpScreen } from '../screens/auth/SignUpScreen';
 import { InAppNoticeWatcher } from './InAppNoticeWatcher';
 import { navigationRef } from './navigationRef';
+import { PresenceWatcher } from './PresenceWatcher';
 import { navigationThemeFor } from './navigationTheme';
 import type { RootScreenProps, RootStackParamList } from './types';
 
@@ -132,7 +133,12 @@ export function RootNavigator() {
           </>
         )}
       </Stack.Navigator>
-      {user !== null && profile.status === 'complete' && <InAppNoticeWatcher />}
+      {user !== null && profile.status === 'complete' && (
+        <>
+          <InAppNoticeWatcher />
+          <PresenceWatcher uid={user.uid} />
+        </>
+      )}
     </NavigationContainer>
   );
 }

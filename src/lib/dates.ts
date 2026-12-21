@@ -91,7 +91,9 @@ export function calendarDaysAgo(timestamp: number, now: number): number {
   return Math.max(0, days);
 }
 
-const weekday = (timestamp: number) => WEEKDAYS[new Date(timestamp).getDay()];
+/** Dia da semana do instante: "terça" (BR-UNR-004). */
+export const weekday = (timestamp: number) =>
+  WEEKDAYS[new Date(timestamp).getDay()];
 
 /** Data da última mensagem na lista: "14:05", "Ontem", "terça" ou "05/11/2026". */
 export function formatListDate(timestamp: number, now: number): string {

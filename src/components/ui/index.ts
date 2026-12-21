@@ -23,6 +23,7 @@ export { SearchField } from './SearchField';
 export { SegmentedControl, type Segment } from './SegmentedControl';
 export { SettingsGroup } from './SettingsGroup';
 export { SettingsRow } from './SettingsRow';
+export { SettingsSwitchRow } from './SettingsSwitchRow';
 export { SkeletonList } from './SkeletonList';
 export { SnackbarProvider } from './SnackbarProvider';
 export { SubscriptionList } from './SubscriptionList';

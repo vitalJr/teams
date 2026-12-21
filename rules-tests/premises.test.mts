@@ -1,4 +1,4 @@
-// Premissas da plataforma (data-model §10, rules-tests.md §0): V1, V2, V3, V4 e V6.
+// Premissas da plataforma (data-model §10, rules-tests.md §0): V1, V2, V3, V4, V5 e V6.
 // Testam o comportamento das Security Rules do RTDB, não as regras do app: usam
 // rules-tests/premises.rules.json num namespace separado do emulador, para não
 // interferir com database.rules.test.mts (que roda em paralelo no namespace padrão).
@@ -273,5 +273,86 @@ describe('V6: regra de leitura baseada na consulta (query.*)', () => {
   it('should reject a plain read and a non-member', async () => {
     await assertFails(db('alice').ref('v6Messages/g1').get());
     await assertFails(messages('eve').startAt(JOINED_AT).limitToLast(50).get());
+  });
+});
+
+describe('V5: onDisconnect com lastSeenAt do servidor (STEP-PRS-01)', () => {
+  // Resultado no emulador (2026-12-21): a regra estrita `=== now` aceita o
+  // onDisconnect com serverTimestamp() e o valor gravado é o horário em que o
+  // servidor executa (a queda), não o do registro. Por isso a regra real usa
+  // `=== now` (mais forte que o `<= now` do rascunho, que aceitaria data do cliente).
+  // As regras valem também na execução: com o marcador de conta excluída gravado
+  // depois do registro, o onDisconnect não grava nada.
+  const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+  async function waitFor(path: string, done: (value: unknown) => boolean, ms = 3000) {
+    const start = Date.now();
+    let value = await readRaw(path);
+    while (!done(value) && Date.now() - start < ms) {
+      await sleep(50);
+      value = await readRaw(path);
+    }
+    return value;
+  }
+
+  const lastSeenOf = (value: unknown) => (value as { lastSeenAt?: number } | null)?.lastSeenAt;
+
+  it('should accept onDisconnect with serverTimestamp() under === now and write the disconnect time', async () => {
+    const alice = db('alice');
+    await assertSucceeds(alice.ref('v5Presence/alice/connections/c1').set(true));
+    const registeredAt = Date.now();
+    await assertSucceeds(
+      alice.ref('v5Presence/alice').onDisconnect().update({ 'connections/c1': null, lastSeenAt: NOW }),
+    );
+    await sleep(300);
+    alice.goOffline();
+    const value = await waitFor('v5Presence/alice', v => lastSeenOf(v) !== undefined);
+    assert.deepEqual(Object.keys(value as object), ['lastSeenAt']);
+    assert.ok((lastSeenOf(value) ?? 0) >= registeredAt + 250, 'lastSeenAt deve ser o horário da queda');
+  });
+
+  it('should reject an onDisconnect with a client clock value under === now (but <= now accepts it)', async () => {
+    const alice = db('alice');
+    await assertFails(alice.ref('v5Presence/alice').onDisconnect().update({ lastSeenAt: Date.now() - 1000 }));
+    await assertSucceeds(alice.ref('v5PresenceLe/alice').onDisconnect().update({ lastSeenAt: Date.now() - 1000 }));
+  });
+
+  it('should not write when the rule denies at execution time (account marker added after registering)', async () => {
+    const alice = db('alice');
+    await assertSucceeds(alice.ref('v5Presence/alice').onDisconnect().update({ lastSeenAt: NOW }));
+    await seed({ 'v5Dead/alice': true });
+    alice.goOffline();
+    await sleep(1500);
+    assert.equal(await readRaw('v5Presence/alice'), null);
+  });
+
+  it('should not write after onDisconnect().cancel()', async () => {
+    const alice = db('alice');
+    await assertSucceeds(alice.ref('v5Presence/alice').onDisconnect().update({ lastSeenAt: NOW }));
+    await alice.ref('v5Presence/alice').onDisconnect().cancel();
+    alice.goOffline();
+    await sleep(1500);
+    assert.equal(await readRaw('v5Presence/alice'), null);
+  });
+
+  it('should cancel an open listener as soon as the data its read rule depends on changes', async () => {
+    // Base do "deixa de ver na hora" (§9 de presence-and-read-receipts): remover
+    // o contato ou desligar a privacidade revoga o listener de presence/{uid}.
+    await seed({ 'v5Allowed/alice/bob': true, 'v5Gated/alice': { x: 1 } });
+    const bob = db('bob');
+    const events: string[] = [];
+    bob.ref('v5Gated/alice').on(
+      'value',
+      () => events.push('value'),
+      () => events.push('cancel'),
+    );
+    await sleep(300);
+    await seed({ 'v5Allowed/alice/bob': null });
+    const start = Date.now();
+    while (!events.includes('cancel') && Date.now() - start < 3000) {
+      await sleep(50);
+    }
+    assert.deepEqual(events, ['value', 'cancel']);
+    bob.ref('v5Gated/alice').off();
   });
 });

@@ -22,17 +22,20 @@ import { useChatAccess } from '../../hooks/useChatAccess';
 import { useChatContactMenu } from '../../hooks/useChatContactMenu';
 import { useChatImages } from '../../hooks/useChatImages';
 import { useComposerDraft } from '../../hooks/useComposerDraft';
+import { useContactPresence } from '../../hooks/useContactPresence';
 import { useChatMessages } from '../../hooks/useChatMessages';
 import { useChatPartnerCopy } from '../../hooks/useChatPartnerCopy';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useImageSend } from '../../hooks/useImageSend';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
+import { useNow } from '../../hooks/useNow';
 import { useFailedMessageMenu, useSendMessage } from '../../hooks/useOutbox';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useReadOnlyNotice } from '../../hooks/useReadOnlyNotice';
 import { useReturnedText } from '../../hooks/useReturnedText';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { chatIdFor } from '../../lib/keys';
+import { presenceSubtitle } from '../../lib/presence';
 import { chatDisplayName } from '../../lib/public-profiles';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
 import type { RootScreenProps } from '../../navigation/types';
@@ -74,6 +77,15 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   });
   useReturnedText(contactId, access, draft.restore);
   const blockedUsers = useBlockedUsers();
+  const isBlocked = isInBlockedList(blockedUsers, contactId);
+  // Presença só com contato e sem bloqueio; some sem a minha conexão (§23.1, D37).
+  const presence = useContactPresence(
+    contactId,
+    access === 'open' && !isBlocked,
+  );
+  // A cada minuto: "hoje às 23:50" vira "ontem às 23:50" na meia-noite (BR-PRS-009).
+  const now = useNow(60_000);
+  const subtitle = presenceSubtitle({ presence, isOffline, now }) ?? undefined;
   // As três entradas abrem a mesma rota (screens.md §12.1).
   const openProfile = useCallback(
     () =>
@@ -88,7 +100,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
     { id: contactId, name },
     {
       canRemove: !isReadOnly,
-      canBlock: !isInBlockedList(blockedUsers, contactId),
+      canBlock: !isBlocked,
       onViewProfile: openProfile,
     },
   );
@@ -100,12 +112,13 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   useLayoutEffect(() => {
     navigation.setOptions({
       title: name,
-      headerTitle: headerTitleFor(
+      headerTitle: headerTitleFor({
         name,
-        contactId,
-        publicPerson?.photo,
-        openProfile,
-      ),
+        uid: contactId,
+        photo: publicPerson?.photo,
+        subtitle,
+        onPress: openProfile,
+      }),
       headerRight: optionsButtonFor(contactMenu.open),
     });
   }, [
@@ -113,6 +126,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
     name,
     contactId,
     publicPerson?.photo,
+    subtitle,
     openProfile,
     contactMenu.open,
   ]);
@@ -201,18 +215,11 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
 }
 
 /**
- * Avatar + nome exibido no cabeçalho (o nome muda ao vivo, BR-PRF-003); o
- * toque abre o Perfil do contato.
+ * Avatar + nome exibido no cabeçalho (o nome muda ao vivo, BR-PRF-003) e a
+ * presença como subtítulo; o toque abre o Perfil do contato.
  */
-function headerTitleFor(
-  name: string,
-  uid: string,
-  photo: string | undefined,
-  onPress: () => void,
-) {
-  return () => (
-    <ChatHeaderTitle name={name} uid={uid} photo={photo} onPress={onPress} />
-  );
+function headerTitleFor(props: React.ComponentProps<typeof ChatHeaderTitle>) {
+  return () => <ChatHeaderTitle {...props} />;
 }
 
 /** "Mais opções": sempre presente no 1:1, com pelo menos "Ver perfil" (§12.1). */

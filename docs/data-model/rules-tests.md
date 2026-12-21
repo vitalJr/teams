@@ -8,7 +8,7 @@
 
 Fase 1, passo 0: V1, V2, V3, V4, V6. Fase 3: V5 (presença) e V7 (anexos). Os demais blocos entram no passo correspondente do README §11 (fase 1: §1, §3 sem `sentRequests`/`declinedRequests`/bloqueio, §5 sem bloqueio, §6 sem `archivedAt`/`clearedAt` do app).
 
-Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale com igualdade em `query.startAt`/`query.endAt`.
+Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale com igualdade em `query.startAt`/`query.endAt`. **V5 confirmada em 2026-12-21 (STEP-PRS-01)**, bloco "V5" de `premises.test.mts` (5 testes, regras de sonda `v5Presence`, `v5PresenceLe`, `v5Gated`): `=== now` aceita o `onDisconnect` com `serverTimestamp()` e grava o horário da queda; valor do cliente negado; com marcador gravado depois, nada é gravado; `cancel()` funciona; listener aberto é cancelado na hora quando o dado da regra muda.
 
 | # | Caso | Esperado |
 |---|---|---|
@@ -16,7 +16,7 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 | V2 | Comparação `auth.uid < outro` entre strings; `chatId` não canônico (`bob_alice`) | ❌ no não canônico |
 | V3 | Outro escreve prévia sem tocar em `archivedAt` ausente (`null === null`) | ✅ |
 | V4 | `serverTimestamp()` em dois caminhos da mesma operação é igual ao `now` dos dois | ✅ |
-| V5 | `onDisconnect().update({ lastSeenAt: TS })` registrado com a regra `<= now` | ✅ |
+| V5 | `onDisconnect().update({ lastSeenAt: TS })` registrado com a regra `=== now` (mais forte que o `<= now` previsto) | ✅ confirmada |
 | V6 | Consulta `orderByChild('createdAt').startAt(x).endAt(y, key).limitToLast(50)` expõe `query.startAt/endAt/limitToLast` às regras | ✅ |
 | V7 | Regra de exclusão que navega `newData.parent()` a partir de um nó apagado | ✅ |
 
@@ -297,19 +297,35 @@ Novo `describe('bloqueios (blocks, STEP-CON-02)', …)` em `rules-tests/database
 
 ## 10. Presença, digitando, lida, privacidade
 
-| Caso | Esperado |
-|---|---|
-| Dono grava `connections/{id} = true` e `lastSeenAt` | ✅ |
-| Eve grava `presence/alice` | ❌ |
-| Contato lê presença com as duas preferências ligadas (ou ausentes) | ✅ |
-| Contato lê quando o dono desligou / quando o leitor desligou (recíproco) | ❌ / ❌ |
-| Não contato lê presença | ❌ |
-| Participante grava `typing/c/me` com `updatedAt = now` | ✅ |
-| Gravar `typing` de outro uid / em chat em que não pode enviar | ❌ |
-| Não participante lê `typing/c` | ❌ |
-| Dono grava `chatReads/c/me`; outro grava `chatReads/c/alice` | ✅ / ❌ |
-| Participante lê `chatReads/c/bob` com as duas preferências ligadas / com uma desligada | ✅ / ❌ |
-| Eve grava `privacySettings/alice`; tipos não booleanos | ❌ |
+> **STEP-PRS-01 (DM-10, parte): implementado em 2026-12-21** em `rules-tests/database.rules.test.mts`, bloco "presença e privacidade (presence + privacySettings, STEP-PRS-01)" (23 testes) + 5 de premissa V5; total 260 (eram 232). Helpers do bloco: `w26` (registra o `onDisconnect` e grava a conexão), `w26Offline` (W26b), `w28`, `seedPresence`, `seedPrivacy`. Datas do cliente nos testes usam 1 s para trás ou 1 min para a frente (o "agora" local pode coincidir com o `now` do emulador). `typing` e `chatReads` ficam para PRS-02/03.
+
+| Caso | Esperado | Status |
+|---|---|---|
+| W26: dono registra o `onDisconnect` e grava `connections/{id} = true` | ✅ | PRS-01 |
+| W26b: dono tira a conexão e grava `lastSeenAt = TS`; outra conexão (outro aparelho) continua | ✅ | PRS-01 |
+| Queda real (`goOffline`): o `onDisconnect` tira a conexão e grava `lastSeenAt` com o horário da queda | ✅ | PRS-01 |
+| `lastSeenAt` do cliente (passado, futuro), texto, booleano; `onDisconnect` com data do cliente | ❌ | PRS-01 |
+| Conexão com valor diferente de `true` (`false`, número, texto, timestamp, objeto); `connId` com 41 caracteres ou espaço | ❌ | PRS-01 |
+| Campo extra em `presence` | ❌ | PRS-01 |
+| Eve grava, apaga ou registra `onDisconnect` em `presence/alice`; anônimo grava | ❌ | PRS-01 |
+| Conta com marcador fica online / grava W26b; apaga a própria presença (W30) | ❌ / ✅ | PRS-01 |
+| Contato nos dois lados lê presença com as preferências ausentes / as duas ligadas | ✅ / ✅ | PRS-01 |
+| Contato lê quando o dono desligou (o dono continua lendo a própria) / quando o leitor desligou (recíproco) | ❌ / ❌ | PRS-01 |
+| Não contato, contato de um lado só, bloqueado, anônimo lê presença | ❌ | PRS-01 |
+| Ler a raiz `presence` | ❌ | PRS-01 |
+| Listener aberto de Bob em `presence/alice` é cancelado quando Alice desliga (W28) / quando o contato é removido | ✅ (cancelado) | PRS-01 |
+| Participante grava `typing/c/me` com `updatedAt = now` | ✅ | PRS-02 |
+| Gravar `typing` de outro uid / em chat em que não pode enviar | ❌ | PRS-02 |
+| Não participante lê `typing/c` | ❌ | PRS-02 |
+| Dono grava `chatReads/c/me`; outro grava `chatReads/c/alice` | ✅ / ❌ | PRS-03 |
+| Participante lê `chatReads/c/bob` com as duas preferências ligadas / com uma desligada | ✅ / ❌ | PRS-03 |
+| W28: dono grava o nó inteiro com `updatedAt = TS` e muda de novo | ✅ | PRS-01 |
+| Primeira gravação sem uma das chaves ou sem `updatedAt` | ❌ | PRS-01 |
+| Alteração sem renovar `updatedAt` (ausente, do cliente, valor antigo) / com `TS` | ❌ / ✅ | PRS-01 |
+| Chaves não booleanas (`'false'`, `0`, `'yes'`); campo extra | ❌ | PRS-01 |
+| Eve grava ou apaga `privacySettings/alice`; anônimo grava | ❌ | PRS-01 |
+| Conta com marcador grava / apaga as próprias preferências (W30) | ❌ / ✅ | PRS-01 |
+| Dono e contato nos dois lados leem `privacySettings/alice`; Eve, contato de um lado só, anônimo, raiz `privacySettings` | ✅ / ❌ | PRS-01 |
 
 ## 11. Exclusão de conta
 

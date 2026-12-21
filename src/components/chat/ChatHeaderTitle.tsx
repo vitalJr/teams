@@ -1,7 +1,10 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useThemedStyles } from '../../hooks/useTheme';
 import {
+  maxFontScale,
+  motion,
   sizes,
   spacing,
   stateOpacity,
@@ -18,22 +21,36 @@ type ChatHeaderTitleProps = {
   photo?: string;
   /** Abre o Perfil do contato (screens.md §12.1). Sem ele, o título não é tocável. */
   onPress?: () => void;
+  /** "online" / "visto por último …" (screens.md §23.1). Sem ele, só o nome. */
+  subtitle?: string;
 };
 
-/** Título do chat: avatar + nome em 1 linha (o nome completo vai no rótulo acessível). */
+/** Título do chat: avatar + nome em 1 linha e, se houver, o subtítulo (o texto completo vai no rótulo acessível). */
 export function ChatHeaderTitle({
   name,
   uid,
   photo,
   onPress,
+  subtitle,
 }: ChatHeaderTitleProps) {
   const styles = useThemedStyles(createStyles);
+  const hasSubtitle = subtitle !== undefined;
+  // O cabeçalho nativo tem altura fixa: duas linhas só cabem até 1,15× (D37).
+  const fontScaleLimit = hasSubtitle ? maxFontScale.header : undefined;
+  const label = hasSubtitle ? `${name}, ${subtitle}` : name;
   const content = (
     <>
       <Avatar name={name} uid={uid} size="sm" photo={photo} />
-      <Text numberOfLines={1} style={styles.name}>
-        {name}
-      </Text>
+      <View style={styles.texts}>
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={fontScaleLimit}
+          style={styles.name}
+        >
+          {name}
+        </Text>
+        {hasSubtitle && <HeaderSubtitle text={subtitle} />}
+      </View>
     </>
   );
 
@@ -42,7 +59,7 @@ export function ChatHeaderTitle({
       <View
         accessible
         accessibilityRole="header"
-        accessibilityLabel={name}
+        accessibilityLabel={label}
         style={styles.container}
       >
         {content}
@@ -53,7 +70,7 @@ export function ChatHeaderTitle({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={name}
+      accessibilityLabel={label}
       accessibilityHint={OPEN_PROFILE_HINT}
       onPress={onPress}
       style={({ pressed }) => [
@@ -67,6 +84,41 @@ export function ChatHeaderTitle({
   );
 }
 
+/** Subtítulo que troca de texto com um fade curto (sem animação com "Reduzir movimento"). */
+function HeaderSubtitle({ text }: { text: string }) {
+  const styles = useThemedStyles(createStyles);
+  const isReducedMotion = useReduceMotion();
+  const opacity = useRef(new Animated.Value(1)).current;
+  const previousText = useRef(text);
+
+  useEffect(() => {
+    if (previousText.current === text) {
+      return;
+    }
+    previousText.current = text;
+    if (isReducedMotion) {
+      opacity.setValue(1);
+      return;
+    }
+    opacity.setValue(0);
+    Animated.timing(opacity, {
+      toValue: 1,
+      duration: motion.duration.fast,
+      useNativeDriver: true,
+    }).start();
+  }, [text, isReducedMotion, opacity]);
+
+  return (
+    <Animated.Text
+      numberOfLines={1}
+      maxFontSizeMultiplier={maxFontScale.header}
+      style={[styles.subtitle, { opacity }]}
+    >
+      {text}
+    </Animated.Text>
+  );
+}
+
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
     container: {
@@ -77,5 +129,7 @@ const createStyles = (c: ColorTokens) =>
     },
     pressable: { minHeight: sizes.touchTarget },
     pressed: { opacity: stateOpacity.pressed },
-    name: { ...typography.title, color: c.onSurface, flexShrink: 1 },
+    texts: { flexShrink: 1 },
+    name: { ...typography.title, color: c.onSurface },
+    subtitle: { ...typography.caption, color: c.onSurfaceVariant },
   });

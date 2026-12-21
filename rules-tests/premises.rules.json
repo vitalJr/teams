@@ -76,6 +76,28 @@
         ".indexOn": ["createdAt"],
         ".read": "auth != null && query.orderByChild === 'createdAt' && query.startAt >= 100"
       }
+    },
+
+    "v5Presence": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && !root.child('v5Dead').child($uid).exists()",
+        "connections": { "$connId": { ".validate": "newData.val() === true" } },
+        "lastSeenAt": { ".validate": "newData.isNumber() && newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+    "v5PresenceLe": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        "lastSeenAt": { ".validate": "newData.isNumber() && newData.val() <= now" },
+        "$other": { ".validate": false }
+      }
+    },
+    "v5Gated": {
+      "$uid": {
+        ".read": "auth != null && root.child('v5Allowed').child($uid).child(auth.uid).exists()"
+      }
     }
   }
 }
