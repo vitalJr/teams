@@ -44,7 +44,7 @@ userEmails/key              = me      // sempre (ver abaixo)
 ```
 - **Caso do índice de e-mail (README §11, passo 2):** a regra de `users/me` exige, no estado final, `userEmails/key === me`. Conta antiga com perfil e **sem** índice teria o W2 negado; por isso a linha do índice vai **sempre** (regravar o próprio índice com o mesmo uid é aceito e não muda nada). Se o índice for de outro uid, a operação inteira é negada e nada muda: mostrar o erro genérico de gravação (não revelar o motivo).
 - Não gravar quando `n` é igual ao nome atual ("Salvar" desabilitado, FR-PRF-001).
-- Fase 3 (BR-PRF-006): acrescentar `chatMembers/{g}/me/name = n` para cada grupo ativo (antes: grupos de `conversations/me`, chaves sem `_`).
+- Fase 3 (BR-PRF-006, STEP-GRP-04; regra pronta no STEP-GRP-03): acrescentar `chatMembers/{g}/me/name = n` para cada grupo em que estou **ativo** (grupos = chaves sem `_` de `conversations/me`; ativo = minha entrada sem `leftAt`). A regra também aceitaria nos grupos de que saí; não é necessário.
 - STEP-PRF-02: o W2 **nunca** inclui `photo` (decisão do usuário, 2026-12-18: nome e foto são duas gravações separadas, ver W2f). Como o W2 grava por campos, a foto atual é preservada (testado).
 - Depois de gravar, atualizar o cache do perfil em memória (`profileCache` de `auth.service.ts`), como o `completeProfile` já faz: `getMyProfile()` alimenta `name` em W3, W6 e W11, e as regras comparam esses campos com `users/me/name`. Um cache com o nome antigo faria esses envios serem negados. Outro aparelho da mesma conta continua com o nome antigo no cache até o listener `subscribeMyProfile` (que já atualiza o cache) disparar; se ele não estiver ativo durante toda a sessão, um envio negado deve reler `users/me` antes de mostrar erro.
 
@@ -192,17 +192,20 @@ typing/c/me                       = null
 Na primeira mensagem, `conversations/me/c/unreadCount = 0` também é gravado (o nó precisa de todos os campos obrigatórios). Recomendado: gravar sempre (quem envia está com o chat aberto; também recria o próprio resumo se o dono o tiver apagado). Fase 1: sem `typing`.
 Para o resumo de `x` ainda inexistente, `INC` resulta em 1 (a regra aceita `0 + 1`).
 
-**W12 — Enviar texto (grupo)**. Antes: `chatMembers/g` (lista em memória). Para **cada membro ativo** `u ≠ me`:
+**W12 — Enviar texto (grupo)** (STEP-GRP-03; regras em [rules-design](rules-design.md) §16). Antes: `chatMembers/g` (listener do chat aberto). Só se eu estou ativo (sem `leftAt`). Para **cada membro ativo** `u ≠ me`:
 ```
 messages/g/m                       = { senderUid: me, type: 'text', text, createdAt: TS }
 conversations/me/g/<P(m)>
+conversations/me/g/unreadCount     = 0
 conversations/u/g/<P(m)>
 conversations/u/g/unreadCount      = INC
-typing/g/me                        = null
 ```
-Até 20 membros ≈ 120 caminhos. Um membro adicionado no mesmo instante pode ficar sem esta prévia (fica com a anterior; nunca com dado falso).
+- Até 20 membros ≈ 115 caminhos. **Sem `typing`** até o STEP-PRS-02 (o nó ainda não tem regra; `typing/g/me = null` negaria a operação inteira). Sem `name`/`email` (o nome do grupo só muda em W20, W21 e W24).
+- Um membro adicionado no mesmo instante fica sem esta prévia (fica com a anterior; nunca com dado falso). Um membro **removido** no mesmo instante faz a operação ser negada (a regra não aceita escrever no resumo de quem tem `leftAt` antigo): em `permission_denied`, reler `chatMembers/g` com `get` e, se eu continuo ativo, reenviar **uma vez** com o mesmo `m` e a lista nova; se eu tenho `leftAt`, mostrar "Você não faz mais parte deste grupo." e a mensagem fica em "falhou" (FR-GRP-004, §9).
+- Bloqueio entre mim e outro membro não muda nada: a prévia vai para todos (FR-GRP-005).
+- Reenvio (fila, "Tentar de novo"): mesmo mapa e mesmo `m`, com a lista de ativos do momento; mensagem já existente com `senderUid === me` = sucesso (A16, leitura por id permitida a membro).
 
-**W13 — Enviar imagem** (FR-ATT-001). Igual a W11/W12, com:
+**W13 — Enviar imagem** (FR-ATT-001). Igual a W11/W12, com (em grupo: o mapa do W12 com `type: 'image'`, `image` e o anexo abaixo; as mesmas regras de corrida e de reenvio do W12):
 ```
 messages/c/m      = { senderUid: me, type: 'image', text?: legenda,
                       image: { thumbnail, width, height }, createdAt: TS }   // width/height = imagem completa, inteiros 1–1024 (BR-ATT-006)
@@ -313,7 +316,9 @@ O app passa a consultar `startAt(max(joinedAt, clearedAt + 1))` e esconde a conv
 
 ## Grupos
 
-**W20 — Criar grupo** (FR-GRP-001). `g = newGroupId()` (sem `_`). Membros `u1..uk` = contatos selecionados (o app garante 2 ≤ k ≤ 19).
+> **STEP-GRP-03 (2026-12-25):** as regras aceitam W20–W25 (rules-design §16), mas as telas são dos STEP-GRP-04/05. No STEP-GRP-03 o W20 só é usado por **script de teste no emulador** (grupo para o teste manual; dados falsos; o script recusa rodar sem `FIREBASE_DATABASE_EMULATOR_HOST` e com projeto que não comece com `demo-`). Todas as operações abaixo são um único `update(ref(db), …)`.
+
+**W20 — Criar grupo** (FR-GRP-001). `g = newGroupId()` (`push(ref(db,'chats')).key` com `_` → `-`; 20 caracteres, a regra confere). Membros `u1..uk` = contatos (nos dois lados) selecionados, sem bloqueio em nenhum sentido (o app garante 2 ≤ k ≤ 19). Nome já com trim (1–60).
 ```
 chats/g                       = { name, createdAt: TS, createdBy: me }
 chatMembers/g/me              = { role: 'admin', joinedAt: TS, name: myName }
@@ -323,9 +328,9 @@ conversations/me/g            = { ...P(m), unreadCount: 0, name }
 conversations/ui/g            = { ...P(m), unreadCount: 1, name }     // nó novo: unreadCount literal 1 ou INC
 ```
 
-**W21 — Adicionar membro** (FR-GRP-002). `x` = contato meu, sem bloqueio.
+**W21 — Adicionar membro** (FR-GRP-002). `x` = contato meu (dois lados), sem bloqueio, sem entrada ativa (quem já é membro: o app não grava, §9 "sem efeito"; a regra negaria por mudar `joinedAt`). Vários de uma vez = um par `chatMembers` + mensagem `memberAdded` (ids diferentes) por pessoa, no mesmo `update`; a prévia de todos aponta para a última mensagem do mapa.
 ```
-chatMembers/g/x                = { role: 'member', joinedAt: TS, name: x.name }   // substitui entrada antiga (readmissão)
+chatMembers/g/x                = { role: 'member', joinedAt: TS, name: x.name }   // nó inteiro: substitui a entrada antiga (readmissão: tira leftAt; joinedAt novo, Q-DM-6 = A: o período anterior deixa de ser legível)
 messages/g/m                   = { senderUid: me, type: 'system', event: 'memberAdded', targetUid: x, createdAt: TS }
 conversations/x/g/<P(m)>  +  conversations/x/g/unreadCount = INC  +  conversations/x/g/name = chats/g/name
 conversations/u/g/<P(m)>  +  unreadCount = INC                   // demais membros ativos
@@ -350,21 +355,45 @@ conversations/u/g/<P(m)> + unreadCount = INC  // ativos
 conversations/me/g/<P(m)>
 ```
 
-**W24 — Renomear** (FR-GRP-006, BR-GRP-008)
+**W24 — Renomear** (FR-GRP-006, BR-GRP-008). `novoNome` com trim, 1–60, diferente do atual (a regra nega `groupRenamed` sem mudança).
 ```
 chats/g/name                   = novoNome
-messages/g/m                   = { …, event: 'groupRenamed' }
+messages/g/m                   = { senderUid: me, type: 'system', event: 'groupRenamed', name: novoNome, createdAt: TS }   // name obrigatório (texto do histórico)
 conversations/u/g/name         = novoNome     // para cada membro ativo, inclusive me
 conversations/u/g/<P(m)> + unreadCount = INC  // u ≠ me
 conversations/me/g/<P(m)>
 ```
 
-**W25 — Promover a admin**
+**W25 — Promover a admin** (FR-GRP-007, BR-GRP-012). Só membro ativo com `role: 'member'`; já admin ou com `leftAt` → não gravar (S-GRP-1; a regra nega).
 ```
 chatMembers/g/x/role           = 'admin'
-messages/g/m                   = { …, event: 'adminPromoted', targetUid: x }
+messages/g/m                   = { senderUid: me, type: 'system', event: 'adminPromoted', targetUid: x, createdAt: TS }
 + prévias como em W24 (sem name)
 ```
+Não existe operação de rebaixar: a regra nega `admin` → `member` fora da readmissão (BR-GRP-012).
+
+Formato das mensagens de sistema (regra `«SYSTEM_EVENT_OK»`): `groupCreated` e `groupRenamed` **sem** `targetUid`; os outros quatro **com** `targetUid`; `name` só em `groupRenamed`. Nunca `text` nem `image`. O texto exibido é montado no app (BA-5) com os nomes de `chatMembers/g/{uid}/name` (ator = `senderUid`, alvo = `targetUid`) e, no `groupRenamed`, o `name` da própria mensagem.
+
+### Leituras do grupo no app (STEP-GRP-03)
+
+- **Chat aberto** (um conjunto por grupo aberto; fechar ao sair do chat e da conta):
+  1. Membros (A21), validados com `ChatMemberSchema`:
+     - **Ativo:** `onValue(chatMembers/g)`: nomes, papéis, "{n} membros" (= entradas sem `leftAt`), meu `joinedAt`/`leftAt`.
+     - **Saiu ou foi removido (Q-DM-8 = B):** a lista é negada. `onValue(chatMembers/g/me)` (minha entrada) e `get(chatMembers/g/{uid})` **um por um**, só para os uids que aparecem nas mensagens carregadas (`senderUid`, `targetUid`), com cache em memória por grupo. Leitura negada (quem entrou depois da minha saída, ou foi readmitido depois dela) → dados do contato (perfil público, cópia em `contacts`) se o autor é meu contato; senão, "Membro do grupo" (Q-GRP-3 = A; sem mudança de regra). Sem "{n} membros" (o app não consegue contar; o UI decide o subtítulo).
+     - Ao receber `leftAt` com o chat aberto, o listener da lista é **cancelado** pela regra: passar para a forma de quem saiu.
+  2. `onValue(chats/g)`: nome atual do grupo no cabeçalho (vale também para quem saiu, BR-GRP-011).
+  3. Mensagens, **só depois** de ter a minha entrada de `chatMembers`: `START = clearedAt !== undefined && clearedAt + 1 > joinedAt ? clearedAt + 1 : joinedAt` (mesma conta da regra `«START»`; `clearedAt` do listener de `conversations/me`).
+     - Ativo: `query(messages/g, orderByChild('createdAt'), startAt(START), limitToLast(50))`; mais antigas: `+ endAt(cursor.createdAt, cursor.id), limitToLast(51)`. Fim quando a página vem incompleta: "Você entrou no grupo" no topo se `joinedAt > chats.createdAt`, senão "Início da conversa".
+     - Saiu ou foi removido: `query(messages/g, orderByChild('createdAt'), startAt(START), endAt(leftAt), limitToLast(n))`, uma janela só, `n = 100` (Q-DM-5 = a): o topo mostra o aviso do UI de que as mensagens anteriores não estão disponíveis. Sem composer: "Você não faz mais parte deste grupo.".
+     - Qualquer outra forma é negada (sem `startAt`, `startAt` diferente de `START`, quem saiu sem `endAt(leftAt)`).
+  4. `onValue(hiddenMessages/me/g)` como no 1:1 (W16).
+- **Mudança de janela com o chat aberto** (eu recebo `leftAt`, meu `joinedAt` muda na readmissão ou meu `clearedAt` muda no W19): **verificado no emulador (STEP-GRP-03, 2026-12-25)**, a consulta de mensagens já aberta **não** é cancelada: só deixa de receber mensagens novas (nada depois da saída chega; testado). Como em produção o servidor pode cancelar com `permission_denied`, o app não depende de nenhum dos dois: decide pela minha entrada em `chatMembers/g` e pelo `clearedAt` de `conversations/me`, fecha a consulta antiga e abre a da nova janela, e ignora `permission_denied` nessa consulta (sem mensagem ao usuário). O listener da **lista** `chatMembers/g` passa para a leitura por id de quem saiu. Mesmo tratamento para os listeners por id (A14).
+- **Autor e avatar** (FR-GRP-004, BR-PRF-006): nome de `chatMembers/g/{senderUid}/name`; foto só se o autor é contato (A4, `publicProfiles`); sem cópia de nome ou leitura negada → dados do contato, se for contato; senão "Membro do grupo" (Q-GRP-3 = A). "Usuário excluído" quando existe `deletedUsers/{uid}` (fase 4).
+- **Anexo de grupo** (A19): igual ao 1:1; a regra só libera mensagens dentro da minha janela (`joinedAt`–`leftAt`).
+- **Aba Conversas** (A11): o resumo de grupo traz `name`, a prévia e o contador. Para "{autor}: …" com autor que não é contato: `get(chatMembers/g)` (grupo de que saí: `get(chatMembers/g/{lastSenderUid})`) uma vez por grupo e por sessão (cache em memória; nova leitura quando aparece um `lastSenderUid` que não está no cache). Resumo sem `name` (caso anômalo): ler `chats/g/name`. Quem saiu não recebe a renomeação no resumo (ninguém escreve no resumo de quem saiu): **enquanto o chat está aberto** (aceito na revisão de 2026-12-25), sempre que `chats/g/name !== conversations/me/g/name` e o resumo existe, o app grava `conversations/me/g/name = chats/g/name` (o dono pode; a regra exige igualdade). Prévia de mensagem de sistema (Q-DM-7 = A, P-GRP-D2): `get(messages/g/{lastMessageId})` por id quando `lastMessageType === 'system'` (guardado em memória por id; nova leitura só quando o id muda) e o mesmo texto do chat, sem prefixo de autor; enquanto lê, linha vazia.
+- **Avisos no app (FR-PSH-001, BR-PSH-005):** mensagem de grupo comum → "{grupo} · {autor}: {texto}" ou "Foto"/legenda, com o nome do autor do cache acima. Resumo com `lastMessageType === 'system'` e `lastSenderUid !== me`: `get(messages/g/{lastMessageId})` (leitura por id, permitida porque a mensagem está na minha janela) e avisar só se `event === 'groupCreated'` ou (`event === 'memberAdded'` e `targetUid === me`). Mesmas exclusões do 1:1 (arquivada, chat aberto, bloqueado como autor de mensagem comum).
+- **Custo:** chat aberto = 2 listeners pequenos (~2 KB com 20 membros) + a página; aba Conversas = 1 leitura de `chatMembers/g` por grupo por sessão; aviso de sistema = 1 leitura de ~150 B. Sem índice novo.
+
 
 ## Presença e privacidade
 
@@ -440,6 +469,7 @@ conversations/{x}/{chatIdFor(me,x)}/email = null
 chatReads/{c}/me = null                       // para cada conversa
 // grupos
 chatMembers/g/me/leftAt = TS ; chatMembers/g/me/name = null      // para cada grupo ativo
+chatMembers/g/me/name = null                  // também nos grupos de que já saí (anonimização da cópia; revisado em 2026-12-25)
 chatMembers/g/y/role = 'admin'                // se eu era o último admin (BR-GRP-010)
 // marcador
 deletedUsers/me = { deletedAt: TS }

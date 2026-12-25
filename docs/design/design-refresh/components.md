@@ -506,3 +506,42 @@ Arquivo `src/screens/chat/ImageViewerScreen.tsx` (rota de pilha `ImageViewer`, p
 ### ConversationActionsSheet [novo, MSG-04 e 05]
 
 - `ActionSheet` com título = nome da conversa. Lista principal: "Arquivar", "Apagar conversa". Arquivadas: "Desarquivar", "Apagar conversa". O `Alert` de apagar conversa é o de screens.md §24.6.
+
+## 19. Componentes do STEP-GRP-03 (grupos: ver e conversar, 2026-12-25)
+
+Telas: [screens.md §25](screens.md#25-chat-do-grupo-e-grupos-em-conversas-grp-step-grp-03). Nenhum token novo.
+
+### SystemMessage [novo, fechado]
+
+- **Props:** `text` (já montado por `systemMessageText(event, actor, target, myUid)`, função pura em `src/lib/`), `nameRanges` (trechos em peso 600), `time` (só para o rótulo), `onLongPress`.
+- Visual: `caption`, `onSurfaceVariant`, nomes em peso 600, centralizado, `maxWidth: '85%'`, quebra livre, margem vertical `spacing.sm`, padding `spacing.xxs` × `spacing.sm` (área para o `pressedOverlay`, raio `radius.sm`). Sem hora visível.
+- `accessibilityRole="text"`, rótulo "{texto}, {hora}", `accessibilityActions` = "Apagar para mim".
+- Quebra a sequência de balões (D13): o balão seguinte é `first`/`single` e mostra o `SenderLabel`.
+
+### SenderLabel [novo, fechado]
+
+- `caption` peso 600, `onSurfaceVariant`, 1 linha com "…", recuo esquerdo 40 (28 do avatar + 12), margem `spacing.sm` acima e 2 abaixo.
+- O avatar (`Avatar xs`) fica no último balão da sequência; nos outros, espaço de 28. `photo` só para contatos (BR-PRF-006).
+- Nome e avatar escondidos do leitor de tela (o nome está no rótulo do balão). Não tocáveis no STEP-GRP-03.
+
+### MessageBubble / ImageBubble [muda]
+
+- `authorName` passa a vir de `memberDisplayName` em grupos (reserva: dados do contato, senão "Membro do grupo", Q-GRP-3 = A) (rótulo "{autor}, {hora}: {texto}" em todos os balões).
+- Nova prop opcional no slot esquerdo: `leading` (avatar ou espaço de 28), só em grupos e só para mensagens dos outros.
+- Falha sem nova tentativa: motivo "Não foi possível enviar. Você não faz mais parte deste grupo." (mesmo mecanismo do FR-DLV-003).
+
+### ChatHeaderTitle [muda]
+
+- Variante grupo: avatar de iniciais do grupo, nome, subtítulo "{n} membros" (ou "digitando", PRS-02). `onPress` opcional: sem ele, não é tocável e usa `accessibilityRole="header"`; rótulo "{nome}, grupo, {n} membros".
+
+### ConversationListItem [muda]
+
+- Grupo: avatar do grupo, prefixo "{primeiro nome}: " (ou "Você: ") na prévia, prévia de sistema sem prefixo; rótulo começa com "Grupo ". O resto (data, badge, negrito, toque longo) não muda.
+
+### ReadOnlyNotice [muda]
+
+- A variante "Saí ou fui removido do grupo" (`exit-outline`, "Você não faz mais parte deste grupo.", sem ação) passa a ser usada. Mudança com o chat aberto: anunciada (`announcesChanges`).
+
+### HistoryEdge [muda]
+
+- Textos alternativos a "Início da conversa": "Você entrou no grupo" e, para quem saiu com mais de 100 mensagens na janela, "Mensagens anteriores não estão disponíveis." (regra em screens.md §25.2). Mesmo estilo do `HistoryEdge` (`caption`, `onSurfaceVariant` sobre `background`, 5,92 / 10,69), sem indicador de carregamento nem ação.

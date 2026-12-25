@@ -1,6 +1,6 @@
 # Prosa: renovação de design (design-refresh)
 
-> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16; aviso "Confirme seu e-mail" revisado, STEP-ACS-02: §3.8; Trocar senha revisada, STEP-ACS-03: §3.9; Editar perfil só com o nome e nome do perfil público nas telas, STEP-PRF-01: §3.9; foto compacta, STEP-PRF-02, 2026-12-18: §3.9; Perfil do contato, STEP-PRF-03, 2026-12-18: §3.9; perfil aberto a partir de um pedido, STEP-PRF-04, 2026-12-18: §3.4 e §3.9; receber e ver imagens, STEP-ATT-01, 2026-12-18: §3.11; avisos dentro do app revisados, STEP-PSH-01, 2026-12-21: §3.13; presença, digitando e leitura (PRS) e menu da mensagem, edição, apagar e arquivadas (MSG), 2026-12-21: §3.17 e §3.18). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
+> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16; aviso "Confirme seu e-mail" revisado, STEP-ACS-02: §3.8; Trocar senha revisada, STEP-ACS-03: §3.9; Editar perfil só com o nome e nome do perfil público nas telas, STEP-PRF-01: §3.9; foto compacta, STEP-PRF-02, 2026-12-18: §3.9; Perfil do contato, STEP-PRF-03, 2026-12-18: §3.9; perfil aberto a partir de um pedido, STEP-PRF-04, 2026-12-18: §3.4 e §3.9; receber e ver imagens, STEP-ATT-01, 2026-12-18: §3.11; avisos dentro do app revisados, STEP-PSH-01, 2026-12-21: §3.13; presença, digitando e leitura (PRS) e menu da mensagem, edição, apagar e arquivadas (MSG), 2026-12-21: §3.17 e §3.18; chat do grupo e grupos em Conversas, STEP-GRP-03, 2026-12-25: §3.19). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
 > Requisitos: [`docs/requirements/design-refresh`](../../requirements/design-refresh/README.md) (DSG), mais as telas de UNR, DLV, HIS, SRC, REQ e ACS.
 > Detalhes: [decisões](decisions.md) · [componentes](components.md) · [telas](screens.md) · [tokens (`theme.ts`)](tokens/theme.ts) · [protótipo HTML](prototype/index.html)
 
@@ -264,6 +264,29 @@ Especificação completa: [screens.md §24](screens.md#24-menu-da-mensagem-ediç
 - A mensagem editada mostra "(editada)"; a apagada vira "Mensagem apagada" para todos.
 - Segurar uma conversa permite arquivar ou apagar. As arquivadas ficam em "Arquivadas", no topo da lista, com o número de conversas arquivadas que têm mensagens não lidas; uma mensagem nova não tira a conversa do arquivo.
 
+### 3.19 Chat do grupo e grupos em Conversas (STEP-GRP-03)
+
+Especificação completa: [screens.md §25](screens.md#25-chat-do-grupo-e-grupos-em-conversas-grp-step-grp-03).
+
+<img src="images/grp03-chat-light.png" alt="Chat do grupo" width="200"> <img src="images/grp03-chat-dark.png" alt="Chat do grupo, escuro" width="200"> <img src="images/grp03-chat-light-joined.png" alt="Quem entrou depois" width="200"> <img src="images/grp03-chat-light-blocked.png" alt="Mensagens de quem bloqueei" width="200">
+
+<img src="images/grp03-chat-light-left.png" alt="Saí do grupo" width="200"> <img src="images/grp03-chat-dark-left.png" alt="Saí do grupo, escuro" width="200"> <img src="images/grp03-chat-light-removed.png" alt="Removido com o chat aberto" width="200"> <img src="images/grp03-chat-light-system-menu.png" alt="Menu da mensagem de sistema" width="200">
+
+<img src="images/grp03-chat-light-loading.png" alt="Carregando" width="200"> <img src="images/grp03-chat-light-error.png" alt="Erro ao carregar" width="200"> <img src="images/grp03-chat-light-offline.png" alt="Sem conexão" width="200"> <img src="images/grp03-chat-light-menu.png" alt="Mais opções do grupo" width="200">
+
+<img src="images/grp03-conversations-light.png" alt="Grupos em Conversas" width="200"> <img src="images/grp03-conversations-dark.png" alt="Grupos em Conversas, escuro" width="200"> <img src="images/grp03-conversations-light-search.png" alt="Busca pelo nome do grupo" width="200"> <img src="images/grp03-conversations-light-menu.png" alt="Arquivar ou apagar o grupo" width="200">
+
+<img src="images/grp03-notice-light.png" alt="Aviso de mensagem de grupo" width="200"> <img src="images/grp03-notice-dark.png" alt="Aviso de mensagem de grupo, escuro" width="200"> <img src="images/grp03-notice-light-added.png" alt="Aviso: adicionaram você" width="200"> <img src="images/grp03-chat-light-a11y.png" alt="Leitor de tela no chat do grupo" width="200">
+
+- **Objetivo:** ler e conversar num grupo já existente. Criar grupo, Dados do grupo e sair chegam no próximo passo; aqui o cabeçalho ainda não abre nada e o "…" só tem "Apagar conversa".
+- **Quem fala:** o nome do autor aparece acima da primeira mensagem de cada sequência e o avatar ao lado da última. Foto só de quem é contato; os outros membros aparecem com o nome que eles mesmos definiram e as iniciais.
+- **Avisos do grupo** (mensagens de sistema): linhas centralizadas, sem balão, como "Bruno Lima adicionou você" ou "Você criou o grupo". Segurar mostra só "Apagar para mim".
+- **Quem entrou depois** vê "Você entrou no grupo" no topo e nenhuma mensagem anterior.
+- **Quem eu bloqueei** continua com as mensagens visíveis no grupo, sem destaque e sem aviso no topo da tela.
+- **Saí ou fui removido:** o campo de mensagem vira "Você não faz mais parte deste grupo." e o cabeçalho deixa de mostrar o número de membros; o histórico continua disponível.
+- **Em Conversas:** avatar de iniciais do grupo, nome do grupo e prévia "Bruno: …" (ou "Você: …"); não lidas, busca, arquivar e apagar iguais às conversas 1:1.
+- **Estados:** carregando (sem campo de mensagem até saber se a pessoa ainda é membro), erro com "Tentar de novo", sem conexão (mensagens ficam "enviando").
+
 ## 4. Paleta de cores
 
 ![Escalas e avatares](images/tokens-scales.png)
@@ -410,7 +433,7 @@ Texto exige 4,5:1; componentes e ícones exigem 3:1. **Todos os pares passam.**
 | `SettingsGroup` / `SettingsRow` | novo | Conta, Perfil do contato, Dados do grupo |
 | `ProfileHeader` | novo | Avatar `xl`, nome, e-mail; slot `action` ("Editar perfil" na aba Conta, STEP-PRF-01); variante `editable` (STEP-PRF-02) |
 | `ImageBubble`, `ImageViewer`, `ImageSendPreview` | novo | Imagens no chat (fase 3) |
-| `SystemMessage`, `SenderLabel`, `SelectableListItem`, `SelectedChips` | novo | Grupos (fase 3) |
+| `SystemMessage`, `SenderLabel`, `SelectableListItem`, `SelectedChips` | novo | Grupos (fase 3); `SystemMessage` e `SenderLabel` fechados no STEP-GRP-03 (components.md §19) |
 | `InAppNotice` | novo | Avisos dentro do app (STEP-PSH-01; formato de grupo no STEP-GRP-03) |
 | `ChatHeaderTitle`, `SettingsGroup`, `BubbleMeta`, `MessageBubble`, `ImageBubble`, `MessageComposer`, `ConversationListItem` | muda | Subtítulo de presença e digitando, rodapé, ✓✓ e "(editada)", menu e "Mensagem apagada", modo de edição, prévias novas (PRS, MSG) |
 | `SettingsSwitchRow`, `MessageActionsSheet`, `EditingBar`, `ArchivedRow`, `ConversationActionsSheet` | novo | Privacidade, menu da mensagem, edição, arquivadas (PRS, MSG) |
@@ -433,6 +456,7 @@ Registro completo, com o motivo de cada uma: [decisions.md](decisions.md).
 - **Botões de formulário sempre habilitados** e validação no campo.
 - **Presença em texto simples**, "digitando…" em destaque e ✓✓ em ciano claro (D37 a D40).
 - **Menus por toque longo** na mensagem e na conversa; a confirmação de apagar escolhe "para mim" ou "para todos" (D41, D42).
+- **Grupos:** nome do autor só no início de cada sequência, avisos do grupo discretos e sem hora, "Você" no lugar do próprio nome, mesma linha de lista das conversas 1:1 (D44 a D47).
 
 ## 8. Acessibilidade
 
@@ -458,6 +482,7 @@ Registro completo, com o motivo de cada uma: [decisions.md](decisions.md).
 - **Menus de toque longo** também como `accessibilityActions` na mensagem e na conversa (Copiar, Editar, Apagar; Arquivar, Apagar conversa).
 - **Aviso dentro do app:** anunciado ao aparecer ("Nova mensagem de {nome}: {texto}"), sem roubar o foco; dura o dobro com leitor de tela; "Dispensar aviso" como ação acessível no lugar do deslizar.
 - **Toque longo nunca é o único caminho:** as ações do toque longo em Contatos também ficam no menu "…" do chat, em Perfil do contato e em `accessibilityActions`.
+- **Grupos:** cada balão é lido com o nome do autor ("Bruno Lima, 10:13: …"), mesmo quando o nome não aparece acima dele; nome e avatar visuais ficam escondidos do leitor. Avisos do grupo lidos com a hora; o item da lista começa com "Grupo"; a saída ou remoção com o chat aberto é anunciada.
 - **Texto alternativo nas imagens:** "Foto enviada por {autor}, {hora}" mais ": {legenda}", quando houver; no visualizador, o mesmo rótulo; em Conversas, "Foto" ou "Foto, {legenda}" (screens.md §17.9).
 
 ## 9. Notas para desenvolvedores
@@ -535,7 +560,7 @@ Cada passo é um commit, testado no Android e no iOS.
    - busca (SRC);
    - Recebidos/Enviados com "Cancelar" e "Bloquear" no pedido (REQ, CON).
 9. **Fase 2, rodada 2:** `ActionSheet`, `NoticeBanner` (verificação de e-mail), `SettingsGroup`, a aba Conta completa, Trocar senha, Editar perfil com foto (`Avatar` com `photo`), Perfil do contato, menu do chat, `ReadOnlyNotice`, Usuários bloqueados.
-10. **Fase 3:** imagens no chat (`ImageBubble`, `ImageSendPreview`, `ImageViewer`), grupos (Novo grupo, chat do grupo, Dados do grupo) e `InAppNotice`.
+10. **Fase 3:** imagens no chat (`ImageBubble`, `ImageSendPreview`, `ImageViewer`), grupos (Novo grupo, chat do grupo, Dados do grupo) e `InAppNotice`. **STEP-GRP-03:** `SystemMessage`, `SenderLabel`, funções puras `memberDisplayName` e `systemMessageText` em `src/lib/`, variantes de grupo em `ChatHeaderTitle`, `ConversationListItem`, `MessageBubble`/`ImageBubble`, `ReadOnlyNotice` e `HistoryEdge` (components.md §19, screens.md §25). Reusar `ActionSheet`, `Alert`, `ErrorState`, `ConnectionBanner`, `InAppNotice` e o menu da mensagem do MSG-01; sem token novo. Telas de referência no protótipo: `?s=grp03`, `?s=grp03conv`, `?s=grp03notice`.
 11. **Fase 4:** Excluir conta + Baixar meus dados, "Usuário excluído", tela de exclusão incompleta.
 12. **Limpeza:** remover as imagens e dependências antigas; revisar o tema escuro e a fonte de 200% em todas as telas.
 
@@ -547,8 +572,8 @@ Perguntas em aberto para o `business-analyst-senior`:
 
 1. ~~**Atalho "Enviar pedido" no chat somente leitura.** Quando um contato foi removido, o aviso oferece "Enviar pedido", que abre Adicionar contato com o e-mail preenchido. Para quem foi bloqueado, o envio cai em "Não é possível enviar um pedido para esta pessoa agora.", sem anunciar o bloqueio (o bloqueado não é avisado, mas pode percebê-lo aqui, S-CON-1). O atalho pode ficar?~~ **Respondida (requisitos):** o atalho fica (FR-CON-004, BR-CON-006, STEP-CON-03). Quem foi bloqueado vê "Não é possível enviar um pedido para esta pessoa agora." ao enviar; quem bloqueou vê "Você bloqueou {nome}." com "Desbloquear" (Q-CON-1 = A, 2026-12-12).
 2. ~~**Proporção das imagens (ATT).**~~ **Respondida (requisitos, 2026-12-10):** a mensagem guarda `image.width` e `image.height` (BR-ATT-006); o balão nasce na proporção certa (screens.md §17.2).
-3. **Renomear grupo (GRP).** A BR-GRP-004 cita mudança de nome. Quem pode renomear (só administradores?) e onde (em "Dados do grupo")? Desenhei só a exibição do nome.
-4. **Foto de grupo.** Não está nos requisitos. O grupo usa o avatar de iniciais do nome; confirmar que não terá foto.
+3. ~~**Renomear grupo (GRP).**~~ **Respondida (requisitos, 2026-12-10):** só administradores, em Dados do grupo (FR-GRP-006, BR-GRP-008). Desenho no STEP-GRP-05.
+4. ~~**Foto de grupo.**~~ **Respondida (requisitos, 2026-12-10):** sem foto; avatar de iniciais (BR-GRP-009).
 5. ~~**Contagem em Enviados.** "Enviados (n)" conta só os pendentes não vencidos (até 30 dias)? Foi o que assumi.~~ **Respondida (BA, 2026-12-14):** conta todos os pendentes (BR-REQ-010). Um pedido recusado, ou removido por bloqueio, sai da lista e deixa de contar. **[Adiado em 2026-12-14]** Com a expiração (STEP-REQ-02), contará só os não vencidos.
 6. ~~**Falha ao ler o perfil no login (SEC).** Se a leitura de `users/{uid}` falhar (sem internet, erro do servidor), o app não sabe se o perfil existe. Propus uma tela de erro com "Tentar de novo" e "Sair" ([screens.md §20](screens.md#20-complete-seu-cadastro-sec-step-sec-02)), em vez de mostrar "Complete seu cadastro". Confirmar.~~ **Respondida (BA, 2026-12-11):** confirmada como proposta, nova BR-SEC-004a em [security-hardening](../../requirements/security-hardening/README.md). "Perfil inválido" na leitura = falta `name`/`email`/`createdAt` ou tipos errados; `NameSchema` só na gravação (BR-SEC-004).
 7. ~~**Pedido que some com o `Alert` de bloqueio aberto (STEP-CON-02).**~~ **Respondida (Q-CON-5 = A, 2026-12-17):** bloqueia mesmo assim, com o Snackbar normal.
@@ -586,3 +611,18 @@ Perguntas em aberto para o `business-analyst-senior`:
 32. ~~**P-PRS-D1. Formato do "visto por último" de 2 a 6 dias e de outro ano (STEP-PRS-01).**~~ **Respondida (B, 2026-12-21, "todas as recomendadas"):** formatos da BR-UNR-004, iguais às listas: "visto por último terça às 14:05" e "visto por último em 05/11/2026 às 14:05".
 33. ~~**P-PRS-D2. Mudar a privacidade sem conexão (STEP-PRS-01).**~~ **Respondida (A):** exige conexão no toque; a chave não muda e aparece "Sem conexão com a internet.".
 34. ~~**P-MSG-D1. Indicar não lidas na linha "Arquivadas (n)" (STEP-MSG-04).**~~ **Respondida (C):** "Arquivadas (n)" em negrito quando alguma arquivada tem não lidas, sem número a mais; o leitor de tela diz "com mensagens não lidas". **Substituída em 2026-12-21 pela D-MSG-1 do usuário (D43):** linha "Arquivadas" com um contador de conversas arquivadas com não lidas.
+
+35. ~~**P-GRP-D1. Nome novo na mensagem "renomeou o grupo" (STEP-GRP-03).**~~ **Resolvida pelo modelo de dados (DM-9, G6, 2026-12-25):** a mensagem `groupRenamed` guarda `name` (o nome novo). O texto fica completo: "{ator} renomeou o grupo para "{nome}"". Se `name` faltar (dado anômalo), o app mostra "{ator} renomeou o grupo".
+36. ~~**P-GRP-D2. Prévia em Conversas quando a última mensagem é de sistema (STEP-GRP-03).**~~ **Respondida (A, 2026-12-25, "todas recomendadas"):** o app lê a mensagem pelo `lastMessageId` e mostra o texto do chat. O resumo da conversa guarda só `lastMessageType: 'system'` e `lastSenderUid`, sem o `event` nem o alvo; o app não tem como escrever "Diego Rocha saiu" só com ele.
+    - **A (recomendada):** o app lê a mensagem pelo `lastMessageId` (uma leitura por mudança, guardada na memória) e mostra o mesmo texto do chat. Sem mudança de dados: é a mesma leitura por id que o modelo já prevê para os avisos de sistema (write-sets, "Leituras do grupo no app"). Enquanto lê, a linha fica vazia com a altura reservada.
+    - **B:** um rótulo fixo, "Novidade no grupo", sem ler a mensagem.
+    - **C:** o resumo passa a guardar `lastEvent` e `lastTargetUid` (mudança de dados e de regras).
+    - O design e as imagens seguem a A.
+37. ~~**P-GRP-D3. "Você" nas mensagens de sistema (STEP-GRP-03).**~~ **Respondida (A, 2026-12-25):** "Você"/"você" quando sou o ator ou o alvo. A BR-GRP-004 traz os textos com {ator} e {nome}; não diz o que mostrar quando sou eu.
+    - **A (recomendada):** "Você criou o grupo", "Bruno adicionou você", "Você saiu" (como o aviso do app, "{ator} adicionou você.").
+    - **B:** sempre o nome, inclusive o meu ("Ana Souza criou o grupo").
+    - O design segue a A.
+38. ~~**P-GRP-D4. Marcar as mensagens de quem eu bloqueei no grupo (STEP-GRP-03).**~~ **Respondida (A, 2026-12-25):** sem marca. A FR-GRP-005 só diz que continuo vendo as mensagens.
+    - **A (recomendada):** sem marca; aparecem como as de qualquer membro que não é contato.
+    - **B:** um ícone `ban-outline` pequeno ao lado do nome, só para mim, lembrando que bloqueei a pessoa.
+    - O design segue a A.

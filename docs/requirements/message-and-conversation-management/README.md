@@ -1,7 +1,7 @@
 # Editar e apagar mensagens; arquivar e apagar conversas
 
 > Proposta aprovada: **#14**. Prefixo de IDs: `MSG`. Fase: **3**.
-> Status: **pronto para design e desenvolvimento**. **2026-12-18:** passos definidos (STEP-MSG-01 a 05, §13). **2026-12-21:** Q-MSG-1 = A, Q-MSG-2 = B, Q-MSG-3 = B e Q-MSG-4 = A (S-MSG-3 e S-MSG-4 confirmadas); nenhum passo bloqueado. Q-MSG-5 = A (S-MSG-5 confirmada). Sem perguntas em aberto. **STEP-MSG-01 concluído em 2026-12-21 (PR #64); STEP-MSG-04 concluído em 2026-12-21 (PR #65, regra D-MSG-1); STEP-MSG-05: Implementado; teste manual do dono aprovado em 2026-12-21; sem mudança de regras do banco (só testes de regras); commit em preparação.** Q-MSG-6 = A (exceção L-MSG-1 da S-MSG-3). **D-MSG-1 (2026-12-21):** conversa arquivada continua arquivada ao receber mensagem, sem aviso no app; Q-MSG-7 a Q-MSG-10 = A. Sem perguntas em aberto.
+> Status: **pronto para design e desenvolvimento**. **2026-12-18:** passos definidos (STEP-MSG-01 a 05, §13). **2026-12-21:** Q-MSG-1 = A, Q-MSG-2 = B, Q-MSG-3 = B e Q-MSG-4 = A (S-MSG-3 e S-MSG-4 confirmadas); nenhum passo bloqueado. Q-MSG-5 = A (S-MSG-5 confirmada). Sem perguntas em aberto. **STEP-MSG-01 concluído em 2026-12-21 (PR #64); STEP-MSG-04 concluído em 2026-12-21 (PR #65, regra D-MSG-1); STEP-MSG-05 concluído em 2026-12-21 (PR #66). Próximos: STEP-MSG-02 e STEP-MSG-03, depois do STEP-GRP-03 (Q-F3-1 = A).** Q-MSG-6 = A (exceção L-MSG-1 da S-MSG-3). **D-MSG-1 (2026-12-21):** conversa arquivada continua arquivada ao receber mensagem, sem aviso no app; Q-MSG-7 a Q-MSG-10 = A. Sem perguntas em aberto.
 
 ## 1. Visão geral
 
@@ -154,7 +154,7 @@ Apenas o Realtime Database.
 | STEP-MSG-02 | Editar (1:1 e grupo) | FR-MSG-002, BR-MSG-001, BR-MSG-002, BR-MSG-006, BR-MSG-007, §9; DM-11 (W14) | STEP-MSG-01; STEP-GRP-03 | DADOS, UI, MOB | A fazer |
 | STEP-MSG-03 | Apagar para todos, com a imagem (1:1 e grupo) | FR-MSG-003, BR-MSG-003, BR-MSG-006, BR-MSG-007, BR-ATT-004, §9; DM-11 (W15, premissa V7) | STEP-MSG-02 (mesmas regras de `messages`) | DADOS, UI, MOB | A fazer |
 | STEP-MSG-04 | Arquivar e desarquivar conversa | FR-MSG-005, BR-MSG-004, BR-MSG-008, BR-MSG-010, BR-MSG-012, BR-SRC-006, BR-PSH-002 (sem aviso de arquivadas, D-MSG-1), S-MSG-5; W18 | Fase 2 concluída | DADOS, UI, MOB | **Concluído** em 2026-12-21 (PR #65: b623d7c docs, b987cfb feat, merge 39c44f0) |
-| STEP-MSG-05 | Apagar conversa | FR-MSG-006, BR-MSG-005, BR-SRC-007; W19 | STEP-MSG-04 (mesmo menu da aba Conversas) | DADOS (só conferir), UI, MOB | **Implementado; teste manual do dono aprovado em 2026-12-21; sem mudança de regras do banco (só testes de regras); commit em preparação** |
+| STEP-MSG-05 | Apagar conversa | FR-MSG-006, BR-MSG-005, BR-SRC-007; W19 | STEP-MSG-04 (mesmo menu da aba Conversas) | DADOS (só conferir), UI, MOB | **Concluído** em 2026-12-21 (PR #66: 461ad0a docs, c228867 feat, merge c4f841d) |
 
 ### STEP-MSG-01 — Menu da mensagem: Copiar e Apagar para mim
 
@@ -228,6 +228,7 @@ Apenas o Realtime Database.
 | 2026-12-21 | **STEP-MSG-04 ajustado à D-MSG-1 e testado.** Resposta do usuário: "ja testei pode abrir o PR". Situação: Implementado (regra D-MSG-1); teste manual do dono aprovado em 2026-12-21; sem mudança de regras do banco (só testes de regras); commit em preparação. Suposições do desenvolvimento aceitas: S-MSG-6 (textos de falha ao arquivar/desarquivar) e S-MSG-7 ("Desfazer" com sucesso sem novo Snackbar), registradas na §9 e na §12. |
 | 2026-12-21 | **STEP-MSG-04 concluído; início do STEP-MSG-05.** PR #65 mergeado no `master` (b623d7c docs, b987cfb feat, merge 39c44f0). O usuário autorizou começar o STEP-MSG-05 ("sim"): Em andamento (2026-12-21). Nenhuma regra alterada. |
 | 2026-12-21 | **STEP-MSG-05 implementado e testado.** Resposta do usuário: "funcionou pode fazer o commit". Situação: Implementado; teste manual do dono aprovado em 2026-12-21; sem mudança de regras do banco (só testes de regras); commit em preparação. Testes automáticos: 1226 unitários e 298 de regras passando, typecheck e lint ok. Suposições do desenvolvimento aceitas com a aprovação do teste: S-MSG-8 (a conversa some da lista no toque; reaparece se o servidor recusar), S-MSG-9 (textos "Conversa apagada." e "Não foi possível apagar a conversa. Tente de novo."), S-MSG-10 ("Apagar conversa" no "…" do chat só com resumo existente) e S-MSG-11 (volta para a tela anterior), registradas na §9 e na §12. Nota de dados aceita: o dono poderia remover o próprio `clearedAt` (W19); só revela o próprio histórico, o app nunca faz isso; regras sem mudança. A consulta de grupo com max(`joinedAt`, `clearedAt` + 1) continua no STEP-GRP-03. Nenhuma regra de negócio alterada. |
+| 2026-12-25 | **STEP-MSG-05 concluído.** PR #66 mergeado no `master` (461ad0a docs, c228867 feat, merge c4f841d). Próximo passo da fase 3 autorizado pelo usuário: STEP-GRP-03 (antes do STEP-MSG-02 e do STEP-MSG-03, Q-F3-1 = A); ele aplica o `clearedAt` na consulta de grupo. Nenhuma regra alterada. |
 
 ## 15. Perguntas em aberto
 

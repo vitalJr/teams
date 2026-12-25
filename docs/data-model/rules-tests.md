@@ -302,7 +302,7 @@ Novo `describe('bloqueios (blocks, STEP-CON-02)', …)` em `rules-tests/database
 | Participante lê `attachments/c/m` por id | ✅ |
 | Ler `attachments/c` (lista) | ❌ |
 | Eve lê o anexo | ❌ |
-| Membro de grupo lê anexo de antes da entrada | ❌ |
+| Membro de grupo lê anexo de antes da entrada | ❌ (STEP-GRP-03, §9.1) |
 
 ## 9. Grupos
 
@@ -343,6 +343,130 @@ Novo `describe('bloqueios (blocks, STEP-CON-02)', …)` em `rules-tests/database
 | Mensagem de sistema em chat 1:1 | ❌ |
 | Não membro lê `chats/g`, `chatMembers/g` ou `messages/g` | ❌ |
 | Envio W12 com 20 membros (desempenho: tempo da regra aceitável) | ✅ |
+
+### 9.1 STEP-GRP-03 (DM-9): testes que `dev-mobile-senior` acrescenta
+
+Novo `describe('grupos (chats, chatMembers, ramo de grupo, STEP-GRP-03)', …)` em `rules-tests/database.rules.test.mts`. Regras em [rules-design](rules-design.md) §16 (ainda não executadas no emulador; todo caso que divergir volta ao DADOS). Os casos da tabela de §9 acima entram aqui, com os ajustes de §16.
+
+**Personagens e helpers.** Alice (admin, criadora), Bob e Carol (membros; Bob e Carol **não** são contatos entre si), Dan (contato de Alice, fora do grupo, para W21), Eve (logada, sem relação), anônimo. Contatos nos dois lados: Alice–Bob, Alice–Carol, Alice–Dan. `G` = id de 20 caracteres sem `_`. Helpers: `w20(admin, members, g?)`, `w12(sender, g, active)`, `w13g(sender, g, active)`, `w21(admin, x)`, `w22(admin, x)`, `w23(me, promote?)`, `w24(admin, name)`, `w25(admin, x)` (mapas **exatos** de [write-sets](write-sets.md)); `seedGroup(g, members, {joinedAt, leftAt, role})` e `seedGroupMessage(g, id, {senderUid, type, createdAt})` com regras desligadas; `groupQuery(g, {startAt, endAt?, limit})`.
+
+**Criar (W20) e `chats`**
+
+| Caso | Esperado |
+|---|---|
+| W20 de Alice com Bob e Carol: `chats`, 3 entradas, `groupCreated`, 3 resumos (`unreadCount` 0 para Alice, 1 para os outros) | ✅ |
+| Id com `_`, com 19 ou 21 caracteres, com `.`/espaço | ❌ |
+| `createdBy` de outro; criador como `member`; sem a entrada do criador | ❌ |
+| Membro que não é contato (Eve), contato de um lado só, com bloqueio em qualquer sentido, com `deletedUsers` | ❌ |
+| Membro inicial como `admin`; `joinedAt` do cliente; entrada com `leftAt` | ❌ |
+| Nome vazio, 61 caracteres, com espaço no início ou no fim / 1 e 60 caracteres | ❌ / ✅ |
+| `photo`, `updatedAt` ou outro campo extra em `chats/g` | ❌ |
+| Criar com `chats/g` já existente (sobrescrever por não admin; trocar `createdBy`/`createdAt` por admin) | ❌ |
+| Apagar `chats/g` (qualquer um) | ❌ |
+| W20 por conta com marcador | ❌ |
+| `chatMembers/g/x/name` diferente de `users/x/name` / ausente | ❌ / ✅ |
+
+**`chatMembers`: papéis, sair, nome (W21–W23, W25)**
+
+| Caso | Esperado |
+|---|---|
+| Admin adiciona Dan (W21): entrada nova, `memberAdded`, resumos de todos os ativos e de Dan (com `name`) | ✅ |
+| Carol (promovida a admin) adiciona Dan, que não é contato dela / admin adiciona contato com bloqueio em qualquer sentido | ❌ / ❌ |
+| Membro comum adiciona, remove, renomeia, promove | ❌ |
+| Admin readmite quem saiu (nó inteiro, sem `leftAt`, `joinedAt` novo) | ✅ |
+| Quem saiu se readmite (apaga o próprio `leftAt` ou regrava o nó) | ❌ |
+| Membro muda o próprio `joinedAt` (para trás ou para a frente) | ❌ |
+| Membro se promove; membro muda o papel de outro | ❌ |
+| Admin rebaixa outro admin ou a si mesmo (`admin` → `member`) | ❌ (BR-GRP-012) |
+| Admin promove membro ativo (W25) / quem tem `leftAt` / W25 sobre quem já é admin (a mensagem `adminPromoted` nega a operação) | ✅ / ❌ / ❌ |
+| Membro sai (W23) / último admin sai promovendo o mais antigo, sem mensagem de promoção | ✅ / ✅ |
+| Gravar `leftAt` do cliente; regravar `leftAt` de quem já saiu | ❌ |
+| Admin remove membro (W22) / remove outro admin | ✅ / ✅ |
+| Dois admins se removem: a segunda operação | ❌ (BA-3 = A) |
+| Admin que saiu ou foi removido adiciona, remove, renomeia ou promove | ❌ |
+| Membro atualiza o próprio `name` igual a `users` (W2 do STEP-GRP-04) / diferente / o `name` de outro | ✅ / ❌ / ❌ |
+| Apagar a entrada inteira de `chatMembers` (dono, admin, Eve) | ❌ |
+| Campo extra em `chatMembers/g/x` | ❌ |
+
+**Ler `chats`, `chatMembers`**
+
+| Caso | Esperado |
+|---|---|
+| Membro ativo lê `chats/g` e a lista `chatMembers/g` | ✅ |
+| Quem saiu lê `chats/g` (também depois de renomeação posterior à saída, BR-GRP-011) | ✅ |
+| Quem saiu lê a lista `chatMembers/g` | ❌ (Q-DM-8 = B) |
+| Quem saiu lê por id: a própria entrada / de quem estava no grupo com ele (ativo ou que saiu depois da minha entrada) | ✅ / ✅ |
+| Quem saiu lê por id: de quem entrou depois da sua saída (Dan, W21 posterior) / de quem saiu antes da sua entrada / de quem foi readmitido depois da sua saída / uid sem entrada | ❌ / ❌ / ❌ / ❌ |
+| Listener de Bob na lista `chatMembers/g` depois de Alice remover Bob (W22): cancelado ou sem dados novos (o app troca para a leitura por id) | ✅ |
+| Eve, Dan (antes de entrar), anônimo leem `chats/g`, `chatMembers/g` ou `chatMembers/g/alice`; qualquer um lê a raiz `chats`/`chatMembers` | ❌ |
+
+**Mensagens de grupo: enviar (W12, W13)**
+
+| Caso | Esperado |
+|---|---|
+| Bob envia W12 para Alice e Carol | ✅ |
+| Bob envia W13 (imagem + anexo) para Alice e Carol | ✅ |
+| Bob e Carol se bloquearam (`blocks/bob/carol`): W12 e W13 de Bob passam e o resumo de Carol recebe a prévia | ✅ (FR-GRP-005) |
+| Eve grava em `messages/G`; quem saiu envia; conta com marcador envia | ❌ |
+| W12 que inclui o resumo de Eve (não membro) / de quem saiu antes | ❌ |
+| W12 sem o resumo de um membro ativo (adicionado no mesmo instante) | ✅ (fica com a prévia anterior) |
+| W12 com `typing/G/bob = null` (sem regra até o PRS-02) | ❌ |
+| `type: 'system'` sem `event`; `system` com `text` ou `image`; `text` com `event`, `targetUid` ou `name` | ❌ |
+| Mensagem de sistema em chat 1:1 | ❌ |
+| Prévia no resumo de outro membro diferente da mensagem (texto, tipo, autor, data) / apontando para mensagem antiga | ❌ |
+| `unreadCount` +2 ou sem mensagem nova no resumo de outro membro; zerar o contador de outro | ❌ |
+| Outro membro grava `archivedAt`, `clearedAt` ou `hiddenLastMessageId` no meu resumo de grupo | ❌ |
+| Membro comum muda ou apaga `name` no resumo de outro membro | ❌ (BR-GRP-008) |
+| Dono grava `name` do próprio resumo igual a `chats/g/name` (quem saiu, depois de renomeação) / diferente | ✅ / ❌ |
+| Eve (não membro) grava no próprio `conversations/eve/G` (oráculo) | ❌ |
+
+**Mensagens de sistema (`«SYSTEM_EVENT_OK»`)**
+
+| Caso | Esperado |
+|---|---|
+| `groupCreated` fora da criação; com `targetUid` | ❌ |
+| `memberAdded` sem a entrada nova na mesma operação; com `targetUid` = eu; sem `targetUid` | ❌ |
+| `memberRemoved` sem `leftAt = now`; de quem já tinha saído; com `targetUid` = eu | ❌ |
+| `memberLeft` com `targetUid` de outro; sem gravar o meu `leftAt` | ❌ |
+| `groupRenamed` sem mudar `chats/name`; sem `name`; com `name` diferente do novo nome; com `targetUid` | ❌ |
+| `adminPromoted` sem mudar o papel; de quem já era admin; com `name` | ❌ |
+| Evento fora da lista; `targetUid` vazio ou com 129 caracteres | ❌ |
+| Editar ou apagar uma mensagem de sistema (sobrescrever o nó ou um campo) | ❌ (G10) |
+| Bob esconde uma mensagem de sistema (W16) | ✅ (BR-MSG-007) |
+
+**Ler mensagens de grupo (BR-GRP-003, BR-GRP-011, STEP-MSG-05)**
+
+| Caso | Esperado |
+|---|---|
+| Membro lê `startAt(joinedAt).limitToLast(50)` / `+ endAt(cursor, key).limitToLast(51)` | ✅ / ✅ |
+| Membro lê sem `startAt`, com `startAt(joinedAt − 1)`, com `startAt(joinedAt + 1)`, sem limite, com `limitToLast(101)`, sem `orderByChild('createdAt')` | ❌ |
+| Membro com `clearedAt + 1 > joinedAt` lê com `startAt(clearedAt + 1)` / com `startAt(joinedAt)` | ✅ / ❌ |
+| Membro com `clearedAt + 1 <= joinedAt` (readmitido depois de apagar) lê com `startAt(joinedAt)` | ✅ |
+| Quem saiu lê `startAt(START).endAt(leftAt).limitToLast(50)` / sem `endAt` / com `endAt(leftAt − 1)` / com `endAt(leftAt + 1)` | ✅ / ❌ / ❌ / ❌ |
+| A janela de quem foi removido inclui a mensagem `memberRemoved` (mesmo `createdAt` do `leftAt`) | ✅ |
+| Mensagem por id: anterior ao `joinedAt` / igual / posterior ao `leftAt` (quem saiu) / inexistente (A16) | ❌ / ✅ / ❌ / ✅ |
+| Eve e anônimo leem `messages/G` (consulta ou por id) | ❌ |
+| Listener ativo de Bob em `messages/G`, depois de Alice remover Bob (W22) e depois de W19: não recebe mais mensagens novas (no emulador a consulta não é cancelada, só para de receber; revisão de 2026-12-25) | ✅ (nada novo chega) |
+| Membro bloqueado por outro lê as mensagens dele no grupo | ✅ (FR-GRP-005) |
+
+**Anexos de grupo**
+
+| Caso | Esperado |
+|---|---|
+| Membro lê anexo de mensagem dentro da janela | ✅ |
+| Membro novo (Dan, após W21) lê anexo de antes da entrada | ❌ (pendente do STEP-ATT-01) |
+| Quem saiu lê anexo de depois da saída / de antes | ❌ / ✅ |
+| Eve lê o anexo; qualquer um lê a lista `attachments/G` | ❌ |
+| Anexo de grupo sem a mensagem de imagem / sobrescrever / apagar | ❌ |
+
+**`hiddenMessages` de grupo (W16)**
+
+| Caso | Esperado |
+|---|---|
+| Membro esconde mensagem da janela (com a marca no próprio resumo se é a última) / quem saiu esconde mensagem de antes da saída | ✅ / ✅ |
+| Membro esconde mensagem de antes da entrada ou de depois da saída; Eve esconde mensagem do grupo | ❌ |
+
+**Regressão 1:1 (sem mudança):** todos os 298 testes atuais continuam passando; em especial W11, W13 1:1, `«NO_BLOCK_OWNER»` no 1:1, W16 1:1, W18/W19 e a consulta 1:1 sem restrição de `startAt`.
 
 ## 10. Presença, digitando, lida, privacidade
 
