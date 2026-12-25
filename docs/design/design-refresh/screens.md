@@ -1078,6 +1078,8 @@ Respondidas em 2026-12-18 ("27A 28A"): 27 = A, ícone de foto na prévia também
 
 ## 18. Grupos (GRP, fase 3)
 
+> **2026-12-25:** chat do grupo, mensagens de sistema, grupos em Conversas, somente leitura de quem saiu e avisos revistos para o STEP-GRP-03 no [§25](#25-chat-do-grupo-e-grupos-em-conversas-grp-step-grp-03), que prevalece sobre este resumo. Novo grupo, Dados do grupo e sair (STEP-GRP-04) e administrar (STEP-GRP-05) serão revistos nos seus passos.
+
 <img src="images/new-group-select-light.png" width="240"> <img src="images/new-group-name-light.png" width="240"> <img src="images/group-chat-light.png" width="240"> <img src="images/group-chat-dark.png" width="240"> <img src="images/group-info-light.png" width="240">
 
 - **Novo grupo, passo 1** (header "Novo grupo", com "Avançar" à direita):
@@ -1592,3 +1594,145 @@ Só pares já aprovados (README §4): texto e status `onSurfaceVariant` / `surfa
 | "Mensagem apagada" `onBubbleMineMuted` / `bubbleMine` | 4,89 | 6,39 |
 | "Mensagem apagada" `onBubbleTheirsMuted` / `bubbleTheirs` | 5,47 | 7,70 |
 | Trilho do `Switch` desligado `outline` / `surface` | 4,47 | 5,16 |
+
+## 25. Chat do grupo e grupos em Conversas (GRP, STEP-GRP-03)
+
+> 2026-12-25. Revisão do §18 para o STEP-GRP-03: **ver e conversar** em grupo; criar, Dados do grupo e sair ficam no STEP-GRP-04, administrar no STEP-GRP-05. Requisitos: FR-GRP-004, FR-GRP-005, BR-GRP-003, BR-GRP-004 (textos), BR-GRP-009, BR-GRP-011, §9 de [group-chats](../../requirements/group-chats/README.md); BR-PRF-006; FR-PSH-001 e BR-PSH-005; BR-MSG-007; MSG-04/05 para grupos. Decisões D44 a D47. **Nenhum token novo e nenhum par de cores novo**; componentes: `SystemMessage` e `SenderLabel` (já especificados, agora fechados) e mudanças pequenas em `ChatHeaderTitle`, `ConversationListItem`, `MessageBubble`/`ImageBubble`, `ReadOnlyNotice` e `HistoryEdge` (components.md §19). Perguntas P-GRP-D1 a D4 resolvidas em 2026-12-25 (D1 pelo modelo de dados; D2 a D4 = A): [README §10](README.md#10-pendências-e-perguntas).
+
+### 25.1 Nome e foto de cada membro (BR-PRF-006)
+
+| Quem | Nome exibido | Avatar |
+|---|---|---|
+| Eu | — nos balões (lado direito, sem nome); "Você"/"você" nas mensagens de sistema e "Você: " na prévia | — |
+| Membro que é meu contato | nome do perfil público, com a cópia de `chatMembers/{g}/{uid}/name` como reserva (mesma regra das listas, D33) | foto do perfil (se houver) ou iniciais |
+| Membro que não é contato (inclui quem eu bloqueei, quem me bloqueou e quem saiu) | `chatMembers/{g}/{uid}/name` | iniciais, cor pelo uid (BR-DSG-002) |
+| Entrada de `chatMembers` que não consigo ler, ou sem nome (Q-GRP-3 = A) | contato: o nome dos meus dados de contato; não contato: "Membro do grupo" | contato: foto ou iniciais; não contato: iniciais de "Membro do grupo" ("MG") |
+
+- Uma função pura (`memberDisplayName`) decide o nome; é a mesma no `SenderLabel`, nos rótulos acessíveis, nas mensagens de sistema, na prévia e no aviso do app.
+- Nomes iguais não são diferenciados (fora do escopo).
+
+### 25.2 Chat do grupo
+
+<img src="images/grp03-chat-light.png" width="200"> <img src="images/grp03-chat-dark.png" width="200"> <img src="images/grp03-chat-light-joined.png" width="200"> <img src="images/grp03-chat-dark-joined.png" width="200">
+
+- **Objetivo:** ler e escrever no grupo. **Ação principal:** enviar mensagem (igual ao 1:1).
+- **Cabeçalho** (`ChatHeaderTitle`, variante grupo):
+  - `Avatar sm` com as iniciais do nome do grupo e a cor do `chatId` (BR-GRP-009); título = nome do grupo (`title`, 1 linha com "…"); subtítulo "{n} membros" (`caption`, `onSurfaceVariant`), onde n = membros ativos (sem `leftAt`), eu incluído. Singular "1 membro". Não aparece depois que saí ou fui removido (§25.4).
+  - O nome vem do resumo da conversa enquanto `chats/{g}` não chega; o subtítulo só aparece quando os membros chegam (sem skeleton no cabeçalho).
+  - **No STEP-GRP-03 o título não é tocável** (Dados do grupo chega no STEP-GRP-04, que o torna botão com a dica "Abre os dados do grupo.").
+  - "Mais opções" (`ellipsis-horizontal`): `ActionSheet` com título = nome do grupo e um único item, "Apagar conversa" (destrutivo, §24.6). O STEP-GRP-04 acrescenta "Dados do grupo" e "Sair do grupo" acima.
+  - "digitando…" no grupo substitui o subtítulo (§23.3, entra no STEP-PRS-02). Sem presença no grupo.
+- **Mensagens dos outros** (D24, D44):
+  - `SenderLabel` acima do **primeiro** balão de cada sequência do mesmo autor; `Avatar xs` (28) ao lado do **último**; espaço de 28 nos demais. A sequência segue a D13 (mesmo autor, mesmo dia, < 5 min) e é **quebrada por uma mensagem de sistema ou por um `DateSeparator`**: depois deles, o próximo balão repete o nome.
+  - Vale para texto e imagem (`ImageBubble`: nome acima, avatar ao lado; o visualizador mostra "{autor} · Hoje, 13:41").
+  - O avatar e o nome **não são tocáveis** neste passo (o perfil abre por Dados do grupo, STEP-GRP-04).
+- **Minhas mensagens:** iguais ao 1:1 (lado direito, sem nome, status, falha e "Tentar de novo", FR-GRP-004). ✓✓ em grupo: §23.4 (STEP-PRS-03).
+- **Mensagens de sistema** (`SystemMessage`): linha centralizada, sem balão, `caption` `onSurfaceVariant`, nomes em peso 600, largura máxima 85% e quebra de linha livre; margem vertical `spacing.sm`. **Sem hora visível** (a hora vai no rótulo acessível; o `DateSeparator` dá o dia). Entram na ordem por `createdAt`, como os balões.
+- **Textos** (montados no app a partir de `event`, `senderUid` = ator e `targetUid` = alvo; BA-5). "Você" quando sou o ator, "você" quando sou o alvo (P-GRP-D3):
+
+  | `event` | Outros | Eu sou o ator | Eu sou o alvo |
+  |---|---|---|---|
+  | `groupCreated` | "{ator} criou o grupo" | "Você criou o grupo" | — |
+  | `memberAdded` | "{ator} adicionou {alvo}" | "Você adicionou {alvo}" | "{ator} adicionou você" |
+  | `memberRemoved` | "{ator} removeu {alvo}" | "Você removeu {alvo}" | "{ator} removeu você" |
+  | `memberLeft` | "{alvo} saiu" | — | "Você saiu" |
+  | `groupRenamed` | "{ator} renomeou o grupo para "{nome}"" | "Você renomeou o grupo para "{nome}"" | — |
+  | `adminPromoted` | "{ator} tornou {alvo} administrador" | "Você tornou {alvo} administrador" | "{ator} tornou você administrador" |
+  | desconhecido (versão futura) | "Mensagem não suportada nesta versão." (mesmo estilo) | | |
+
+  - `{nome}` do `groupRenamed` = campo `name` da própria mensagem (DM-9, G6), não o nome atual do grupo. Sem `name` (dado anômalo): "{ator} renomeou o grupo". Não ocorre no STEP-GRP-03 (renomear é do STEP-GRP-05), mas o app já sabe exibi-lo.
+  - Sem ponto final (são rótulos, como no §18). Os textos do aviso do app (com ponto) estão no §19.
+- **Menu da mensagem de sistema** (MSG-01, BR-MSG-007): segurar → `ActionSheet` só com "Apagar para mim" (destrutivo) → `Alert` "Apagar mensagem?" / "Ela será apagada só para você.". Durante o toque, `pressedOverlay` com raio `radius.sm` em volta do texto.
+
+<img src="images/grp03-chat-light-system-menu.png" width="200"> <img src="images/grp03-chat-light-menu.png" width="200">
+
+- **Topo do histórico** (`HistoryEdge`, BR-GRP-003):
+  - "Você entrou no grupo" quando eu entrei depois da criação (`joinedAt` > `chats/{g}/createdAt`) e o início da consulta é o meu `joinedAt`. Logo abaixo, a mensagem de sistema "{ator} adicionou você" (mesmo horário).
+  - "Início da conversa" nos outros casos: fundadores (`joinedAt` = criação) e depois de "Apagar conversa" (o início passa a ser `clearedAt` + 1, §24.6).
+  - "Carregar mais antigas" (HIS) para no início da consulta; nada antes dele é pedido nem mostrado.
+  - **Saí ou fui removido:** o chat carrega uma janela só, com as últimas 100 mensagens até a saída (Q-DM-5), sem "Carregar mais antigas". Se a janela vier cheia (100), o topo mostra "Mensagens anteriores não estão disponíveis."; se vier com menos, valem os dois textos acima.
+
+### 25.3 Mensagens de quem eu bloqueei (FR-GRP-005)
+
+<img src="images/grp03-chat-light-blocked.png" width="200"> <img src="images/grp03-chat-dark-blocked.png" width="200">
+
+- Aparecem **como as de qualquer membro que não é contato**: nome da cópia, avatar de iniciais, sem foto. Sem marca de bloqueio (D47, P-GRP-D4).
+- Contam como não lidas e entram na prévia de Conversas (o resumo é gravado por quem envia); **não geram aviso no app** (BR-PSH-002).
+- O envio no grupo não falha por bloqueio entre membros.
+
+### 25.4 Somente leitura: saí ou fui removido (BR-GRP-011, §9)
+
+<img src="images/grp03-chat-light-left.png" width="200"> <img src="images/grp03-chat-dark-left.png" width="200"> <img src="images/grp03-chat-light-removed.png" width="200">
+
+- O composer vira o `ReadOnlyNotice` `exit-outline` + "Você não faz mais parte deste grupo.", sem ação (D19). O histórico até a saída continua rolável e o nome do grupo continua atualizando (BR-GRP-011). **O subtítulo "{n} membros" some** (Q-DM-8 = B: quem saiu só lê os membros com `joinedAt` ≤ seu `leftAt`, então a contagem ficaria errada). Os autores do histórico sempre entraram antes da minha saída, então nomes e avatares não mudam; "Membro do grupo" só aparece quando a entrada do autor não pode ser lida ou não tem nome (Q-GRP-3 = A).
+- **Removido com o chat aberto:** a mensagem "{ator} removeu você" aparece e o composer troca pelo aviso na hora, com `accessibilityLiveRegion="polite"` (o leitor anuncia "Você não faz mais parte deste grupo."). O texto digitado no campo se perde junto com o composer (não há onde enviá-lo); o rascunho guardado da conversa é apagado.
+- **Envio recusado** porque fui removido (mensagem na fila sem conexão ou em voo): o balão fica `failed` com a linha "Não foi possível enviar. Você não faz mais parte deste grupo." e **sem "Tentar de novo"** (só "Apagar"), como o FR-CON-002 no 1:1.
+- Topo do histórico: no máximo as últimas 100 mensagens até a saída, com "Mensagens anteriores não estão disponíveis." quando há mais (§25.2).
+- "Mais opções" continua com "Apagar conversa". Arquivar e apagar pela lista também (§25.6).
+- A primeira resolução do aviso, ao abrir um grupo de que já saí, não é anunciada (como §22.2).
+
+### 25.5 Estados do chat do grupo
+
+<img src="images/grp03-chat-light-loading.png" width="200"> <img src="images/grp03-chat-light-error.png" width="200"> <img src="images/grp03-chat-light-offline.png" width="200">
+
+| Estado | Comportamento |
+|---|---|
+| Carregando | Cabeçalho com nome (do resumo) e sem subtítulo. Lista: skeleton de balões em `surfaceVariant`, os da esquerda com o círculo de 28. **Sem composer nem aviso** até saber se sou membro ativo (barra vazia em `surface`, na altura do composer), para não abrir um campo que pode virar somente leitura. |
+| Erro ao carregar (mensagens ou membros) | `ErrorState` "Não foi possível carregar" + "Tentar de novo" no lugar da lista. Sem os membros não há nomes para mostrar, então a falha de `chatMembers` também é erro da tela. O composer aparece se a participação já é conhecida. |
+| Sem conexão | `ConnectionBanner` abaixo do cabeçalho; minhas mensagens ficam "enviando" e vão quando a conexão volta (fila, BR-DLV-004). Se nesse meio-tempo fui removido: §25.4. |
+| Conversa vazia | Não acontece: todo grupo nasce com "{criador} criou o grupo". Depois de "Apagar conversa", o chat mostra só "Início da conversa" no topo, sem o texto "Diga olá…". |
+| Fonte ampliada (200%) | `SenderLabel` em 1 linha com "…"; mensagens de sistema quebram linha; subtítulo do cabeçalho limitado a 1,15× (§10). Avatares com tamanho fixo. |
+
+### 25.6 Grupos na aba Conversas
+
+<img src="images/grp03-conversations-light.png" width="200"> <img src="images/grp03-conversations-dark.png" width="200"> <img src="images/grp03-conversations-light-search.png" width="200"> <img src="images/grp03-conversations-light-menu.png" width="200">
+
+- **Item** (o mesmo `ConversationListItem`, sem componente novo): `Avatar md` de iniciais do nome do grupo com a cor do `chatId` (sem foto, BR-GRP-009); título = nome do grupo; data, ordem, negrito e `Badge` iguais ao 1:1.
+- **Prévia:**
+
+  | Última mensagem | Prévia |
+  |---|---|
+  | Minha (texto/imagem) | "Você: {texto}" / ícone + "Você: Foto" ou "Você: {legenda}" (igual ao 1:1) |
+  | De outro membro | "{primeiro nome}: {texto}" / ícone + "{primeiro nome}: Foto" ou "{primeiro nome}: {legenda}". Primeiro nome = 1ª palavra do nome do §25.1. |
+  | Sistema | O texto do §25.2, sem prefixo de autor (ex.: "Diego Rocha saiu", "Você criou o grupo") (P-GRP-D2 = A: o app lê a mensagem pelo `lastMessageId`). Enquanto o texto não está disponível: linha vazia com a altura reservada (§24.4). |
+  | Apagada para mim / "Mensagem apagada" | §24.3 e §24.4 |
+
+  - Enquanto o nome do autor não é conhecido (membros do grupo ainda carregando), a prévia mostra o texto sem prefixo; o prefixo entra quando o nome chega, sem animação.
+  - "digitando…" no lugar da prévia: §23.3 (STEP-PRS-02).
+- **Não lidas:** mensagens de sistema também contam (BR-PSH-005). Um grupo conta como 1 no badge da aba.
+- **Busca** (BR-SRC-001): pelo nome do grupo e pela prévia exibida, sem mudança visual. A busca nas mensagens não inclui mensagens de sistema (BR-SRC-005).
+- **Toque longo** (MSG-04/05): `ActionSheet` com título = nome do grupo: "Arquivar" e "Apagar conversa", iguais ao 1:1. Arquivado, o grupo continua arquivado com mensagem nova e não gera aviso. Apagar conversa vale também para quem saiu (o item some e só volta com mensagem nova, o que não acontece depois da saída).
+- **Grupo de que saí:** item igual, com a última prévia que recebi (ex.: "Você saiu"). Sem marca extra; o motivo aparece ao abrir.
+
+### 25.7 Avisos dentro do app em grupo (FR-PSH-001, BR-PSH-005)
+
+<img src="images/grp03-notice-light.png" width="200"> <img src="images/grp03-notice-dark.png" width="200"> <img src="images/grp03-notice-light-added.png" width="200">
+
+- Formatos já definidos no §19 (linhas [GRP-03]): mensagem "{grupo} · {autor}" + texto/"Foto"/legenda; sistema só quando é sobre mim e feita por outra pessoa: "{grupo}" + "{ator} adicionou você." / "{ator} criou o grupo.". `{autor}` e `{ator}` = nome completo do §25.1.
+- Sem aviso: mensagens de bloqueados, minhas, de grupo arquivado, com o chat do grupo aberto e todas as outras mensagens de sistema (inclusive a minha remoção).
+
+### 25.8 Leitor de tela
+
+<img src="images/grp03-chat-light-a11y.png" width="200"> <img src="images/grp03-conversations-light-a11y.png" width="200">
+
+| Elemento | Rótulo / comportamento |
+|---|---|
+| Item de grupo em Conversas | "Grupo {nome}, {n não lidas}, {prévia}, {data falada}". Ex.: "Grupo Equipe Projeto Final, 3 mensagens não lidas, Bruno: Preciso enviar hoje, às 10:13". Ações: "Arquivar", "Apagar conversa". |
+| Cabeçalho do chat | `accessibilityRole="header"`, "{nome}, grupo, {n} membros" (sem os membros enquanto carregam e depois que saí ou fui removido). No STEP-GRP-04 vira botão com a dica "Abre os dados do grupo.". |
+| Balão de outro membro | "{autor}, {hora}: {texto}" (o mesmo do 1:1, com o nome do §25.1), em **todos** os balões, não só no primeiro da sequência. Imagem: "Foto enviada por {autor}, {hora}[: {legenda}]". Ações do MSG-01. |
+| `SenderLabel` e avatar do autor | Escondidos do leitor (`importantForAccessibility="no-hide-descendants"` / `accessibilityElementsHidden`): o nome já está no balão. |
+| Mensagem de sistema | `accessibilityRole="text"`, "{texto}, {hora}". Ex.: "Diego Rocha saiu, 10:40". Ação: "Apagar para mim". |
+| Topo | "Você entrou no grupo" / "Início da conversa" / "Mensagens anteriores não estão disponíveis." (texto, `accessibilityRole="text"`, rótulo = o próprio texto). |
+| Aviso de somente leitura | "Você não faz mais parte deste grupo."; anunciado quando muda com o chat aberto. |
+
+### 25.9 Contraste (todos pares já existentes, README §4)
+
+| Uso | Par | Claro | Escuro |
+|---|---|---|---|
+| `SenderLabel`, mensagem de sistema, topo | `onSurfaceVariant` / `background` | 5,92 | 10,69 |
+| Subtítulo "{n} membros" | `onSurfaceVariant` / `surface` | 6,38 | 9,81 |
+| Aviso "Você não faz mais parte deste grupo." | `onSurfaceVariant` / `surface` | 6,38 | 9,81 |
+| Linha de falha | `error` / `background` | 5,37 | 10,94 |
+| Iniciais do avatar do grupo e dos membros | `avatarText` / `avatarColors` | 5,13 a 8,20 | igual |
+| Balão de outro membro | `onBubbleTheirs` / `bubbleTheirs`; hora `onBubbleTheirsMuted` | 14,67; 5,47 | 11,52; 7,70 |
+| Toque na mensagem de sistema | `onSurfaceVariant` sobre `background` + `pressedOverlay` (pior caso) | 5,03 | 7,96 |

@@ -1,5 +1,9 @@
 import { isArchived } from '../../lib/archive';
-import type { DirectConversation } from '../chat/chat.schema';
+import type {
+  Conversation,
+  DirectConversation,
+  GroupConversation,
+} from '../chat/chat.schema';
 import type {
   Contact,
   ContactRequest,
@@ -36,18 +40,34 @@ export type RequestAcceptedNoticeEvent = {
   name: string;
 };
 
+/**
+ * Mensagem nova num grupo, ainda sem o nome do autor nem o texto de sistema:
+ * `group-notices` completa antes de mostrar (FR-PSH-001, BR-PSH-005).
+ */
+export type GroupSummaryNoticeEvent = {
+  kind: 'groupSummary';
+  groupId: string;
+  groupName: string;
+  senderUid: string;
+  messageId: string;
+  messageType: string;
+  text: string;
+  isArchived: boolean;
+};
+
 export type NoticeEvent =
   | MessageNoticeEvent
   | RequestReceivedNoticeEvent
-  | RequestAcceptedNoticeEvent;
+  | RequestAcceptedNoticeEvent
+  | GroupSummaryNoticeEvent;
 
 /** `undefined` = a lista ainda não chegou ou falhou: a próxima vira a base de novo. */
 type Snapshot<T> = readonly T[] | undefined;
 
 /** O resumo traz uma mensagem nova para mim: outro id e mais não lidas (edição e minhas mensagens não contam). */
 function isNewIncomingMessage(
-  previous: DirectConversation | undefined,
-  current: DirectConversation,
+  previous: Conversation | undefined,
+  current: Conversation,
 ): boolean {
   if (previous === undefined) {
     return current.unreadCount > 0;
@@ -65,6 +85,7 @@ function isNewIncomingMessage(
  */
 export function createNoticeEventTracker() {
   let conversationsById: Map<string, DirectConversation> | undefined;
+  let groupsById: Map<string, GroupConversation> | undefined;
   let receivedIds: Set<string> | undefined;
   let contactIds: Set<string> | undefined;
   // Último pedido pendente visto com cada pessoa: um contato novo só é
@@ -95,6 +116,31 @@ export function createNoticeEventTracker() {
           messageType: conversation.lastMessageType,
           text: conversation.lastMessage,
           isArchived: isArchived(conversation),
+        }));
+    },
+
+    /** O mesmo de `conversations`, para os resumos de grupo. */
+    groups(list: Snapshot<GroupConversation>): GroupSummaryNoticeEvent[] {
+      const previous = groupsById;
+      groupsById =
+        list === undefined
+          ? undefined
+          : new Map(list.map(group => [group.id, group]));
+      if (previous === undefined || list === undefined) {
+        return [];
+      }
+      return list
+        .filter(group => isNewIncomingMessage(previous.get(group.id), group))
+        .sort((older, newer) => older.updatedAt - newer.updatedAt)
+        .map(group => ({
+          kind: 'groupSummary',
+          groupId: group.id,
+          groupName: group.name,
+          senderUid: group.lastSenderUid,
+          messageId: group.lastMessageId,
+          messageType: group.lastMessageType,
+          text: group.lastMessage,
+          isArchived: isArchived(group),
         }));
     },
 

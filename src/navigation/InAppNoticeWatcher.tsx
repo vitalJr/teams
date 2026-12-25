@@ -1,7 +1,11 @@
 import { StackActions } from '@react-navigation/native';
 import { useInAppNotices } from '../hooks/useInAppNotices';
 import type { NoticeTarget } from '../modules/notices/in-app-notices';
-import { focusedChatContactId, navigationRef } from './navigationRef';
+import {
+  focusedChatContactId,
+  focusedGroupId,
+  navigationRef,
+} from './navigationRef';
 
 /** Abre o destino do aviso: o chat (outro chat aberto dá lugar ao novo) ou Pedidos → Recebidos. */
 function openNoticeTarget(target: NoticeTarget): void {
@@ -17,8 +21,18 @@ function openNoticeTarget(target: NoticeTarget): void {
   }
   // `navigate` voltaria a um chat mais abaixo na pilha trocando os parâmetros
   // dele; empilhar (ou trocar o chat do topo) abre sempre uma tela nova.
+  const topRoute = navigationRef.getCurrentRoute()?.name;
+  const isChatOnTop = topRoute === 'Chat' || topRoute === 'GroupChat';
+  if (target.kind === 'groupChat') {
+    const params = { groupId: target.groupId, name: target.name };
+    navigationRef.dispatch(
+      isChatOnTop
+        ? StackActions.replace('GroupChat', params)
+        : StackActions.push('GroupChat', params),
+    );
+    return;
+  }
   const params = { contactId: target.contactId, name: target.name };
-  const isChatOnTop = navigationRef.getCurrentRoute()?.name === 'Chat';
   navigationRef.dispatch(
     isChatOnTop
       ? StackActions.replace('Chat', params)
@@ -30,6 +44,7 @@ function openNoticeTarget(target: NoticeTarget): void {
 export function InAppNoticeWatcher() {
   useInAppNotices({
     getFocusedChatContactId: focusedChatContactId,
+    getFocusedGroupId: focusedGroupId,
     openTarget: openNoticeTarget,
   });
   return null;

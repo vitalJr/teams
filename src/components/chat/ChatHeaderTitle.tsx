@@ -23,6 +23,8 @@ type ChatHeaderTitleProps = {
   onPress?: () => void;
   /** "online" / "visto por último …" (screens.md §23.1). Sem ele, só o nome. */
   subtitle?: string;
+  /** Rótulo lido no lugar de "{nome}, {subtítulo}" (grupo: "{nome}, grupo, {n} membros"). */
+  accessibilityLabel?: string;
 };
 
 /** Título do chat: avatar + nome em 1 linha e, se houver, o subtítulo (o texto completo vai no rótulo acessível). */
@@ -32,12 +34,14 @@ export function ChatHeaderTitle({
   photo,
   onPress,
   subtitle,
+  accessibilityLabel,
 }: ChatHeaderTitleProps) {
   const styles = useThemedStyles(createStyles);
   const hasSubtitle = subtitle !== undefined;
   // O cabeçalho nativo tem altura fixa: duas linhas só cabem até 1,15× (D37).
   const fontScaleLimit = hasSubtitle ? maxFontScale.header : undefined;
-  const label = hasSubtitle ? `${name}, ${subtitle}` : name;
+  const label =
+    accessibilityLabel ?? (hasSubtitle ? `${name}, ${subtitle}` : name);
   const content = (
     <>
       <Avatar name={name} uid={uid} size="sm" photo={photo} />

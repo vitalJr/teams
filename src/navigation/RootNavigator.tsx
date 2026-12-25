@@ -16,6 +16,7 @@ import { EditProfileScreen } from '../screens/account/EditProfileScreen';
 import { BlockedUsersScreen } from '../screens/contacts/BlockedUsersScreen';
 import { ArchivedConversationsScreen } from '../screens/chat/ArchivedConversationsScreen';
 import { ChatScreen } from '../screens/chat/ChatScreen';
+import { GroupChatScreen } from '../screens/chat/GroupChatScreen';
 import { ContactProfileScreen } from '../screens/contacts/ContactProfileScreen';
 import { CompleteProfileScreen } from '../screens/auth/CompleteProfileScreen';
 import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
@@ -24,6 +25,7 @@ import { ImageViewerScreen } from '../screens/chat/ImageViewerScreen';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { ProfileErrorScreen } from '../screens/auth/ProfileErrorScreen';
 import { SignUpScreen } from '../screens/auth/SignUpScreen';
+import { groupHeaderAccessibilityLabel } from '../lib/group-chat';
 import { InAppNoticeWatcher } from './InAppNoticeWatcher';
 import { navigationRef } from './navigationRef';
 import { PresenceWatcher } from './PresenceWatcher';
@@ -126,6 +128,11 @@ export function RootNavigator() {
               options={chatOptions}
             />
             <Stack.Screen
+              name="GroupChat"
+              component={GroupChatScreen}
+              options={groupChatOptions}
+            />
+            <Stack.Screen
               name="ContactProfile"
               component={ContactProfileScreen}
               // Sem título visível; o texto serve ao histórico e ao voltar do iOS.
@@ -157,6 +164,23 @@ function chatOptions({
   return {
     title: name,
     headerTitle: () => <ChatHeaderTitle name={name} uid={contactId} />,
+  };
+}
+
+/** Header do chat do grupo até a tela ler o grupo: avatar + nome do resumo. */
+function groupChatOptions({
+  route,
+}: Pick<RootScreenProps<'GroupChat'>, 'route'>): NativeStackNavigationOptions {
+  const { name, groupId } = route.params;
+  return {
+    title: name,
+    headerTitle: () => (
+      <ChatHeaderTitle
+        name={name}
+        uid={groupId}
+        accessibilityLabel={groupHeaderAccessibilityLabel(name, undefined)}
+      />
+    ),
   };
 }
 

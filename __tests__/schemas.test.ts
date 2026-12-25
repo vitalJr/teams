@@ -14,6 +14,10 @@ import {
   MessageTextSchema,
 } from '../src/modules/chat/chat.schema';
 import { SentRequestSchema } from '../src/modules/contacts/contacts.schema';
+import {
+  ChatMemberSchema,
+  GroupSchema,
+} from '../src/modules/groups/group.schema';
 
 describe('SignUpInputSchema', () => {
   it('should accept a valid sign up and trim the name', () => {
@@ -174,9 +178,9 @@ describe('MessageImageSchema', () => {
       `${IMAGE_DATA_URL_PREFIX}AA AA`,
       IMAGE_DATA_URL_PREFIX,
     ]) {
-      expect(MessageImageSchema.safeParse({ ...valid, thumbnail }).success).toBe(
-        false,
-      );
+      expect(
+        MessageImageSchema.safeParse({ ...valid, thumbnail }).success,
+      ).toBe(false);
     }
   });
 
@@ -324,5 +328,55 @@ describe('SentRequestSchema', () => {
         createdAt: '2026-12-14',
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('group schemas (DM-9, STEP-GRP-03)', () => {
+  it('should read a system message with its event and target', () => {
+    const parsed = MessageSchema.parse({
+      type: 'system',
+      senderUid: 'bia',
+      event: 'memberAdded',
+      targetUid: 'ana',
+      createdAt: 1,
+    });
+
+    expect(parsed).toMatchObject({ event: 'memberAdded', targetUid: 'ana' });
+  });
+
+  it('should drop a malformed target instead of losing the message', () => {
+    const parsed = MessageSchema.parse({
+      type: 'system',
+      senderUid: 'bia',
+      event: 'memberAdded',
+      targetUid: 42,
+      createdAt: 1,
+    });
+
+    expect(parsed.targetUid).toBeUndefined();
+  });
+
+  it('should treat an unknown member role as a regular member', () => {
+    expect(ChatMemberSchema.parse({ role: 'owner', joinedAt: 1 }).role).toBe(
+      'member',
+    );
+  });
+
+  it('should keep leftAt of a member who left', () => {
+    expect(
+      ChatMemberSchema.parse({ role: 'member', joinedAt: 1, leftAt: 9 }).leftAt,
+    ).toBe(9);
+  });
+
+  it('should drop an empty copied name (the app uses the fallback, Q-GRP-3 = A)', () => {
+    expect(
+      ChatMemberSchema.parse({ role: 'member', joinedAt: 1, name: '' }).name,
+    ).toBeUndefined();
+  });
+
+  it('should read the group name, creation and creator', () => {
+    expect(
+      GroupSchema.parse({ name: 'Equipe', createdAt: 1, createdBy: 'ana' }),
+    ).toEqual({ name: 'Equipe', createdAt: 1, createdBy: 'ana' });
   });
 });

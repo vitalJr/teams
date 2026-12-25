@@ -6,7 +6,7 @@ import {
   onValueMock,
   resetMocks,
 } from '../test-utils/firebaseMocks';
-import { onValue } from 'firebase/database';
+import { onValue, push } from 'firebase/database';
 import { TimeoutError } from '../src/lib/timeout';
 import { signOut } from '../src/modules/auth/auth.service';
 import type { Conversation } from '../src/modules/chat/chat.schema';
@@ -33,6 +33,7 @@ import {
   MESSAGES_PAGE_SIZE,
   readAttachment,
   rememberShownMessages,
+  sendGroupMessage,
   sendMessage,
   subscribeChatPartnerCopy,
   subscribeClearedAt,
@@ -42,6 +43,7 @@ import {
   subscribeUnreadCount,
   takeReturnedText,
   toDirectConversations,
+  toGroupConversations,
   writeMessage,
 } from '../src/modules/chat/chat.service';
 
@@ -1320,7 +1322,7 @@ describe('subscribeUnreadConversationsCount', () => {
     },
   });
 
-  it('should count only 1:1 conversations with unread messages', () => {
+  it('should count 1:1 conversations and groups with unread messages, each group as 1 (§25.6)', () => {
     const onData = jest.fn();
     onValueMock.mockImplementationOnce((_query, onList) => {
       onList(
@@ -1328,7 +1330,8 @@ describe('subscribeUnreadConversationsCount', () => {
           ana_bia: summary(2),
           ana_caio: summary(0),
           ana_duda: summary(5),
-          '-OH3kGroup': summary(1),
+          '-OH3kGroup': summary(7),
+          bia_caio: summary(4),
         }),
       );
       return () => undefined;
@@ -1336,7 +1339,7 @@ describe('subscribeUnreadConversationsCount', () => {
 
     subscribeUnreadConversationsCount('ana', onData, jest.fn());
 
-    expect(onData).toHaveBeenCalledWith(2);
+    expect(onData).toHaveBeenCalledWith(3);
   });
 });
 
@@ -1382,5 +1385,122 @@ describe('chatAccess', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+});
+
+describe('sendGroupMessage (W12, STEP-GRP-03)', () => {
+  /** Lista de membros como o SDK a entrega (`forEach` nos filhos). */
+  const membersSnapshot = (members: Record<string, unknown>) => ({
+    val: () => members,
+    forEach: (visit: (child: unknown) => boolean | void) => {
+      Object.entries(members).forEach(([key, value]) =>
+        visit({ key, val: () => value, ref: { toString: () => key } }),
+      );
+      return false;
+    },
+  });
+  const flushPromises = () =>
+    new Promise<void>(resolve => setImmediate(() => resolve()));
+  const groupEntry = (messageId: string) =>
+    getOutboxState().entries.find(entry => entry.item.id === messageId);
+
+  beforeAll(() => {
+    onValueMock.mockImplementation((path, onData) => {
+      if (path === '.info/connected') {
+        onData(fakeSnapshot(true));
+      }
+      return () => undefined;
+    });
+  });
+
+  afterAll(() => {
+    onValueMock.mockReset();
+    onValueMock.mockImplementation(() => () => undefined);
+  });
+
+  beforeEach(async () => {
+    await signOut();
+    resetMocks();
+    mockAuth.currentUser = { uid: 'ana', email: 'ana@example.com' };
+  });
+
+  it('should write the group message with +1 unread for the other active members', async () => {
+    (push as jest.Mock).mockReturnValueOnce({ key: 'g1' });
+    databaseMock.get.mockImplementationOnce(async () => ({
+      exists: () => true,
+      ...membersSnapshot({
+        ana: { role: 'admin', joinedAt: 1 },
+        bia: { role: 'member', joinedAt: 1 },
+        caio: { role: 'member', joinedAt: 1, leftAt: 2 },
+      }),
+    }));
+
+    sendGroupMessage('G0123456789abcdefghi', ' oi ');
+    await flushPromises();
+
+    expect(databaseMock.update).toHaveBeenCalledTimes(1);
+    const changes = (databaseMock.update.mock.calls[0] as unknown[])[1];
+    expect(changes).toMatchObject({
+      'messages/G0123456789abcdefghi/g1': {
+        type: 'text',
+        senderUid: 'ana',
+        text: 'oi',
+      },
+      'conversations/ana/G0123456789abcdefghi/unreadCount': 0,
+      'conversations/bia/G0123456789abcdefghi/unreadCount': { increment: 1 },
+    });
+    expect(changes).not.toHaveProperty(
+      'conversations/caio/G0123456789abcdefghi/unreadCount',
+    );
+  });
+
+  it('should fail without "Tentar de novo" when I am no longer a member (§25.4)', async () => {
+    (push as jest.Mock).mockReturnValueOnce({ key: 'g2' });
+    databaseMock.get.mockImplementationOnce(async () => {
+      throw Object.assign(new Error('PERMISSION_DENIED'), {
+        code: 'PERMISSION_DENIED',
+      });
+    });
+
+    sendGroupMessage('G0123456789abcdefghi', 'oi');
+    await flushPromises();
+    await flushPromises();
+
+    expect(databaseMock.update).not.toHaveBeenCalled();
+    expect(groupEntry('g2')).toMatchObject({
+      status: 'failed',
+      canRetry: false,
+    });
+    expect((groupEntry('g2')?.rejection as Error).message).toBe(
+      'Não foi possível enviar. Você não faz mais parte deste grupo.',
+    );
+  });
+});
+
+describe('toGroupConversations', () => {
+  const summary = (id: string, name?: string): Conversation => ({
+    id,
+    lastMessageId: 'm1',
+    lastMessage: '',
+    lastMessageType: 'system',
+    lastSenderUid: 'bia',
+    updatedAt: 1,
+    unreadCount: 1,
+    name,
+  });
+
+  it('should keep only the group summaries', () => {
+    expect(
+      toGroupConversations([
+        summary('ana_bia', 'Bia'),
+        summary('G0123456789abcdefghi', 'Equipe'),
+      ]).map(group => group.id),
+    ).toEqual(['G0123456789abcdefghi']);
+  });
+
+  it('should fall back to "Grupo" when the summary has no name', () => {
+    expect(
+      toGroupConversations([summary('G0123456789abcdefghi')])[0]?.name,
+    ).toBe('Grupo');
   });
 });

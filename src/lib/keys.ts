@@ -18,6 +18,10 @@ export const chatIdFor = (uidA: string, uidB: string): string =>
  */
 export const isDirectChatId = (id: string): boolean => id.includes('_');
 
+/** Conversa de grupo: id sem `_` (o tipo vem do `chatId`, group-chats §8). */
+export const isGroupChatId = (id: string): boolean =>
+  id !== '' && !isDirectChatId(id);
+
 /**
  * O outro uid de uma conversa 1:1. Retorna `undefined` quando o id não é 1:1
  * (sem `_`), está malformado (partes vazias ou mais de um `_`), não está na

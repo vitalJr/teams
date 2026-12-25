@@ -14,7 +14,7 @@ import {
   HIDE_MESSAGE_FAILED_MESSAGE,
   hideMessageIfConnected,
 } from '../modules/chat/hide-message';
-import { hideMessageForMe } from '../modules/chat/hidden-messages.service';
+import { hideChatMessageForMe } from '../modules/chat/hidden-messages.service';
 import { useCurrentUser } from './useAuth';
 import { useIsConnected } from './useConnection';
 import { useSnackbar } from './useSnackbar';
@@ -33,7 +33,7 @@ const ICONS = {
  * (`null` sem resumo; `undefined` enquanto não foi lido: sem "Apagar").
  */
 export function useMessageMenu(
-  partnerUid: string,
+  chatId: string,
   summaryLastMessageId: string | null | undefined,
 ) {
   const canDelete = summaryLastMessageId !== undefined;
@@ -75,9 +75,9 @@ export function useMessageMenu(
         onLateFailure: showFailure,
         isConnected: isConnectedNow.current,
         hide: () =>
-          hideMessageForMe({
+          hideChatMessageForMe({
             uid,
-            partnerUid,
+            chatId,
             messageId: message.id,
             summaryLastMessageId,
           }),
@@ -91,7 +91,7 @@ export function useMessageMenu(
         showSnackbar({ message: HIDE_MESSAGE_FAILED_MESSAGE });
       }
     },
-    [uid, partnerUid, summaryLastMessageId, showSnackbar],
+    [uid, chatId, summaryLastMessageId, showSnackbar],
   );
 
   // BR-DSG-004. No STEP-MSG-01 só cabe "para mim" (D41).

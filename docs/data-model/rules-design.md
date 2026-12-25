@@ -237,6 +237,8 @@ Bloqueio e "Enviados" do bloqueado (BR-CON-007, Q-CON-2 = B, 2026-12-14; substit
 
 ## 6. Grupos
 
+> **Rascunho original.** O desenho fechado do STEP-GRP-03 está em §16 (2026-12-25) e substitui este onde diverge: nome sem espaço nas pontas, formato do id, sem rebaixar (BR-GRP-012), contato nos dois lados em `«ADD_OK»`.
+
 ```jsonc
 "chats": { "$chatId": {
   ".read":  "auth != null && !«DIRECT» && «ME».exists()",
@@ -280,6 +282,8 @@ newData.child('joinedAt').val() === now && !newData.child('leftAt').exists()
 O que isso impede: membro comum se promover ou readmitir; mexer no `joinedAt` (ver mensagens antigas); admin adicionar quem não é contato dele ou com bloqueio; quem saiu agir como admin. Limites de 3–20 membros e "sempre um admin": só no app (BR-GRP-010). Remoção simultânea entre admins: a segunda falha porque `«IS_ADMIN»` é avaliado contra o estado atual, que já tem o `leftAt` do autor (BA-3 = A).
 
 ## 7. Mensagens e anexos
+
+> **Ramo de grupo:** o desenho fechado do STEP-GRP-03 está em §16.4–§16.5 (2026-12-25): `name` na mensagem `groupRenamed`, `targetUid` obrigatório/proibido por evento, eventos presos ao estado antigo. `«MSG_EDIT»`/`«MSG_DELETE_ALL»` abaixo continuam rascunho dos STEP-MSG-02/03.
 
 ```jsonc
 "messages": { "$chatId": {
@@ -352,6 +356,8 @@ Sem `.read` em `attachments/$chatId`: a imagem completa só é lida por id (nunc
 
 ## 8. Resumos de conversa
 
+> **Ramo de grupo:** desenho fechado em §16.6 (2026-12-25): `«WRITER_OK»` de grupo passa a exigir membro ativo no estado antigo (ou criação), e o dono precisa ter entrada em `chatMembers`.
+
 ```jsonc
 "conversations": { "$uid": {
   ".read":  "auth != null && auth.uid === $uid",
@@ -380,7 +386,7 @@ Macros do resumo (`MSG = «NR(3)».child('messages').child($chatId).child(newDat
 
 - `«WRITER_OK»` (quem não é o dono): `(«DIRECT» ? «IN_DIRECT(auth.uid)» : «NR(3)».child('chatMembers').child($chatId).child(auth.uid).exists())`
 - `«TARGET_OK»` (o dono do resumo participa): `(«DIRECT» ? ($chatId === auth.uid + '_' + $uid || $chatId === $uid + '_' + auth.uid) : («NR(3)».child('chatMembers').child($chatId).child($uid).exists() && (!«NR(3)».child('chatMembers').child($chatId).child($uid).child('leftAt').exists() || «NR(3)».child('chatMembers').child($chatId).child($uid).child('leftAt').val() === now)))` — o removido recebe só a mensagem da própria remoção; depois disso ninguém escreve no resumo dele (não vaza prévia de mensagens que ele não pode ler).
-- `«NO_BLOCK_OWNER»` (BR-CON-003, STEP-CON-02): `(!root.child('blocks').child($uid).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child($uid).exists())` — quem não é o dono não grava no resumo de quem o bloqueou, nem no de quem ele bloqueou. Sem isso, o bloqueado ainda poderia regravar `name`/`email` no resumo do bloqueador sem mensagem (permitido a ex-contatos). Não afeta o dono. Vale também para grupos (fase 3): bloqueio não impede estar no mesmo grupo, mas o membro bloqueado gravaria a prévia no resumo do bloqueador ao enviar no grupo; **decidir na fase 3** se a macro fica só no ramo `«DIRECT»` (provável: o envio em grupo não deve falhar por bloqueio entre dois membros). **Fase 4:** a anonimização do W30 (o excluído apaga `name`/`email` do resumo 1:1 do outro) passa por este ramo; acrescentar a exceção `|| «NR(3)».child('deletedUsers').child(auth.uid).exists()` à macro, senão quem foi bloqueado não consegue excluir a conta.
+- `«NO_BLOCK_OWNER»` (BR-CON-003, STEP-CON-02): `(!root.child('blocks').child($uid).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child($uid).exists())` — quem não é o dono não grava no resumo de quem o bloqueou, nem no de quem ele bloqueou. Sem isso, o bloqueado ainda poderia regravar `name`/`email` no resumo do bloqueador sem mensagem (permitido a ex-contatos). Não afeta o dono. Vale também para grupos (fase 3): bloqueio não impede estar no mesmo grupo, mas o membro bloqueado gravaria a prévia no resumo do bloqueador ao enviar no grupo; **Decidido (FR-GRP-005, §16.1 G1):** a macro fica só no ramo `«DIRECT»`. **Fase 4:** a anonimização do W30 (o excluído apaga `name`/`email` do resumo 1:1 do outro) passa por este ramo; acrescentar a exceção `|| «NR(3)».child('deletedUsers').child(auth.uid).exists()` à macro, senão quem foi bloqueado não consegue excluir a conta.
 - `«PREVIEW_CHANGED»`: `!data.exists() || newData.child('lastMessageId').val() !== data.child('lastMessageId').val() || newData.child('lastMessage').val() !== data.child('lastMessage').val() || newData.child('lastMessageType').val() !== data.child('lastMessageType').val() || newData.child('lastSenderUid').val() !== data.child('lastSenderUid').val() || newData.child('updatedAt').val() !== data.child('updatedAt').val()`
 - `«PREVIEW_OK»` (BR-SEC-001/001a, espelho exato):
 
@@ -474,7 +480,7 @@ Notas:
     ".validate": "newData.val() === true"
   }}
 }},
-// GRP-03: trocar «DIRECT» && «IN_DIRECT(auth.uid)» por «PARTICIPANT».
+// GRP-03: ramo de grupo com a janela joinedAt–leftAt, §16.7.
 
 // conversations/$uid/$chatId (STEP-MSG-01, BR-MSG-009):
 //   «OWNER_ONLY_OK» ganha && newData.child('hiddenLastMessageId').val() === data.child('hiddenLastMessageId').val()
@@ -637,3 +643,190 @@ newData.child('lastMessage').val() === (MSG.child('text').exists() ? MSG.child('
 **Publicação:** Regras publicadas no projeto Firebase real (`teams-fc3ac`) em 2026-12-18, com a confirmação do usuário, antes do merge do app do STEP-ATT-01 (compatíveis com a versão atual do app). As regras podem ir antes do app ou junto (só acrescentam ramos). O STEP-ATT-02 (enviar) não muda as regras. Rollback: publicar a versão anterior; se já houver imagens, a imagem completa deixa de abrir (o anexo volta a ser negado pela raiz) e as mensagens continuam legíveis.
 
 **Fase 3 (grupos):** aplicar o §7 completo (ramo de grupo na leitura do anexo com `joinedAt`/`leftAt`, W13 para até 20 membros). **MSG (apagar para todos):** acrescentar o ramo de exclusão do §7 e testar V7.
+
+## 16. STEP-GRP-03 (DM-9): desenho fechado para `database.rules.json`
+
+Revisão de 2026-12-25, conferida contra o `database.rules.json` atual (STEP-MSG-05, 298 testes) e os requisitos de group-chats §13 e message-and-conversation-management. **Substitui** os rascunhos de §6, §7 (ramo de grupo) e §8 onde diverge. **Não foi executado no emulador**: `dev-mobile-senior` expande as macros, aplica e escreve os testes de [rules-tests](rules-tests.md) §9.1; qualquer caso que não se comporte como abaixo volta para o `data-architect-nosql-senior` antes do merge.
+
+**Entra neste passo:** `chats`, `chatMembers`, ramo de grupo de `messages` (criação de `text`, `image` e `system`; leitura por consulta e por id), `attachments` (leitura de grupo), `conversations` (ramo de grupo) e `hiddenMessages` (ramo de grupo). Aceita W12, W13 (grupo) e W20–W25 (as telas de W20–W25 são dos STEP-GRP-04/05, que não mudam regras).
+**Não entra:** `«MSG_EDIT»` (STEP-MSG-02), `«MSG_DELETE_ALL»` e exclusão do anexo/V7 (STEP-MSG-03), `typing` (STEP-PRS-02), `chatReads` (STEP-PRS-03). `«PREVIEW_OK»` continua exigindo `MSG.createdAt === now` (o MSG-02 relaxa). Os campos `editedAt`/`deletedAt` continuam negados (`$other`).
+
+Notação: `ME` = `root.child('chatMembers').child($chatId).child(auth.uid)`; `N` = `«NR(3)»` (raiz do estado novo a partir de `x/$a/$b`); `MN(u)` = `N.child('chatMembers').child($chatId).child(u)`; `MO(u)` = `root.child('chatMembers').child($chatId).child(u)`; `ACTIVE_ME` = `(ME.exists() && !ME.child('leftAt').exists())`; `GUARD_1_1` = a guarda 1:1 de hoje (`«DIRECT»` + `«IN_DIRECT(auth.uid)»` + `«CANONICAL»`), sem mudança.
+
+### 16.1 Decisões deste passo
+
+| # | Decisão | Por quê |
+|---|---|---|
+| G1 | `«NO_BLOCK_OWNER»` só no ramo 1:1 (§8). | FR-GRP-005: o envio em grupo não falha por bloqueio entre dois membros. As regras de leitura de grupo também não olham `blocks`. |
+| G2 | Id de grupo validado na criação de `chats`: `$chatId.matches(/^[-A-Za-z0-9]{20}$/)` (`push().key` com `_` → `-`, `newGroupId()`). | Evita chaves lixo; tudo o mais do grupo depende de `chatMembers`, que só nasce com `chats`. |
+| G3 | `chats/name` e o `name` da mensagem `groupRenamed`: 1–60 **sem espaço nas pontas** (BR-GRP-008). | O rascunho só tinha o tamanho. |
+| G4 | **Sem rebaixar** (BR-GRP-012): `role` só muda de `member` para `admin`, exceto na criação e na (re)admissão, que gravam `member`. Promover quem tem `leftAt` é negado. | O rascunho deixava um admin gravar `member` num admin. |
+| G5 | `«ADD_OK»` exige contato **nos dois lados** (como `«CAN_SEND»`), além dos dois sentidos de `blocks` e de `deletedUsers`. | Contato de um lado só é estado anômalo; mesmo critério do envio 1:1. |
+| G6 | Mensagem `groupRenamed` guarda `name` (o novo nome, igual a `chats/name` no estado novo). Os outros eventos não têm `name`. | O histórico mostra "{ator} renomeou o grupo para "{nome}"" para **cada** renomeação; `chats/name` só tem o nome atual. É também a trilha de auditoria do nome (novo valor por evento, com autor e horário do servidor). Responde a P-GRP-D1 do design pelo lado dos dados (opção A, que mantém a BR-GRP-004 como está). |
+| G7 | `targetUid` obrigatório em `memberAdded`, `memberRemoved`, `memberLeft`, `adminPromoted`; proibido em `groupCreated` e `groupRenamed`. Testado com `hasChild` **antes** de `child(T)`. | Evita `child(null)` na regra e mensagens de sistema ambíguas. |
+| G8 | Quem escreve no resumo de **outro** membro precisa ser membro ativo no estado antigo (`ACTIVE_ME`) ou estar criando o grupo; o dono só escreve no próprio resumo de grupo se tem entrada em `chatMembers` no estado novo. | O rascunho aceitava qualquer entrada (inclusive de quem saiu) no `«WRITER_OK»`, e o dono de um resumo de grupo não era checado. W23 continua passando: no estado antigo quem sai ainda está ativo. |
+| G9 | Leitura de grupo só pela forma `orderByChild('createdAt').startAt(«START»)[.endAt(leftAt)].limitToLast(≤ 100)`; paginação de membro ativo com `endAt(cursor, key)` livre. Quem saiu: só a janela que termina no `leftAt` (V6), com `limitToLast(100)` (Q-DM-5 = a, 2026-12-25). | Igualdade é a única comparação aceita em `query.startAt/endAt` (V6). |
+| G10 | Mensagem de sistema: só criação, nunca alteração (não há `«MSG_EDIT»`/`«MSG_DELETE_ALL»` neste passo, e no MSG-02/03 os dois excluem `system`). "Apagar para mim" vale para ela (`hiddenMessages`, BR-MSG-007). | Q-MSG-1 = A. |
+| G11 | `hiddenMessages` de grupo só para mensagem dentro da minha janela (`joinedAt` ≤ `createdAt` ≤ `leftAt`). | Sem a janela, a gravação revelaria se existe uma mensagem de id conhecido fora do período do membro. Custo nulo. |
+| G13 | **Q-DM-8 = B (2026-12-25):** quem saiu não lê mais a lista `chatMembers/{g}`; lê **uma entrada por vez** (`chatMembers/{g}/{uid}`), só a própria e as de quem dividiu o grupo com ele (`joinedAt` do outro ≤ meu `leftAt` e, se o outro saiu, `leftAt` do outro ≥ meu `joinedAt`). Membro ativo continua lendo a lista inteira. `chats/{g}` não muda (quem saiu vê o nome atual, BR-GRP-011). | Minimização (LGPD): quem saiu não vê nome nem uid de quem entrou depois. As regras não filtram listas, por isso a leitura por id. |
+| G12 | Limitações aceitas (regras não conseguem): a mensagem de sistema exige a mudança real, mas a mudança **não** exige a mensagem (o id é livre); 3–20 membros e "sempre um admin" (BR-GRP-010); promoção automática do W23 sem registro próprio (BR-GRP-004, exceção). O app sempre grava mudança e mensagem no mesmo `update`. | Sem `numChildren()` nem busca por valor nas regras. |
+
+### 16.2 `chats/$chatId`
+
+```jsonc
+"chats": { "$chatId": {
+  ".read":  "auth != null && !«DIRECT» && ME.exists()",                       // ativos e quem saiu (BR-GRP-011)
+  ".write": "auth != null && «ALIVE» && !«DIRECT» && newData.exists() && (data.exists() ? «IS_ADMIN» : ($chatId.matches(/^[-A-Za-z0-9]{20}$/) && newData.child('createdBy').val() === auth.uid))",
+  ".validate": "newData.hasChildren(['name','createdAt','createdBy']) && (data.exists() || «NR(2)».child('chatMembers').child($chatId).child(auth.uid).child('role').val() === 'admin')",
+  "name":      { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60 && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ')" },
+  "createdAt": { ".validate": "«CREATED_NOW»" },
+  "createdBy": { ".validate": "data.exists() ? newData.val() === data.val() : newData.val() === auth.uid" },
+  "$other":    { ".validate": false }                                          // sem photo (BR-GRP-009), sem updatedAt (§16.1 G6: o histórico do nome está nas mensagens)
+}}
+```
+
+Sem `.read` em `chats` (raiz) e sem índice: o app lê `chats/{g}` por id.
+
+### 16.3 `chatMembers/$chatId/$uid`
+
+```jsonc
+"chatMembers": { "$chatId": {
+  ".read": "auth != null && !«DIRECT» && ACTIVE_ME",                      // lista inteira: só membro ativo (Q-DM-8 = B)
+  "$uid": {
+    ".read": "auth != null && !«DIRECT» && ME.exists() && (auth.uid === $uid || (data.exists() && data.child('joinedAt').val() <= ME.child('leftAt').val() && (!data.child('leftAt').exists() || data.child('leftAt').val() >= ME.child('joinedAt').val())))",   // quem saiu: a própria entrada e as de quem dividiu o grupo com ele (o ativo já lê pelo nó pai)
+    ".write": "auth != null && «ALIVE» && !«DIRECT» && newData.exists() && («CREATING_GROUP(3)» || «IS_ADMIN» || (auth.uid === $uid && data.exists()))",
+    ".validate": "newData.hasChildren(['role','joinedAt']) && («ADDING» ? «ADD_OK» : newData.child('joinedAt').val() === data.child('joinedAt').val())",
+    "role":     { ".validate": "(newData.val() === 'admin' || newData.val() === 'member') && (newData.val() === data.val() || «CREATING_GROUP(4)» || («IS_ADMIN» && («ADDING_4» || (newData.val() === 'admin' && data.val() === 'member' && !newData.parent().child('leftAt').exists()))))" },
+    "joinedAt": { ".validate": "newData.isNumber()" },
+    "leftAt":   { ".validate": "newData.val() === now && !data.exists() && (auth.uid === $uid || «IS_ADMIN»)" },
+    "name":     { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60 && newData.val() === «NR(4)».child('users').child($uid).child('name').val()" },
+    "$other":   { ".validate": false }
+  }
+}}
+```
+
+- `«ADDING»` = `(!data.exists() || (data.child('leftAt').exists() && !newData.child('leftAt').exists()))`; `«ADDING_4»` = a mesma expressão com `data.parent()`/`newData.parent()` (usada dentro de `role`).
+- `«ADD_OK»` (BR-GRP-002, BR-GRP-006, Q20 = A; G5):
+
+```
+newData.child('joinedAt').val() === now && !newData.child('leftAt').exists()
+&& ($uid === auth.uid
+     ? («CREATING_GROUP(3)» && newData.child('role').val() === 'admin')
+     : ((«CREATING_GROUP(3)» || «IS_ADMIN»)
+        && newData.child('role').val() === 'member'
+        && root.child('contacts').child(auth.uid).child($uid).exists()
+        && root.child('contacts').child($uid).child(auth.uid).exists()
+        && !root.child('blocks').child(auth.uid).child($uid).exists()
+        && !root.child('blocks').child($uid).child(auth.uid).exists()
+        && !root.child('deletedUsers').child($uid).exists()))
+```
+
+- O que o ramo "próprio" (`auth.uid === $uid && data.exists()`) permite: gravar o próprio `leftAt` (sair, W23) e o próprio `name` (W2, STEP-GRP-04; W30 apaga). Não permite readmitir-se (`«ADD_OK»` nega), mudar `joinedAt`, mudar o papel nem apagar a entrada.
+- Remoção simultânea entre admins (BA-3 = A): `«IS_ADMIN»` lê o estado antigo, que já tem o `leftAt` de quem foi removido primeiro.
+- `name` continua opcional: o app grava quando consegue ler `publicProfiles/{x}/name` (igual a `users/{x}/name` pela regra de §3). Sem a cópia, os contatos veem o perfil público e os não contatos veem "Membro do grupo" (BR-PRF-006, Q-GRP-3 = A).
+
+- **Revisão de 2026-12-25 (implementação):** a leitura por id exige também `data.exists()` (reforço do MOB, aceito: uid sem entrada é negado de forma explícita, sem depender de `null <= número`).
+
+### 16.4 `messages/$chatId` (ramo de grupo)
+
+```jsonc
+"messages": { "$chatId": {
+  ".indexOn": ["createdAt"],                                                   // já existe
+  ".read": "auth != null && query.orderByChild === 'createdAt' && query.limitToLast !== null && query.limitToLast <= 100 && («DIRECT» ? GUARD_1_1 : (ME.exists() && query.startAt === «START» && (!ME.child('leftAt').exists() || query.endAt === ME.child('leftAt').val())))",
+  "$messageId": {
+    ".read":  "auth != null && («DIRECT» ? GUARD_1_1 : (ME.exists() && (!data.exists() || (data.child('createdAt').val() >= ME.child('joinedAt').val() && (!ME.child('leftAt').exists() || data.child('createdAt').val() <= ME.child('leftAt').val())))))",
+    ".write": "auth != null && !data.exists() && newData.exists() && («DIRECT» ? <«CAN_SEND» 1:1 de hoje, sem mudança> : («ALIVE» && (ACTIVE_ME || «CREATING_GROUP(3)»)))",
+    ".validate": "newData.hasChildren(['senderUid','type','createdAt']) && «SHAPE_GRP03»",
+    "senderUid": { ".validate": "newData.val() === auth.uid" },
+    "type":      { ".validate": "newData.isString() && newData.val().matches(/^(text|image|system)$/)" },
+    "text":      { ".validate": "<sem mudança: 1–1000>" },
+    "createdAt": { ".validate": "newData.val() === now" },
+    "image":     { <sem mudança> },
+    "event":     { ".validate": "newData.isString() && newData.val().matches(/^(groupCreated|memberAdded|memberRemoved|memberLeft|groupRenamed|adminPromoted)$/)" },
+    "targetUid": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128" },
+    "name":      { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
+    "$other":    { ".validate": false }
+  }
+}}
+```
+
+`«START»` = `(«CLEARED».exists() && «CLEARED».val() + 1 > ME.child('joinedAt').val() ? «CLEARED».val() + 1 : ME.child('joinedAt').val())`, com `«CLEARED»` = `root.child('conversations').child(auth.uid).child($chatId).child('clearedAt')` (como em §7). O 1:1 não muda: a regra não restringe `startAt`.
+
+`«SHAPE_GRP03»` (sem `deletedAt`/`editedAt` até MSG-02/03):
+
+```
+newData.child('type').val() === 'text'
+  ? (newData.hasChild('text') && !newData.hasChild('image') && !newData.hasChild('event') && !newData.hasChild('targetUid') && !newData.hasChild('name'))
+  : newData.child('type').val() === 'image'
+    ? (newData.hasChild('image') && !newData.hasChild('event') && !newData.hasChild('targetUid') && !newData.hasChild('name')
+       && N.child('attachments').child($chatId).child($messageId).exists())                 // BR-ATT-003, sem mudança
+    : (newData.child('type').val() === 'system' && !«DIRECT» && newData.hasChild('event')
+       && !newData.hasChild('text') && !newData.hasChild('image') && «SYSTEM_EVENT_OK»)
+```
+
+`«SYSTEM_EVENT_OK»` (BR-GRP-004; G6, G7). `E` = `newData.child('event').val()`, `T` = `newData.child('targetUid').val()`, `HT` = `newData.hasChild('targetUid')`, `HN` = `newData.hasChild('name')`:
+
+| `E` | Condição (todas com `&&`) |
+|---|---|
+| `groupCreated` | `!HT && !HN && «CREATING_GROUP(3)»` |
+| `memberAdded` | `HT && !HN && T !== auth.uid && MN(T).child('joinedAt').val() === now && !MN(T).child('leftAt').exists()` |
+| `memberRemoved` | `HT && !HN && T !== auth.uid && MO(T).exists() && !MO(T).child('leftAt').exists() && MN(T).child('leftAt').val() === now` |
+| `memberLeft` | `HT && !HN && T === auth.uid && MN(T).child('leftAt').val() === now` |
+| `groupRenamed` | `!HT && HN && newData.child('name').val() === N.child('chats').child($chatId).child('name').val() && N.child('chats').child($chatId).child('name').val() !== root.child('chats').child($chatId).child('name').val()` |
+| `adminPromoted` | `HT && !HN && T !== auth.uid && MO(T).child('role').val() === 'member' && !MO(T).child('leftAt').exists() && MN(T).child('role').val() === 'admin'` |
+
+Escrita como `(E === 'groupCreated' && …) || (E === 'memberAdded' && …) || …`. Quem pode fazer a mudança (admin para adicionar, remover, renomear e promover) já é exigido pelas regras de `chatMembers` e `chats` na mesma operação; aqui só se prende o evento à mudança real.
+
+### 16.5 `attachments/$chatId/$messageId`
+
+```
+".read":  "auth != null && («DIRECT» ? GUARD_1_1 : (ME.exists() && root.child('messages').child($chatId).child($messageId).child('createdAt').val() >= ME.child('joinedAt').val() && (!ME.child('leftAt').exists() || root.child('messages').child($chatId).child($messageId).child('createdAt').val() <= ME.child('leftAt').val())))"
+".write" e ".validate": sem mudança (a mensagem de imagem criada na mesma operação já exige membro ativo).
+```
+
+### 16.6 `conversations/$uid/$chatId` (ramo de grupo)
+
+```
+".write": "auth != null && («DIRECT»
+   ? <expressão 1:1 de hoje, sem mudança, com «NO_BLOCK_OWNER»>
+   : (auth.uid === $uid
+       ? (!newData.exists() || («ALIVE» && N.child('chatMembers').child($chatId).child(auth.uid).exists()))
+       : (newData.exists() && «ALIVE» && (ACTIVE_ME || «CREATING_GROUP(3)»)
+          && N.child('chatMembers').child($chatId).child($uid).exists()
+          && (!N.child('chatMembers').child($chatId).child($uid).child('leftAt').exists()
+              || N.child('chatMembers').child($chatId).child($uid).child('leftAt').val() === now))))"
+".validate": "<de hoje> && «NAME_KEEP_OK»"
+"name": { ".validate": "newData.isString() && («DIRECT» ? <de hoje> : (newData.val() === «NR(4)».child('chats').child($chatId).child('name').val() && (auth.uid === $uid || newData.val() === data.val() || «IS_ADMIN» || «CREATING_GROUP(4)»)))" }
+"email": { ".validate": "«DIRECT» && <de hoje>" }
+```
+
+- `«PREVIEW_OK»`, `«UNREAD_OK»` e `«OWNER_ONLY_OK»` (com `archivedAt`, `clearedAt`, `hiddenLastMessageId`) **sem mudança**: valem igual para grupo. Prévia de sistema = `lastMessageType: 'system'`, `lastMessage: ''`.
+- `«NAME_KEEP_OK»` = `auth.uid === $uid || «DIRECT» || !data.child('name').exists() || newData.child('name').exists()`.
+- Sem `«NO_BLOCK_OWNER»` no grupo (G1).
+
+### 16.7 `hiddenMessages/$uid/$chatId/$messageId` (ramo de grupo)
+
+Na regra de hoje, trocar `$chatId.contains('_') && ($chatId.beginsWith(auth.uid + '_') || $chatId.endsWith('_' + auth.uid))` por:
+
+```
+(«DIRECT» ? «IN_DIRECT(auth.uid)»
+          : (ME.exists()
+             && root.child('messages').child($chatId).child($messageId).child('createdAt').val() >= ME.child('joinedAt').val()
+             && (!ME.child('leftAt').exists() || root.child('messages').child($chatId).child($messageId).child('createdAt').val() <= ME.child('leftAt').val())))
+```
+
+O resto (só criação, permanente, `«ALIVE»`, mensagem existente, nó inteiro só no W30) não muda. Vale para mensagens de sistema (BR-MSG-007). `hiddenLastMessageId` do resumo de grupo: sem mudança.
+
+### 16.8 Índices
+
+Nenhum novo. `messages/$chatId` já tem `.indexOn: ["createdAt"]`, que serve à consulta de grupo. `chats/{g}` e `chatMembers/{g}` são lidos por id/inteiros (≤ 20 ativos + quem saiu).
+
+### 16.9 Publicação e rollback
+
+- **Publicação:** Regras publicadas no projeto Firebase real (`teams-fc3ac`) em 2026-12-25, a pedido explícito do usuário, antes do merge do app do STEP-GRP-03 (compatíveis com a versão atual do app: só acrescentam os ramos de grupo). Rollback: publicar o `database.rules.json` do `master` anterior ao merge (git HEAD da publicação); como não há grupos no projeto real antes do STEP-GRP-04, nada a limpar.
+- **Revisão de segurança da implementação (2026-12-25):** `database.rules.json` conferido contra §16.2–§16.7 e G1–G13; 377 testes passam (298 + 79). Desvios aceitos: leitura por id de `chatMembers` com `data.exists()` (§16.3); consulta aberta não é cancelada no emulador quando a janela muda, só para de receber (write-sets, "Mudança de janela com o chat aberto"); quem saiu sincroniza o nome do grupo no próprio resumo com o chat aberto. O script `scripts/dev/seed-group.mjs` grava como dono no emulador (sem passar pelas regras); as regras do W20–W25 são cobertas pelos testes.
+
+
+- As regras só acrescentam ramos (ids sem `_` hoje são negados em tudo); o app atual continua funcionando. Podem ir antes do app ou junto, com a confirmação do usuário.
+- Nenhum grupo existe no projeto real até o STEP-GRP-04 (o teste manual usa um grupo semeado **só no emulador**). Rollback: publicar as regras anteriores; nada a limpar.
+- Tamanho estimado do JSON depois do passo: ~40–45 KB (hoje 22 KB), abaixo do limite de 256 KB.

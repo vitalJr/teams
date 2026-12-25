@@ -31,7 +31,11 @@ import { useImageSend } from '../../hooks/useImageSend';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
 import { useMessageMenu } from '../../hooks/useMessageMenu';
 import { useNow } from '../../hooks/useNow';
-import { useFailedMessageMenu, useSendMessage } from '../../hooks/useOutbox';
+import {
+  useFailedMessageMenu,
+  useSendImage,
+  useSendMessage,
+} from '../../hooks/useOutbox';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useReadOnlyNotice } from '../../hooks/useReadOnlyNotice';
 import { useReturnedText } from '../../hooks/useReturnedText';
@@ -56,7 +60,8 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   const draft = useComposerDraft();
   // A prévia fica fora do rodapé: se a conversa virar somente leitura com ela
   // aberta, o envio segue e falha com o motivo do texto (FR-ATT-006).
-  const imageSend = useImageSend(contactId, {
+  const sendImage = useSendImage(contactId);
+  const imageSend = useImageSend(sendImage, {
     take: draft.take,
     restore: draft.restore,
   });
@@ -78,7 +83,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
     summaryName: summary.status === 'ready' ? summary.data?.name : undefined,
     publicName: publicPerson?.name,
   });
-  useReturnedText(contactId, access, draft.restore);
+  useReturnedText(chatId, access, draft.restore);
   const blockedUsers = useBlockedUsers();
   const isBlocked = isInBlockedList(blockedUsers, contactId);
   // Presença só com contato e sem bloqueio; some sem a minha conexão (§23.1, D37).
@@ -103,11 +108,11 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   // Assim que a gravação sai, volta para a lista de origem, que mostra o aviso.
   const clearConversation = useCallback(() => {
     const { routes, index } = navigation.getState();
-    confirmClear(contactId, {
+    confirmClear(chatId, {
       isAboveTabBar: routes[index - 1]?.name === 'Home',
       onStarted: () => navigation.goBack(),
     });
-  }, [navigation, confirmClear, contactId]);
+  }, [navigation, confirmClear, chatId]);
   const contactMenu = useChatContactMenu(
     { id: contactId, name },
     {
@@ -124,7 +129,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   // Vale também em conversa somente leitura e com bloqueio (W16).
   // Sem o resumo lido não há "Apagar": o W16 sairia sem a marca da última.
   const messageMenu = useMessageMenu(
-    contactId,
+    chatId,
     summary.status === 'ready'
       ? summary.data?.lastMessageId ?? null
       : undefined,
@@ -161,7 +166,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   // mensagens "enviando" já aparecem; o topo mostra que o resto está carregando.
   const isPendingOnly = live.status === 'loading' && messages.length > 0;
   const showsList = (live.status === 'ready' && !isNewChat) || isPendingOnly;
-  useMarkChatAsRead(contactId, live.status === 'ready');
+  useMarkChatAsRead(chatId, live.status === 'ready');
 
   // A bolha aparece na hora como "enviando" e o campo fica livre (FR-DLV-001).
   const handleSend = () => draft.submit(send.send);

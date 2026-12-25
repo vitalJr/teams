@@ -12,3 +12,25 @@ export function useOpenChat() {
     [navigation],
   );
 }
+
+/** Abre um item de Conversas ou Arquivadas: o chat 1:1 ou o do grupo. */
+export function useOpenConversation() {
+  const navigation = useNavigation();
+  return useCallback(
+    (
+      conversation:
+        | { kind: 'direct'; peerUid: string; name: string }
+        | { kind: 'group'; id: string; name: string },
+    ) =>
+      conversation.kind === 'direct'
+        ? navigation.navigate('Chat', {
+            contactId: conversation.peerUid,
+            name: conversation.name,
+          })
+        : navigation.navigate('GroupChat', {
+            groupId: conversation.id,
+            name: conversation.name,
+          }),
+    [navigation],
+  );
+}

@@ -1,4 +1,5 @@
 import { messagePreview, truncatePreview } from '../../lib/format';
+import type { GroupNotice } from './group-notices';
 import type { NoticeEvent } from './notice-events';
 
 /** Prévia do texto no aviso: até 100 caracteres visíveis + "…" (BR-PSH-001). */
@@ -9,6 +10,10 @@ export type NoticeContext = {
   myUid: string;
   /** Contato do chat em foco (topo da navegação), ou `null`. */
   openChatPeerUid: string | null;
+  /** Grupo do chat em foco, ou `null`. */
+  openGroupId?: string | null;
+  /** Quem eu bloqueei: no grupo não avisa (BR-PSH-002, FR-GRP-005). */
+  blockedIds?: ReadonlySet<string>;
   /** Meus contatos atuais: quem eu bloqueei deixa de ser contato (W9). */
   contactIds: ReadonlySet<string>;
   /** Segundo plano, sem conexão ou logo depois da volta (FR-PSH-003, BR-PSH-006). */
@@ -34,6 +39,15 @@ export function shouldShowNotice(
   ) {
     return false;
   }
+  if (event.kind === 'groupSummary') {
+    // No grupo o autor não precisa ser contato; quem eu bloqueei não avisa.
+    return (
+      !event.isArchived &&
+      event.senderUid !== context.myUid &&
+      context.blockedIds?.has(event.senderUid) !== true &&
+      context.openGroupId !== event.groupId
+    );
+  }
   if (event.kind !== 'message') {
     // Pedido recebido avisa em qualquer tela, até em Recebidos (BR-PSH-008).
     return true;
@@ -51,6 +65,7 @@ export function shouldShowNotice(
 /** Para onde o toque no aviso leva. */
 export type NoticeTarget =
   | { kind: 'chat'; contactId: string; name: string }
+  | { kind: 'groupChat'; groupId: string; name: string }
   | { kind: 'receivedRequests' };
 
 export type NoticeLeading =
@@ -71,9 +86,38 @@ export type NoticeContent = {
 const CHAT_HINT = 'Abre a conversa.';
 const REQUESTS_HINT = 'Abre os pedidos recebidos.';
 
+/** O que vira aviso: os eventos prontos (o de grupo, depois de `resolveGroupNotice`). */
+export type DisplayableNotice =
+  | Exclude<NoticeEvent, { kind: 'groupSummary' }>
+  | GroupNotice;
+
 /** Textos, ícones, anúncio e destino de um evento. */
-export function noticeContentFor(event: NoticeEvent): NoticeContent {
+export function noticeContentFor(event: DisplayableNotice): NoticeContent {
   switch (event.kind) {
+    case 'groupMessage': {
+      const preview = messagePreview({
+        type: event.messageType,
+        text: truncatePreview(event.text, NOTICE_PREVIEW_MAX_LENGTH),
+      });
+      return {
+        leading: { kind: 'avatar', name: event.groupName, uid: event.groupId },
+        title: `${event.groupName} · ${event.authorName}`,
+        text: preview.text,
+        textIcon: preview.icon,
+        announcement: `Nova mensagem no grupo ${event.groupName}, de ${event.authorName}: ${preview.spokenText}`,
+        hint: CHAT_HINT,
+        target: groupTarget(event),
+      };
+    }
+    case 'groupSystem':
+      return {
+        leading: { kind: 'avatar', name: event.groupName, uid: event.groupId },
+        title: event.groupName,
+        text: event.text,
+        announcement: `${event.groupName}: ${event.text}`,
+        hint: CHAT_HINT,
+        target: groupTarget(event),
+      };
     case 'message': {
       const preview = messagePreview({
         type: event.messageType,
@@ -122,3 +166,9 @@ export function noticeContentFor(event: NoticeEvent): NoticeContent {
     }
   }
 }
+
+const groupTarget = (event: GroupNotice): NoticeTarget => ({
+  kind: 'groupChat',
+  groupId: event.groupId,
+  name: event.groupName,
+});

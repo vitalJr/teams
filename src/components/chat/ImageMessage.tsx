@@ -7,6 +7,7 @@ import type { BubblePosition } from '../../lib/message-groups';
 import type { MessageMenuOption } from '../../lib/message-menu';
 import type { MessageImage } from '../../modules/chat/chat.schema';
 import { spokenAuthor } from '../../lib/image-message';
+import type { BubbleLeading } from './BubbleLeading';
 import { ImageBubble } from './ImageBubble';
 
 type ImageMessageProps = {
@@ -14,8 +15,10 @@ type ImageMessageProps = {
   message: { id: string; text: string; createdAt: number; image: MessageImage };
   time: string;
   isMine: boolean;
-  /** Nome do outro participante. */
+  /** Nome do outro participante (no grupo, o do autor). */
   partnerName: string;
+  /** Só em grupos, nas mensagens dos outros (D44). */
+  leading?: BubbleLeading;
   position: BubblePosition;
   status?: DeliveryStatus;
   /** Envio com falha: o motivo da recusa definitiva ou `null`. */
@@ -46,6 +49,7 @@ export function ImageMessage({
   menuOptions,
   onLongPress,
   onMenuAction,
+  leading,
 }: ImageMessageProps) {
   const sessionImage = useMessageImage(chatId, message.id);
   const state = sessionImage.status ?? 'thumbnail';
@@ -69,6 +73,7 @@ export function ImageMessage({
       menuOptions={menuOptions}
       onLongPress={onLongPress}
       onMenuAction={onMenuAction}
+      leading={leading}
       onPress={() =>
         onPress(
           {

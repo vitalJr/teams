@@ -20,6 +20,8 @@ export type RootStackParamList = {
   ChangePassword: undefined;
   EditProfile: undefined;
   Chat: { contactId: string; name: string };
+  /** Chat do grupo (screens.md §25.2). `name`: o do resumo, até `chats/{g}` chegar. */
+  GroupChat: { groupId: string; name: string };
   /**
    * Perfil do contato (screens.md §12.1). `name`: nome exibido na origem, só
    * como reserva; `from: 'chat'` faz "Enviar mensagem" voltar ao mesmo chat.

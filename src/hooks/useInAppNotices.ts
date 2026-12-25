@@ -2,29 +2,49 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { isBlockingOverlayOpen } from '../lib/blocking-overlays';
 import type { PublicPeople } from '../lib/public-profiles';
+import type { GroupConversation } from '../modules/chat/chat.schema';
+import { subscribeGroupConversations } from '../modules/chat/chat.service';
+import {
+  readGroupMember,
+  readGroupMessage,
+} from '../modules/groups/group.service';
+import {
+  noticeMemberName,
+  resolveGroupNotice,
+} from '../modules/notices/group-notices';
 import { subscribeConnection } from '../modules/connection/connection.service';
 import {
   noticeContentFor,
   shouldShowNotice,
+  type DisplayableNotice,
+  type NoticeContext,
   type NoticeTarget,
 } from '../modules/notices/in-app-notices';
 import {
   createNoticeEventTracker,
+  type GroupSummaryNoticeEvent,
   type NoticeEvent,
 } from '../modules/notices/notice-events';
 import { createQuietPeriod } from '../modules/notices/quiet-period';
 import { useCurrentUser } from './useAuth';
+import { useBlockedUsers } from './useBlockedUsers';
 import { useIsOffline } from './useConnection';
 import { useContactRequests, useSentRequests } from './useContactRequests';
 import { useContacts } from './useContacts';
 import { useConversations } from './useConversations';
 import { useInAppNotice } from './useInAppNotice';
 import { usePublicProfiles } from './usePublicProfiles';
-import type { SubscriptionResult } from './useSubscription';
+import {
+  useSubscription,
+  type Subscribe,
+  type SubscriptionResult,
+} from './useSubscription';
 
 type InAppNoticesOptions = {
   /** Contato do chat em foco, ou `null` (sem aviso dessa conversa). */
   getFocusedChatContactId: () => string | null;
+  /** Grupo do chat em foco, ou `null`. */
+  getFocusedGroupId: () => string | null;
   openTarget: (target: NoticeTarget) => void;
 };
 
@@ -50,9 +70,9 @@ function useQuietPeriod(): () => boolean {
 
 /** Nome e foto do perfil público na mensagem, quando já chegaram (D33). */
 function withPublicProfile(
-  event: NoticeEvent,
+  event: DisplayableNotice,
   people: PublicPeople,
-): NoticeEvent {
+): DisplayableNotice {
   const person =
     event.kind === 'message' ? people.get(event.peerUid) : undefined;
   return event.kind === 'message' && person !== undefined
@@ -67,11 +87,19 @@ function withPublicProfile(
  */
 export function useInAppNotices({
   getFocusedChatContactId,
+  getFocusedGroupId,
   openTarget,
 }: InAppNoticesOptions): void {
   const { uid } = useCurrentUser();
   const notices = useInAppNotice();
   const conversations = useConversations();
+  const groups = useSubscription(
+    useCallback<Subscribe<GroupConversation[]>>(
+      (onData, onError) => subscribeGroupConversations(uid, onData, onError),
+      [uid],
+    ),
+  );
+  const blockedUsers = useBlockedUsers();
   const contacts = useContacts();
   const receivedRequests = useContactRequests();
   const sentRequests = useSentRequests();
@@ -86,35 +114,93 @@ export function useInAppNotices({
       .filter(peerId => contactList.some(contact => contact.id === peerId)),
   );
 
-  const latest = useRef({ isOffline, publicProfiles, openTarget });
+  const blockedIds = new Set(
+    (readyData(blockedUsers) ?? []).map(blockedUser => blockedUser.id),
+  );
+  const latest = useRef({
+    isOffline,
+    publicProfiles,
+    openTarget,
+    blockedIds,
+    contactList,
+  });
   useEffect(() => {
-    latest.current = { isOffline, publicProfiles, openTarget };
+    latest.current = {
+      isOffline,
+      publicProfiles,
+      openTarget,
+      blockedIds,
+      contactList,
+    };
   });
 
-  const notify = useCallback(
-    (events: readonly NoticeEvent[]) => {
-      const context = {
-        myUid: uid,
-        openChatPeerUid: getFocusedChatContactId(),
-        contactIds: tracker.contactIds(),
-        isQuiet: isQuiet(),
-        isOfflineBannerVisible: latest.current.isOffline,
-        isBlockingOverlayOpen: isBlockingOverlayOpen(),
-      };
-      const allowed = events.filter(event => shouldShowNotice(event, context));
-      const newest = allowed[allowed.length - 1];
-      if (newest === undefined) {
-        return;
-      }
+  const contextNow = useCallback(
+    (): NoticeContext => ({
+      myUid: uid,
+      openChatPeerUid: getFocusedChatContactId(),
+      openGroupId: getFocusedGroupId(),
+      contactIds: tracker.contactIds(),
+      blockedIds: latest.current.blockedIds,
+      isQuiet: isQuiet(),
+      isOfflineBannerVisible: latest.current.isOffline,
+      isBlockingOverlayOpen: isBlockingOverlayOpen(),
+    }),
+    [uid, getFocusedChatContactId, getFocusedGroupId, tracker, isQuiet],
+  );
+
+  const show = useCallback(
+    (event: DisplayableNotice) => {
       const content = noticeContentFor(
-        withPublicProfile(newest, latest.current.publicProfiles),
+        withPublicProfile(event, latest.current.publicProfiles),
       );
       notices.show({
         ...content,
         onPress: () => latest.current.openTarget(content.target),
       });
     },
-    [uid, getFocusedChatContactId, tracker, isQuiet, notices],
+    [notices],
+  );
+
+  const notify = useCallback(
+    (events: readonly Exclude<NoticeEvent, GroupSummaryNoticeEvent>[]) => {
+      const context = contextNow();
+      const allowed = events.filter(event => shouldShowNotice(event, context));
+      const newest = allowed[allowed.length - 1];
+      if (newest !== undefined) {
+        show(newest);
+      }
+    },
+    [contextNow, show],
+  );
+
+  // No grupo, o texto precisa de leituras: o aviso só sai se ainda valer depois delas.
+  const notifyGroup = useCallback(
+    (events: readonly GroupSummaryNoticeEvent[]) => {
+      const allowed = events.filter(event =>
+        shouldShowNotice(event, contextNow()),
+      );
+      const newest = allowed[allowed.length - 1];
+      if (newest === undefined) {
+        return;
+      }
+      resolveGroupNotice(newest, uid, {
+        nameOf: (groupId, memberUid) =>
+          noticeMemberName(() => readGroupMember(groupId, memberUid), {
+            contactName: latest.current.contactList.find(
+              contact => contact.id === memberUid,
+            )?.name,
+            publicName: latest.current.publicProfiles.get(memberUid)?.name,
+          }),
+        readMessage: readGroupMessage,
+      })
+        .then(notice => {
+          if (notice !== null && shouldShowNotice(newest, contextNow())) {
+            show(notice);
+          }
+        })
+        .catch(error => console.error(error));
+    },
+    [uid, contextNow, show],
   );
 
   // A ordem importa: pedidos antes dos contatos, contatos antes das conversas.
@@ -130,6 +216,9 @@ export function useInAppNotices({
   useEffect(() => {
     notify(tracker.conversations(readyData(conversations)));
   }, [tracker, conversations, notify]);
+  useEffect(() => {
+    notifyGroup(tracker.groups(readyData(groups)));
+  }, [tracker, groups, notifyGroup]);
 
   // A faixa "Sem conexão" tira o aviso visível (D36).
   useEffect(() => {
