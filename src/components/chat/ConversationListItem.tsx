@@ -3,6 +3,7 @@ import { formatListDate, formatSpokenListDate } from '../../lib/dates';
 import {
   conversationAccessibilityLabel,
   conversationPreview,
+  type MessagePreview,
 } from '../../lib/format';
 import {
   Avatar,
@@ -13,6 +14,7 @@ import {
 
 type ConversationListItemProps = {
   name: string;
+  /** Cor do avatar: o uid do contato ou o id do grupo (BR-GRP-009). */
   peerUid: string;
   /** Foto do perfil público do contato (STEP-PRF-02); sem ela, iniciais. */
   photo?: string;
@@ -32,6 +34,10 @@ type ConversationListItemProps = {
   onLongPress?: () => void;
   /** As mesmas ações do menu, para o leitor de tela. */
   accessibilityActions?: readonly ListItemAccessibilityAction[];
+  /** Prévia já montada (grupo, screens.md §25.6); sem ela, a do 1:1. */
+  preview?: MessagePreview;
+  /** Nome lido pelo leitor de tela (grupo: "Grupo {nome}"); sem ele, `name`. */
+  spokenName?: string;
 };
 
 const EMPTY_PREVIEW = '\u00A0';
@@ -49,10 +55,12 @@ export function ConversationListItem({
   onPress,
   onLongPress,
   accessibilityActions,
+  preview: givenPreview,
+  spokenName = name,
 }: ConversationListItemProps) {
-  const preview = conversationPreview(lastMessage, myUid);
+  const preview = givenPreview ?? conversationPreview(lastMessage, myUid);
   const label = conversationAccessibilityLabel({
-    name,
+    name: spokenName,
     unreadCount,
     preview: preview.spokenText,
     spokenDate: formatSpokenListDate(updatedAt, now),

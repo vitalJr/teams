@@ -1,9 +1,16 @@
 import { useCallback, useState } from 'react';
 import type { ActionSheetItem, IconName } from '../components/ui';
 import { CLEAR_CONVERSATION_LABEL } from '../lib/clear-conversation';
-import type { DirectConversation } from '../modules/chat/chat.schema';
 import { useClearConversation } from './useClearConversation';
 import { useConversationArchive } from './useConversationArchive';
+
+/** O que o menu usa de uma conversa da lista (1:1 ou grupo; `id` = id da conversa). */
+type MenuConversation = {
+  id: string;
+  name: string;
+  updatedAt: number;
+  archivedAt?: number;
+};
 
 /** `main`: lista de Conversas ("Arquivar"); `archived`: tela Arquivadas ("Desarquivar"). */
 export type ConversationListKind = 'main' | 'archived';
@@ -32,28 +39,28 @@ export function useConversationMenu(kind: ConversationListKind) {
   const { archive, unarchive } = useConversationArchive();
   const { confirmClear } = useClearConversation();
   // A conversa fica guardada enquanto a folha some (o fade usa os itens).
-  const [target, setTarget] = useState<DirectConversation | null>(null);
+  const [target, setTarget] = useState<MenuConversation | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const menuAction = CONVERSATION_MENU_ACTION[kind];
 
   const run = useCallback(
-    (conversation: DirectConversation) =>
+    (conversation: MenuConversation) =>
       kind === 'main' ? archive(conversation) : unarchive(conversation),
     [kind, archive, unarchive],
   );
 
-  const open = useCallback((conversation: DirectConversation) => {
+  const open = useCallback((conversation: MenuConversation) => {
     setTarget(conversation);
     setIsOpen(true);
   }, []);
 
   const clear = useCallback(
-    (conversation: DirectConversation) => confirmClear(conversation.peerUid),
+    (conversation: MenuConversation) => confirmClear(conversation.id),
     [confirmClear],
   );
 
   const actionsFor = useCallback(
-    (conversation: DirectConversation) => [
+    (conversation: MenuConversation) => [
       { label: menuAction.label, onActivate: () => run(conversation) },
       { label: CLEAR_ACTION.label, onActivate: () => clear(conversation) },
     ],

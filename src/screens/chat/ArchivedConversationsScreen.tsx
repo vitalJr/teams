@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { DirectConversationItem } from '../../components/chat/DirectConversationItem';
+import { ListedConversationItem } from '../../components/chat/ListedConversationItem';
 import type { ColorTokens } from '../../components/theme';
 import {
   ActionSheet,
@@ -12,7 +12,7 @@ import { useIsOffline } from '../../hooks/useConnection';
 import { useConversationLists } from '../../hooks/useConversationLists';
 import { useConversationMenu } from '../../hooks/useConversationMenu';
 import { useNow } from '../../hooks/useNow';
-import { useOpenChat } from '../../hooks/useOpenChat';
+import { useOpenConversation } from '../../hooks/useOpenChat';
 import { useThemedStyles } from '../../hooks/useTheme';
 
 /**
@@ -26,7 +26,7 @@ export function ArchivedConversationsScreen() {
   const { uid } = useCurrentUser();
   const now = useNow();
   const isOffline = useIsOffline();
-  const openChat = useOpenChat();
+  const openConversation = useOpenConversation();
   const menu = useConversationMenu('archived');
 
   return (
@@ -40,13 +40,11 @@ export function ArchivedConversationsScreen() {
           title: 'Nenhuma conversa arquivada.',
         }}
         renderItem={conversation => (
-          <DirectConversationItem
+          <ListedConversationItem
             conversation={conversation}
             myUid={uid}
             now={now}
-            onPress={() =>
-              openChat({ id: conversation.peerUid, name: conversation.name })
-            }
+            onPress={() => openConversation(conversation)}
             onLongPress={() => menu.open(conversation)}
             accessibilityActions={menu.actionsFor(conversation)}
           />

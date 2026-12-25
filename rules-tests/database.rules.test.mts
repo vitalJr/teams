@@ -3477,3 +3477,975 @@ describe('apagar conversa (clearedAt, W19, STEP-MSG-05)', () => {
     await assertFails(db(EVE).ref(`messages/${c}`).orderByChild('createdAt').startAt(4).limitToLast(50).get());
   });
 });
+
+describe('grupos (chats, chatMembers, ramo de grupo, STEP-GRP-03)', () => {
+  // Personagens do rules-tests §9.1: Alice (admin, criadora), Bob e Carol (membros,
+  // não são contatos entre si), Dan (contato de Alice, fora do grupo), Eve (sem relação).
+  const CAROL = { uid: 'carol', email: 'carol@example.com', name: 'Carol' };
+  const DAN = { uid: 'dan', email: 'dan@example.com', name: 'Dan' };
+  /** `push().key` com `_` → `-`: 20 caracteres, sem `_` (newGroupId, G2). */
+  const G = 'G0123456789abcdefghi';
+  const GROUP_NAME = 'Projeto';
+  const PREFIX = 'data:image/jpeg;base64,';
+  const THUMB = PREFIX + 'A'.repeat(200);
+  const FULL = PREFIX + 'A'.repeat(2000);
+
+  type MemberSeed = { joinedAt?: number; leftAt?: number; role?: 'admin' | 'member'; name?: string };
+
+  const member = (path: string) => `chatMembers/${G}/${path}`;
+  const summaryOf = (user: TestUser) => `conversations/${user.uid}/${G}`;
+
+  async function read(path: string): Promise<unknown> {
+    let value: unknown;
+    await env.withSecurityRulesDisabled(async ctx => {
+      value = (await ctx.database().ref(path).get()).val();
+    });
+    return value;
+  }
+
+  const contactPair = (a: TestUser, b: TestUser) => ({
+    [`contacts/${a.uid}/${b.uid}`]: { name: b.name, email: b.email, createdAt: 1 },
+    [`contacts/${b.uid}/${a.uid}`]: { name: a.name, email: a.email, createdAt: 1 },
+  });
+
+  /** Perfis de todos e contatos Alice–Bob, Alice–Carol e Alice–Dan (nos dois lados). */
+  async function seedPeople() {
+    await seedUsers();
+    await seed({
+      [`users/${CAROL.uid}`]: profile(CAROL),
+      [`users/${DAN.uid}`]: profile(DAN),
+      ...contactPair(ALICE, BOB),
+      ...contactPair(ALICE, CAROL),
+      ...contactPair(ALICE, DAN),
+    });
+  }
+
+  /** Prévia P(m) nos campos separados (write-sets). */
+  const preview = (owner: TestUser, messageId: string, sender: TestUser, type = 'system', text = '') => ({
+    [`${summaryOf(owner)}/lastMessageId`]: messageId,
+    [`${summaryOf(owner)}/lastMessage`]: text,
+    [`${summaryOf(owner)}/lastMessageType`]: type,
+    [`${summaryOf(owner)}/lastSenderUid`]: sender.uid,
+    [`${summaryOf(owner)}/updatedAt`]: NOW,
+  });
+
+  /** Prévia P(m) para quem faz a ação e P(m) + INC para os outros ativos. */
+  const previews = (actor: TestUser, others: readonly TestUser[], messageId: string, type = 'system', text = '') => {
+    const changes: Record<string, unknown> = preview(actor, messageId, actor, type, text);
+    for (const other of others) {
+      Object.assign(changes, preview(other, messageId, actor, type, text));
+      changes[`${summaryOf(other)}/unreadCount`] = INC;
+    }
+    return changes;
+  };
+
+  const systemMessage = (sender: TestUser, event: string, extra: Record<string, unknown> = {}) => ({
+    senderUid: sender.uid,
+    type: 'system',
+    event,
+    createdAt: NOW,
+    ...extra,
+  });
+
+  /** W20 — criar grupo (mapa exato de write-sets). */
+  function w20(admin: TestUser, members: readonly TestUser[], g = G, name = GROUP_NAME): Record<string, unknown> {
+    const summary = (unreadCount: number) => ({
+      lastMessageId: 'm0',
+      lastMessage: '',
+      lastMessageType: 'system',
+      lastSenderUid: admin.uid,
+      updatedAt: NOW,
+      unreadCount,
+      name,
+    });
+    const changes: Record<string, unknown> = {
+      [`chats/${g}`]: { name, createdAt: NOW, createdBy: admin.uid },
+      [`chatMembers/${g}/${admin.uid}`]: { role: 'admin', joinedAt: NOW, name: admin.name },
+      [`messages/${g}/m0`]: systemMessage(admin, 'groupCreated'),
+      [`conversations/${admin.uid}/${g}`]: summary(0),
+    };
+    for (const added of members) {
+      changes[`chatMembers/${g}/${added.uid}`] = { role: 'member', joinedAt: NOW, name: added.name };
+      changes[`conversations/${added.uid}/${g}`] = summary(1);
+    }
+    return changes;
+  }
+
+  /** W12 — texto no grupo para os ativos `others`. */
+  const w12 = (sender: TestUser, others: readonly TestUser[], messageId = 'm9', text = 'Oi, grupo') => ({
+    [`messages/${G}/${messageId}`]: { senderUid: sender.uid, type: 'text', text, createdAt: NOW },
+    ...previews(sender, others, messageId, 'text', text),
+    [`${summaryOf(sender)}/unreadCount`]: 0,
+  });
+
+  /** W13 em grupo — o mapa do W12 com imagem e anexo. */
+  const w13g = (sender: TestUser, others: readonly TestUser[], messageId = 'm9') => ({
+    [`messages/${G}/${messageId}`]: {
+      senderUid: sender.uid,
+      type: 'image',
+      image: { thumbnail: THUMB, width: 640, height: 480 },
+      createdAt: NOW,
+    },
+    [`attachments/${G}/${messageId}`]: FULL,
+    ...previews(sender, others, messageId, 'image', ''),
+    [`${summaryOf(sender)}/unreadCount`]: 0,
+  });
+
+  /** W21 — adicionar `added` (nó inteiro: também readmissão). */
+  const w21 = (admin: TestUser, added: TestUser, others: readonly TestUser[], messageId = 'm9') => ({
+    [member(added.uid)]: { role: 'member', joinedAt: NOW, name: added.name },
+    [`messages/${G}/${messageId}`]: systemMessage(admin, 'memberAdded', { targetUid: added.uid }),
+    ...previews(admin, [...others, added], messageId),
+    [`${summaryOf(added)}/name`]: GROUP_NAME,
+  });
+
+  /** W22 — remover `removed`; a última prévia vai também para ele. */
+  const w22 = (admin: TestUser, removed: TestUser, others: readonly TestUser[], messageId = 'm9') => ({
+    [member(`${removed.uid}/leftAt`)]: NOW,
+    [`messages/${G}/${messageId}`]: systemMessage(admin, 'memberRemoved', { targetUid: removed.uid }),
+    ...previews(admin, [...others, removed], messageId),
+  });
+
+  /** W23 — sair; `promote` quando sou o último admin. */
+  const w23 = (leaving: TestUser, others: readonly TestUser[], promote?: TestUser, messageId = 'm9') => ({
+    [member(`${leaving.uid}/leftAt`)]: NOW,
+    ...(promote === undefined ? {} : { [member(`${promote.uid}/role`)]: 'admin' }),
+    [`messages/${G}/${messageId}`]: systemMessage(leaving, 'memberLeft', { targetUid: leaving.uid }),
+    ...previews(leaving, others, messageId),
+  });
+
+  /** W24 — renomear (nome em `chats`, na mensagem e em todos os resumos ativos). */
+  const w24 = (admin: TestUser, others: readonly TestUser[], name: string, messageId = 'm9') => {
+    const changes: Record<string, unknown> = {
+      [`chats/${G}/name`]: name,
+      [`messages/${G}/${messageId}`]: systemMessage(admin, 'groupRenamed', { name }),
+      ...previews(admin, others, messageId),
+    };
+    for (const owner of [admin, ...others]) {
+      changes[`${summaryOf(owner)}/name`] = name;
+    }
+    return changes;
+  };
+
+  /** W25 — promover `promoted`. */
+  const w25 = (admin: TestUser, promoted: TestUser, others: readonly TestUser[], messageId = 'm9') => ({
+    [member(`${promoted.uid}/role`)]: 'admin',
+    [`messages/${G}/${messageId}`]: systemMessage(admin, 'adminPromoted', { targetUid: promoted.uid }),
+    ...previews(admin, others, messageId),
+  });
+
+  const storedSummary = (lastMessageId: string, lastSenderUid: string, updatedAt: number, extra: Record<string, unknown> = {}) => ({
+    lastMessageId,
+    lastMessage: '',
+    lastMessageType: 'system',
+    lastSenderUid,
+    updatedAt,
+    unreadCount: 0,
+    name: GROUP_NAME,
+    ...extra,
+  });
+
+  /**
+   * Grupo já existente (regras desligadas): criado por Alice em 100, com as
+   * entradas pedidas. Mensagens: m1 (`groupCreated`, 100), m2 (Bob, 200), m3
+   * (Carol, 300). Cada membro com entrada tem um resumo apontando para m3.
+   */
+  async function seedGroup(members: Record<string, MemberSeed> = {}) {
+    await seedPeople();
+    const entries: Record<string, MemberSeed> = {
+      alice: { role: 'admin', joinedAt: 100 },
+      bob: { joinedAt: 100 },
+      carol: { joinedAt: 100 },
+      ...members,
+    };
+    const data: Record<string, unknown> = {
+      [`chats/${G}`]: { name: GROUP_NAME, createdAt: 100, createdBy: ALICE.uid },
+      [`messages/${G}/m1`]: { senderUid: ALICE.uid, type: 'system', event: 'groupCreated', createdAt: 100 },
+      [`messages/${G}/m2`]: { senderUid: BOB.uid, type: 'text', text: 'oi', createdAt: 200 },
+      [`messages/${G}/m3`]: { senderUid: CAROL.uid, type: 'text', text: 'tudo bem?', createdAt: 300 },
+    };
+    for (const [uid, entry] of Object.entries(entries)) {
+      data[member(uid)] = {
+        role: entry.role ?? 'member',
+        joinedAt: entry.joinedAt ?? 100,
+        ...(entry.leftAt === undefined ? {} : { leftAt: entry.leftAt }),
+        ...(entry.name === undefined ? {} : { name: entry.name }),
+      };
+      data[`conversations/${uid}/${G}`] = {
+        ...storedSummary('m3', CAROL.uid, 300),
+        lastMessage: 'tudo bem?',
+        lastMessageType: 'text',
+      };
+    }
+    await seed(data);
+  }
+
+  const groupQuery = (user: TestUser, startAt: number, options: { endAt?: number; limit?: number } = {}) => {
+    let built = db(user).ref(`messages/${G}`).orderByChild('createdAt').startAt(startAt);
+    if (options.endAt !== undefined) {
+      built = built.endAt(options.endAt);
+    }
+    return built.limitToLast(options.limit ?? 50);
+  };
+
+  const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+  /** Abre um listener e devolve os eventos ('value'/'cancel') até agora. */
+  function listen(target: ReturnType<ReturnType<typeof db>['ref']> | ReturnType<typeof groupQuery>) {
+    const events: string[] = [];
+    target.on(
+      'value',
+      () => events.push('value'),
+      () => events.push('cancel'),
+    );
+    return {
+      events,
+      async waitForCancel() {
+        const start = Date.now();
+        while (!events.includes('cancel') && Date.now() - start < 3000) {
+          await sleep(50);
+        }
+        target.off();
+      },
+    };
+  }
+
+  /** Ids de mensagens recebidos por um listener de consulta (sem esperar cancelamento). */
+  function listenKeys(target: ReturnType<typeof groupQuery>) {
+    const keys: string[] = [];
+    target.on(
+      'value',
+      snapshot => keys.push(...Object.keys(snapshot.val() ?? {})),
+      () => keys.push('cancel'),
+    );
+    return { keys, stop: () => target.off() };
+  }
+
+  describe('criar (W20) e chats', () => {
+    it('should allow W20 by Alice with Bob and Carol: chat, 3 entries, groupCreated and 3 summaries', async () => {
+      await seedPeople();
+      await assertSucceeds(db(ALICE).ref().update(w20(ALICE, [BOB, CAROL])));
+      assert.equal(await read(`conversations/${ALICE.uid}/${G}/unreadCount`), 0);
+      assert.equal(await read(`conversations/${BOB.uid}/${G}/unreadCount`), 1);
+      assert.equal(await read(`conversations/${CAROL.uid}/${G}/name`), GROUP_NAME);
+      assert.equal(await read(member(`${ALICE.uid}/role`)), 'admin');
+    });
+
+    it('should reject a group id with "_", with 19 or 21 characters, or with a symbol or a space ("." is refused by the SDK)', async () => {
+      await seedPeople();
+      for (const g of ['G0123456789abcdefg_i', 'G0123456789abcdefgh', 'G0123456789abcdefghij', 'G0123456789abcdefgh!', 'G0123456789abcdefgh ']) {
+        await assertFails(db(ALICE).ref().update(w20(ALICE, [BOB, CAROL], g)));
+      }
+    });
+
+    it('should reject createdBy of someone else, the creator as member and a missing creator entry', async () => {
+      await seedPeople();
+      await assertFails(
+        db(ALICE).ref().update({ ...w20(ALICE, [BOB, CAROL]), [`chats/${G}`]: { name: GROUP_NAME, createdAt: NOW, createdBy: BOB.uid } }),
+      );
+      await assertFails(
+        db(ALICE).ref().update({ ...w20(ALICE, [BOB, CAROL]), [member(ALICE.uid)]: { role: 'member', joinedAt: NOW, name: ALICE.name } }),
+      );
+      const withoutCreator = w20(ALICE, [BOB, CAROL]);
+      delete withoutCreator[member(ALICE.uid)];
+      await assertFails(db(ALICE).ref().update(withoutCreator));
+    });
+
+    it('should reject a member who is not a contact, a one-sided contact, a block in either direction or a deleted account', async () => {
+      await seedPeople();
+      await assertFails(db(ALICE).ref().update(w20(ALICE, [BOB, EVE])));
+      await seed({ [`contacts/${ALICE.uid}/${EVE.uid}`]: { name: EVE.name, email: EVE.email, createdAt: 1 } });
+      await assertFails(db(ALICE).ref().update(w20(ALICE, [BOB, EVE])));
+      await seed({ [`blocks/${ALICE.uid}/${CAROL.uid}`]: { name: CAROL.name, email: CAROL.email, createdAt: 1 } });
+      await assertFails(db(ALICE).ref().update(w20(ALICE, [BOB, CAROL])));
+      await seed({
+        [`blocks/${ALICE.uid}/${CAROL.uid}`]: null,
+        [`blocks/${CAROL.uid}/${ALICE.uid}`]: { name: ALICE.name, email: ALICE.email, createdAt: 1 },
+      });
+      await assertFails(db(ALICE).ref().update(w20(ALICE, [BOB, CAROL])));
+      await seed({ [`blocks/${CAROL.uid}/${ALICE.uid}`]: null, [`deletedUsers/${CAROL.uid}`]: { deletedAt: 1 } });
+      await assertFails(db(ALICE).ref().update(w20(ALICE, [BOB, CAROL])));
+    });
+
+    it('should reject an initial member as admin, a client joinedAt and an entry with leftAt', async () => {
+      await seedPeople();
+      const base = w20(ALICE, [BOB, CAROL]);
+      await assertFails(db(ALICE).ref().update({ ...base, [member(BOB.uid)]: { role: 'admin', joinedAt: NOW, name: BOB.name } }));
+      await assertFails(db(ALICE).ref().update({ ...base, [member(BOB.uid)]: { role: 'member', joinedAt: Date.now(), name: BOB.name } }));
+      await assertFails(
+        db(ALICE).ref().update({ ...base, [member(BOB.uid)]: { role: 'member', joinedAt: NOW, leftAt: NOW, name: BOB.name } }),
+      );
+    });
+
+    it('should reject an empty, 61-character or space-padded name, and accept 1 and 60 characters', async () => {
+      for (const name of ['', 'x'.repeat(61), ' Projeto', 'Projeto ']) {
+        await env.clearDatabase();
+        await seedPeople();
+        await assertFails(db(ALICE).ref().update(w20(ALICE, [BOB, CAROL], G, name)));
+      }
+      for (const name of ['x', 'y'.repeat(60)]) {
+        await env.clearDatabase();
+        await seedPeople();
+        await assertSucceeds(db(ALICE).ref().update(w20(ALICE, [BOB, CAROL], G, name)));
+      }
+    });
+
+    it('should reject photo, updatedAt or any extra field in chats/g', async () => {
+      await seedPeople();
+      for (const field of ['photo', 'updatedAt', 'extra']) {
+        await assertFails(
+          db(ALICE).ref().update({ ...w20(ALICE, [BOB, CAROL]), [`chats/${G}`]: { name: GROUP_NAME, createdAt: NOW, createdBy: ALICE.uid, [field]: 'x' } }),
+        );
+      }
+    });
+
+    it('should reject overwriting an existing chat by a non-admin and changing createdBy/createdAt by the admin', async () => {
+      await seedGroup();
+      await assertFails(db(BOB).ref(`chats/${G}`).set({ name: 'Meu', createdAt: NOW, createdBy: BOB.uid }));
+      await assertFails(db(ALICE).ref(`chats/${G}/createdBy`).set(BOB.uid));
+      await assertFails(db(ALICE).ref(`chats/${G}/createdAt`).set(NOW));
+    });
+
+    it('should reject deleting chats/g by anyone', async () => {
+      await seedGroup();
+      for (const user of [ALICE, BOB, EVE]) {
+        await assertFails(db(user).ref(`chats/${G}`).remove());
+      }
+      await assertFails(db(ALICE).ref(`chats/${G}/name`).remove());
+    });
+
+    it('should reject W20 from an account with the deletion marker', async () => {
+      await seedPeople();
+      await seed({ [`deletedUsers/${ALICE.uid}`]: { deletedAt: 1 } });
+      await assertFails(db(ALICE).ref().update(w20(ALICE, [BOB, CAROL])));
+    });
+
+    it('should reject a copied member name different from users/x/name, and accept it missing', async () => {
+      await seedPeople();
+      await assertFails(
+        db(ALICE).ref().update({ ...w20(ALICE, [BOB, CAROL]), [member(BOB.uid)]: { role: 'member', joinedAt: NOW, name: 'Outro' } }),
+      );
+      await assertSucceeds(
+        db(ALICE).ref().update({ ...w20(ALICE, [BOB, CAROL]), [member(BOB.uid)]: { role: 'member', joinedAt: NOW } }),
+      );
+    });
+  });
+
+  describe('chatMembers: papéis, sair, nome (W21–W23, W25)', () => {
+    it('should let the admin add Dan (W21) with his summary and the name of the group', async () => {
+      await seedGroup();
+      await assertSucceeds(db(ALICE).ref().update(w21(ALICE, DAN, [BOB, CAROL])));
+      assert.equal(await read(`conversations/${DAN.uid}/${G}/unreadCount`), 1);
+      assert.equal(await read(`conversations/${DAN.uid}/${G}/name`), GROUP_NAME);
+    });
+
+    it('should reject Carol (promoted) adding Dan, who is not her contact, and an admin adding a blocked contact', async () => {
+      await seedGroup({ carol: { role: 'admin', joinedAt: 100 } });
+      await assertFails(db(CAROL).ref().update(w21(CAROL, DAN, [ALICE, BOB])));
+      await seed({ [`blocks/${DAN.uid}/${ALICE.uid}`]: { name: ALICE.name, email: ALICE.email, createdAt: 1 } });
+      await assertFails(db(ALICE).ref().update(w21(ALICE, DAN, [BOB, CAROL])));
+      await seed({
+        [`blocks/${DAN.uid}/${ALICE.uid}`]: null,
+        [`blocks/${ALICE.uid}/${DAN.uid}`]: { name: DAN.name, email: DAN.email, createdAt: 1 },
+      });
+      await assertFails(db(ALICE).ref().update(w21(ALICE, DAN, [BOB, CAROL])));
+    });
+
+    it('should reject a regular member adding, removing, renaming or promoting', async () => {
+      await seedGroup();
+      await seed(contactPair(BOB, DAN));
+      await assertFails(db(BOB).ref().update(w21(BOB, DAN, [ALICE, CAROL])));
+      await assertFails(db(BOB).ref().update(w22(BOB, CAROL, [ALICE])));
+      await assertFails(db(BOB).ref().update(w24(BOB, [ALICE, CAROL], 'Novo')));
+      await assertFails(db(BOB).ref().update(w25(BOB, CAROL, [ALICE, CAROL])));
+    });
+
+    it('should let the admin readmit who left with a new joinedAt (whole node, no leftAt)', async () => {
+      await seedGroup({ carol: { joinedAt: 100, leftAt: 250 } });
+      await assertSucceeds(db(ALICE).ref().update(w21(ALICE, CAROL, [BOB])));
+      const entry = (await read(member(CAROL.uid))) as { joinedAt: number; leftAt?: number };
+      assert.ok(entry.joinedAt > 250);
+      assert.equal(entry.leftAt, undefined);
+    });
+
+    it('should reject who left readmitting themselves (removing leftAt or rewriting the node)', async () => {
+      await seedGroup({ carol: { joinedAt: 100, leftAt: 250 } });
+      await assertFails(db(CAROL).ref(member(`${CAROL.uid}/leftAt`)).remove());
+      await assertFails(db(CAROL).ref(member(CAROL.uid)).set({ role: 'member', joinedAt: NOW, name: CAROL.name }));
+    });
+
+    it('should reject a member changing their own joinedAt, backwards or forwards', async () => {
+      await seedGroup({ bob: { joinedAt: 150 } });
+      await assertFails(db(BOB).ref(member(`${BOB.uid}/joinedAt`)).set(100));
+      await assertFails(db(BOB).ref(member(`${BOB.uid}/joinedAt`)).set(200));
+      await assertFails(db(BOB).ref(member(`${BOB.uid}/joinedAt`)).set(NOW));
+    });
+
+    it('should reject a member promoting themselves or changing the role of another', async () => {
+      await seedGroup();
+      await assertFails(db(BOB).ref(member(`${BOB.uid}/role`)).set('admin'));
+      await assertFails(db(BOB).ref(member(`${CAROL.uid}/role`)).set('admin'));
+      await assertFails(db(BOB).ref(member(`${ALICE.uid}/role`)).set('member'));
+    });
+
+    it('should reject an admin demoting another admin or themselves (BR-GRP-012)', async () => {
+      await seedGroup({ carol: { role: 'admin', joinedAt: 100 } });
+      await assertFails(db(ALICE).ref(member(`${CAROL.uid}/role`)).set('member'));
+      await assertFails(db(ALICE).ref(member(`${ALICE.uid}/role`)).set('member'));
+    });
+
+    it('should let the admin promote an active member (W25), but not who left nor who is already admin', async () => {
+      await seedGroup({ carol: { joinedAt: 100, leftAt: 250 } });
+      await assertFails(db(ALICE).ref().update(w25(ALICE, CAROL, [BOB])));
+      await assertSucceeds(db(ALICE).ref().update(w25(ALICE, BOB, [BOB])));
+      assert.equal(await read(member(`${BOB.uid}/role`)), 'admin');
+      await assertFails(db(ALICE).ref().update(w25(ALICE, BOB, [BOB], 'm10')));
+    });
+
+    it('should let a member leave (W23) and the last admin leave promoting the oldest member, with no promotion message', async () => {
+      await seedGroup();
+      await assertSucceeds(db(BOB).ref().update(w23(BOB, [ALICE, CAROL])));
+      await assertSucceeds(db(ALICE).ref().update(w23(ALICE, [CAROL], CAROL, 'm10')));
+      assert.equal(await read(member(`${CAROL.uid}/role`)), 'admin');
+      assert.equal(await read(`messages/${G}/m10/event`), 'memberLeft');
+    });
+
+    it('should reject a client leftAt and rewriting the leftAt of who already left', async () => {
+      await seedGroup({ carol: { joinedAt: 100, leftAt: 250 } });
+      await assertFails(db(BOB).ref(member(`${BOB.uid}/leftAt`)).set(Date.now()));
+      await assertFails(db(CAROL).ref(member(`${CAROL.uid}/leftAt`)).set(NOW));
+      await assertFails(db(ALICE).ref(member(`${CAROL.uid}/leftAt`)).set(NOW));
+    });
+
+    it('should let the admin remove a member (W22) and another admin', async () => {
+      await seedGroup({ carol: { role: 'admin', joinedAt: 100 } });
+      await assertSucceeds(db(ALICE).ref().update(w22(ALICE, BOB, [CAROL])));
+      await assertSucceeds(db(ALICE).ref().update(w22(ALICE, CAROL, [], 'm10')));
+    });
+
+    it('should reject the second of two admins removing each other (BA-3 = A)', async () => {
+      await seedGroup({ carol: { role: 'admin', joinedAt: 100 } });
+      await assertSucceeds(db(ALICE).ref().update(w22(ALICE, CAROL, [BOB])));
+      await assertFails(db(CAROL).ref().update(w22(CAROL, ALICE, [BOB], 'm10')));
+    });
+
+    it('should reject an admin who left or was removed adding, removing, renaming or promoting', async () => {
+      await seedGroup({ alice: { role: 'admin', joinedAt: 100, leftAt: 250 } });
+      await assertFails(db(ALICE).ref().update(w21(ALICE, DAN, [BOB, CAROL])));
+      await assertFails(db(ALICE).ref().update(w22(ALICE, BOB, [CAROL])));
+      await assertFails(db(ALICE).ref().update(w24(ALICE, [BOB, CAROL], 'Novo')));
+      await assertFails(db(ALICE).ref().update(w25(ALICE, BOB, [BOB, CAROL])));
+    });
+
+    it('should let a member update their own copied name equal to users (W2), but not a different one nor the name of another', async () => {
+      await seedGroup({ bob: { joinedAt: 100, name: 'Bob' } });
+      await seed({ [`users/${BOB.uid}/name`]: 'Bob Lima' });
+      await assertFails(db(BOB).ref(member(`${BOB.uid}/name`)).set('Roberto'));
+      await assertSucceeds(db(BOB).ref(member(`${BOB.uid}/name`)).set('Bob Lima'));
+      await assertFails(db(BOB).ref(member(`${CAROL.uid}/name`)).set(CAROL.name));
+    });
+
+    it('should reject deleting a whole chatMembers entry (owner, admin, Eve)', async () => {
+      await seedGroup();
+      await assertFails(db(BOB).ref(member(BOB.uid)).remove());
+      await assertFails(db(ALICE).ref(member(BOB.uid)).remove());
+      await assertFails(db(EVE).ref(member(BOB.uid)).remove());
+      await assertFails(db(ALICE).ref(`chatMembers/${G}`).remove());
+    });
+
+    it('should reject an extra field in chatMembers/g/x', async () => {
+      await seedGroup();
+      await assertFails(db(BOB).ref(member(`${BOB.uid}/photo`)).set('x'));
+      await assertFails(
+        db(ALICE).ref().update({ ...w21(ALICE, DAN, [BOB, CAROL]), [member(DAN.uid)]: { role: 'member', joinedAt: NOW, name: DAN.name, extra: 1 } }),
+      );
+    });
+  });
+
+  describe('ler chats e chatMembers', () => {
+    it('should let an active member read chats/g and the whole chatMembers/g list', async () => {
+      await seedGroup();
+      await assertSucceeds(db(BOB).ref(`chats/${G}`).get());
+      await assertSucceeds(db(BOB).ref(`chatMembers/${G}`).get());
+    });
+
+    it('should let who left read chats/g, also after a later rename (BR-GRP-011)', async () => {
+      await seedGroup({ bob: { joinedAt: 100, leftAt: 250 } });
+      await assertSucceeds(db(ALICE).ref().update(w24(ALICE, [CAROL], 'Projeto 2027')));
+      const chat = await assertSucceeds(db(BOB).ref(`chats/${G}`).get());
+      assert.equal(chat.val().name, 'Projeto 2027');
+    });
+
+    it('should deny who left reading the chatMembers/g list (Q-DM-8 = B)', async () => {
+      await seedGroup({ bob: { joinedAt: 100, leftAt: 250 } });
+      await assertFails(db(BOB).ref(`chatMembers/${G}`).get());
+    });
+
+    it('should let who left read by id only their own entry and those who shared the group with them', async () => {
+      // Bob esteve de 200 a 400. Carol: ativa desde 100. Alice: 100–300. Dan: 50–150 (saiu
+      // antes de Bob entrar). Eve: entrou em 500 (depois da saída). frank: sem entrada.
+      await seedGroup({
+        alice: { role: 'admin', joinedAt: 100, leftAt: 300 },
+        bob: { joinedAt: 200, leftAt: 400 },
+        dan: { joinedAt: 50, leftAt: 150 },
+        eve: { joinedAt: 500 },
+      });
+      await assertSucceeds(db(BOB).ref(member(BOB.uid)).get());
+      await assertSucceeds(db(BOB).ref(member(CAROL.uid)).get());
+      await assertSucceeds(db(BOB).ref(member(ALICE.uid)).get());
+      await assertFails(db(BOB).ref(member(DAN.uid)).get());
+      await assertFails(db(BOB).ref(member(EVE.uid)).get());
+      await assertFails(db(BOB).ref(member('frank')).get());
+    });
+
+    it('should deny who left reading a member added after the exit (W21) and one readmitted after it', async () => {
+      await seedGroup({ bob: { joinedAt: 100, leftAt: 250 }, carol: { joinedAt: 100, leftAt: 260 } });
+      await assertSucceeds(db(ALICE).ref().update(w21(ALICE, DAN, [])));
+      await assertFails(db(BOB).ref(member(DAN.uid)).get());
+      await assertSucceeds(db(BOB).ref(member(CAROL.uid)).get());
+      await assertSucceeds(db(ALICE).ref().update(w21(ALICE, CAROL, [DAN], 'm10')));
+      await assertFails(db(BOB).ref(member(CAROL.uid)).get());
+    });
+
+    it("should cancel Bob's listener on the chatMembers/g list when Alice removes him (W22)", async () => {
+      await seedGroup();
+      const listener = listen(db(BOB).ref(`chatMembers/${G}`));
+      await sleep(300);
+      await assertSucceeds(db(ALICE).ref().update(w22(ALICE, BOB, [CAROL])));
+      await listener.waitForCancel();
+      assert.deepEqual(listener.events, ['value', 'cancel']);
+    });
+
+    it('should deny Eve, Dan (before joining) and anonymous, and anyone reading the chats/chatMembers roots', async () => {
+      await seedGroup();
+      for (const reader of [db(EVE), db(DAN), anonDb()]) {
+        await assertFails(reader.ref(`chats/${G}`).get());
+        await assertFails(reader.ref(`chatMembers/${G}`).get());
+        await assertFails(reader.ref(member(ALICE.uid)).get());
+      }
+      await assertFails(db(ALICE).ref('chats').get());
+      await assertFails(db(ALICE).ref('chatMembers').get());
+    });
+  });
+
+  describe('mensagens de grupo: enviar (W12, W13)', () => {
+    it('should let Bob send W12 to Alice and Carol', async () => {
+      await seedGroup();
+      await assertSucceeds(db(BOB).ref().update(w12(BOB, [ALICE, CAROL])));
+      assert.equal(await read(`conversations/${CAROL.uid}/${G}/unreadCount`), 1);
+      assert.equal(await read(`conversations/${CAROL.uid}/${G}/lastMessage`), 'Oi, grupo');
+    });
+
+    it('should let Bob send W13 (image + attachment) to Alice and Carol', async () => {
+      await seedGroup();
+      await assertSucceeds(db(BOB).ref().update(w13g(BOB, [ALICE, CAROL])));
+      assert.equal(await read(`conversations/${ALICE.uid}/${G}/lastMessageType`), 'image');
+    });
+
+    it('should accept W12 and W13 between members who blocked each other, with the preview for the blocker (FR-GRP-005)', async () => {
+      await seedGroup();
+      await seed({ [`blocks/${CAROL.uid}/${BOB.uid}`]: { name: BOB.name, email: BOB.email, createdAt: 1 } });
+      await assertSucceeds(db(BOB).ref().update(w12(BOB, [ALICE, CAROL])));
+      assert.equal(await read(`conversations/${CAROL.uid}/${G}/lastMessageId`), 'm9');
+      await seed({ [`blocks/${BOB.uid}/${CAROL.uid}`]: { name: CAROL.name, email: CAROL.email, createdAt: 1 } });
+      await assertSucceeds(db(BOB).ref().update(w13g(BOB, [ALICE, CAROL], 'm10')));
+    });
+
+    it('should deny Eve writing in messages/G, who left sending and an account with the marker sending', async () => {
+      await seedGroup({ carol: { joinedAt: 100, leftAt: 250 } });
+      await assertFails(db(EVE).ref(`messages/${G}/m9`).set({ senderUid: EVE.uid, type: 'text', text: 'oi', createdAt: NOW }));
+      await assertFails(db(CAROL).ref().update(w12(CAROL, [ALICE, BOB])));
+      await assertFails(db(CAROL).ref(`messages/${G}/m9`).set({ senderUid: CAROL.uid, type: 'text', text: 'oi', createdAt: NOW }));
+      await seed({ [`deletedUsers/${BOB.uid}`]: { deletedAt: 1 } });
+      await assertFails(db(BOB).ref().update(w12(BOB, [ALICE])));
+    });
+
+    it("should reject a W12 that writes Eve's summary or the summary of who left before", async () => {
+      await seedGroup({ carol: { joinedAt: 100, leftAt: 250 } });
+      await assertFails(db(BOB).ref().update(w12(BOB, [ALICE, EVE])));
+      await assertFails(db(BOB).ref().update(w12(BOB, [ALICE, CAROL])));
+      await assertSucceeds(db(BOB).ref().update(w12(BOB, [ALICE])));
+    });
+
+    it('should accept a W12 without the summary of an active member (added at the same instant)', async () => {
+      await seedGroup();
+      await assertSucceeds(db(BOB).ref().update(w12(BOB, [ALICE])));
+      assert.equal(await read(`conversations/${CAROL.uid}/${G}/lastMessageId`), 'm3');
+    });
+
+    it('should reject a W12 with typing/G/bob = null (no rule until PRS-02)', async () => {
+      await seedGroup();
+      await assertFails(db(BOB).ref().update({ ...w12(BOB, [ALICE, CAROL]), [`typing/${G}/${BOB.uid}`]: null }));
+    });
+
+    it('should reject system without event, system with text or image, and text with event, targetUid or name', async () => {
+      await seedGroup();
+      const message = `messages/${G}/m9`;
+      await assertFails(db(BOB).ref(message).set({ senderUid: BOB.uid, type: 'system', createdAt: NOW }));
+      await assertFails(
+        db(BOB).ref().update({ ...w23(BOB, [ALICE, CAROL]), [message]: systemMessage(BOB, 'memberLeft', { targetUid: BOB.uid, text: 'saiu' }) }),
+      );
+      await assertFails(
+        db(BOB).ref().update({
+          ...w23(BOB, [ALICE, CAROL]),
+          [message]: systemMessage(BOB, 'memberLeft', { targetUid: BOB.uid, image: { thumbnail: THUMB, width: 1, height: 1 } }),
+        }),
+      );
+      for (const extra of [{ event: 'memberLeft' }, { targetUid: ALICE.uid }, { name: 'Projeto' }]) {
+        await assertFails(
+          db(BOB).ref().update({ ...w12(BOB, [ALICE, CAROL]), [message]: { senderUid: BOB.uid, type: 'text', text: 'oi', createdAt: NOW, ...extra } }),
+        );
+      }
+    });
+
+    it('should reject a system message in a 1:1 chat', async () => {
+      await seedPeople();
+      const c = chatId(ALICE.uid, BOB.uid);
+      await assertFails(db(ALICE).ref(`messages/${c}/m1`).set(systemMessage(ALICE, 'groupCreated')));
+      const changes = w11(ALICE, BOB, 'm1', '');
+      changes[`messages/${c}/m1`] = systemMessage(ALICE, 'groupCreated');
+      for (const owner of [ALICE, BOB]) {
+        changes[`conversations/${owner.uid}/${c}/lastMessageType`] = 'system';
+      }
+      await assertFails(db(ALICE).ref().update(changes));
+    });
+
+    it("should reject a preview in another member's summary that differs from the message or points to an old one", async () => {
+      await seedGroup();
+      await assertFails(db(BOB).ref().update({ ...w12(BOB, [ALICE, CAROL]), [`${summaryOf(CAROL)}/lastMessage`]: 'outro' }));
+      await assertFails(db(BOB).ref().update({ ...w12(BOB, [ALICE, CAROL]), [`${summaryOf(CAROL)}/lastMessageType`]: 'image' }));
+      await assertFails(db(BOB).ref().update({ ...w12(BOB, [ALICE, CAROL]), [`${summaryOf(CAROL)}/lastSenderUid`]: ALICE.uid }));
+      await assertFails(db(BOB).ref().update({ ...w12(BOB, [ALICE, CAROL]), [`${summaryOf(CAROL)}/updatedAt`]: 1 }));
+      await assertFails(
+        db(BOB).ref().update({
+          [`${summaryOf(CAROL)}/lastMessageId`]: 'm2',
+          [`${summaryOf(CAROL)}/lastMessage`]: 'oi',
+          [`${summaryOf(CAROL)}/lastMessageType`]: 'text',
+          [`${summaryOf(CAROL)}/lastSenderUid`]: BOB.uid,
+          [`${summaryOf(CAROL)}/updatedAt`]: 200,
+          [`${summaryOf(CAROL)}/unreadCount`]: INC,
+        }),
+      );
+    });
+
+    it("should reject +2 or +1 without a new message in another member's counter, and zeroing it", async () => {
+      await seedGroup();
+      await assertFails(db(BOB).ref().update({ ...w12(BOB, [ALICE, CAROL]), [`${summaryOf(CAROL)}/unreadCount`]: { '.sv': { increment: 2 } } }));
+      await assertFails(db(BOB).ref(`${summaryOf(CAROL)}/unreadCount`).set(INC));
+      await seed({ [`${summaryOf(CAROL)}/unreadCount`]: 3 });
+      await assertFails(db(BOB).ref(`${summaryOf(CAROL)}/unreadCount`).set(0));
+    });
+
+    it('should reject another member writing archivedAt, clearedAt or hiddenLastMessageId in my group summary', async () => {
+      await seedGroup();
+      await assertFails(db(BOB).ref(`${summaryOf(CAROL)}/archivedAt`).set(NOW));
+      await assertFails(db(BOB).ref(`${summaryOf(CAROL)}/clearedAt`).set(NOW));
+      await seed({ [`hiddenMessages/${CAROL.uid}/${G}/m3`]: true });
+      await assertFails(db(BOB).ref(`${summaryOf(CAROL)}/hiddenLastMessageId`).set('m3'));
+    });
+
+    it("should reject a regular member changing or deleting the name in another member's summary (BR-GRP-008)", async () => {
+      await seedGroup();
+      await assertFails(db(BOB).ref(`${summaryOf(CAROL)}/name`).set('Outro'));
+      await assertFails(db(BOB).ref(`${summaryOf(CAROL)}/name`).remove());
+    });
+
+    it('should let the owner write their own summary name equal to chats/g/name (who left, after a rename), not a different one', async () => {
+      await seedGroup({ bob: { joinedAt: 100, leftAt: 250 } });
+      await assertSucceeds(db(ALICE).ref().update(w24(ALICE, [CAROL], 'Projeto 2027')));
+      assert.equal(await read(`${summaryOf(BOB)}/name`), GROUP_NAME);
+      await assertFails(db(BOB).ref(`${summaryOf(BOB)}/name`).set('Outro'));
+      await assertSucceeds(db(BOB).ref(`${summaryOf(BOB)}/name`).set('Projeto 2027'));
+    });
+
+    it('should reject Eve (not a member) writing her own conversations/eve/G (oracle)', async () => {
+      await seedGroup();
+      await assertFails(db(EVE).ref(summaryOf(EVE)).set(storedSummary('m3', CAROL.uid, 300)));
+    });
+
+    it('should accept a W12 with 20 members (performance of the rule)', async () => {
+      await seedPeople();
+      const others: TestUser[] = [];
+      const extra: Record<string, unknown> = {};
+      for (let index = 0; index < 19; index++) {
+        const uid = `member${index}`;
+        others.push({ uid, email: `${uid}@example.com`, name: uid });
+        extra[member(uid)] = { role: 'member', joinedAt: 100 };
+        extra[`conversations/${uid}/${G}`] = storedSummary('m1', ALICE.uid, 100);
+      }
+      await seed({
+        [`chats/${G}`]: { name: GROUP_NAME, createdAt: 100, createdBy: ALICE.uid },
+        [member(ALICE.uid)]: { role: 'admin', joinedAt: 100 },
+        [`conversations/${ALICE.uid}/${G}`]: storedSummary('m1', ALICE.uid, 100),
+        [`messages/${G}/m1`]: { senderUid: ALICE.uid, type: 'system', event: 'groupCreated', createdAt: 100 },
+        ...extra,
+      });
+      const start = Date.now();
+      await assertSucceeds(db(ALICE).ref().update(w12(ALICE, others)));
+      assert.ok(Date.now() - start < 5000);
+    });
+  });
+
+  describe('mensagens de sistema («SYSTEM_EVENT_OK»)', () => {
+    const message = `messages/${G}/m9`;
+
+    it('should reject groupCreated outside the creation and with targetUid', async () => {
+      await seedGroup();
+      await assertFails(db(ALICE).ref().update({ ...previews(ALICE, [BOB, CAROL], 'm9'), [message]: systemMessage(ALICE, 'groupCreated') }));
+      await seed({ [`chats/${G}`]: null, [`chatMembers/${G}`]: null, [`messages/${G}`]: null, [`conversations/${ALICE.uid}/${G}`]: null, [`conversations/${BOB.uid}/${G}`]: null, [`conversations/${CAROL.uid}/${G}`]: null });
+      await assertFails(
+        db(ALICE).ref().update({ ...w20(ALICE, [BOB, CAROL]), [`messages/${G}/m0`]: systemMessage(ALICE, 'groupCreated', { targetUid: BOB.uid }) }),
+      );
+    });
+
+    it('should reject memberAdded without the new entry in the same update, targeting me or without targetUid', async () => {
+      await seedGroup();
+      const added = w21(ALICE, DAN, [BOB, CAROL]);
+      const withoutEntry = { ...added };
+      delete withoutEntry[member(DAN.uid)];
+      await assertFails(db(ALICE).ref().update(withoutEntry));
+      await assertFails(db(ALICE).ref().update({ ...added, [message]: systemMessage(ALICE, 'memberAdded', { targetUid: ALICE.uid }) }));
+      await assertFails(db(ALICE).ref().update({ ...added, [message]: systemMessage(ALICE, 'memberAdded') }));
+    });
+
+    it('should reject memberRemoved without leftAt = now, of who had already left, and targeting me', async () => {
+      await seedGroup({ carol: { joinedAt: 100, leftAt: 250 } });
+      const removed = w22(ALICE, BOB, []);
+      const withoutLeftAt = { ...removed };
+      delete withoutLeftAt[member(`${BOB.uid}/leftAt`)];
+      await assertFails(db(ALICE).ref().update(withoutLeftAt));
+      await assertFails(
+        db(ALICE).ref().update({ ...previews(ALICE, [BOB], 'm9'), [message]: systemMessage(ALICE, 'memberRemoved', { targetUid: CAROL.uid }) }),
+      );
+      await assertFails(db(ALICE).ref().update({ ...removed, [message]: systemMessage(ALICE, 'memberRemoved', { targetUid: ALICE.uid }) }));
+    });
+
+    it('should reject memberLeft targeting another member and without writing my leftAt', async () => {
+      await seedGroup();
+      const left = w23(BOB, [ALICE, CAROL]);
+      await assertFails(db(BOB).ref().update({ ...left, [message]: systemMessage(BOB, 'memberLeft', { targetUid: CAROL.uid }) }));
+      const withoutLeftAt = { ...left };
+      delete withoutLeftAt[member(`${BOB.uid}/leftAt`)];
+      await assertFails(db(BOB).ref().update(withoutLeftAt));
+    });
+
+    it('should reject groupRenamed without changing chats/name, without name, with another name or with targetUid', async () => {
+      await seedGroup();
+      await assertFails(db(ALICE).ref().update(w24(ALICE, [BOB, CAROL], GROUP_NAME)));
+      const renamed = w24(ALICE, [BOB, CAROL], 'Projeto 2027');
+      await assertFails(db(ALICE).ref().update({ ...renamed, [message]: systemMessage(ALICE, 'groupRenamed') }));
+      await assertFails(db(ALICE).ref().update({ ...renamed, [message]: systemMessage(ALICE, 'groupRenamed', { name: 'Outro' }) }));
+      await assertFails(
+        db(ALICE).ref().update({ ...renamed, [message]: systemMessage(ALICE, 'groupRenamed', { name: 'Projeto 2027', targetUid: BOB.uid }) }),
+      );
+      await assertSucceeds(db(ALICE).ref().update(renamed));
+    });
+
+    it('should reject adminPromoted without changing the role, of who is already admin, and with name', async () => {
+      await seedGroup({ carol: { role: 'admin', joinedAt: 100 } });
+      await assertFails(
+        db(ALICE).ref().update({ ...previews(ALICE, [BOB, CAROL], 'm9'), [message]: systemMessage(ALICE, 'adminPromoted', { targetUid: BOB.uid }) }),
+      );
+      await assertFails(db(ALICE).ref().update(w25(ALICE, CAROL, [BOB, CAROL])));
+      await assertFails(
+        db(ALICE).ref().update({ ...w25(ALICE, BOB, [BOB, CAROL]), [message]: systemMessage(ALICE, 'adminPromoted', { targetUid: BOB.uid, name: 'x' }) }),
+      );
+    });
+
+    it('should reject an event outside the list and an empty or 129-character targetUid', async () => {
+      await seedGroup();
+      const left = w23(BOB, [ALICE, CAROL]);
+      await assertFails(db(BOB).ref().update({ ...left, [message]: systemMessage(BOB, 'memberJoined', { targetUid: BOB.uid }) }));
+      await assertFails(db(BOB).ref().update({ ...left, [message]: systemMessage(BOB, 'memberLeft', { targetUid: '' }) }));
+      await assertFails(db(BOB).ref().update({ ...left, [message]: systemMessage(BOB, 'memberLeft', { targetUid: 'x'.repeat(129) }) }));
+    });
+
+    it('should reject editing or deleting a system message (node or field, G10)', async () => {
+      await seedGroup();
+      await assertFails(db(ALICE).ref(`messages/${G}/m1`).set(systemMessage(ALICE, 'groupCreated')));
+      await assertFails(db(ALICE).ref(`messages/${G}/m1/event`).set('memberLeft'));
+      await assertFails(db(ALICE).ref(`messages/${G}/m1`).remove());
+    });
+
+    it('should let Bob hide a system message for himself (W16, BR-MSG-007)', async () => {
+      await seedGroup();
+      await assertSucceeds(db(BOB).ref(`hiddenMessages/${BOB.uid}/${G}/m1`).set(true));
+    });
+  });
+
+  describe('ler mensagens de grupo (BR-GRP-003, BR-GRP-011, STEP-MSG-05)', () => {
+    it('should let a member read startAt(joinedAt).limitToLast(50) and older pages with endAt(cursor, key)', async () => {
+      await seedGroup({ bob: { joinedAt: 200 } });
+      const page = await assertSucceeds(groupQuery(BOB, 200).get());
+      assert.deepEqual(Object.keys(page.val() ?? {}), ['m2', 'm3']);
+      const older = await assertSucceeds(
+        db(BOB).ref(`messages/${G}`).orderByChild('createdAt').startAt(200).endAt(300, 'm3').limitToLast(51).get(),
+      );
+      assert.deepEqual(Object.keys(older.val() ?? {}), ['m2', 'm3']);
+    });
+
+    it('should reject without startAt, startAt joinedAt ± 1, without limit, limitToLast(101) or without orderByChild', async () => {
+      await seedGroup({ bob: { joinedAt: 200 } });
+      const ref = db(BOB).ref(`messages/${G}`);
+      await assertFails(ref.orderByChild('createdAt').limitToLast(50).get());
+      await assertFails(groupQuery(BOB, 199).get());
+      await assertFails(groupQuery(BOB, 201).get());
+      await assertFails(ref.orderByChild('createdAt').startAt(200).get());
+      await assertFails(groupQuery(BOB, 200, { limit: 101 }).get());
+      await assertFails(ref.orderByKey().startAt('200').limitToLast(50).get());
+      await assertFails(ref.get());
+    });
+
+    it('should require startAt(clearedAt + 1) after clearing when it is after joinedAt (W19)', async () => {
+      await seedGroup();
+      await seed({ [`${summaryOf(BOB)}/clearedAt`]: 250 });
+      const page = await assertSucceeds(groupQuery(BOB, 251).get());
+      assert.deepEqual(Object.keys(page.val() ?? {}), ['m3']);
+      await assertFails(groupQuery(BOB, 100).get());
+    });
+
+    it('should keep startAt(joinedAt) when clearedAt + 1 <= joinedAt (readmitted after clearing)', async () => {
+      await seedGroup({ bob: { joinedAt: 200 } });
+      await seed({ [`${summaryOf(BOB)}/clearedAt`]: 50 });
+      await assertSucceeds(groupQuery(BOB, 200).get());
+      await assertFails(groupQuery(BOB, 51).get());
+    });
+
+    it('should let who left read only the window that ends at leftAt', async () => {
+      await seedGroup({ bob: { joinedAt: 100, leftAt: 250 } });
+      const window = await assertSucceeds(groupQuery(BOB, 100, { endAt: 250, limit: 100 }).get());
+      assert.deepEqual(Object.keys(window.val() ?? {}), ['m1', 'm2']);
+      await assertSucceeds(groupQuery(BOB, 100, { endAt: 250 }).get());
+      await assertFails(groupQuery(BOB, 100).get());
+      await assertFails(groupQuery(BOB, 100, { endAt: 249 }).get());
+      await assertFails(groupQuery(BOB, 100, { endAt: 251 }).get());
+    });
+
+    it('should include the memberRemoved message in the window of who was removed (same createdAt as leftAt)', async () => {
+      await seedGroup();
+      await assertSucceeds(db(ALICE).ref().update(w22(ALICE, BOB, [CAROL])));
+      const leftAt = (await read(member(`${BOB.uid}/leftAt`))) as number;
+      const window = await assertSucceeds(groupQuery(BOB, 100, { endAt: leftAt, limit: 100 }).get());
+      assert.ok(Object.keys(window.val() ?? {}).includes('m9'));
+    });
+
+    it('should read a message by id only inside the window (before joinedAt, equal, after leftAt, missing)', async () => {
+      await seedGroup({ bob: { joinedAt: 200, leftAt: 250 } });
+      await assertFails(db(BOB).ref(`messages/${G}/m1`).get());
+      await assertSucceeds(db(BOB).ref(`messages/${G}/m2`).get());
+      await assertFails(db(BOB).ref(`messages/${G}/m3`).get());
+      await assertSucceeds(db(BOB).ref(`messages/${G}/missing`).get());
+    });
+
+    it('should deny Eve and anonymous reading messages/G by query or by id', async () => {
+      await seedGroup();
+      await assertFails(groupQuery(EVE, 100).get());
+      await assertFails(db(EVE).ref(`messages/${G}/m2`).get());
+      await assertFails(anonDb().ref(`messages/${G}/m2`).get());
+      await assertFails(anonDb().ref(`messages/${G}`).orderByChild('createdAt').startAt(100).limitToLast(50).get());
+    });
+
+    // Emulador (2026-12-25): a consulta de mensagens NÃO recebe o evento de cancelamento
+    // quando a regra deixa de valer; ela só para de receber dados (revogada em silêncio).
+    // Listeners simples (chatMembers/g) recebem o cancelamento. Por isso o app decide pela
+    // própria entrada de chatMembers e pelo resumo, nunca pelo erro (write-sets, "Leituras").
+    it("should stop delivering new messages to Bob's query listener when Alice removes him (W22)", async () => {
+      await seedGroup();
+      const removal = listenKeys(groupQuery(BOB, 100));
+      await sleep(300);
+      await assertSucceeds(db(ALICE).ref().update(w22(ALICE, BOB, [CAROL])));
+      await assertSucceeds(db(ALICE).ref().update(w12(ALICE, [CAROL], 'm10')));
+      await sleep(1000);
+      removal.stop();
+      assert.ok(removal.keys.length > 0);
+      assert.ok(!removal.keys.includes('m10'));
+    });
+
+    it("should stop delivering new messages to Carol's query listener when she clears the chat (W19)", async () => {
+      await seedGroup();
+      const clearing = listenKeys(groupQuery(CAROL, 100));
+      await sleep(300);
+      await assertSucceeds(
+        db(CAROL).ref().update({ [`${summaryOf(CAROL)}/clearedAt`]: NOW, [`${summaryOf(CAROL)}/unreadCount`]: 0, [`${summaryOf(CAROL)}/archivedAt`]: null }),
+      );
+      await assertSucceeds(db(BOB).ref().update(w12(BOB, [ALICE, CAROL], 'm10')));
+      await sleep(1000);
+      clearing.stop();
+      assert.ok(clearing.keys.length > 0);
+      assert.ok(!clearing.keys.includes('m10'));
+    });
+
+    it('should let a member read the messages of who blocked them in the group (FR-GRP-005)', async () => {
+      await seedGroup();
+      await seed({
+        [`blocks/${BOB.uid}/${CAROL.uid}`]: { name: CAROL.name, email: CAROL.email, createdAt: 1 },
+        [`blocks/${CAROL.uid}/${BOB.uid}`]: { name: BOB.name, email: BOB.email, createdAt: 1 },
+      });
+      const page = await assertSucceeds(groupQuery(BOB, 100).get());
+      assert.ok(Object.keys(page.val() ?? {}).includes('m3'));
+    });
+  });
+
+  describe('anexos de grupo', () => {
+    async function seedImages(members: Record<string, MemberSeed>) {
+      await seedGroup(members);
+      await seed({
+        [`messages/${G}/i1`]: { senderUid: CAROL.uid, type: 'image', image: { thumbnail: THUMB, width: 1, height: 1 }, createdAt: 150 },
+        [`attachments/${G}/i1`]: FULL,
+        [`messages/${G}/i2`]: { senderUid: CAROL.uid, type: 'image', image: { thumbnail: THUMB, width: 1, height: 1 }, createdAt: 350 },
+        [`attachments/${G}/i2`]: FULL,
+      });
+    }
+
+    it('should let a member read an attachment inside the window', async () => {
+      await seedImages({});
+      await assertSucceeds(db(BOB).ref(`attachments/${G}/i1`).get());
+    });
+
+    it('should deny a new member (Dan, after W21) reading an attachment from before joining', async () => {
+      await seedImages({});
+      await assertSucceeds(db(ALICE).ref().update(w21(ALICE, DAN, [BOB, CAROL])));
+      await assertFails(db(DAN).ref(`attachments/${G}/i1`).get());
+    });
+
+    it('should let who left read an attachment from before the exit, not from after', async () => {
+      await seedImages({ bob: { joinedAt: 100, leftAt: 250 } });
+      await assertSucceeds(db(BOB).ref(`attachments/${G}/i1`).get());
+      await assertFails(db(BOB).ref(`attachments/${G}/i2`).get());
+    });
+
+    it('should deny Eve reading the attachment and anyone reading the attachments/G list', async () => {
+      await seedImages({});
+      await assertFails(db(EVE).ref(`attachments/${G}/i1`).get());
+      await assertFails(db(BOB).ref(`attachments/${G}`).get());
+    });
+
+    it('should reject a group attachment without its image message, overwriting and deleting it', async () => {
+      await seedImages({});
+      await assertFails(db(BOB).ref(`attachments/${G}/i9`).set(FULL));
+      await assertFails(db(CAROL).ref(`attachments/${G}/i1`).set(FULL));
+      await assertFails(db(CAROL).ref(`attachments/${G}/i1`).remove());
+    });
+  });
+
+  describe('hiddenMessages de grupo (W16)', () => {
+    it('should let a member hide a message in the window, with the mark in the summary when it is the last', async () => {
+      await seedGroup();
+      await assertSucceeds(
+        db(BOB).ref().update({ [`hiddenMessages/${BOB.uid}/${G}/m3`]: true, [`${summaryOf(BOB)}/hiddenLastMessageId`]: 'm3' }),
+      );
+    });
+
+    it('should let who left hide a message from before the exit', async () => {
+      await seedGroup({ bob: { joinedAt: 100, leftAt: 250 } });
+      await assertSucceeds(db(BOB).ref(`hiddenMessages/${BOB.uid}/${G}/m2`).set(true));
+    });
+
+    it('should reject hiding a message from before joining or after leaving, and Eve hiding a group message', async () => {
+      await seedGroup({ bob: { joinedAt: 200, leftAt: 250 } });
+      await assertFails(db(BOB).ref(`hiddenMessages/${BOB.uid}/${G}/m1`).set(true));
+      await assertFails(db(BOB).ref(`hiddenMessages/${BOB.uid}/${G}/m3`).set(true));
+      await assertFails(db(EVE).ref(`hiddenMessages/${EVE.uid}/${G}/m2`).set(true));
+    });
+  });
+});

@@ -11,10 +11,16 @@ export const HISTORY_ERROR_MESSAGE =
 type HistoryEdgeProps = {
   status: HistoryEdgeStatus;
   onRetry: () => void;
+  /** Texto do início; no grupo pode ser "Você entrou no grupo" etc. (screens.md §25.2). */
+  startLabel?: string;
 };
 
 /** Topo do chat: carregando as anteriores, falha com nova tentativa ou "Início da conversa" (FR-HIS-001). */
-export function HistoryEdge({ status, onRetry }: HistoryEdgeProps) {
+export function HistoryEdge({
+  status,
+  onRetry,
+  startLabel = 'Início da conversa',
+}: HistoryEdgeProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
 
@@ -39,7 +45,9 @@ export function HistoryEdge({ status, onRetry }: HistoryEdgeProps) {
         />
       )}
       {status === 'start' && (
-        <Text style={styles.start}>Início da conversa</Text>
+        <Text accessibilityRole="text" style={styles.start}>
+          {startLabel}
+        </Text>
       )}
     </View>
   );

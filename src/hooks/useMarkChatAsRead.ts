@@ -1,7 +1,7 @@
 import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useRef } from 'react';
 import {
-  markChatAsRead,
+  markConversationAsRead,
   shouldResetUnread,
 } from '../modules/chat/chat.service';
 import { useIsAppActive } from './useIsAppActive';
@@ -14,10 +14,10 @@ import { useUnreadCount } from './useUnreadCount';
  * mensagem: assim zera ao abrir, a cada mensagem recebida e quando o app volta.
  * Sem internet, o `update` zera o cache local na hora e sincroniza depois.
  */
-export function useMarkChatAsRead(partnerUid: string, isListReady: boolean) {
+export function useMarkChatAsRead(chatId: string, isListReady: boolean) {
   const isFocused = useIsFocused();
   const isAppActive = useIsAppActive();
-  const unread = useUnreadCount(partnerUid);
+  const unread = useUnreadCount(chatId);
   // Contador da última tentativa que falhou; zera de novo ao reabrir o chat.
   const failedAtCount = useRef<number | undefined>(undefined);
   // Se o listener do contador falhar, tenta zerar uma vez mesmo sem saber o valor.
@@ -33,7 +33,7 @@ export function useMarkChatAsRead(partnerUid: string, isListReady: boolean) {
     if (!canMark) {
       return;
     }
-    markChatAsRead(partnerUid).catch(error => {
+    markConversationAsRead(chatId).catch(error => {
       failedAtCount.current = unreadCount;
       // Ação em segundo plano, sem mensagem na tela: tenta de novo na próxima
       // mensagem recebida ou ao reabrir o chat. Em dev só avisa.
@@ -43,5 +43,5 @@ export function useMarkChatAsRead(partnerUid: string, isListReady: boolean) {
         console.error(error);
       }
     });
-  }, [partnerUid, canMark, unreadCount]);
+  }, [chatId, canMark, unreadCount]);
 }

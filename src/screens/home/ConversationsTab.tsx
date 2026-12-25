@@ -2,7 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ArchivedRow } from '../../components/chat/ArchivedRow';
-import { DirectConversationItem } from '../../components/chat/DirectConversationItem';
+import { ListedConversationItem } from '../../components/chat/ListedConversationItem';
 import { spacing, type ColorTokens } from '../../components/theme';
 import {
   ActionSheet,
@@ -15,9 +15,9 @@ import { useConversationLists } from '../../hooks/useConversationLists';
 import { useConversationMenu } from '../../hooks/useConversationMenu';
 import { useLoadedMessages } from '../../hooks/useLoadedMessages';
 import { useNow } from '../../hooks/useNow';
-import { useOpenChat } from '../../hooks/useOpenChat';
+import { useOpenConversation } from '../../hooks/useOpenChat';
 import { useThemedStyles } from '../../hooks/useTheme';
-import { conversationSearchFields } from '../../lib/format';
+import { listedConversationSearchFields } from '../../lib/conversation-list';
 import { archivedRowSummary } from '../../lib/archive';
 import { filterBySearch, searchTerm } from '../../lib/search';
 export function ConversationsTab() {
@@ -26,7 +26,7 @@ export function ConversationsTab() {
   const loadedMessages = useLoadedMessages();
   const { uid } = useCurrentUser();
   const now = useNow();
-  const openChat = useOpenChat();
+  const openConversation = useOpenConversation();
   const navigation = useNavigation();
   const menu = useConversationMenu('main');
   // Fica no estado da aba, que continua montada ao trocar de aba.
@@ -43,7 +43,7 @@ export function ConversationsTab() {
             data: filterBySearch(
               main.data,
               query,
-              conversationSearchFields,
+              listedConversationSearchFields,
               (conversation, needle) =>
                 loadedMessages.hasMatch(uid, conversation.id, needle),
             ),
@@ -101,13 +101,11 @@ export function ConversationsTab() {
           )
         }
         renderItem={conversation => (
-          <DirectConversationItem
+          <ListedConversationItem
             conversation={conversation}
             myUid={uid}
             now={now}
-            onPress={() =>
-              openChat({ id: conversation.peerUid, name: conversation.name })
-            }
+            onPress={() => openConversation(conversation)}
             onLongPress={() => menu.open(conversation)}
             accessibilityActions={menu.actionsFor(conversation)}
           />

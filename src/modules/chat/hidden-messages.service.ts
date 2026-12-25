@@ -17,8 +17,23 @@ export function subscribeHiddenMessages(
   onData: (hiddenIds: ReadonlySet<string>) => void,
   onError: (error: Error) => void,
 ): Unsubscribe {
+  return subscribeHiddenChatMessages(
+    uid,
+    chatIdFor(uid, partnerUid),
+    onData,
+    onError,
+  );
+}
+
+/** O mesmo de `subscribeHiddenMessages`, pelo id da conversa (também grupos). */
+export function subscribeHiddenChatMessages(
+  uid: string,
+  chatId: string,
+  onData: (hiddenIds: ReadonlySet<string>) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
   return onValue(
-    ref(db, `hiddenMessages/${uid}/${chatIdFor(uid, partnerUid)}`),
+    ref(db, `hiddenMessages/${uid}/${chatId}`),
     snapshot => {
       const parsed = HiddenMessagesSchema.safeParse(snapshot.val());
       onData(
@@ -45,13 +60,20 @@ export function hideMessageForMe({
   /** `lastMessageId` do meu resumo; `null` sem resumo. */
   summaryLastMessageId: string | null;
 }): Promise<void> {
-  return update(
-    ref(db),
-    buildHideMessageUpdate({
-      uid,
-      chatId: chatIdFor(uid, partnerUid),
-      messageId,
-      summaryLastMessageId,
-    }),
-  );
+  return hideChatMessageForMe({
+    uid,
+    chatId: chatIdFor(uid, partnerUid),
+    messageId,
+    summaryLastMessageId,
+  });
+}
+
+/** W16 pelo id da conversa (1:1 ou grupo; vale para mensagens de sistema, BR-MSG-007). */
+export function hideChatMessageForMe(input: {
+  uid: string;
+  chatId: string;
+  messageId: string;
+  summaryLastMessageId: string | null;
+}): Promise<void> {
+  return update(ref(db), buildHideMessageUpdate(input));
 }

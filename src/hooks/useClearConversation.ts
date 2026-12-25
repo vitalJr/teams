@@ -7,7 +7,7 @@ import {
 } from '../lib/clear-conversation';
 import { confirmDestructive } from '../lib/confirm';
 import { OFFLINE_MESSAGE } from '../lib/errors';
-import { clearConversation } from '../modules/chat/chat.service';
+import { clearChat } from '../modules/chat/chat.service';
 import { useCurrentUser } from './useAuth';
 import { useIsConnected } from './useConnection';
 import { useSnackbar, type ShowSnackbarOptions } from './useSnackbar';
@@ -30,7 +30,7 @@ export function useClearConversation() {
 
   const clear = useCallback(
     async (
-      peerUid: string,
+      chatId: string,
       snackbarOptions: Pick<ShowSnackbarOptions, 'isAboveTabBar'>,
       onStarted?: () => void,
     ) => {
@@ -41,7 +41,7 @@ export function useClearConversation() {
         });
       const result = await clearConversationIfConnected({
         isConnected: isConnectedNow.current,
-        clear: () => clearConversation(uid, peerUid),
+        clear: () => clearChat(uid, chatId),
         onStarted: () => onStarted?.(),
         onLateFailure: showFailure,
       });
@@ -68,14 +68,14 @@ export function useClearConversation() {
    */
   const confirmClear = useCallback(
     (
-      peerUid: string,
+      chatId: string,
       options: { isAboveTabBar?: boolean; onStarted?: () => void } = {},
     ) =>
       confirmDestructive({
         ...CLEAR_CONVERSATION_CONFIRM,
         onConfirm: () =>
           clear(
-            peerUid,
+            chatId,
             { isAboveTabBar: options.isAboveTabBar },
             options.onStarted,
           ),

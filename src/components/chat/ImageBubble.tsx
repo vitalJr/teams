@@ -38,6 +38,8 @@ import {
 import { BubbleMeta } from './BubbleMeta';
 import { FailureLine } from './FailureLine';
 import { ImageFrame, type ImageBubbleState } from './ImageFrame';
+import { LeadingRow, type BubbleLeading } from './BubbleLeading';
+import { SENDER_INDENT } from './SenderLabel';
 
 type ImageBubbleProps = {
   /** Miniatura (data URL) gravada na mensagem. */
@@ -71,6 +73,8 @@ type ImageBubbleProps = {
   onLongPress?: () => void;
   /** Ação do menu escolhida pelo leitor de tela. */
   onMenuAction?: (option: MessageMenuOption) => void;
+  /** Só em grupos, nas mensagens dos outros: nome e avatar do autor (D44). */
+  leading?: BubbleLeading;
 };
 
 const IMAGE_CORNER = radius.xl - 4;
@@ -106,13 +110,15 @@ export function ImageBubble({
   menuOptions = [],
   onLongPress,
   onMenuAction,
+  leading,
 }: ImageBubbleProps) {
   const styles = useThemedStyles(createStyles);
   const window = useWindowDimensions();
-  // A lista tem 12 de margem dos dois lados (MessageList).
+  const hasLeading = leading !== undefined && !isMine;
+  // A lista tem 12 de margem dos dois lados (MessageList); no grupo, o avatar ocupa mais 40.
   const maxSide = imageMaxSide(
     sizes.chatImageMax,
-    window.width - 2 * spacing.ms,
+    window.width - 2 * spacing.ms - (hasLeading ? SENDER_INDENT : 0),
   );
   const frame = imageFrameSize(width, height, maxSide);
   const hasCaption = caption !== '';
@@ -127,15 +133,16 @@ export function ImageBubble({
         .join(' ') || undefined;
   useAnnounceLoadFailure(state);
 
-  const rowStyle = [
-    styles.row,
-    isMine ? styles.rowMine : styles.rowTheirs,
-    position === 'single' || position === 'first'
-      ? styles.groupStart
-      : styles.groupContinues,
-  ];
+  const startsGroup = position === 'single' || position === 'first';
+  const rowStyle = hasLeading
+    ? []
+    : [
+        styles.row,
+        isMine ? styles.rowMine : styles.rowTheirs,
+        startsGroup ? styles.groupStart : styles.groupContinues,
+      ];
 
-  return (
+  const bubble = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={imageAccessibilityLabel({
@@ -205,6 +212,14 @@ export function ImageBubble({
       )}
     </Pressable>
   );
+  if (hasLeading) {
+    return (
+      <LeadingRow leading={leading} startsGroup={startsGroup}>
+        {bubble}
+      </LeadingRow>
+    );
+  }
+  return bubble;
 }
 
 /** Anuncia a falha uma vez, quando o balão passa a `error` (screens.md §17.9). */

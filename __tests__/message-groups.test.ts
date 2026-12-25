@@ -1,4 +1,4 @@
-import { groupMessages } from '../src/lib/message-groups';
+import { groupMessages, sequenceEdges } from '../src/lib/message-groups';
 
 const MINUTE = 60 * 1000;
 const DAY_1 = new Date(2026, 11, 9, 10, 0).getTime();
@@ -62,5 +62,52 @@ describe('groupMessages', () => {
     ]);
 
     expect(summary(rows)).toEqual(['date', 'a:single', 'date', 'b:single']);
+  });
+});
+
+describe('groupMessages with group system messages (D44)', () => {
+  const system = (id: string, createdAt: number) => ({
+    ...message(id, 'bia', createdAt),
+    type: 'system',
+  });
+
+  it('should keep a system message out of any sequence and restart the sequence after it', () => {
+    const rows = groupMessages([
+      { ...message('a', 'bia', DAY_1), type: 'text' },
+      system('s', DAY_1 + MINUTE),
+      { ...message('b', 'bia', DAY_1 + 2 * MINUTE), type: 'text' },
+    ]);
+
+    expect(summary(rows)).toEqual(['date', 'a:single', 's:single', 'b:single']);
+  });
+});
+
+describe('sequenceEdges', () => {
+  it('should mark a single bubble as both start and end', () => {
+    expect(sequenceEdges('single')).toEqual({
+      startsSequence: true,
+      endsSequence: true,
+    });
+  });
+
+  it('should show the name only on the first bubble', () => {
+    expect(sequenceEdges('first')).toEqual({
+      startsSequence: true,
+      endsSequence: false,
+    });
+  });
+
+  it('should show the avatar only on the last bubble', () => {
+    expect(sequenceEdges('last')).toEqual({
+      startsSequence: false,
+      endsSequence: true,
+    });
+  });
+
+  it('should show neither on a middle bubble', () => {
+    expect(sequenceEdges('middle')).toEqual({
+      startsSequence: false,
+      endsSequence: false,
+    });
   });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { takeReturnedText } from '../modules/chat/chat.service';
+import { takeReturnedChatText } from '../modules/chat/chat.service';
 import type { ChatAccess } from '../modules/chat/chat.service';
 
 /**
@@ -9,7 +9,7 @@ import type { ChatAccess } from '../modules/chat/chat.service';
  * Roda uma vez por abertura do chat; sair sem enviar perde o texto.
  */
 export function useReturnedText(
-  partnerUid: string,
+  chatId: string,
   access: ChatAccess,
   onReturned: (text: string) => void,
 ) {
@@ -28,12 +28,12 @@ export function useReturnedText(
       return;
     }
     hasTaken.current = true;
-    takeReturnedText(partnerUid, access === 'readOnly')
+    takeReturnedChatText(chatId, access === 'readOnly')
       .then(text => {
         if (text !== null && isMounted.current) {
           onReturned(text);
         }
       })
       .catch(error => console.error(error));
-  }, [access, partnerUid, onReturned]);
+  }, [access, chatId, onReturned]);
 }

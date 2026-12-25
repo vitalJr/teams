@@ -19,7 +19,7 @@ import { buildClearConversationUpdate } from '../../lib/clear-conversation';
 import { combineSubscriptions } from '../../lib/combine-subscriptions';
 import { AppError, isPermissionDenied } from '../../lib/errors';
 import { UNKNOWN_CONTACT_NAME } from '../../lib/format';
-import { chatIdFor, peerUid } from '../../lib/keys';
+import { chatIdFor, isGroupChatId, peerUid } from '../../lib/keys';
 import { toOlderPage } from '../../lib/message-history';
 import {
   createLoadedMessages,
@@ -52,6 +52,10 @@ import { subscribeConnection } from '../connection/connection.service';
 import { ContactSchema, type Contact } from '../contacts/contacts.schema';
 import { subscribeContacts } from '../contacts/contacts.service';
 import {
+  readActiveRecipients,
+  writeGroupMessage,
+} from '../groups/group.service';
+import {
   AttachmentSchema,
   ConversationSchema,
   MessageCaptionSchema,
@@ -60,6 +64,7 @@ import {
   MessageTextSchema,
   type Conversation,
   type DirectConversation,
+  type GroupConversation,
   type Message,
   type MessageType,
   type OutgoingMessage,
@@ -193,13 +198,31 @@ export function createTextMessage(
   partnerUid: string,
   textInput: unknown,
 ): OutgoingMessage {
+  const user = requireUser();
+  return createTextMessageIn(chatIdFor(user.uid, partnerUid), textInput, {
+    partnerUid,
+  });
+}
+
+/** Mensagem de texto de um grupo (W12): sem `partnerUid`. */
+export function createGroupTextMessage(
+  groupId: string,
+  textInput: unknown,
+): OutgoingMessage {
+  return createTextMessageIn(groupId, textInput, {});
+}
+
+function createTextMessageIn(
+  chatId: string,
+  textInput: unknown,
+  target: { partnerUid?: string },
+): OutgoingMessage {
   const text = parseInput(MessageTextSchema, textInput);
   const user = requireUser();
-  const chatId = chatIdFor(user.uid, partnerUid);
   return {
     id: newMessageId(chatId),
     chatId,
-    partnerUid,
+    ...target,
     type: TEXT_MESSAGE_TYPE,
     senderUid: user.uid,
     text,
@@ -217,15 +240,38 @@ export function createImageMessage(
   image: PreparedImage,
   captionInput: unknown,
 ): OutgoingMessage {
+  const user = requireUser();
+  return createImageMessageIn(
+    chatIdFor(user.uid, partnerUid),
+    image,
+    captionInput,
+    { partnerUid },
+  );
+}
+
+/** Mensagem de imagem de um grupo (W13 em grupo): sem `partnerUid`. */
+export function createGroupImageMessage(
+  groupId: string,
+  image: PreparedImage,
+  captionInput: unknown,
+): OutgoingMessage {
+  return createImageMessageIn(groupId, image, captionInput, {});
+}
+
+function createImageMessageIn(
+  chatId: string,
+  image: PreparedImage,
+  captionInput: unknown,
+  target: { partnerUid?: string },
+): OutgoingMessage {
   const caption = parseInput(MessageCaptionSchema, captionInput);
   const { thumbnail, width, height } = parseInput(MessageImageSchema, image);
   const fullImage = parseInput(AttachmentSchema, image.fullImage);
   const user = requireUser();
-  const chatId = chatIdFor(user.uid, partnerUid);
   return {
     id: newMessageId(chatId),
     chatId,
-    partnerUid,
+    ...target,
     type: IMAGE_MESSAGE_TYPE,
     senderUid: user.uid,
     text: caption,
@@ -240,6 +286,9 @@ function buildSendUpdate(
   message: OutgoingMessage,
   myProfile: { name: string; email: string },
 ): Record<string, unknown> {
+  if (message.partnerUid === undefined) {
+    throw new AppError('unexpected', 'Não foi possível enviar a mensagem.');
+  }
   const input: SendInput = {
     chatId: message.chatId,
     messageId: message.id,
@@ -346,6 +395,52 @@ export async function isMessageOnServer(
   return isMessageBy(snapshot.val(), message.senderUid);
 }
 
+/**
+ * Grava uma mensagem de grupo (W12 ou W13 em grupo) para os `recipients` lidos
+ * antes do envio; `null` = já não sou membro ativo (recusa definitiva).
+ */
+function writeGroupOutgoing(
+  message: OutgoingMessage,
+  recipients: string[] | null,
+): Promise<void> {
+  const image =
+    message.type === IMAGE_MESSAGE_TYPE &&
+    message.image !== undefined &&
+    message.attachment !== undefined
+      ? { ...message.image, fullImage: message.attachment }
+      : undefined;
+  return writeGroupMessage(
+    {
+      groupId: message.chatId,
+      messageId: message.id,
+      myUid: message.senderUid,
+      text: message.text,
+      image,
+    },
+    recipients,
+  ).catch(error => {
+    if (!isSendNotAllowed(error)) {
+      console.error(error);
+    }
+    throw error;
+  });
+}
+
+/** O que o envio precisa ler antes: meu perfil (1:1) ou os membros ativos (grupo). */
+type SendContext =
+  | { kind: 'direct'; profile: UserProfile }
+  | { kind: 'group'; recipients: string[] | null };
+
+async function prepareSend(message: OutgoingMessage): Promise<SendContext> {
+  if (message.partnerUid === undefined) {
+    return {
+      kind: 'group',
+      recipients: await readActiveRecipients(message.senderUid, message.chatId),
+    };
+  }
+  return { kind: 'direct', profile: await getMyProfile() };
+}
+
 /** Conversas em que um envio meu foi recusado pelas regras (somente leitura). */
 const sendRejections = createSendRejections();
 
@@ -354,6 +449,10 @@ const sendRejections = createSendRejections();
  * Sem a leitura (ex.: caiu a conexão), não guarda: o balão já mostra o motivo.
  */
 async function recordSendRejection(message: OutgoingMessage): Promise<void> {
+  // Grupo: o somente leitura vem da minha entrada em `chatMembers`, não daqui.
+  if (message.partnerUid === undefined) {
+    return;
+  }
   try {
     const snapshot = await withTimeout(
       get(ref(db, `contacts/${message.senderUid}/${message.partnerUid}`)),
@@ -376,9 +475,12 @@ export const subscribeSendRejections = sendRejections.subscribe;
 export const getSendRejectionsSnapshot = sendRejections.getSnapshot;
 
 /** Mensagens minhas aguardando confirmação, de todas as conversas (BR-DLV-004). */
-const outbox = createOutbox<OutgoingMessage, UserProfile>({
-  prepare: () => getMyProfile(),
-  write: writeMessage,
+const outbox = createOutbox<OutgoingMessage, SendContext>({
+  prepare: prepareSend,
+  write: (message, context) =>
+    context.kind === 'group'
+      ? writeGroupOutgoing(message, context.recipients)
+      : writeMessage(message, context.profile),
   isOnServer: isMessageOnServer,
   isFinalRejection: isSendNotAllowed,
   onFinalRejection: message => {
@@ -416,6 +518,31 @@ export function sendImage(
     sessionImageKey(message.chatId, message.id),
     image.fullImage,
   );
+  outbox.enqueue(message);
+}
+
+/** Envio otimista de texto num grupo (W12, FR-GRP-004): mesma fila do 1:1. */
+export function sendGroupMessage(groupId: string, textInput: unknown): void {
+  enqueueOutgoing(createGroupTextMessage(groupId, textInput));
+}
+
+/** Envio otimista de imagem num grupo (W13 em grupo): mesma fila do 1:1. */
+export function sendGroupImage(
+  groupId: string,
+  image: PreparedImage,
+  captionInput: unknown,
+): void {
+  const message = createGroupImageMessage(groupId, image, captionInput);
+  sessionImages.put(
+    sessionImageKey(message.chatId, message.id),
+    image.fullImage,
+  );
+  enqueueOutgoing(message);
+}
+
+function enqueueOutgoing(message: OutgoingMessage) {
+  clearWhenSessionChanges(message.senderUid);
+  watchConnection();
   outbox.enqueue(message);
 }
 
@@ -509,8 +636,21 @@ export function rememberShownMessages(
   if (getCurrentUid() !== uid) {
     return;
   }
+  rememberShownChatMessages(uid, chatIdFor(uid, partnerUid), shown, hiddenIds);
+}
+
+/** O mesmo de `rememberShownMessages`, pelo id da conversa (também grupos). */
+export function rememberShownChatMessages(
+  uid: string,
+  chatId: string,
+  shown: readonly LoadedMessage[],
+  hiddenIds?: ReadonlySet<string>,
+): void {
+  if (getCurrentUid() !== uid) {
+    return;
+  }
   clearWhenSessionChanges(uid);
-  loadedMessages.remember(uid, chatIdFor(uid, partnerUid), shown, hiddenIds);
+  loadedMessages.remember(uid, chatId, shown, hiddenIds);
 }
 
 /**
@@ -522,7 +662,11 @@ export function clearConversation(
   uid: string,
   partnerUid: string,
 ): Promise<void> {
-  const chatId = chatIdFor(uid, partnerUid);
+  return clearChat(uid, chatIdFor(uid, partnerUid));
+}
+
+/** W19 pelo id da conversa (1:1 ou grupo, BR-MSG-005). */
+export function clearChat(uid: string, chatId: string): Promise<void> {
   const clearing = update(
     ref(db),
     buildClearConversationUpdate(uid, chatId, serverTimestamp()),
@@ -627,10 +771,20 @@ export function takeReturnedText(
   isReadOnly: boolean,
 ): Promise<string | null> {
   const { uid } = requireUser();
-  return resolveReturnedText(
-    returnedTexts.take(uid, chatIdFor(uid, partnerUid)),
-    { isReadOnly, isConnected: isConnectedNow, isOnServer: isMessageOnServer },
-  );
+  return takeReturnedChatText(chatIdFor(uid, partnerUid), isReadOnly);
+}
+
+/** O mesmo de `takeReturnedText`, pelo id da conversa (também grupos). */
+export function takeReturnedChatText(
+  chatId: string,
+  isReadOnly: boolean,
+): Promise<string | null> {
+  const { uid } = requireUser();
+  return resolveReturnedText(returnedTexts.take(uid, chatId), {
+    isReadOnly,
+    isConnected: isConnectedNow,
+    isOnServer: isMessageOnServer,
+  });
 }
 
 /**
@@ -674,8 +828,23 @@ export function subscribeClearedAt(
   onData: (clearedAt: number | undefined) => void,
   onError: (error: Error) => void,
 ): Unsubscribe {
+  return subscribeChatClearedAt(
+    uid,
+    chatIdFor(uid, partnerUid),
+    onData,
+    onError,
+  );
+}
+
+/** O mesmo de `subscribeClearedAt`, pelo id da conversa (também grupos). */
+export function subscribeChatClearedAt(
+  uid: string,
+  chatId: string,
+  onData: (clearedAt: number | undefined) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
   return onValue(
-    ref(db, `conversations/${uid}/${chatIdFor(uid, partnerUid)}/clearedAt`),
+    ref(db, `conversations/${uid}/${chatId}/clearedAt`),
     snapshot => {
       const clearedAt = ConversationSchema.shape.clearedAt.safeParse(
         snapshot.val(),
@@ -741,8 +910,18 @@ export function subscribeChatPartnerCopy(
   onData: (copy: ChatPartnerCopy | null) => void,
   onError: (error: Error) => void,
 ): Unsubscribe {
+  return subscribeChatSummary(uid, chatIdFor(uid, partnerUid), onData, onError);
+}
+
+/** `name` e `lastMessageId` do meu resumo de qualquer conversa (`null` sem resumo). */
+export function subscribeChatSummary(
+  uid: string,
+  chatId: string,
+  onData: (copy: ChatPartnerCopy | null) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
   return onValue(
-    ref(db, `conversations/${uid}/${chatIdFor(uid, partnerUid)}`),
+    ref(db, `conversations/${uid}/${chatId}`),
     snapshot => {
       const copy = ChatPartnerCopySchema.safeParse(snapshot.val());
       onData(copy.success ? copy.data : null);
@@ -758,8 +937,23 @@ export function subscribeUnreadCount(
   onData: (count: number) => void,
   onError: (error: Error) => void,
 ): Unsubscribe {
+  return subscribeChatUnreadCount(
+    uid,
+    chatIdFor(uid, partnerUid),
+    onData,
+    onError,
+  );
+}
+
+/** O mesmo de `subscribeUnreadCount`, pelo id da conversa (também grupos). */
+export function subscribeChatUnreadCount(
+  uid: string,
+  chatId: string,
+  onData: (count: number) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
   return onValue(
-    ref(db, `conversations/${uid}/${chatIdFor(uid, partnerUid)}/unreadCount`),
+    ref(db, `conversations/${uid}/${chatId}/unreadCount`),
     snapshot => {
       const count = ConversationSchema.shape.unreadCount.safeParse(
         snapshot.val(),
@@ -776,7 +970,12 @@ export function subscribeUnreadCount(
  */
 export async function markChatAsRead(partnerUid: string): Promise<void> {
   const user = requireUser();
-  const chatId = chatIdFor(user.uid, partnerUid);
+  await markConversationAsRead(chatIdFor(user.uid, partnerUid));
+}
+
+/** W17 sem `chatReads`, pelo id da conversa (também grupos). */
+export async function markConversationAsRead(chatId: string): Promise<void> {
+  const user = requireUser();
   await update(ref(db), {
     [`conversations/${user.uid}/${chatId}/unreadCount`]: 0,
   });
@@ -838,9 +1037,13 @@ export function countUnreadConversations(
   ).length;
 }
 
+/** Conversas da lista: 1:1 comigo ou de grupo (id sem `_`). */
+const isListedChat = (uid: string, chatId: string) =>
+  peerUid(chatId, uid) !== undefined || isGroupChatId(chatId);
+
 /**
- * Quantas conversas 1:1 têm não lidas, para o badge da aba. Escuta só os
- * resumos (sem contatos nem ordenação): mais leve que `subscribeConversations`.
+ * Quantas conversas (1:1 e grupos) têm não lidas, para o badge da aba; um
+ * grupo conta como 1. Escuta só os resumos (sem contatos nem ordenação).
  */
 export function subscribeUnreadConversationsCount(
   uid: string,
@@ -853,7 +1056,9 @@ export function subscribeUnreadConversationsCount(
     conversations =>
       onData(
         countUnreadConversations(
-          conversations.filter(c => peerUid(c.id, uid) !== undefined),
+          conversations.filter(conversation =>
+            isListedChat(uid, conversation.id),
+          ),
         ),
       ),
     onError,
@@ -877,6 +1082,35 @@ export function subscribeConversations(
     (onList, onListError) => subscribeContacts(uid, onList, onListError),
     (conversations, contacts) =>
       onData(toDirectConversations(uid, conversations, contacts)),
+    onError,
+  );
+}
+
+/** Nome do grupo quando o resumo não tem `name` (caso anômalo). */
+export const UNNAMED_GROUP_NAME = 'Grupo';
+
+/** Resumos de grupo (id sem `_`), com o nome do grupo gravado no resumo. */
+export function toGroupConversations(
+  conversations: readonly Conversation[],
+): GroupConversation[] {
+  return conversations
+    .filter(conversation => isGroupChatId(conversation.id))
+    .map(conversation => ({
+      ...conversation,
+      name: conversation.name ?? UNNAMED_GROUP_NAME,
+    }));
+}
+
+/** Escuta os resumos de grupo do usuário (mesmo listener de `conversations/me`). */
+export function subscribeGroupConversations(
+  uid: string,
+  onData: (conversations: GroupConversation[]) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  return subscribeList(
+    ref(db, `conversations/${uid}`),
+    ConversationSchema,
+    conversations => onData(toGroupConversations(conversations)),
     onError,
   );
 }

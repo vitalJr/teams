@@ -5,14 +5,24 @@ export const GROUP_WINDOW_MS = 5 * 60 * 1000;
 
 export type BubblePosition = 'single' | 'first' | 'middle' | 'last';
 
-type GroupableMessage = { id: string; senderUid: string; createdAt: number };
+type GroupableMessage = {
+  id: string;
+  senderUid: string;
+  createdAt: number;
+  type?: string;
+};
+
+const isSystem = (message: GroupableMessage) => message.type === 'system';
 
 export type ChatRow<M extends GroupableMessage> =
   | { type: 'date'; id: string; timestamp: number }
   | { type: 'message'; id: string; message: M; position: BubblePosition };
 
+/** Mensagem de sistema nunca entra numa sequência e a quebra (D44). */
 function belongTogether(a: GroupableMessage, b: GroupableMessage): boolean {
   return (
+    !isSystem(a) &&
+    !isSystem(b) &&
     a.senderUid === b.senderUid &&
     isSameDay(a.createdAt, b.createdAt) &&
     Math.abs(b.createdAt - a.createdAt) < GROUP_WINDOW_MS
@@ -68,4 +78,15 @@ export function groupMessages<M extends GroupableMessage>(
     });
   });
   return rows;
+}
+
+/** No grupo, o nome vai no primeiro balão da sequência e o avatar no último (D44). */
+export function sequenceEdges(position: BubblePosition): {
+  startsSequence: boolean;
+  endsSequence: boolean;
+} {
+  return {
+    startsSequence: position === 'single' || position === 'first',
+    endsSequence: position === 'single' || position === 'last',
+  };
 }

@@ -3,10 +3,7 @@ import { isArchived } from '../lib/archive';
 import { writeIfConnected } from '../lib/connected-write';
 import { OFFLINE_MESSAGE } from '../lib/errors';
 import { createPendingArchive } from '../lib/pending-archive';
-import {
-  archiveConversation,
-  unarchiveConversation,
-} from '../modules/chat/archive.service';
+import { archiveChat, unarchiveChat } from '../modules/chat/archive.service';
 import { useCurrentUser } from './useAuth';
 import { useIsConnected } from './useConnection';
 import { useSnackbar } from './useSnackbar';
@@ -24,9 +21,9 @@ export function usePendingArchive(): ReadonlyMap<string, boolean> {
   );
 }
 
+/** `id`: o id da conversa (1:1 ou grupo). */
 type ArchivableConversation = {
   id: string;
-  peerUid: string;
   updatedAt: number;
   archivedAt?: number;
 };
@@ -70,8 +67,8 @@ export function useConversationArchive() {
           // Antes da gravação: o SDK já muda a lista no aparelho ao gravar.
           pendingArchive.start(conversation.id, isArchived(conversation));
           return action === 'archive'
-            ? archiveConversation(uid, conversation.peerUid)
-            : unarchiveConversation(uid, conversation.peerUid);
+            ? archiveChat(uid, conversation.id)
+            : unarchiveChat(uid, conversation.id);
         },
         onSettled: isSaved => {
           pendingArchive.finish(conversation.id);

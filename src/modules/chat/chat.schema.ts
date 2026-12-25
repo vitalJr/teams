@@ -52,6 +52,8 @@ export const AttachmentSchema = z
  * `text` é a legenda (`''` sem legenda) e `image` fica `undefined` quando falta
  * ou está fora do formato; nesse caso a tela mostra o mesmo aviso (§9 de
  * attachments), sem descartar a mensagem nem travar a lista.
+ * Sistema (`type: 'system'`, só em grupos, BR-GRP-004): `event`, o alvo
+ * `targetUid` e, em `groupRenamed`, o novo `name`; o texto é montado no app.
  */
 export const MessageSchema = z.object({
   type: z.string().default('text'),
@@ -59,6 +61,9 @@ export const MessageSchema = z.object({
   text: z.string().default(''),
   image: MessageImageSchema.optional().catch(undefined),
   createdAt: z.number(),
+  event: z.string().optional().catch(undefined),
+  targetUid: z.string().optional().catch(undefined),
+  name: z.string().optional().catch(undefined),
 });
 export type Message = WithId<z.infer<typeof MessageSchema>>;
 
@@ -67,10 +72,12 @@ export type Message = WithId<z.infer<typeof MessageSchema>>;
  * (FR-DLV-001). O `id` já é o da gravação (BR-DLV-001) e `createdAt` é a hora
  * local até o servidor devolver a dele (FR-DLV-002). Numa imagem,
  * `attachment` é a imagem completa, gravada junto com a mensagem (W13).
+ * `partnerUid`: o outro participante, só no 1:1; num grupo (`chatId` sem
+ * `_`) não existe e os destinatários são lidos na hora do envio (W12).
  */
 export type OutgoingMessage = Message & {
   chatId: string;
-  partnerUid: string;
+  partnerUid?: string;
   attachment?: string;
 };
 
@@ -105,6 +112,9 @@ export type DirectConversation = Conversation & {
   peerUid: string;
   name: string;
 };
+
+/** Conversa de grupo pronta para a lista: o `id` é o do grupo e `name` o nome dele. */
+export type GroupConversation = Conversation & { name: string };
 
 /** `hiddenMessages/{uid}/{chatId}`: ids das mensagens que apaguei para mim (W16). */
 export const HiddenMessagesSchema = z.record(z.string(), z.literal(true));

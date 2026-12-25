@@ -16,6 +16,7 @@ import {
 } from '../../lib/message-menu';
 import { radius, sizes, spacing, typography, type ColorTokens } from '../theme';
 import { BubbleMeta } from './BubbleMeta';
+import { LeadingRow, type BubbleLeading } from './BubbleLeading';
 import { FailureLine } from './FailureLine';
 
 type MessageBubbleProps = {
@@ -38,6 +39,8 @@ type MessageBubbleProps = {
   onLongPress?: () => void;
   /** Ação do menu escolhida pelo leitor de tela. */
   onMenuAction?: (option: MessageMenuOption) => void;
+  /** Só em grupos, nas mensagens dos outros: nome e avatar do autor (D44). */
+  leading?: BubbleLeading;
 };
 
 /** Balão de mensagem com a hora; mensagens seguidas formam um grupo (D13). */
@@ -53,6 +56,7 @@ export function MessageBubble({
   menuOptions = [],
   onLongPress,
   onMenuAction,
+  leading,
 }: MessageBubbleProps) {
   const styles = useThemedStyles(createStyles);
   // Véu só no toque longo (screens.md §24.1): nem no toque curto nem ao rolar.
@@ -89,38 +93,44 @@ export function MessageBubble({
 
   if (!isFailed) {
     const hasMenu = menuOptions.length > 0;
-    return (
-      <View style={rowStyle}>
-        <Pressable
-          accessible
-          accessibilityLabel={accessibilityLabel}
-          accessibilityHint={hasMenu ? MESSAGE_ACTIONS_HINT : undefined}
-          accessibilityActions={menuAccessibilityActions(menuOptions)}
-          onAccessibilityAction={event => {
-            const option = menuOptionFromAction(
-              event.nativeEvent.actionName,
-              menuOptions,
-            );
-            if (option !== undefined) {
-              onMenuAction?.(option);
-            }
-          }}
-          onLongPress={
-            hasMenu
-              ? () => {
-                  setIsHeld(true);
-                  onLongPress?.();
-                }
-              : undefined
+    const pressable = (
+      <Pressable
+        accessible
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={hasMenu ? MESSAGE_ACTIONS_HINT : undefined}
+        accessibilityActions={menuAccessibilityActions(menuOptions)}
+        onAccessibilityAction={event => {
+          const option = menuOptionFromAction(
+            event.nativeEvent.actionName,
+            menuOptions,
+          );
+          if (option !== undefined) {
+            onMenuAction?.(option);
           }
-          onPressOut={() => setIsHeld(false)}
-          style={bubbleStyle}
-        >
-          {content}
-          {isHeld && <View style={styles.overlay} />}
-        </Pressable>
-      </View>
+        }}
+        onLongPress={
+          hasMenu
+            ? () => {
+                setIsHeld(true);
+                onLongPress?.();
+              }
+            : undefined
+        }
+        onPressOut={() => setIsHeld(false)}
+        style={bubbleStyle}
+      >
+        {content}
+        {isHeld && <View style={styles.overlay} />}
+      </Pressable>
     );
+    if (leading !== undefined && !isMine) {
+      return (
+        <LeadingRow leading={leading} startsGroup={startsGroup}>
+          {pressable}
+        </LeadingRow>
+      );
+    }
+    return <View style={rowStyle}>{pressable}</View>;
   }
   return (
     <Pressable

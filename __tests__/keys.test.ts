@@ -1,4 +1,10 @@
-import { chatIdFor, emailKey, isDirectChatId, peerUid } from '../src/lib/keys';
+import {
+  chatIdFor,
+  emailKey,
+  isDirectChatId,
+  isGroupChatId,
+  peerUid,
+} from '../src/lib/keys';
 
 describe('emailKey', () => {
   it('should replace dots with commas because RTDB keys cannot contain dots', () => {
@@ -86,4 +92,18 @@ describe('peerUid', () => {
       expect(peerUid(malformedId, 'bob')).toBeUndefined();
     },
   );
+});
+
+describe('isGroupChatId', () => {
+  it('should recognize a group id (no "_")', () => {
+    expect(isGroupChatId('G0123456789abcdefghi')).toBe(true);
+  });
+
+  it('should not treat a 1:1 id as a group', () => {
+    expect(isGroupChatId('alice_bob')).toBe(false);
+  });
+
+  it('should not treat an empty id as a group', () => {
+    expect(isGroupChatId('')).toBe(false);
+  });
 });

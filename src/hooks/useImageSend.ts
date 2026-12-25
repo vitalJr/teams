@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Linking } from 'react-native';
 import type { ActionSheetItem } from '../components/ui';
 import { showAlert } from '../lib/blocking-overlays';
-import { sendImage } from '../modules/chat/chat.service';
+import type { PreparedImage } from '../modules/chat/chat.schema';
 import {
   createImageSendFlow,
   type ImageSendNotice,
@@ -42,37 +42,34 @@ function showNotice(notice: ImageSendNotice) {
 /** `Alert` sobre a prévia; resolve quando ele fecha (OK ou toque fora). */
 const alertRefused = (message: string) =>
   new Promise<void>(resolve => {
-    showAlert(
-      message,
-      undefined,
-      [{ text: 'OK', onPress: () => resolve() }],
-      {
-        cancelable: true,
-        onDismiss: () => resolve(),
-      },
-    );
+    showAlert(message, undefined, [{ text: 'OK', onPress: () => resolve() }], {
+      cancelable: true,
+      onDismiss: () => resolve(),
+    });
   });
 
 /**
  * Anexar imagem no chat (FR-ATT-001, screens.md §17.10): o menu "Câmera" /
  * "Galeria", a prévia com legenda e o envio para a fila.
  */
-export function useImageSend(partnerUid: string, field: ChatField) {
+export function useImageSend(
+  sendImage: (image: PreparedImage, caption: string) => void,
+  field: ChatField,
+) {
   const [view, setView] = useState<ImageSendView>({
     preview: null,
     isSending: false,
   });
   const [isSheetOpen, setIsSheetOpen] = useState(false);
-  // Envia sempre para o contato atual da tela, mesmo que a rota mude.
-  const partnerUidRef = useRef(partnerUid);
-  partnerUidRef.current = partnerUid;
+  // Envia sempre para a conversa atual da tela, mesmo que a rota mude.
+  const sendImageRef = useRef(sendImage);
+  sendImageRef.current = sendImage;
   // As funções do campo são estáveis (useComposerDraft).
   const [flow] = useState(() =>
     createImageSendFlow({
       pick: source => pickImage(source, CHAT_PICKER_OPTIONS),
       prepare: prepareChatImage,
-      send: (image, caption) =>
-        sendImage(partnerUidRef.current, image, caption),
+      send: (image, caption) => sendImageRef.current(image, caption),
       takeFieldText: field.take,
       giveBackToField: field.restore,
       notify: showNotice,

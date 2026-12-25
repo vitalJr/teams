@@ -9,20 +9,28 @@ import {
 } from '../../lib/delivery-status';
 import { messageBodyText } from '../../lib/format';
 import { displayableImage } from '../../lib/image-message';
-import { groupMessages, type ChatRow } from '../../lib/message-groups';
+import {
+  groupMessages,
+  sequenceEdges,
+  type BubblePosition,
+  type ChatRow,
+} from '../../lib/message-groups';
 import {
   messageMenuOptions,
   type MessageMenuOption,
 } from '../../lib/message-menu';
 import type { HistoryEdgeStatus } from '../../lib/message-history';
 import type { SessionImage } from '../../lib/session-images';
+import { systemMessageText } from '../../lib/system-messages';
 import type { MessageImage } from '../../modules/chat/chat.schema';
 import { spacing } from '../theme';
+import type { BubbleLeading } from './BubbleLeading';
 import { DateSeparator } from './DateSeparator';
 import { HistoryEdge } from './HistoryEdge';
 import { ImageMessage } from './ImageMessage';
 import { MessageBubble } from './MessageBubble';
 import { NewMessagesButton } from './NewMessagesButton';
+import { SystemMessage } from './SystemMessage';
 
 export type ListMessage = {
   id: string;
@@ -34,6 +42,20 @@ export type ListMessage = {
   createdAt: number;
   /** Minha, ainda sem confirmação do servidor. */
   delivery?: PendingDelivery;
+  /** Só em `type: 'system'` (grupo): o evento, o alvo e o novo nome. */
+  event?: string;
+  targetUid?: string;
+  name?: string;
+};
+
+/** Autor de uma mensagem do grupo: nome e foto do §25.1. */
+export type ListAuthor = { name: string; photo?: string };
+
+/** Só no chat do grupo (screens.md §25.2). */
+export type GroupListOptions = {
+  authorOf: (uid: string) => ListAuthor;
+  /** Texto do topo quando não há mais antigas. */
+  startLabel: string;
 };
 
 type MessageListProps = {
@@ -45,7 +67,10 @@ type MessageListProps = {
   /** "Apagar" só com o resumo da conversa lido (marca do W16, BR-MSG-009). */
   canDelete: boolean;
   myUid: string;
+  /** No 1:1, o nome do contato; no grupo vale o de cada autor (`group`). */
   partnerName: string;
+  /** Chat do grupo: nomes, avatares e mensagens de sistema. */
+  group?: GroupListOptions;
   /** Estado do topo da lista (mensagens anteriores). */
   historyEdge: HistoryEdgeStatus;
   /** Carrega a página anterior; chamado ao chegar ao topo e ao tocar em "tentar de novo". */
@@ -85,6 +110,7 @@ export function MessageList({
   canDelete,
   myUid,
   partnerName,
+  group,
   historyEdge,
   onLoadOlder,
   onPressFailed,
@@ -113,15 +139,39 @@ export function MessageList({
       onMenuAction: (option: MessageMenuOption) =>
         onMessageMenuAction(message, option),
     };
+    const time = formatTime(message.createdAt);
+    const isMine = message.senderUid === myUid;
+    if (group !== undefined && message.type === 'system') {
+      const system = systemMessageText(
+        message,
+        myUid,
+        uid => group.authorOf(uid).name,
+      );
+      return (
+        <SystemMessage
+          text={system.text}
+          nameRanges={system.nameRanges}
+          time={time}
+          {...menu}
+        />
+      );
+    }
+    const author = group?.authorOf(message.senderUid);
+    const authorName = author?.name ?? partnerName;
+    const leading =
+      author === undefined || isMine
+        ? undefined
+        : leadingOf(item.position, message.senderUid, author);
     const image = displayableImage(item.message);
     if (image !== undefined) {
       return (
         <ImageMessage
           chatId={chatId}
           message={{ ...item.message, image }}
-          time={formatTime(item.message.createdAt)}
-          isMine={item.message.senderUid === myUid}
-          partnerName={partnerName}
+          time={time}
+          isMine={isMine}
+          partnerName={authorName}
+          leading={leading}
           position={item.position}
           status={deliveryStatusOf(item.message, myUid)}
           failureReason={delivery?.failureReason}
@@ -134,9 +184,10 @@ export function MessageList({
     return (
       <MessageBubble
         text={messageBodyText(item.message)}
-        time={formatTime(item.message.createdAt)}
-        isMine={item.message.senderUid === myUid}
-        authorName={partnerName}
+        time={time}
+        isMine={isMine}
+        authorName={authorName}
+        leading={leading}
         position={item.position}
         status={deliveryStatusOf(item.message, myUid)}
         failureReason={delivery?.failureReason}
@@ -159,7 +210,11 @@ export function MessageList({
         // Na lista invertida o "fim" é o topo: as anteriores entram por cima,
         // no fim dos dados, e a posição de leitura não muda.
         ListFooterComponent={
-          <HistoryEdge status={historyEdge} onRetry={onLoadOlder} />
+          <HistoryEdge
+            status={historyEdge}
+            onRetry={onLoadOlder}
+            startLabel={group?.startLabel}
+          />
         }
         onEndReached={historyEdge === 'more' ? onLoadOlder : undefined}
         onEndReachedThreshold={LOAD_OLDER_THRESHOLD}
@@ -179,6 +234,21 @@ export function MessageList({
       )}
     </View>
   );
+}
+
+/** Nome acima do primeiro balão da sequência e avatar ao lado do último (D44). */
+function leadingOf(
+  position: BubblePosition,
+  uid: string,
+  author: ListAuthor,
+): BubbleLeading {
+  const { startsSequence, endsSequence } = sequenceEdges(position);
+  return {
+    senderName: startsSequence ? author.name : undefined,
+    avatar: endsSequence
+      ? { name: author.name, uid, photo: author.photo }
+      : undefined,
+  };
 }
 
 const styles = StyleSheet.create({

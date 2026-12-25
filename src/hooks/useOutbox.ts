@@ -3,11 +3,17 @@ import type { PendingDelivery } from '../lib/delivery-status';
 import { toUserMessage } from '../lib/errors';
 import { chatIdFor } from '../lib/keys';
 import type { OutboxEntry } from '../lib/outbox';
-import type { OutgoingMessage } from '../modules/chat/chat.schema';
+import type {
+  OutgoingMessage,
+  PreparedImage,
+} from '../modules/chat/chat.schema';
 import {
   discardMessage,
   getOutboxState,
   retryMessage,
+  sendGroupImage,
+  sendGroupMessage,
+  sendImage,
   sendMessage,
   subscribeOutbox,
 } from '../modules/chat/chat.service';
@@ -40,7 +46,14 @@ export function usePendingMessages(
   partnerUid: string,
 ): readonly PendingMessage[] {
   const { uid } = useCurrentUser();
-  const chatId = chatIdFor(uid, partnerUid);
+  return usePendingChatMessages(chatIdFor(uid, partnerUid));
+}
+
+/** O mesmo de `usePendingMessages`, pelo id da conversa (também grupos). */
+export function usePendingChatMessages(
+  chatId: string,
+): readonly PendingMessage[] {
+  const { uid } = useCurrentUser();
   const { entries } = useOutboxState();
   return useMemo(
     () =>
@@ -73,12 +86,25 @@ export function usePendingDelivery(
  * envio aparecem no balão (FR-DLV-003).
  */
 export function useSendMessage(partnerUid: string) {
+  return useSendText(
+    useCallback((text: string) => sendMessage(partnerUid, text), [partnerUid]),
+  );
+}
+
+/** O mesmo de `useSendMessage`, num grupo (W12). */
+export function useSendGroupMessage(groupId: string) {
+  return useSendText(
+    useCallback((text: string) => sendGroupMessage(groupId, text), [groupId]),
+  );
+}
+
+function useSendText(enqueue: (text: string) => void) {
   const [error, setError] = useState<string | null>(null);
 
   const send = useCallback(
     (text: string): boolean => {
       try {
-        sendMessage(partnerUid, text);
+        enqueue(text);
         setError(null);
         return true;
       } catch (sendError) {
@@ -86,10 +112,28 @@ export function useSendMessage(partnerUid: string) {
         return false;
       }
     },
-    [partnerUid],
+    [enqueue],
   );
 
   return { send, error };
+}
+
+/** Envio de imagem para o contato (W13), para `useImageSend`. */
+export function useSendImage(partnerUid: string) {
+  return useCallback(
+    (image: PreparedImage, caption: string) =>
+      sendImage(partnerUid, image, caption),
+    [partnerUid],
+  );
+}
+
+/** Envio de imagem num grupo (W13 em grupo), para `useImageSend`. */
+export function useSendGroupImage(groupId: string) {
+  return useCallback(
+    (image: PreparedImage, caption: string) =>
+      sendGroupImage(groupId, image, caption),
+    [groupId],
+  );
 }
 
 type FailedSelection = { messageId: string; delivery: PendingDelivery };
