@@ -25,7 +25,8 @@ type DraftControls = {
  * Modo de edição do composer (STEP-MSG-02, screens.md §24.2 e §27).
  * `recipients`: os outros participantes ativos, para a prévia (W14).
  * `summaryLastMessageId`: a última do meu resumo; só ela reescreve as prévias.
- * Se a conversa fica somente leitura durante a edição, ela termina sem gravar (D51).
+ * Se a conversa fica somente leitura durante a edição, ou a mensagem é
+ * apagada para todos, ela termina sem gravar (D51, screens.md §30.2).
  */
 export function useMessageEdit({
   chatId,
@@ -33,12 +34,15 @@ export function useMessageEdit({
   summaryLastMessageId,
   isReadOnly,
   draft,
+  messages,
 }: {
   chatId: string;
   recipients: readonly string[];
   summaryLastMessageId: string | null | undefined;
   isReadOnly: boolean;
   draft: DraftControls;
+  /** As mensagens do chat, para saber se a editada foi apagada. */
+  messages: readonly { id: string; deletedAt?: number }[];
 }) {
   const { uid } = useCurrentUser();
   const showSnackbar = useSnackbar();
@@ -159,11 +163,17 @@ export function useMessageEdit({
     recipients,
   ]);
 
+  const editingId = target?.messageId;
+  const isTargetDeleted =
+    editingId !== undefined &&
+    messages.some(
+      message => message.id === editingId && message.deletedAt !== undefined,
+    );
   useEffect(() => {
-    if (isReadOnly) {
+    if (isReadOnly || isTargetDeleted) {
       finish();
     }
-  }, [isReadOnly, finish]);
+  }, [isReadOnly, isTargetDeleted, finish]);
 
   return {
     /** Props do modo de edição do composer; `undefined` fora da edição. */

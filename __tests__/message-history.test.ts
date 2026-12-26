@@ -6,6 +6,7 @@ import {
   mergeMessages,
   pageFailed,
   pageLoaded,
+  replaceOlderMessage,
   startLoading,
   toOlderPage,
   withPending,
@@ -199,5 +200,24 @@ describe('withPending', () => {
     ]);
 
     expect(ids(merged)).toEqual(['a', 'b', 'c', 'p']);
+  });
+});
+
+describe('replaceOlderMessage (A14)', () => {
+  it('should replace a loaded older message with its new version', () => {
+    const history = { ...initial(), older: [msg('a', 1, 'oi'), msg('b', 2)] };
+
+    const next = replaceOlderMessage(history, msg('a', 1, 'editada'));
+
+    expect(next.older.map(message => message.text)).toEqual([
+      'editada',
+      undefined,
+    ]);
+  });
+
+  it('should keep the same history when the message is not loaded', () => {
+    const history = { ...initial(), older: [msg('a', 1)] };
+
+    expect(replaceOlderMessage(history, msg('z', 9))).toBe(history);
   });
 });

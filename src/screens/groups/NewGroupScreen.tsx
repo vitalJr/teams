@@ -1,14 +1,12 @@
 import React, { useLayoutEffect } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
-import { SelectableListItem } from '../../components/groups/SelectableListItem';
-import { SelectedChips } from '../../components/groups/SelectedChips';
-import { spacing, typography, type ColorTokens } from '../../components/theme';
+import { StyleSheet, View } from 'react-native';
+import { ContactPicker } from '../../components/groups/ContactPicker';
+import { type ColorTokens } from '../../components/theme';
 import {
   Button,
   ConnectionBanner,
   EmptyState,
   ErrorState,
-  SearchField,
   SkeletonList,
 } from '../../components/ui';
 import { useIsOffline } from '../../hooks/useConnection';
@@ -78,51 +76,16 @@ export function NewGroupScreen({
         )}
       {selection.status === 'ready' &&
         selection.contactCount >= MIN_SELECTED_CONTACTS && (
-          <>
-            <View style={styles.top}>
-              <SearchField
-                label="Buscar contatos"
-                value={selection.query}
-                onChangeText={selection.setQuery}
-              />
-              <Text accessibilityLiveRegion="polite" style={styles.help}>
-                {selectionHelpText(selectedCount)}
-              </Text>
-            </View>
-            {selectedCount > 0 && (
-              <SelectedChips
-                people={selectedContacts.map(contact => ({
-                  uid: contact.id,
-                  name: contact.name,
-                  photo: contact.photo,
-                }))}
-                onRemove={selection.toggle}
-              />
-            )}
-            <FlatList
-              data={selection.filtered}
-              keyExtractor={contact => contact.id}
-              extraData={selection.selected}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={styles.list}
-              renderItem={({ item: contact }) => (
-                <SelectableListItem
-                  uid={contact.id}
-                  name={contact.name}
-                  email={contact.email}
-                  photo={contact.photo}
-                  isSelected={selection.selected.includes(contact.id)}
-                  onToggle={() => selection.toggle(contact.id)}
-                />
-              )}
-              ListEmptyComponent={
-                <EmptyState
-                  icon="search-outline"
-                  title={`Nenhum contato encontrado para "${term}".`}
-                />
-              }
-            />
-          </>
+          <ContactPicker
+            query={selection.query}
+            onChangeQuery={selection.setQuery}
+            searchTerm={term}
+            helpText={selectionHelpText(selectedCount)}
+            contacts={selection.filtered}
+            selectedContacts={selectedContacts}
+            selectedUids={selection.selected}
+            onToggle={selection.toggle}
+          />
         )}
     </View>
   );
@@ -145,12 +108,4 @@ function advanceButtonFor(isEnabled: boolean, onPress: () => void) {
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
-    top: {
-      gap: spacing.sm,
-      paddingHorizontal: spacing.md,
-      paddingBottom: spacing.sm,
-      backgroundColor: c.surface,
-    },
-    help: { ...typography.bodySmall, color: c.onSurfaceVariant },
-    list: { flexGrow: 1 },
   });

@@ -278,3 +278,15 @@ describe('groupPeopleUids', () => {
     ).toEqual(['bia', 'caio', 'ana']);
   });
 });
+
+describe('groupConversationPreview of a message deleted for everyone (§30.4)', () => {
+  it('should not prefix the author name (D56)', () => {
+    expect(
+      groupConversationPreview(
+        { type: 'deleted', text: '', senderUid: 'bia' },
+        'ana',
+        { authorName: 'Bruno Alves' },
+      ).text,
+    ).toBe('Mensagem apagada');
+  });
+});

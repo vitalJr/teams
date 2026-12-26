@@ -63,6 +63,11 @@ export const MessageSchema = z.object({
   createdAt: z.number(),
   /** Horário do servidor da última edição (W14); o balão mostra "(editada)". */
   editedAt: z.number().optional().catch(undefined),
+  /**
+   * Horário do servidor de "Apagar para todos" (W15): a tela mostra "Mensagem
+   * apagada" e ignora `text`/`image`, se vierem.
+   */
+  deletedAt: z.number().optional().catch(undefined),
   event: z.string().optional().catch(undefined),
   targetUid: z.string().optional().catch(undefined),
   name: z.string().optional().catch(undefined),

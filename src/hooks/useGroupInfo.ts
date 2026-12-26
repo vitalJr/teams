@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { isActiveAdmin } from '../lib/group-admin';
 import { groupInfoRows } from '../lib/group-info';
 import { membersSubtitle } from '../lib/group-chat';
 import { useCurrentUser } from './useAuth';
@@ -76,6 +77,8 @@ export function useGroupInfo(groupId: string, openedName: string) {
     subtitle: view === 'active' ? membersSubtitle(rows.length) : undefined,
     rows,
     entries,
+    /** Sou administrador ativo, ao vivo (screens.md §29.1). */
+    isAdmin: view === 'active' && isActiveAdmin(entries, uid),
     nameOf,
     photoOf: (memberUid: string) =>
       memberUid === uid ? myPhoto : identityOf(memberUid).photo,

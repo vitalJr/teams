@@ -24,6 +24,8 @@ type ListItemProps = {
   subtitleIcon?: IconName;
   /** Subtítulo em `primary` e peso normal, mesmo não lido (ex.: "digitando…"). */
   isSubtitleHighlighted?: boolean;
+  /** Subtítulo em itálico (ex.: "Mensagem apagada"). */
+  isSubtitleItalic?: boolean;
   /** Normalmente um `Avatar md`. */
   leading?: ReactNode;
   /** Canto superior direito (hora, data). */
@@ -49,6 +51,7 @@ export function ListItem({
   subtitle,
   subtitleIcon,
   isSubtitleHighlighted = false,
+  isSubtitleItalic = false,
   leading,
   meta,
   trailing,
@@ -121,6 +124,7 @@ export function ListItem({
                     styles.subtitle,
                     isUnread && styles.subtitleUnread,
                     isSubtitleHighlighted && styles.subtitleHighlighted,
+                    isSubtitleItalic && styles.subtitleItalic,
                   ]}
                 >
                   {subtitle}
@@ -170,6 +174,7 @@ const createStyles = (c: ColorTokens) =>
     subtitle: { ...typography.bodySmall, color: c.onSurfaceVariant, flex: 1 },
     subtitleUnread: { color: c.onSurface, fontWeight: '600' },
     subtitleHighlighted: { color: c.primary, fontWeight: '400' },
+    subtitleItalic: { fontStyle: 'italic' },
     meta: { ...typography.caption, color: c.onSurfaceVariant },
     metaUnread: { color: c.primary, fontWeight: '600' },
     actions: {

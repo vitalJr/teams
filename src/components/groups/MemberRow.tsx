@@ -5,7 +5,7 @@ import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import { ADMIN_LABEL, memberRowLabel } from '../../lib/group-info';
 import { OPEN_PROFILE_HINT } from '../contacts/ContactActionsSheet';
 import { iconSize, spacing, typography, type ColorTokens } from '../theme';
-import { Avatar } from '../ui';
+import { Avatar, type ListItemAccessibilityAction } from '../ui';
 
 type MemberRowProps = {
   uid: string;
@@ -14,8 +14,12 @@ type MemberRowProps = {
   /** Nome do avatar (iniciais); "Você" usa o meu nome. */
   avatarName?: string;
   isAdmin: boolean;
-  /** Só contatos: abre o perfil (o STEP-GRP-05 troca pela folha de ações). */
+  /** Contato (abre o perfil) ou, para administradores, a folha do membro (§29.2). */
   onPress?: () => void;
+  /** Dica do toque; padrão "Abre o perfil.". */
+  accessibilityHint?: string;
+  /** Os itens da folha, para o leitor de tela (screens.md §29.2). */
+  accessibilityActions?: readonly ListItemAccessibilityAction[];
   hasDivider?: boolean;
 };
 
@@ -27,6 +31,8 @@ export function MemberRow({
   avatarName = name,
   isAdmin,
   onPress,
+  accessibilityHint = OPEN_PROFILE_HINT,
+  accessibilityActions = [],
   hasDivider = true,
 }: MemberRowProps) {
   const styles = useThemedStyles(createStyles);
@@ -38,7 +44,16 @@ export function MemberRow({
       accessible
       accessibilityRole={isPressable ? 'button' : undefined}
       accessibilityLabel={memberRowLabel({ name, isAdmin })}
-      accessibilityHint={isPressable ? OPEN_PROFILE_HINT : undefined}
+      accessibilityHint={isPressable ? accessibilityHint : undefined}
+      accessibilityActions={accessibilityActions.map(action => ({
+        name: action.label,
+        label: action.label,
+      }))}
+      onAccessibilityAction={event =>
+        accessibilityActions
+          .find(action => action.label === event.nativeEvent.actionName)
+          ?.onActivate()
+      }
       disabled={!isPressable}
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}

@@ -22,6 +22,14 @@ export type SessionImages = {
   put: (key: string, uri: string) => void;
   /** Marca a imagem como não carregada (sem conexão ou ilegível) e a esquece. */
   fail: (key: string) => void;
+  /**
+   * A mensagem foi apagada para todos (W15): a imagem sai da memória e uma
+   * leitura em andamento não a guarda mais (BR-ATT-010). Uma nova `load` ou
+   * `put` (exclusão recusada, conteúdo de volta) desfaz a marca.
+   */
+  forgetDeleted: (key: string) => void;
+  /** Apagada para todos nesta sessão: o visualizador fecha (S-MSG-4). */
+  isDeleted: (key: string) => boolean;
   clear: () => void;
   subscribe: (listener: () => void) => () => void;
 };
@@ -33,13 +41,15 @@ export const sessionImageKey = (chatId: string, messageId: string) =>
 export function createSessionImages(): SessionImages {
   const entries = new Map<string, SessionImage>();
   const inFlight = new Map<string, Promise<boolean>>();
+  const deletedKeys = new Set<string>();
   const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach(listener => listener());
   // Muda a cada `clear`: leituras de antes não gravam nada depois.
   let session = 0;
 
   const set = (key: string, entry: SessionImage) => {
     entries.set(key, entry);
-    listeners.forEach(listener => listener());
+    notify();
   };
 
   const readInto = async (
@@ -53,12 +63,12 @@ export function createSessionImages(): SessionImages {
     } catch {
       // O motivo não muda o que a tela mostra (FR-ATT-002): quem lê registra
       // os erros inesperados antes de rejeitar.
-      if (startedIn === session) {
+      if (startedIn === session && !deletedKeys.has(key)) {
         set(key, { status: 'error' });
       }
       return false;
     }
-    if (startedIn !== session) {
+    if (startedIn !== session || deletedKeys.has(key)) {
       return false;
     }
     set(key, { status: 'loaded', uri });
@@ -68,6 +78,7 @@ export function createSessionImages(): SessionImages {
   return {
     get: key => entries.get(key),
     load: (key, read) => {
+      deletedKeys.delete(key);
       if (entries.get(key)?.status === 'loaded') {
         return Promise.resolve(true);
       }
@@ -91,14 +102,28 @@ export function createSessionImages(): SessionImages {
       inFlight.set(key, loading);
       return loading;
     },
-    put: (key, uri) => set(key, { status: 'loaded', uri }),
+    put: (key, uri) => {
+      deletedKeys.delete(key);
+      set(key, { status: 'loaded', uri });
+    },
     fail: key => set(key, { status: 'error' }),
+    forgetDeleted: key => {
+      if (deletedKeys.has(key)) {
+        return;
+      }
+      deletedKeys.add(key);
+      entries.delete(key);
+      inFlight.delete(key);
+      notify();
+    },
+    isDeleted: key => deletedKeys.has(key),
     clear: () => {
       session += 1;
       inFlight.clear();
+      deletedKeys.clear();
       if (entries.size > 0) {
         entries.clear();
-        listeners.forEach(listener => listener());
+        notify();
       }
     },
     subscribe: listener => {

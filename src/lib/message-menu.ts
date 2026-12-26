@@ -1,6 +1,6 @@
 // Menu da mensagem ao segurar (FR-MSG-001, FR-MSG-004, BR-MSG-007, screens.md §24.1).
 
-/** Itens do menu; "Apagar para todos" chega no MSG-03. */
+/** Itens do menu; "Apagar" escolhe no `Alert` para quem apagar (D56). */
 export type MessageMenuOption = 'copy' | 'edit' | 'delete';
 
 export const MESSAGE_MENU_LABELS: Record<MessageMenuOption, string> = {
@@ -17,6 +17,8 @@ export type MenuMessage = {
   image?: unknown;
   /** Minha ainda sem confirmação ("enviando" ou "falhou"). */
   delivery?: unknown;
+  /** Apagada para todos (W15): só "Apagar" (para mim), §30.3. */
+  deletedAt?: number;
 };
 
 /**
@@ -24,6 +26,9 @@ export type MenuMessage = {
  * `null` quando não há o que copiar (imagem sem legenda, tipo desconhecido).
  */
 export function copyableText(message: MenuMessage): string | null {
+  if (message.deletedAt !== undefined) {
+    return null;
+  }
   const isText = message.type === 'text';
   const isImage = message.type === 'image' && message.image !== undefined;
   return (isText || isImage) && message.text !== '' ? message.text : null;
@@ -43,11 +48,12 @@ export function messageMenuOptions(
   if (message.delivery !== undefined) {
     return [];
   }
+  const isDeleted = message.deletedAt !== undefined;
   const options: MessageMenuOption[] = [];
   if (copyableText(message) !== null) {
     options.push('copy');
   }
-  if (canEdit) {
+  if (canEdit && !isDeleted) {
     options.push('edit');
   }
   if (canDelete) {

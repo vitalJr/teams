@@ -71,6 +71,15 @@ describe('MessageTextSchema', () => {
 });
 
 describe('MessageSchema', () => {
+  it('should keep deletedAt of a message deleted for everyone and drop an invalid one', () => {
+    const base = { type: 'text', senderUid: 'a', createdAt: 1 };
+    const deleted = MessageSchema.safeParse({ ...base, deletedAt: 5 });
+    const invalid = MessageSchema.safeParse({ ...base, deletedAt: 'x' });
+
+    expect(deleted.success && deleted.data.deletedAt).toBe(5);
+    expect(invalid.success && invalid.data.deletedAt).toBeUndefined();
+  });
+
   it('should keep editedAt of an edited message and drop an invalid one', () => {
     const base = { type: 'text', senderUid: 'a', text: 'oi', createdAt: 1 };
     const edited = MessageSchema.safeParse({ ...base, editedAt: 5 });

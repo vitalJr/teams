@@ -35,6 +35,10 @@ export type RootStackParamList = {
   };
   /** Dados do grupo (§26.5). `name`: o exibido no chat, até `chats/{g}` chegar. */
   GroupInfo: { groupId: string; name: string };
+  /** Renomear grupo (screens.md §29.4). `name`: o atual, até `chats/{g}` chegar. */
+  RenameGroup: { groupId: string; name: string };
+  /** Adicionar membros (§29.5). */
+  AddGroupMembers: { groupId: string };
   /**
    * Perfil do contato (screens.md §12.1). `name`: nome exibido na origem, só
    * como reserva; `from: 'chat'` faz "Enviar mensagem" voltar ao mesmo chat.

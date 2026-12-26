@@ -1,5 +1,9 @@
 import { Alert, type AlertButton } from 'react-native';
-import { confirmAction, confirmDestructive } from '../src/lib/confirm';
+import {
+  chooseDestructive,
+  confirmAction,
+  confirmDestructive,
+} from '../src/lib/confirm';
 
 describe('confirmDestructive', () => {
   const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -85,5 +89,47 @@ describe('confirmAction', () => {
     expect(onConfirm).not.toHaveBeenCalled();
     buttons[1]?.onPress?.();
     expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('chooseDestructive', () => {
+  const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+
+  beforeEach(() => alertSpy.mockClear());
+
+  const shownButtons = (): AlertButton[] => alertSpy.mock.calls[0]?.[2] ?? [];
+
+  it('should show the destructive choices in order and "Cancelar" last', () => {
+    chooseDestructive({
+      title: 'Apagar mensagem?',
+      message: 'Escolha para quem apagar.',
+      choices: [
+        { label: 'Apagar para todos', onPress: jest.fn() },
+        { label: 'Apagar para mim', onPress: jest.fn() },
+      ],
+    });
+
+    expect(shownButtons().map(({ text, style }) => ({ text, style }))).toEqual([
+      { text: 'Apagar para todos', style: 'destructive' },
+      { text: 'Apagar para mim', style: 'destructive' },
+      { text: 'Cancelar', style: 'cancel' },
+    ]);
+  });
+
+  it('should run only the chosen action', () => {
+    const forEveryone = jest.fn();
+    const forMe = jest.fn();
+    chooseDestructive({
+      title: 'Apagar mensagem?',
+      choices: [
+        { label: 'Apagar para todos', onPress: forEveryone },
+        { label: 'Apagar para mim', onPress: forMe },
+      ],
+    });
+
+    shownButtons()[1]?.onPress?.();
+
+    expect(forMe).toHaveBeenCalledTimes(1);
+    expect(forEveryone).not.toHaveBeenCalled();
   });
 });

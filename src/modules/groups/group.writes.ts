@@ -1,5 +1,5 @@
-// Mapas de `update()` do STEP-GRP-04 (write-sets W20, W23 e a parte de grupos
-// do W2). Sem imports de valor relativos: os testes das regras importam este
+// Mapas de `update()` dos STEP-GRP-04 e 05 (write-sets W20 a W25 e a parte
+// de grupos do W2). Sem imports de valor relativos: os testes das regras importam este
 // arquivo direto no Node (rules-tests/groups-create.rules.test.mts).
 
 import { increment, serverTimestamp } from 'firebase/database';
@@ -109,6 +109,30 @@ export function buildLeaveGroupUpdate(
   if (nextAdminUid !== undefined) {
     changes[`chatMembers/${groupId}/${nextAdminUid}/role`] = 'admin';
   }
+  Object.assign(
+    changes,
+    systemPreviews({ groupId, messageId, myUid, otherUids: otherActiveUids }),
+  );
+  return changes;
+}
+
+/**
+ * Prévia P(m) campo a campo no meu resumo (0 não lidas) e no de cada um de
+ * `otherUids` (+1 não lida). Campo a campo para não apagar `clearedAt` e
+ * `archivedAt`; o `unreadCount` meu evita que um resumo ausente seja negado.
+ */
+function systemPreviews({
+  groupId,
+  messageId,
+  myUid,
+  otherUids,
+}: {
+  groupId: string;
+  messageId: string;
+  myUid: string;
+  otherUids: readonly string[];
+}): Record<string, unknown> {
+  const changes: Record<string, unknown> = {};
   const preview = (owner: string) => {
     for (const [field, value] of Object.entries(
       systemPreview(messageId, myUid),
@@ -117,11 +141,172 @@ export function buildLeaveGroupUpdate(
     }
   };
   preview(myUid);
-  // Sem isto, um resumo meu ausente (gravado campo a campo) seria negado.
   changes[`conversations/${myUid}/${groupId}/unreadCount`] = 0;
-  for (const memberUid of otherActiveUids) {
+  for (const memberUid of otherUids) {
     preview(memberUid);
     changes[`conversations/${memberUid}/${groupId}/unreadCount`] = increment(1);
+  }
+  return changes;
+}
+
+const systemMessage = (
+  myUid: string,
+  event: 'memberAdded' | 'memberRemoved' | 'adminPromoted',
+  targetUid: string,
+) => ({
+  senderUid: myUid,
+  type: 'system',
+  event,
+  targetUid,
+  createdAt: serverTimestamp(),
+});
+
+/** Uma pessoa a adicionar (W21), com o id da sua mensagem `memberAdded`. */
+export type MemberToAdd = NewGroupMember & { messageId: string };
+
+export type AddMembersInput = {
+  groupId: string;
+  myUid: string;
+  /** `chats/{g}/name` atual: vai no resumo de cada novo membro. */
+  groupName: string;
+  /** Ao menos uma pessoa; nenhuma já ativa (a regra negaria). */
+  people: readonly MemberToAdd[];
+  /** Os outros membros ativos de antes (sem mim nem os novos). */
+  otherActiveUids: readonly string[];
+};
+
+/**
+ * W21 — adicionar ou readmitir (FR-GRP-002, BR-GRP-013): para cada pessoa,
+ * a entrada inteira (substitui a antiga: novo `joinedAt`, sem `leftAt`, papel
+ * `member`) e a mensagem `memberAdded`; as prévias de todos apontam para a
+ * última mensagem; o resumo de cada novo membro leva o nome do grupo.
+ */
+export function buildAddMembersUpdate(
+  input: AddMembersInput,
+): Record<string, unknown> {
+  const { groupId, myUid, groupName, people, otherActiveUids } = input;
+  const lastPerson = people[people.length - 1];
+  if (lastPerson === undefined) {
+    return {};
+  }
+  const changes: Record<string, unknown> = {};
+  for (const person of people) {
+    changes[`chatMembers/${groupId}/${person.uid}`] = {
+      role: 'member',
+      joinedAt: serverTimestamp(),
+      ...withName(person.name),
+    };
+    changes[`messages/${groupId}/${person.messageId}`] = systemMessage(
+      myUid,
+      'memberAdded',
+      person.uid,
+    );
+  }
+  Object.assign(
+    changes,
+    systemPreviews({
+      groupId,
+      messageId: lastPerson.messageId,
+      myUid,
+      otherUids: [...otherActiveUids, ...people.map(person => person.uid)],
+    }),
+  );
+  for (const person of people) {
+    changes[`conversations/${person.uid}/${groupId}/name`] = groupName;
+  }
+  return changes;
+}
+
+export type TargetedChangeInput = {
+  groupId: string;
+  messageId: string;
+  myUid: string;
+  targetUid: string;
+  /** Os outros membros ativos, sem mim e sem o alvo. */
+  otherActiveUids: readonly string[];
+};
+
+/**
+ * W22 — remover (FR-GRP-002, BR-GRP-016): `leftAt` do alvo, a mensagem
+ * `memberRemoved` e as prévias; o removido recebe a da própria remoção.
+ */
+export function buildRemoveMemberUpdate(
+  input: TargetedChangeInput,
+): Record<string, unknown> {
+  const { groupId, messageId, myUid, targetUid, otherActiveUids } = input;
+  return {
+    [`chatMembers/${groupId}/${targetUid}/leftAt`]: serverTimestamp(),
+    [`messages/${groupId}/${messageId}`]: systemMessage(
+      myUid,
+      'memberRemoved',
+      targetUid,
+    ),
+    ...systemPreviews({
+      groupId,
+      messageId,
+      myUid,
+      otherUids: [...otherActiveUids, targetUid],
+    }),
+  };
+}
+
+/** W25 — promover (FR-GRP-007, BR-GRP-012): `member` → `admin` e `adminPromoted`. */
+export function buildPromoteMemberUpdate(
+  input: TargetedChangeInput,
+): Record<string, unknown> {
+  const { groupId, messageId, myUid, targetUid, otherActiveUids } = input;
+  return {
+    [`chatMembers/${groupId}/${targetUid}/role`]: 'admin',
+    [`messages/${groupId}/${messageId}`]: systemMessage(
+      myUid,
+      'adminPromoted',
+      targetUid,
+    ),
+    ...systemPreviews({
+      groupId,
+      messageId,
+      myUid,
+      otherUids: [...otherActiveUids, targetUid],
+    }),
+  };
+}
+
+export type RenameGroupInput = {
+  groupId: string;
+  messageId: string;
+  myUid: string;
+  /** Já sem espaços nas pontas (1 a 60) e diferente do atual. */
+  name: string;
+  /** Os outros membros ativos (sem mim). */
+  otherActiveUids: readonly string[];
+};
+
+/**
+ * W24 — renomear (FR-GRP-006, BR-GRP-008): o nome em `chats`, a mensagem
+ * `groupRenamed` com o nome e o nome e a prévia no resumo de cada ativo.
+ */
+export function buildRenameGroupUpdate(
+  input: RenameGroupInput,
+): Record<string, unknown> {
+  const { groupId, messageId, myUid, name, otherActiveUids } = input;
+  const changes: Record<string, unknown> = {
+    [`chats/${groupId}/name`]: name,
+    [`messages/${groupId}/${messageId}`]: {
+      senderUid: myUid,
+      type: 'system',
+      event: 'groupRenamed',
+      name,
+      createdAt: serverTimestamp(),
+    },
+    ...systemPreviews({
+      groupId,
+      messageId,
+      myUid,
+      otherUids: otherActiveUids,
+    }),
+  };
+  for (const memberUid of [myUid, ...otherActiveUids]) {
+    changes[`conversations/${memberUid}/${groupId}/name`] = name;
   }
   return changes;
 }

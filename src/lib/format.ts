@@ -9,6 +9,12 @@ export function badgeLabel(count: number): string | null {
   return count > BADGE_MAX ? `${BADGE_MAX}+` : String(count);
 }
 
+import {
+  DELETED_MESSAGE_ICON,
+  DELETED_MESSAGE_TEXT,
+  DELETED_PREVIEW_TYPE,
+} from './message-delete';
+
 /** Texto mostrado no lugar de mensagens de um tipo que esta versão não exibe. */
 export const UNSUPPORTED_MESSAGE_TEXT = 'Mensagem não suportada nesta versão.';
 
@@ -64,8 +70,21 @@ export const IMAGE_PREVIEW_ICON = 'image-outline';
 export type MessagePreview = {
   text: string;
   spokenText: string;
-  icon?: typeof IMAGE_PREVIEW_ICON;
+  icon?: typeof IMAGE_PREVIEW_ICON | typeof DELETED_MESSAGE_ICON;
+  /** "Mensagem apagada" em itálico (screens.md §30.4). */
+  isItalic?: boolean;
 };
+
+/** Prévia da última apagada para todos (W15): sem autor nem "Você:" (D56). */
+const DELETED_PREVIEW: MessagePreview = {
+  text: DELETED_MESSAGE_TEXT,
+  spokenText: DELETED_MESSAGE_TEXT,
+  icon: DELETED_MESSAGE_ICON,
+  isItalic: true,
+};
+
+export const isDeletedPreview = (message: { type: string }) =>
+  message.type === DELETED_PREVIEW_TYPE;
 
 /**
  * Prévia de uma mensagem, sem o "Você: ". Imagem (FR-ATT-003): a legenda ou
@@ -76,6 +95,9 @@ export function messagePreview(message: {
   type: string;
   text: string;
 }): MessagePreview {
+  if (isDeletedPreview(message)) {
+    return DELETED_PREVIEW;
+  }
   if (message.type !== 'image') {
     const body = messageBodyText(message);
     return { text: body, spokenText: body };
@@ -112,7 +134,7 @@ export function conversationPreview(
     return { text: '', spokenText: '' };
   }
   const preview = messagePreview(lastMessage);
-  if (lastMessage.senderUid !== myUid) {
+  if (lastMessage.senderUid !== myUid || isDeletedPreview(lastMessage)) {
     return preview;
   }
   return {

@@ -27,11 +27,13 @@ export type SelectionChange = {
 
 /**
  * Marca ou desmarca um contato. O marcado entra no fim (ordem dos chips).
- * Com 19 marcados, marcar mais um não muda nada e avisa do limite.
+ * Com `limit` marcados (19 na criação; 20 − ativos ao adicionar, §29.5),
+ * marcar mais um não muda nada e avisa do limite.
  */
 export function toggleSelected(
   selected: readonly string[],
   contactUid: string,
+  limit: number = MAX_SELECTED_CONTACTS,
 ): SelectionChange {
   if (selected.includes(contactUid)) {
     return {
@@ -39,7 +41,7 @@ export function toggleSelected(
       isOverLimit: false,
     };
   }
-  if (selected.length >= MAX_SELECTED_CONTACTS) {
+  if (selected.length >= limit) {
     return { selected: [...selected], isOverLimit: true };
   }
   return { selected: [...selected, contactUid], isOverLimit: false };

@@ -1,6 +1,12 @@
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Linking, StyleSheet, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Animated,
+  Linking,
+  StyleSheet,
+  View,
+} from 'react-native';
 import {
   ViewerBottomBar,
   ViewerError,
@@ -13,7 +19,10 @@ import { useBlockingOverlay } from '../../hooks/useBlockingOverlay';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useSaveImage } from '../../hooks/useSaveImage';
 import { useScreenReaderEnabled } from '../../hooks/useScreenReaderEnabled';
-import { useMessageImage } from '../../hooks/useSessionImage';
+import {
+  useIsSessionImageDeleted,
+  useMessageImage,
+} from '../../hooks/useSessionImage';
 import { formatDayLabel, formatTime } from '../../lib/dates';
 import { usePendingDelivery } from '../../hooks/useOutbox';
 import {
@@ -24,6 +33,7 @@ import {
   spokenAuthor,
 } from '../../lib/image-message';
 import { OPEN_SETTINGS_LABEL } from '../../lib/image-save';
+import { IMAGE_DELETED_ANNOUNCEMENT } from '../../lib/message-delete';
 import type { RootScreenProps } from '../../navigation/types';
 
 /** Foto em tela cheia com zoom (components.md, ImageViewer; FR-ATT-002). */
@@ -34,6 +44,7 @@ export function ImageViewerScreen({
   const { chatId, messageId, caption, isMine, authorName, createdAt } =
     route.params;
   const image = useMessageImage(chatId, messageId);
+  const isDeleted = useIsSessionImageDeleted(chatId, messageId);
   const delivery = usePendingDelivery(messageId);
   const isReducedMotion = useReduceMotion();
   useBlockingOverlay(true);
@@ -57,6 +68,15 @@ export function ImageViewerScreen({
     hasClosed.current = true;
     navigation.goBack();
   };
+
+  // Apagada para todos com a imagem aberta: fecha e avisa (S-MSG-4).
+  useEffect(() => {
+    if (isDeleted && !hasClosed.current) {
+      hasClosed.current = true;
+      AccessibilityInfo.announceForAccessibility(IMAGE_DELETED_ANNOUNCEMENT);
+      navigation.goBack();
+    }
+  }, [isDeleted, navigation]);
 
   return (
     <View

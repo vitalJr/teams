@@ -42,6 +42,8 @@ export type ListMessage = {
   createdAt: number;
   /** Editada (W14): o balão mostra "(editada)". */
   editedAt?: number;
+  /** Apagada para todos (W15): "Mensagem apagada" no lugar do conteúdo. */
+  deletedAt?: number;
   /** Minha, ainda sem confirmação do servidor. */
   delivery?: PendingDelivery;
   /** Só em `type: 'system'` (grupo): o evento, o alvo e o novo nome. */
@@ -170,7 +172,8 @@ export function MessageList({
       author === undefined || isMine
         ? undefined
         : leadingOf(item.position, message.senderUid, author);
-    const image = displayableImage(item.message);
+    const isDeleted = message.deletedAt !== undefined;
+    const image = isDeleted ? undefined : displayableImage(item.message);
     if (image !== undefined) {
       return (
         <ImageMessage
@@ -200,7 +203,8 @@ export function MessageList({
         status={deliveryStatusOf(item.message, myUid)}
         failureReason={delivery?.failureReason}
         onPressFailed={onPressMessageFailed}
-        isEdited={message.editedAt !== undefined}
+        isEdited={!isDeleted && message.editedAt !== undefined}
+        isDeleted={isDeleted}
         {...menu}
       />
     );

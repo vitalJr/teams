@@ -20,6 +20,8 @@ export type LoadedMessage = {
   /** Imagem válida da mensagem; sem ela, o chat mostra "não suportada". */
   image?: unknown;
   createdAt: number;
+  /** Apagada para todos (W15): sai da busca. */
+  deletedAt?: number;
 };
 
 type StoredMessage = { createdAt: number; text: string; normalized: string };
@@ -48,6 +50,11 @@ export type LoadedMessages = {
   ) => void;
   /** Esquece uma conversa ("apagar conversa", BR-SRC-007). */
   forget: (uid: string, chatId: string) => void;
+  /**
+   * Esquece uma mensagem apagada para todos, também com o chat fechado (ex.:
+   * a prévia do resumo virou `deleted`, BR-SRC-010).
+   */
+  forgetMessage: (uid: string, chatId: string, messageId: string) => void;
   /** Esquece tudo (sair da conta, BR-SRC-007). */
   clear: () => void;
   /** Muda só quando o conteúdo guardado muda. */
@@ -62,9 +69,10 @@ const NO_HIDDEN_IDS: ReadonlySet<string> = new Set();
 /**
  * Entram na busca o texto das mensagens de texto (BR-SRC-005) e a legenda das
  * imagens que o chat desenha (BR-ATT-011); imagem sem legenda, ou inválida
- * (mostrada como "não suportada"), não entra.
+ * (mostrada como "não suportada"), ou apagada para todos, não entra.
  */
 const isSearchable = (message: LoadedMessage) =>
+  message.deletedAt === undefined &&
   message.text !== '' &&
   (message.type === 'text' ||
     (message.type === 'image' && message.image !== undefined));
@@ -172,6 +180,16 @@ export function createLoadedMessages(): LoadedMessages {
       const next = new Map(conversations);
       next.delete(key);
       publish(next);
+    },
+    forgetMessage: (uid, chatId, messageId) => {
+      const key = keyFor(uid, chatId);
+      const stored = conversations.get(key);
+      if (stored === undefined || !stored.has(messageId)) {
+        return;
+      }
+      const remaining = new Map(stored);
+      remaining.delete(messageId);
+      publish(new Map(conversations).set(key, remaining));
     },
     clear: () => {
       if (conversations.size > 0) {

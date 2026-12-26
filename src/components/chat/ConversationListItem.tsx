@@ -82,6 +82,7 @@ export function ConversationListItem({
       subtitle={preview.text === '' ? EMPTY_PREVIEW : preview.text}
       subtitleIcon={preview.icon}
       isSubtitleHighlighted={typingText !== undefined}
+      isSubtitleItalic={preview.isItalic}
       trailing={unreadCount > 0 ? <Badge count={unreadCount} /> : undefined}
       isUnread={unreadCount > 0}
       accessibilityLabel={label}

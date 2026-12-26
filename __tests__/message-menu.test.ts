@@ -151,3 +151,17 @@ describe('menu accessibility actions', () => {
     expect(menuOptionFromAction('activate', ['copy'])).toBeUndefined();
   });
 });
+
+describe('messageMenuOptions for a message deleted for everyone (STEP-MSG-03)', () => {
+  const deleted = { type: 'text', text: '', deletedAt: 5 };
+
+  it('should offer only "Apagar" (for me), without copy or edit', () => {
+    expect(
+      messageMenuOptions(deleted, { canDelete: true, canEdit: true }),
+    ).toEqual(['delete']);
+  });
+
+  it('should have nothing to copy, even if the text came back', () => {
+    expect(copyableText({ ...deleted, text: 'oi' })).toBeNull();
+  });
+});

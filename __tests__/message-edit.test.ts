@@ -190,3 +190,9 @@ describe('editRefusalMessage', () => {
     );
   });
 });
+
+describe('canEditMessage for a message deleted for everyone (STEP-MSG-03)', () => {
+  it('should not allow editing it', () => {
+    expect(canEditMessage({ ...MINE, deletedAt: NOW }, OPEN_CHAT)).toBe(false);
+  });
+});

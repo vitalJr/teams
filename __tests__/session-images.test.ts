@@ -143,3 +143,57 @@ describe('createSessionImages (BR-ATT-010)', () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('images deleted for everyone (STEP-MSG-03, BR-ATT-010, S-MSG-4)', () => {
+  it('should drop the image from memory and mark it deleted', () => {
+    const images = createSessionImages();
+    images.put(KEY, IMAGE);
+
+    images.forgetDeleted(KEY);
+
+    expect(images.get(KEY)).toBeUndefined();
+    expect(images.isDeleted(KEY)).toBe(true);
+  });
+
+  it('should notify the listeners once, even if forgotten again', () => {
+    const images = createSessionImages();
+    const listener = jest.fn();
+    images.subscribe(listener);
+
+    images.forgetDeleted(KEY);
+    images.forgetDeleted(KEY);
+
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('should not keep a read that finishes after the deletion', async () => {
+    const images = createSessionImages();
+    const reading = deferredRead();
+    const loading = images.load(KEY, reading.read);
+
+    images.forgetDeleted(KEY);
+    reading.resolve(IMAGE);
+
+    await expect(loading).resolves.toBe(false);
+    expect(images.get(KEY)).toBeUndefined();
+  });
+
+  it('should undo the mark when the image is loaded again (deletion refused)', async () => {
+    const images = createSessionImages();
+    images.forgetDeleted(KEY);
+
+    await images.load(KEY, async () => IMAGE);
+
+    expect(images.isDeleted(KEY)).toBe(false);
+    expect(images.get(KEY)).toEqual({ status: 'loaded', uri: IMAGE });
+  });
+
+  it('should forget the marks when the session is cleared', () => {
+    const images = createSessionImages();
+    images.forgetDeleted(KEY);
+
+    images.clear();
+
+    expect(images.isDeleted(KEY)).toBe(false);
+  });
+});
