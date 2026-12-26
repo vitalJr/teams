@@ -1078,7 +1078,7 @@ Respondidas em 2026-12-18 ("27A 28A"): 27 = A, ícone de foto na prévia também
 
 ## 18. Grupos (GRP, fase 3)
 
-> **2026-12-26:** criar grupo, Dados do grupo e sair revistos para o STEP-GRP-04 no [§26](#26-criar-grupo-dados-do-grupo-e-sair-grp-step-grp-04).
+> **2026-12-26:** criar grupo, Dados do grupo e sair revistos para o STEP-GRP-04 no [§26](#26-criar-grupo-dados-do-grupo-e-sair-grp-step-grp-04); administrar (adicionar, remover, renomear, promover) revisto para o STEP-GRP-05 no [§29](#29-administrar-o-grupo-grp-step-grp-05), que prevalece sobre o item "Dados do grupo" abaixo.
 >
 > **2026-12-25:** chat do grupo, mensagens de sistema, grupos em Conversas, somente leitura de quem saiu e avisos revistos para o STEP-GRP-03 no [§25](#25-chat-do-grupo-e-grupos-em-conversas-grp-step-grp-03), que prevalece sobre este resumo. Novo grupo, Dados do grupo e sair (STEP-GRP-04) e administrar (STEP-GRP-05) serão revistos nos seus passos.
 
@@ -1813,7 +1813,7 @@ Só pares já aprovados (README §4): texto e status `onSurfaceVariant` / `surfa
 - **"MEMBROS ({n})"** (`SettingsGroup`): eu primeiro, como "Você"; depois os outros em ordem alfabética. Cada linha (`ListItem`, mín. 60): `Avatar sm` (foto só de contato), nome do §25.1 (1 linha com "…"), rótulo "Administrador" (`caption` peso 600, `primary`) como meta quando for o caso.
   - Contato: linha tocável com `chevron-forward` (`outline`) → Perfil do contato. Leitor: "{nome}, administrador, botão", dica "Abre o perfil.".
   - Não contato e eu: sem toque e sem chevron. Leitor: "{nome}" / "Você, administrador".
-  - O STEP-GRP-05 transforma o toque numa folha de ações para administradores; aqui não há ação de administração.
+  - O STEP-GRP-05 transforma o toque numa folha de ações para administradores ([§29](#29-administrar-o-grupo-grp-step-grp-05)); aqui não há ação de administração.
 - **"Sair do grupo"**: grupo próprio no fim, `SettingsRow` destrutivo (`exit-outline`, `error`).
 - **Ao vivo:** a lista, o nome e o número acompanham `chatMembers` e `chats/{g}` sem recarregar.
 - **Estados:** carregando (skeleton de 4 linhas; topo sem o número); erro (`ErrorState` + "Tentar de novo" no lugar da lista); sem conexão (`ConnectionBanner`, dados do cache; "Sair do grupo" mostra "Sem conexão com a internet." ao confirmar).
@@ -1892,3 +1892,252 @@ Imagens do 1:1: §23.3 (`prs-typing-*`).
 - **Leitor de tela:** não anuncia. Cabeçalho: "{nome}, digitando" (1:1) / "{grupo}, grupo, Bruno Lima está digitando" (grupo, no lugar de "{n} membros"). Lista: a prévia falada vira o mesmo texto.
 - **Fonte grande:** subtítulo limitado a 1,15× (§10); com dois nomes longos corta no fim com "…".
 - **Contraste:** `primary` / `surface` 6,19 (claro) e 7,60 (escuro).
+
+## 29. Administrar o grupo (GRP, STEP-GRP-05)
+
+> 2026-12-26 (onda 16). Completa o §26.5 para administradores e substitui o resumo do §18 nessas partes. Requisitos: FR-GRP-002, FR-GRP-006, FR-GRP-007, BR-GRP-001, BR-GRP-003, BR-GRP-004, BR-GRP-006, BR-GRP-008, BR-GRP-012, BR-GRP-013, BR-GRP-014, S-GRP-1, §3 e §9 de [group-chats](../../requirements/group-chats/README.md). Decisões D53 a D55. Nenhum token novo. Perguntas P-GRP-D8 e P-GRP-D9 ([README §10](README.md#10-pendências-e-perguntas)); o design segue a opção recomendada de cada uma.
+
+### 29.1 Dados do grupo: o que muda para administradores
+
+<img src="images/grp05-info-admin-light.png" width="200"> <img src="images/grp05-info-admin-dark.png" width="200"> <img src="images/grp05-info-member-light.png" width="200">
+
+- **Quem é administrador** (o meu `chatMembers/{g}/{eu}.role === 'admin'`, ao vivo) vê três coisas a mais; quem não é vê a tela do §26.5 sem mudança (FR-GRP-006, FR-GRP-007: nada de administração aparece).
+  1. **Renomear:** no topo, o nome do grupo ganha à direita um `IconButton` `create-outline` (`primary`, ícone 20, área de toque 48). Nome + ícone formam **um único botão** (leitor: "Renomear grupo, {nome}", dica "Abre a edição do nome."). Abre Renomear grupo (§29.4).
+  2. **"Adicionar membros":** primeira linha do grupo "MEMBROS ({n})", `SettingsRow` com `person-add-outline` e texto em `primary` (ação, não navegação a um dado), sem chevron. Abre Adicionar membros (§29.5).
+  3. **Toque nos membros:** toda linha de outro membro fica tocável, com `chevron-forward` (`outline`), e abre a folha de ações do membro (§29.2). A minha linha ("Você") continua sem toque (sair é pelo "Sair do grupo").
+- Lista, ordem ("Você" primeiro, depois alfabética), rótulo "Administrador", "Sair do grupo" e estados (carregando, erro, sem conexão, quem saiu) continuam como no §26.5.
+- **Ao vivo:** se eu for promovido com a tela aberta, os três itens aparecem sem recarregar e sem aviso (a mensagem de sistema fica no chat). Se eu for removido, a tela passa na hora à variante de quem saiu (§26.5) e qualquer folha ou `Alert` aberto fecha.
+
+### 29.2 Folha de ações do membro
+
+<img src="images/grp05-member-sheet-light.png" width="200"> <img src="images/grp05-member-sheet-dark.png" width="200"> <img src="images/grp05-member-sheet-noncontact-light.png" width="200"> <img src="images/grp05-member-sheet-admin-light.png" width="200">
+
+- `ActionSheet` com título = nome do membro (o mesmo do §25.1). Itens, nesta ordem, cada um só quando vale (calculado ao abrir):
+
+  | Item | Ícone | Aparece quando |
+  |---|---|---|
+  | Ver perfil | `person-outline` | o membro é meu contato (como no §26.5) |
+  | Tornar administrador | `shield-checkmark-outline` | o membro está ativo e **não** é administrador (BR-GRP-012) |
+  | Remover do grupo | `person-remove-outline`, destrutivo | sempre (administradores também podem ser removidos, §9) |
+
+- Não existe "Remover como administrador" nem "Deixar de ser administrador" (BR-GRP-012).
+- **Leitor de tela:** a linha é um botão "{nome}" / "{nome}, administrador", dica "Abre as opções do membro.", e tem `accessibilityActions` com os mesmos itens (como o menu da mensagem, §24.1).
+
+### 29.3 Tornar administrador e remover
+
+<img src="images/grp05-promote-confirm-light.png" width="200"> <img src="images/grp05-promote-confirm-dark.png" width="200"> <img src="images/grp05-promoted-light.png" width="200"> <img src="images/grp05-remove-confirm-light.png" width="200"> <img src="images/grp05-remove-confirm-dark.png" width="200"> <img src="images/grp05-removed-light.png" width="200">
+
+<img src="images/grp05-not-admin-light.png" width="200"> <img src="images/grp05-action-error-light.png" width="200"> <img src="images/grp05-offline-light.png" width="200">
+
+- **Tornar administrador → `Alert`** (P-GRP-D8 = A, recomendada; a ação não pode ser desfeita, BR-GRP-012):
+  - título "Tornar {nome} administrador?";
+  - mensagem "{nome} poderá adicionar e remover membros, renomear o grupo e tornar outros administradores. Isso não pode ser desfeito.";
+  - botões "Cancelar" e "Tornar administrador" (estilo padrão, **não** destrutivo).
+- **Remover do grupo → `Alert`** (BR-DSG-004):
+  - título "Remover {nome} do grupo?";
+  - mensagem "{nome} deixará de receber as mensagens deste grupo.";
+  - botões "Cancelar" e "Remover" (destrutivo).
+- **Depois de confirmar** (vale para as duas ações; conexão conferida no toque, como no resto do app):
+
+  | Caso | Comportamento |
+  |---|---|
+  | Sem conexão no toque | Nada muda; Snackbar "Sem conexão com a internet." (`cloud-offline-outline`). |
+  | Gravando | Sem spinner na tela (a gravação é curta); a linha não muda até a resposta. Novos toques na mesma linha são ignorados até lá. |
+  | Sucesso, promover | A linha ganha "Administrador"; Snackbar "{nome} agora é administrador." (`checkmark-circle-outline`). Todos veem no chat "{ator} tornou {nome} administrador" (BR-GRP-004, FR-GRP-007). |
+  | Sucesso, remover | A linha sai, "{n} membros" e "MEMBROS ({n})" diminuem; Snackbar "Membro removido.". Todos veem "{ator} removeu {nome}". O removido fica com o chat somente leitura na hora (§25.4). |
+  | O membro já saiu, foi removido ou já foi promovido por outro administrador | Sem efeito e sem erro; a lista se atualiza (S-GRP-1; para remover, mesmo padrão, ver suposições no README §10). |
+  | Deixei de ser administrador antes (fui removido por outro administrador) | Nada muda; Snackbar "Você não é mais administrador." (`alert-circle-outline`) e a tela passa à variante de quem saiu (§9, FR-GRP-007). |
+  | Recusa ou 10 s sem resposta | Snackbar "Não foi possível tornar {nome} administrador. Tente de novo." / "Não foi possível remover o membro. Tente de novo.". |
+
+- **Grupo com 3 membros:** remover continua permitido (P-GRP-D9 = A, recomendada, igual a sair); o grupo fica com 2.
+- O membro promovido **não** recebe aviso no app (BR-PSH-005: só quando me adicionam); ele vê a mensagem de sistema "{ator} tornou você administrador" e, se abrir Dados do grupo, os itens de administrador.
+
+### 29.4 Renomear grupo
+
+<img src="images/grp05-rename-light.png" width="200"> <img src="images/grp05-rename-dark.png" width="200"> <img src="images/grp05-rename-changed-light.png" width="200"> <img src="images/grp05-rename-empty-light.png" width="200">
+
+<img src="images/grp05-rename-saving-light.png" width="200"> <img src="images/grp05-rename-error-light.png" width="200"> <img src="images/grp05-rename-offline-light.png" width="200"> <img src="images/grp05-rename-discard-light.png" width="200"> <img src="images/grp05-renamed-light.png" width="200">
+
+- **Rota de pilha** "Renomear grupo" (`FormScreen`), mesma estrutura do passo 2 do Novo grupo (§26.3) com a regra de "Salvar" do Editar perfil (§13.3):
+  - `Avatar xl` decorativo, cor do `chatId`, com as iniciais do nome digitado (campo vazio: `people-outline`);
+  - `TextField` "Nome do grupo", preenchido com o nome atual, **com foco e teclado ao abrir** (a tela só serve para isso), cursor no fim, `maxLength` 60, contador "{n}/60" (sem os espaços das pontas), `autoCapitalize="sentences"`, `returnKeyType="done"`;
+  - `InlineMessage` de erro (só quando houver erro de gravação);
+  - `Button filled` "Salvar" (`loadingTitle` "Salvando…").
+- **"Salvar" desabilitado** quando o texto sem espaços nas pontas é igual ao nome atual (FR-GRP-006), com o texto "Altere o nome para salvar." abaixo do botão e a mesma frase como `accessibilityHint` (D26). O "nome atual" é o ao vivo: se outro administrador renomear enquanto edito, o campo não é sobrescrito e a comparação passa a usar o nome novo.
+- **Validação ao tocar** (D12): vazio ou só espaços → erro no campo "Digite o nome do grupo." (o mesmo da criação), foco volta ao campo. Mais de 60 não acontece (o campo corta; colar texto longo corta em 60).
+- **Salvar:**
+
+  | Caso | Comportamento |
+  |---|---|
+  | Sem conexão no toque | Snackbar "Sem conexão com a internet."; continua na tela com o texto. |
+  | Salvando | Botão com spinner e "Salvando…"; campo e voltar bloqueados (`usePreventRemove`, sem diálogo). |
+  | Sucesso | Volta a Dados do grupo, que já mostra o nome novo, e mostra o Snackbar "Nome do grupo atualizado.". Cabeçalho do chat e Conversas mudam para todos; o chat mostra "{ator} renomeou o grupo para "{nome}"" (BR-GRP-004, BR-GRP-008). |
+  | Recusa ou 10 s sem resposta | `InlineMessage` "Não foi possível renomear o grupo. Tente de novo."; o texto continua. |
+  | Deixei de ser administrador | Volta a Dados do grupo (variante de quem saiu) com o Snackbar "Você não é mais administrador.". |
+
+- **Sair sem salvar** com alteração (voltar, gesto, botão do Android): `Alert` "Descartar alterações?", mensagem "O novo nome não será salvo.", botões "Continuar editando" e "Descartar" (destrutivo), igual ao Editar perfil (§13.6). Sem alteração, sai sem perguntar.
+- **Leitor de tela:** ordem título → campo (contador no `accessibilityHint`) → erro → "Salvar" (estado e dica). Erro anunciado (`accessibilityLiveRegion="polite"`).
+
+### 29.5 Adicionar membros
+
+<img src="images/grp05-add-light.png" width="200"> <img src="images/grp05-add-dark.png" width="200"> <img src="images/grp05-add-empty-selection-light.png" width="200"> <img src="images/grp05-add-limit-light.png" width="200">
+
+<img src="images/grp05-adding-light.png" width="200"> <img src="images/grp05-add-none-light.png" width="200"> <img src="images/grp05-added-light.png" width="200"> <img src="images/grp05-full-light.png" width="200">
+
+- **Grupo cheio:** com 20 membros ativos, tocar em "Adicionar membros" não abre a tela; Snackbar "Um grupo pode ter no máximo 20 membros." (BR-GRP-001). A linha continua visível (desabilitar não explicaria o motivo).
+- **Rota de pilha** "Adicionar membros", igual ao passo 1 do Novo grupo (§26.2) com estas diferenças:
+  - à direita do cabeçalho, `Button text sm` **"Adicionar"**, desabilitado com 0 escolhidos (dica "Escolha pelo menos 1 contato.");
+  - ajuda: "Escolha quem adicionar." (0) ou "{n} de {k} selecionados", com **k = 20 − membros ativos** (ex.: 4 membros → "1 de 16 selecionados");
+  - abaixo da ajuda, fixo, `caption` `onSurfaceVariant`: "Os novos membros verão só as mensagens a partir da entrada." (BR-GRP-003; vale também para quem volta, BR-GRP-013);
+  - lista: meus contatos que **não** são membros ativos (quem saiu ou foi removido aparece e pode ser readmitido); bloqueados nos dois sentidos não são contatos e não aparecem (BR-GRP-002, BR-GRP-006).
+- **Limite:** com k escolhidos, tocar em mais um não marca; Snackbar "Um grupo pode ter no máximo 20 membros.".
+- **Estados:** carregando (`SkeletonList`, "Adicionar" desabilitado); **nenhum contato para adicionar** (busca e ajuda escondidas; `EmptyState` `people-outline`, "Nenhum contato para adicionar", "Só aparecem aqui seus contatos que ainda não estão no grupo." e `Button filled` "Adicionar contato"); busca sem resultado e erro como no §26.2; sem conexão: `ConnectionBanner` e a seleção funciona.
+- **Adicionar:**
+
+  | Caso | Comportamento |
+  |---|---|
+  | Sem conexão no toque | Snackbar "Sem conexão com a internet."; seleção mantida. |
+  | Gravando | "Adicionar" vira spinner (rótulo acessível "Adicionando…"), lista e voltar bloqueados. |
+  | Sucesso | Volta a Dados do grupo com os novos membros na lista; Snackbar "Membro adicionado." (1) ou "{n} membros adicionados.". No chat, uma mensagem "{ator} adicionou {nome}" por pessoa (BR-GRP-004); quem foi adicionado recebe o aviso do app (BR-PSH-005, §25.7). |
+  | Alguém escolhido já virou membro nesse meio-tempo | Sem efeito para essa pessoa, sem erro (§9). |
+  | Deixei de ser administrador | Volta a Dados do grupo (variante de quem saiu) com "Você não é mais administrador.". |
+  | Recusa ou 10 s sem resposta | Snackbar "Não foi possível adicionar os membros. Tente de novo."; seleção mantida. |
+
+- **Voltar com seleção:** sai sem perguntar (D49).
+- **Leitor de tela:** como o §26.2 (linha = caixa de seleção; a ajuda é anunciada ao mudar).
+
+### 29.6 Mensagens de sistema e Conversas
+
+<img src="images/grp05-chat-system-light.png" width="200"> <img src="images/grp05-chat-system-dark.png" width="200"> <img src="images/grp05-chat-promoted-me-light.png" width="200"> <img src="images/grp05-list-renamed-light.png" width="200"> <img src="images/grp05-a11y-light.png" width="200">
+
+- Os textos já existem (`systemMessageText`, STEP-GRP-03), com "Você"/"você" quando sou o ator ou o alvo (BR-GRP-004): "Você adicionou Fernanda Alves", "Ana Souza tornou você administrador", "Você removeu Diego Rocha", "Você renomeou o grupo para "Equipe TCC 2027"". `SystemMessage` sem mudança (D44): centralizada, sem balão, menu só com "Apagar para mim" (BR-MSG-007).
+- **Conversas:** a prévia é o mesmo texto, sem prefixo (BR-GRP-014); o nome e as iniciais do grupo mudam ao renomear.
+
+### 29.7 Contraste (só pares existentes, README §4)
+
+| Uso | Par | Claro | Escuro |
+|---|---|---|---|
+| "Adicionar membros", ícone de renomear | `primary` / `surface` (e `background`, ícone 3:1) | 6,19 | 7,60 |
+| "Administrador" | `primary` / `surface` | 6,19 | 7,60 |
+| "Remover do grupo", "Remover", "Descartar" | `error` / `surface` | 5,80 | 10,03 |
+| Ajuda e aviso fixo em Adicionar membros | `onSurfaceVariant` / `surface` | 6,38 | 9,81 |
+| "Altere o nome para salvar.", contador | `onSurfaceVariant` / `background` | 5,92 | 10,69 |
+| Chevron (componente) | `outline` / `surface` | 4,47 | 5,16 |
+
+## 30. Apagar para todos (MSG, STEP-MSG-03)
+
+> 2026-12-26 (onda 16). Fecha o §24.1 (variante "para todos") e o §24.3 ("Mensagem apagada") para o passo, valendo para o 1:1 e para o grupo. Requisitos: FR-MSG-003, FR-MSG-004, BR-MSG-003, BR-MSG-006, BR-MSG-007, BR-MSG-009, BR-MSG-013, S-MSG-3, S-MSG-4, §9 de [message-and-conversation-management](../../requirements/message-and-conversation-management/README.md) e BR-ATT-004. Decisão D56. Nenhum token novo. Pergunta P-MSG-D3.
+
+<img src="images/msg03-group-menu-light.png" width="200"> <img src="images/msg03-group-menu-dark.png" width="200"> <img src="images/msg03-confirm-light.png" width="200"> <img src="images/msg03-confirm-dark.png" width="200">
+
+<img src="images/msg03-deleted-group-light.png" width="200"> <img src="images/msg03-deleted-group-dark.png" width="200"> <img src="images/msg03-deleted-image-light.png" width="200"> <img src="images/msg03-deleted-menu-light.png" width="200">
+
+<img src="images/msg03-readonly-confirm-light.png" width="200"> <img src="images/msg03-expired-light.png" width="200"> <img src="images/msg03-offline-light.png" width="200"> <img src="images/msg03-list-light.png" width="200"> <img src="images/msg03-list-dark.png" width="200"> <img src="images/msg03-a11y-light.png" width="200">
+
+Imagens do 1:1: §24.1 (`msg-delete-*`) e §24.3 (`msg-deleted-*`, `msg-preview-empty-light`).
+
+### 30.1 Menu e confirmação
+
+- O menu da mensagem **não ganha item novo**: continua "Copiar", "Editar", "Apagar" (§24.1, §27). A escolha "para quem" fica no `Alert` (D41).
+- **Qual `Alert` abre ao tocar "Apagar"** (calculado ao abrir o menu e conferido de novo ao tocar):
+
+  | Mensagem | `Alert` |
+  |---|---|
+  | **Minha**, texto ou imagem (com ou sem legenda), enviada (não "enviando" nem "falhou"), há **menos de 60 min**, conversa **não** somente leitura | "Apagar mensagem?" / "Escolha para quem apagar." / "Apagar para todos" (destrutivo), "Apagar para mim" (destrutivo), "Cancelar" (botões empilhados) |
+  | Do outro; minha com 60 min ou mais; minha em conversa somente leitura (BR-MSG-013); mensagem de sistema (BR-MSG-007, menu com um item só, "Apagar para mim"); "Mensagem apagada" | "Apagar mensagem?" / "Ela será apagada só para você." / "Cancelar", "Apagar" (destrutivo) |
+
+- "Enviando" não tem menu; "falhou" continua com a folha do DLV ("Tentar de novo", "Apagar" local).
+
+### 30.2 Depois de "Apagar para todos"
+
+| Caso | Comportamento |
+|---|---|
+| Sem conexão no toque | Nada muda; Snackbar "Sem conexão com a internet." (S-MSG-3). |
+| Prazo vencido no toque (conferido no app) | Nada é gravado; Snackbar "O prazo para esta ação expirou." (`time-outline`). Para apagar só para mim, abrir o menu de novo. |
+| Com conexão | O balão vira **na hora** "Mensagem apagada" (§30.3). Sem Snackbar de sucesso. |
+| A conexão cai depois do toque | P-MSG-D3 = A (recomendada, igual à edição, Q-DM-9): o balão continua "Mensagem apagada"; aos 10 s, "Sem conexão com a internet."; a gravação vai quando a conexão voltar. |
+| Servidor recusa depois | O balão volta ao conteúdo original. Snackbar "O prazo para esta ação expirou." se já passaram os 60 min pelo horário do servidor; senão "Não foi possível apagar a mensagem. Tente de novo." (mesmo critério da S-MSG-12). |
+| Eu estava editando essa mensagem em outro aparelho / ela é apagada enquanto a edito | A edição termina sem gravar e o rascunho anterior volta ao campo; sem Snackbar. |
+
+### 30.3 "Mensagem apagada" (todos os participantes)
+
+- **Balão:** como o §24.3: mesmo lado e cores do autor, largura do conteúdo, `ban-outline` (`iconSize.sm`) + "Mensagem apagada" em `body` itálico, cor `on*Muted`; hora na meta; **sem** status (✓/✓✓), sem "(editada)", sem legenda.
+- **Imagem:** vira o mesmo balão de texto (sem miniatura, sem moldura de imagem); a imagem sai do cache da sessão. Quem estava com ela em tela cheia: o visualizador fecha e anuncia "A imagem foi apagada." (S-MSG-4).
+- **Grupo:** o balão de outro membro mantém `SenderLabel` e avatar, como qualquer mensagem dele (o agrupamento não muda). O meu não tem nome (é meu).
+- **Menu do balão apagado:** só "Apagar" → `Alert` "só para mim".
+- **Busca:** a mensagem apagada deixa de ser encontrada (o texto saiu do banco e da memória da busca).
+- **Sem anúncio** para quem está com o chat aberto (o rótulo do balão muda).
+
+### 30.4 Aba Conversas (e Arquivadas)
+
+- Se a mensagem apagada era a última: prévia `ban-outline` (16) + "Mensagem apagada" em itálico, `onSurfaceVariant`, **sem** "Você:" e **sem** o nome do autor, no 1:1 e no grupo (D56). Com não lidas, segue o estilo de não lida (negrito do nome, badge).
+- **Exceção BR-MSG-009:** quem já tinha apagado essa mensagem para si continua com a prévia vazia (altura reservada, §24.4).
+- Data, ordem e contador de não lidas **não mudam** (ver suposição no README §10).
+
+### 30.5 Leitor de tela
+
+- Rótulo do balão apagado: "{autor}, {hora}: Mensagem apagada." ("Você, 10:22: Mensagem apagada."). `accessibilityActions`: só "Apagar".
+- Na lista: a prévia falada é "Mensagem apagada".
+
+### 30.6 Contraste (pares do §24.7)
+
+| Par | Claro | Escuro |
+|---|---|---|
+| "Mensagem apagada" `onBubbleMineMuted` / `bubbleMine` | 4,89 | 6,39 |
+| "Mensagem apagada" `onBubbleTheirsMuted` / `bubbleTheirs` | 5,47 | 7,70 |
+| Prévia `onSurfaceVariant` / `surface` | 6,38 | 9,81 |
+| Botões destrutivos do `Alert` (nativo; cor do sistema). Referência do app: `error` / `surface` | 5,80 | 10,03 |
+
+## 31. Confirmação de leitura (PRS, STEP-PRS-03)
+
+> 2026-12-26 (onda 16). Fecha o §23.4 (✓✓) e a segunda opção do §23.2 para o passo, com grupos. Requisitos: FR-PRS-003, FR-PRS-004, BR-PRS-004, BR-PRS-005, BR-PRS-006, BR-PRS-008, BR-PRS-010, S-PRS-2, S-PRS-5, §11 de [presence-and-read-receipts](../../requirements/presence-and-read-receipts/README.md). Decisão D57. Token já existente em `tokens/theme.ts`: `readReceipt` (falta levar para o tema do app). Pergunta P-PRS-D4.
+
+<img src="images/prs03-group-light.png" width="200"> <img src="images/prs03-group-dark.png" width="200"> <img src="images/prs03-group-off-light.png" width="200"> <img src="images/prs03-privacy-off-light.png" width="200"> <img src="images/prs03-privacy-off-dark.png" width="200"> <img src="images/prs03-a11y-light.png" width="200">
+
+Imagens do 1:1 e da opção ligada: §23.4 (`prs-read-*`) e §23.2 (`prs-privacy-*-prs03`).
+
+### 31.1 Os ícones (mesma linguagem do DLV)
+
+- O status das minhas mensagens continua no `BubbleMeta`, depois da hora, com o mesmo tamanho (`iconSize.sm − 2`). Só entra um estado:
+
+  | Estado | Ícone | Cor | Rótulo acessível |
+  |---|---|---|---|
+  | enviando (DLV) | `time-outline` | `onBubbleMineMuted` | como hoje (DLV) |
+  | enviada (DLV) | `checkmark` (✓) | `onBubbleMineMuted` | "Enviada." (§11 dos requisitos) |
+  | **lida (novo)** | `checkmark-done` (✓✓) | **`readReceipt`** | "Lida." |
+  | falhou (DLV) | `alert-circle-outline` + linha de falha | como hoje | como hoje |
+
+- A forma (um ou dois traços) diferencia sem depender da cor; a cor só reforça. Na imagem sem legenda, o ✓✓ fica na pílula da hora (§17).
+- ✓ → ✓✓ troca sem animação e sem anúncio. Nunca volta de ✓✓ para ✓, **exceto** quando a confirmação deixa de poder ser vista (alguém desliga a opção, §31.3).
+- "Mensagem apagada" não tem status (§30.3). Editar não muda o status (conta o `createdAt`).
+
+### 31.2 Quando aparece ✓✓
+
+- **1:1:** `lastReadAt` do outro ≥ `createdAt` da mensagem (BR-PRS-004).
+- **Grupo:** quando **todos os membros que contam** leram (BR-PRS-008): ativos agora, exceto eu, com `joinedAt` ≤ `createdAt`. Quem entrou depois, saiu, foi removido ou foi readmitido depois não conta; se ninguém conta, fica ✓ (S-PRS-5). Não há "lida por alguns" nem lista de quem leu (fora do escopo).
+- **Enquanto os `chatReads` carregam ou se a leitura falhar:** ✓ (sem spinner, sem erro na tela).
+- **Conversas:** sem ✓/✓✓ na prévia (§23.4).
+
+### 31.3 Privacidade
+
+- Aba Conta → Privacidade → "Confirmações de leitura" (`SettingsSwitchRow`, `checkmark-done-outline`, ligado por padrão), com todos os estados do §23.2 (carregando, salvando não otimista, sem conexão, recusa, 10 s, erro ao ler) e o mesmo rodapé "Se você desligar, também não verá essas informações dos seus contatos." (BR-PRS-005, BR-PRS-010).
+- **Desliguei:** todas as minhas mensagens, em todas as conversas, passam a mostrar ✓ (recíproco), na hora.
+- **O outro desligou (1:1):** ✓ sempre, sem indicar por quê (não revelar a escolha do outro).
+- **Grupo:** se **qualquer** membro desligou, todas as minhas mensagens do grupo ficam com ✓ (BR-PRS-006); nada na tela diz quem desligou.
+
+### 31.4 Conversa somente leitura
+
+- P-PRS-D4 = B (recomendada): em conversa somente leitura (contato removido, bloqueio, grupo de que saí ou fui removido), as minhas mensagens mostram só ✓ (o app não abre os listeners de `chatReads`), como a presença e o "digitando" (§23.1, §28).
+
+### 31.5 Leitor de tela
+
+- O status é a última parte do rótulo do balão: "Você, 10:22: Eu fico com a conclusão. Lida." / "… Enviada.". Em grupo, "Lida." quer dizer lida por todos que contam (o texto do requisito, §11, é só "lida").
+
+### 31.6 Contraste (pares do §24.7)
+
+| Par | Claro | Escuro |
+|---|---|---|
+| ✓✓ `readReceipt` / `bubbleMine` (ícone, 3:1) | 4,50 | 5,88 |
+| ✓✓ `readReceipt` / pílula da hora da imagem, pior caso | 3,45 | 3,45 |
+| ✓ `onBubbleMineMuted` / `bubbleMine` | 4,89 | 6,39 |
+| Trilho do `Switch` desligado `outline` / `surface` | 4,47 | 5,16 |

@@ -38,3 +38,28 @@ function showConfirm(
     { text: confirmLabel, style: confirmStyle, onPress: onConfirm },
   ]);
 }
+
+/**
+ * BR-DSG-004 com mais de uma ação destrutiva (ex.: "Apagar para todos" e
+ * "Apagar para mim", D56): as escolhas na ordem dada e "Cancelar" por último.
+ */
+export function chooseDestructive({
+  title,
+  message,
+  choices,
+  cancelLabel = 'Cancelar',
+}: {
+  title: string;
+  message?: string;
+  choices: readonly { label: string; onPress: () => void }[];
+  cancelLabel?: string;
+}): void {
+  showAlert(title, message, [
+    ...choices.map(choice => ({
+      text: choice.label,
+      style: 'destructive' as const,
+      onPress: choice.onPress,
+    })),
+    { text: cancelLabel, style: 'cancel' },
+  ]);
+}

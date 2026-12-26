@@ -12,6 +12,7 @@ export type AppErrorCode =
   | 'request-blocked-by-me'
   | 'request-not-pending'
   | 'message-not-allowed'
+  | 'not-group-admin'
   | 'profile-missing'
   | 'profile-not-allowed'
   | 'profile-unavailable'

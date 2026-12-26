@@ -17,6 +17,8 @@ type SettingsRowProps = {
   onPress: () => void;
   /** Ação destrutiva: texto e ícone em `error`, sem chevron. */
   isDestructive?: boolean;
+  /** Ação no grupo (ex.: "Adicionar membros", §29.1): texto e ícone em `primary`. */
+  isAccent?: boolean;
   /** Mostra o chevron quando a linha abre outra tela. */
   isNavigation?: boolean;
   /** Valor à direita (ex.: número de bloqueados). Vazio: não aparece. */
@@ -35,6 +37,7 @@ export function SettingsRow({
   title,
   onPress,
   isDestructive = false,
+  isAccent = false,
   isNavigation = false,
   value,
   hasDivider = false,
@@ -43,7 +46,11 @@ export function SettingsRow({
 }: SettingsRowProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
-  const contentColor = isDestructive ? colors.error : colors.onSurfaceVariant;
+  const contentColor = isDestructive
+    ? colors.error
+    : isAccent
+    ? colors.primary
+    : colors.onSurfaceVariant;
   const hasValue = value !== undefined && value !== '';
 
   return (
@@ -67,6 +74,7 @@ export function SettingsRow({
         style={[
           styles.title,
           isDestructive && styles.destructive,
+          isAccent && styles.accent,
           disabled && styles.disabled,
         ]}
       >
@@ -109,6 +117,7 @@ const createStyles = (c: ColorTokens) =>
     pressed: { backgroundColor: c.pressedOverlay },
     title: { ...typography.body, color: c.onSurface, flex: 1 },
     destructive: { color: c.error },
+    accent: { color: c.primary },
     disabled: { opacity: stateOpacity.disabled },
     value: { ...typography.body, color: c.onSurfaceVariant },
   });

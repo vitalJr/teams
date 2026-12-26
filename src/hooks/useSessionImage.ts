@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import {
   forgetBrokenImage,
   getSessionImage,
+  isSessionImageDeleted,
   subscribeSessionImages,
 } from '../modules/chat/chat.service';
 
@@ -10,6 +11,17 @@ export function useSessionImage(chatId: string, messageId: string) {
   return useSyncExternalStore(
     subscribeSessionImages,
     useCallback(() => getSessionImage(chatId, messageId), [chatId, messageId]),
+  );
+}
+
+/** A mensagem da imagem foi apagada para todos nesta sessão (S-MSG-4). */
+export function useIsSessionImageDeleted(chatId: string, messageId: string) {
+  return useSyncExternalStore(
+    subscribeSessionImages,
+    useCallback(
+      () => isSessionImageDeleted(chatId, messageId),
+      [chatId, messageId],
+    ),
   );
 }
 

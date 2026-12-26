@@ -1,7 +1,7 @@
 # Conversas em grupo
 
 > Proposta aprovada: **#16**. Prefixo de IDs: `GRP`. Fase: **3**. A estrutura de dados (§8) é implantada no início da fase 1 (Q11 = A).
-> Status: **pronto para design e desenvolvimento** (Q11 = A, Q17 = A, Q18 = A, Q19 = A, Q20 = A). STEP-GRP-01 e 02 (fase 1) concluídos. **2026-12-18:** passos da fase 3 definidos (STEP-GRP-03 a 05, §13). **2026-12-21:** Q-GRP-1 = A (FR-GRP-007 criada) e Q-PSH-1 = A (avisos de sistema só sobre mim); nenhum passo bloqueado. Q-GRP-2 = A (S-GRP-1 confirmada). Sem perguntas em aberto. **2026-12-25:** STEP-GRP-03 em andamento (antes do STEP-MSG-02 e 03, Q-F3-1 = A). Respostas do STEP-GRP-03 registradas (BR-GRP-011 reescrita; BR-GRP-013 e 014 novas). Q-GRP-3 = A (BR-GRP-015) e Q-GRP-4 = A (§9). STEP-GRP-03 mergeado (PR #69) em 2026-12-25; teste manual do dono pendente. **2026-12-26:** STEP-GRP-04 implementado (onda 15, junto com STEP-MSG-02 e STEP-PRS-02); teste manual do dono aprovado em 2026-12-26; regras ainda não publicadas no projeto real; PR em preparação.
+> Status: **pronto para design e desenvolvimento** (Q11 = A, Q17 = A, Q18 = A, Q19 = A, Q20 = A). STEP-GRP-01 e 02 (fase 1) concluídos. **2026-12-18:** passos da fase 3 definidos (STEP-GRP-03 a 05, §13). **2026-12-21:** Q-GRP-1 = A (FR-GRP-007 criada) e Q-PSH-1 = A (avisos de sistema só sobre mim); nenhum passo bloqueado. Q-GRP-2 = A (S-GRP-1 confirmada). Sem perguntas em aberto. **2026-12-25:** STEP-GRP-03 em andamento (antes do STEP-MSG-02 e 03, Q-F3-1 = A). Respostas do STEP-GRP-03 registradas (BR-GRP-011 reescrita; BR-GRP-013 e 014 novas). Q-GRP-3 = A (BR-GRP-015) e Q-GRP-4 = A (§9). STEP-GRP-03 mergeado (PR #69) em 2026-12-25; teste manual do dono pendente. **2026-12-26:** STEP-GRP-04 concluído (onda 15, PR #70, merge 7c91ac9; regras publicadas em `teams-fc3ac`). Decisões da onda 16 registradas (P-GRP-D8 = A, P-GRP-D9 / Q-DM-13 = A, Q-DM-12 = A; BR-GRP-001 esclarecida; BR-GRP-016 a 018 novas; S-GRP-8 aceita): STEP-GRP-05 pronto para desenvolvimento. Sem perguntas em aberto.
 
 ## 1. Visão geral
 
@@ -44,7 +44,11 @@
 
 **Sair:** menu do grupo → "Sair do grupo" → confirmação.
 
-**Promover (FR-GRP-007):** Dados do grupo → tocar num membro que não é administrador → "Tornar administrador". Todos veem "{ator} tornou {nome} administrador".
+**Promover (FR-GRP-007):** Dados do grupo → tocar num membro que não é administrador → "Tornar administrador" → confirmação "Tornar {nome} administrador?" (P-GRP-D8 = A) → "Tornar administrador". Todos veem "{ator} tornou {nome} administrador".
+
+**Adicionar (FR-GRP-002):** Dados do grupo → "Adicionar membros" → selecionar contatos (sem quem já é membro ativo) → "Adicionar". Todos veem "{ator} adicionou {nome}".
+
+**Remover (FR-GRP-002):** Dados do grupo → tocar num membro → "Remover do grupo" → confirmação → "Remover". Todos veem "{ator} removeu {nome}".
 
 ## 6. Requisitos funcionais
 
@@ -60,6 +64,13 @@
 - Dado que tenho permissão, quando adiciono um contato, então ele passa a ver o grupo e só as mensagens a partir da entrada dele (Q20 = A), e todos veem "{ator} adicionou {nome}".
 - Dado que removo um membro, então ele deixa de receber e enviar mensagens, mantém o histórico até a remoção (somente leitura, limite da BR-GRP-011), e todos veem "{ator} removeu {nome}".
 - Dado que adiciono de novo quem saiu ou foi removido, então a nova entrada substitui a anterior: ele passa a ver só as mensagens a partir da nova entrada e perde o histórico do período anterior, mesmo o que já tinha visto (BR-GRP-013, Q-DM-6 = A).
+- Dado que sou administrador e abro "Adicionar membros", então vejo só meus contatos que não são membros ativos e sem bloqueio em nenhum sentido (BR-GRP-002, BR-GRP-006); se não houver nenhum, vejo "Nenhum contato para adicionar"; com nenhum selecionado, "Adicionar" fica desabilitado; se a seleção passar de 20 membros ativos, vejo "Um grupo pode ter no máximo 20 membros." (BR-GRP-001).
+- Dado que adiciono com sucesso, então vejo "Membro adicionado." (1) ou "{n} membros adicionados." (2 ou mais) (BR-GRP-018).
+- Dado que toco em "Remover do grupo", então vejo uma confirmação antes; ao confirmar com sucesso, vejo "Membro removido." (BR-GRP-018).
+- Dado um grupo com 3 membros ativos, quando removo um, então a remoção é aceita e o grupo continua com 2 (BR-GRP-016, P-GRP-D9 = Q-DM-13 = A).
+- Dado que o membro que removo acabou de sair ou foi removido por outro administrador no mesmo instante, então nada muda, não vejo erro e a lista de membros é atualizada (S-GRP-8, Q-DM-12 = A).
+- Dado que deixei de ser administrador antes de confirmar, então nada muda e vejo "Você não é mais administrador." (BR-GRP-017).
+- Dado que estou sem conexão ou o servidor recusa por outro motivo, então nada muda e vejo "Não foi possível adicionar os membros. Tente de novo." / "Não foi possível remover o membro. Tente de novo." (BR-GRP-018).
 
 **FR-GRP-003 — Sair do grupo** (BR-GRP-005)
 - Dado que toco em "Sair do grupo", então a confirmação explica a consequência: se sou o último administrador, quem vira administrador (o membro ativo mais antigo); se sou o último membro, que o grupo será encerrado (P-GRP-D6 = A, 2026-12-26; textos finais do UI).
@@ -77,13 +88,17 @@ Como administrador, quero renomear o grupo, para refletir o assunto atual.
 - Dado que não sou administrador, então o nome aparece sem opção de edição.
 - Dado um nome vazio ou com mais de 60 caracteres, então vejo a mensagem de validação e nada muda.
 - Dado o mesmo nome atual, então o botão "Salvar" fica desabilitado.
+- Dado que salvo com sucesso, então vejo "Nome do grupo atualizado."; se falhar, nada muda e vejo "Não foi possível renomear o grupo. Tente de novo." (BR-GRP-018).
+- Dado que deixei de ser administrador antes de salvar, então nada muda e vejo "Você não é mais administrador." (BR-GRP-017).
 
 **FR-GRP-007 — Promover a administrador** (BR-GRP-004, BR-GRP-012; Q18 = A, Q-GRP-1 = A)
 Como administrador, quero tornar outro membro administrador, para dividir a administração do grupo.
-- Dado que sou administrador, quando abro Dados do grupo, toco num membro ativo que não é administrador e escolho "Tornar administrador", então ele passa a ter as permissões de administrador (§3) e todos os membros ativos veem a mensagem de sistema "{ator} tornou {nome} administrador". Exemplo: "Ana tornou Bruno administrador".
+- Dado que escolho "Tornar administrador", então vejo a confirmação "Tornar {nome} administrador?" / "{nome} poderá adicionar e remover membros, renomear o grupo e tornar outros administradores. Isso não pode ser desfeito." com "Cancelar" e "Tornar administrador"; "Cancelar" não muda nada (P-GRP-D8 = A, 2026-12-26).
+- Dado que sou administrador, quando abro Dados do grupo, toco num membro ativo que não é administrador, escolho "Tornar administrador" e confirmo, então ele passa a ter as permissões de administrador (§3) e todos os membros ativos veem a mensagem de sistema "{ator} tornou {nome} administrador". Exemplo: "Ana tornou Bruno administrador".
 - Dado um membro que já é administrador, então a opção "Tornar administrador" não aparece para ele.
 - Dado que não sou administrador, então a opção não aparece para nenhum membro.
-- Dado que deixei de ser administrador antes de confirmar (por exemplo, fui removido por outro administrador), então nada muda e vejo "Você não é mais administrador." (§9).
+- Dado que deixei de ser administrador antes de confirmar (por exemplo, fui removido por outro administrador), então nada muda e vejo "Você não é mais administrador." (§9, BR-GRP-017).
+- Dado que a promoção dá certo, então vejo "{nome} agora é administrador."; se falhar, nada muda e vejo "Não foi possível tornar {nome} administrador. Tente de novo." (BR-GRP-018).
 - Não existe "Remover como administrador" nem "Deixar de ser administrador" (fora do escopo, BR-GRP-012).
 - Dado que o último administrador sai e o app promove o membro mais antigo (BR-GRP-005), então não há mensagem de sistema de promoção; só a de saída ("{nome} saiu").
 
@@ -92,7 +107,7 @@ Como administrador, quero tornar outro membro administrador, para dividir a admi
 
 ## 7. Regras de negócio
 
-- **BR-GRP-001.** Um grupo tem de 3 a 20 membros, contando o criador (Q17 = A). Exemplo: criador + 19 contatos = 20, permitido; + 20 contatos = 21, rejeitado.
+- **BR-GRP-001.** Um grupo tem de 3 a 20 membros, contando o criador (Q17 = A). Exemplo: criador + 19 contatos = 20, permitido; + 20 contatos = 21, rejeitado. O mínimo de 3 vale só na criação; o máximo de 20 membros ativos vale sempre (criar e adicionar). Sair e remover podem deixar o grupo com menos de 3 (BR-GRP-016).
 - **BR-GRP-002.** Só podem ser adicionados contatos de quem adiciona (Q19 = A).
 - **BR-GRP-003.** Um novo membro vê só as mensagens com `createdAt` ≥ seu `joinedAt` (Q20 = A). Exemplo: entrou às 10:00 → não vê a mensagem das 09:59. Garantido pela consulta e pelas regras. Quem entrou depois da criação vê "Você entrou no grupo" no topo. Depois de "Apagar conversa" (BR-MSG-005), o chat começa em max(`joinedAt`, `clearedAt` + 1) e o topo mostra "Início da conversa", como no 1:1, sem "Você entrou no grupo" (Q1 = A, 2026-12-25). Exemplo: entrei às 10:00, apaguei às 15:00 → vejo só mensagens depois das 15:00, com "Início da conversa" no topo.
 - **BR-GRP-004.** Toda alteração de membros, de nome ou de administrador feita por uma pessoa gera uma mensagem de sistema com o horário do servidor. Exemplos: Ana renomeia "Projeto" para "Projeto 2027" → "Ana renomeou o grupo para "Projeto 2027""; Ana promove Bruno → "Ana tornou Bruno administrador". Exceção: a promoção automática da BR-GRP-005 não gera mensagem própria (W23). Mensagens de sistema só podem ser apagadas "para mim" (BR-MSG-007). Quando o ator ou o alvo sou eu, o texto usa "Você"/"você" (P-GRP-D3 = A, 2026-12-25). Exemplos: para Ana, que criou: "Você criou o grupo"; para Carla, adicionada por Bruno: "Bruno Lima adicionou você"; para quem saiu: "Você saiu"; para os demais: "{nome} saiu".
@@ -106,6 +121,9 @@ Como administrador, quero tornar outro membro administrador, para dividir a admi
 - **BR-GRP-011.** Quem saiu ou foi removido continua vendo, somente leitura: (1) as **últimas 100 mensagens** enviadas até a saída (Q-DM-5 = a, 2026-12-25; limite técnico, sem "carregar mais antigas" além delas), com um aviso no topo (texto definido pelo UI); (2) o nome do grupo, inclusive renomeações posteriores; (3) só os membros com `joinedAt` ≤ seu `leftAt` (Q-DM-8 = B, 2026-12-25, privacidade/LGPD: minimização), usados só para os nomes e fotos no histórico. Em "Dados do grupo", quem saiu vê só o avatar, o nome atual do grupo e "Você não faz mais parte deste grupo.", **sem lista de membros** (Q-DM-10 / P-GRP-D5 = A, 2026-12-26). Não vê mensagens enviadas depois da saída nem quem entrou depois dela. Exemplos: saí com 250 mensagens no grupo → vejo as 100 últimas; Pedro entrou depois que saí → não aparece para mim; abro Dados do grupo depois de sair → não vejo nenhum membro. Substitui o texto anterior ("lista de membros, inclusive mudanças de membros posteriores").
 - **BR-GRP-013.** Readmissão: cada pessoa tem uma só entrada no grupo; ao ser adicionada de novo, o novo `joinedAt` substitui o anterior e o `leftAt` é retirado (Q-DM-6 = A, 2026-12-25). Ela vê só mensagens a partir da nova entrada (BR-GRP-003) e perde o histórico do período anterior. Exemplo: estava de 01/12 a 05/12, readmitida em 10/12 → vê só a partir de 10/12.
 - **BR-GRP-014.** Prévia na aba Conversas quando a última mensagem do grupo é de sistema: o mesmo texto que aparece no chat (BR-GRP-004, com "Você"), sem prefixo de autor (Q-DM-7 / P-GRP-D2 = A, 2026-12-25). O app lê a mensagem pelo `lastMessageId`; enquanto carrega, a linha da prévia fica vazia com a altura reservada (a lista não pula). Exemplo: última mensagem "Ana adicionou Pedro" → prévia "Ana adicionou Pedro"; se eu saí → "Você saiu".
+- **BR-GRP-016.** Um administrador pode remover um membro mesmo que o grupo fique com menos de 3 membros ativos, como ao sair (P-GRP-D9 = Q-DM-13 = A, 2026-12-26). Exemplo: grupo com Ana (administradora), Bruno e Carla → Ana remove Carla → o grupo continua com Ana e Bruno; Ana remove Bruno → o grupo continua só com Ana. O administrador não se remove: para isso, usa "Sair do grupo" (FR-GRP-003).
+- **BR-GRP-017.** Toda ação de administrador (adicionar, remover, renomear, promover) exige que eu seja administrador ativo no momento em que o servidor recebe a gravação. Se deixei de ser (fui removido ou saí em outro aparelho), nada muda e vejo "Você não é mais administrador."; a tela de Dados do grupo é atualizada (confirmado em 2026-12-26, suposição do design). Exemplo: Ana abre "Renomear", Bruno a remove, Ana toca em "Salvar" → nome inalterado e "Você não é mais administrador.".
+- **BR-GRP-018.** Textos de retorno das ações de administrador (confirmados em 2026-12-26, suposição do design): sucesso: "Membro adicionado." / "{n} membros adicionados." (n ≥ 2), "Membro removido.", "Nome do grupo atualizado.", "{nome} agora é administrador."; falha (sem conexão ou recusa sem perda de papel): "Não foi possível adicionar os membros. Tente de novo.", "Não foi possível remover o membro. Tente de novo.", "Não foi possível renomear o grupo. Tente de novo.", "Não foi possível tornar {nome} administrador. Tente de novo."; aviso em "Adicionar membros": "Os novos membros verão só as mensagens a partir da entrada." (BR-GRP-003); lista vazia: "Nenhum contato para adicionar". Exemplo: Ana adiciona Pedro e Rita → "2 membros adicionados.".
 - **BR-GRP-015.** Autor sem entrada legível: quando não consigo ler a entrada de membro do autor de uma mensagem do meu histórico (por exemplo, ele foi readmitido depois da minha saída, BR-GRP-011 e BR-GRP-013), o autor aparece com os meus dados de contato se ele é meu contato (BR-PRF-006); senão, como "Membro do grupo" (Q-GRP-3 = A, 2026-12-25). O texto de reserva é sempre "Membro do grupo". Exemplo: saí; Bruno saiu e foi readmitido depois → se Bruno é meu contato, vejo "Bruno Lima" e a foto dele; senão, "Membro do grupo" com avatar de iniciais.
 
 ## 8. Dados (impacto alto)
@@ -124,6 +142,11 @@ Essa estrutura é adotada no início da fase 1 (Q11 = A), **só para grupos**. A
 | Caso | Comportamento |
 |---|---|
 | Dois administradores removem um ao outro ao mesmo tempo | Vale só a primeira remoção. A segunda é rejeitada e quem tentou vê "Você não é mais administrador." |
+| Qualquer ação de administrador (adicionar, remover, renomear, promover) depois de perder o papel | Nada muda; "Você não é mais administrador." (BR-GRP-017). |
+| Remover quem acabou de sair ou foi removido por outro administrador no mesmo instante | Sem efeito, sem erro; a lista de membros é atualizada (S-GRP-8, Q-DM-12 = A). |
+| Remover com 3 membros ativos (ou menos) | Permitido; o grupo continua com os que ficam (BR-GRP-016). |
+| Ação de administrador sem conexão ou recusada por outro motivo | Nada muda; texto de falha da BR-GRP-018. |
+| "Tornar administrador" → "Cancelar" na confirmação | Nada muda (P-GRP-D8 = A). |
 | Membro removido com o chat aberto | O campo de envio some e aparece "Você não faz mais parte deste grupo.". O texto que estava digitado é descartado, sem aviso (Q-GRP-4 = A, 2026-12-25). |
 | Adicionar quem já é membro | Sem efeito, sem erro. |
 | Quem saiu abre o chat do grupo com mais de 100 mensagens antes da saída | Vê só as 100 últimas, com o aviso no topo (BR-GRP-011); não há "carregar mais antigas". |
@@ -153,6 +176,8 @@ Apenas o Realtime Database (Q2 = B, custo zero):
 - S-GRP-5 (**aceita em 2026-12-26**, STEP-GRP-04, com a aprovação do teste do dono): se a criação do grupo não recebe resposta do servidor a tempo depois do toque em "Criar" (conexão caiu após a conferência), a gravação continua na fila do aparelho com um único id de grupo (não cria um segundo grupo ao tentar de novo). Exceção à Q-GRP-5 = A, que vale para quem já está sem conexão no toque.
 - S-GRP-6 (**aceita em 2026-12-26**, STEP-GRP-04): ao editar o nome no perfil, se a leitura dos meus grupos falhar, o nome é salvo (W2) sem as cópias em `chatMembers` (BR-PRF-006); as cópias ficam com o nome anterior até a próxima edição.
 - S-GRP-7 (**aceita em 2026-12-26**, STEP-GRP-04): enquanto carrega, Dados do grupo mostra um esqueleto com 7 linhas.
+- S-GRP-8 (**confirmada em 2026-12-26**, Q-DM-12 = A; também suposição do design): remover um membro que acabou de sair ou foi removido por outro administrador no mesmo instante não tem efeito nem mostra erro; a lista de membros é atualizada (mesmo padrão da S-GRP-1).
+- Decisões de 2026-12-26 (onda 16, "aceito recomendadas"): P-GRP-D8 = A, P-GRP-D9 = Q-DM-13 = A, Q-DM-12 = A; suposições do design confirmadas como BR-GRP-017 e BR-GRP-018. Perguntas de origem: [design-refresh §10](../../design/design-refresh/README.md) (itens 44 e 45) e [data-model §12](../../data-model/README.md).
 
 ## 13. Ordem de implementação
 
@@ -167,8 +192,8 @@ Esta funcionalidade é entregue em duas fases: a estrutura de dados na fase 1 (S
 | STEP-GRP-01 | **1** | Fundação: premissas das regras no emulador e chaves de conversa | §8 (`chatId` com `_` = 1:1); DM-0, DM-1 | — | DADOS, MOB | **Concluído** (PR #24, 7a0d8d7) |
 | STEP-GRP-02 | **1** | Resumos de conversa chaveados por `chatId` | §8 (`conversations/{uid}/{chatId}`), BA-12, BA-13; entrega também FR-SEC-001, BR-SEC-001, BR-SEC-003 (resumos) e os dados de FR-UNR-001/004; DM-4 | STEP-GRP-01, STEP-SEC-03 | DADOS, MOB | **Concluído** (PR #27, 8ddefe5) |
 | STEP-GRP-03 | **3** | Regras de grupo, ver e conversar em grupo (criação ainda oculta) | FR-GRP-004, FR-GRP-005 (ver mensagens de bloqueado), BR-GRP-003, BR-GRP-004 (textos), BR-GRP-009, BR-GRP-011, BR-GRP-014; BR-PRF-006 (exibição); W13 em grupo (attachments); FR-PSH-001 em grupo; DM-9 | fase 2; STEP-ATT-02 | DADOS, UI, MOB | **Mergeado (PR #69: 48d66c1 docs, fbba23c feat, merge 06afb47); teste manual do dono pendente** |
-| STEP-GRP-04 | **3** | Criar grupo, Dados do grupo (ver) e sair | FR-GRP-001, FR-GRP-003, BR-GRP-001, BR-GRP-002, BR-GRP-005, BR-GRP-006 (criar), BR-GRP-010; BR-PRF-006 (cópia do nome) | STEP-GRP-03 | UI, MOB | **Implementado; teste manual do dono aprovado em 2026-12-26; regras ainda não publicadas no projeto real; PR em preparação** |
-| STEP-GRP-05 | **3** | Administrar: adicionar, remover, renomear, promover | FR-GRP-002, FR-GRP-006, FR-GRP-007, BR-GRP-003, BR-GRP-004, BR-GRP-006 (adicionar), BR-GRP-008, BR-GRP-012, S-GRP-1 | STEP-GRP-04 | UI, MOB | A fazer |
+| STEP-GRP-04 | **3** | Criar grupo, Dados do grupo (ver) e sair | FR-GRP-001, FR-GRP-003, BR-GRP-001, BR-GRP-002, BR-GRP-005, BR-GRP-006 (criar), BR-GRP-010; BR-PRF-006 (cópia do nome) | STEP-GRP-03 | UI, MOB | **Concluído** em 2026-12-26 (PR #70: 3e337b9 docs, b421ac1 feat, merge 7c91ac9; teste manual do dono aprovado; regras publicadas em `teams-fc3ac`) |
+| STEP-GRP-05 | **3** | Administrar: adicionar, remover, renomear, promover | FR-GRP-002, FR-GRP-006, FR-GRP-007, BR-GRP-001 (máximo ao adicionar), BR-GRP-003, BR-GRP-004, BR-GRP-006 (adicionar), BR-GRP-008, BR-GRP-012, BR-GRP-013, BR-GRP-016 a 018, S-GRP-1, S-GRP-8 | STEP-GRP-04 | DADOS (só testes), UI, MOB | A fazer (onda 16; decisões registradas em 2026-12-26; pronto para desenvolvimento) |
 
 ### STEP-GRP-01 — Fundação: premissas das regras e chaves de conversa (fase 1)
 
@@ -236,10 +261,13 @@ Esta funcionalidade é entregue em duas fases: a estrutura de dados na fase 1 (S
 ### STEP-GRP-05 — Administrar: adicionar, remover, renomear, promover (fase 3)
 
 - **Escopo:** em Dados do grupo, só para administradores: "Adicionar membros" (reusa o passo 1 do Novo grupo, sem quem já é membro; W21; o novo membro só vê mensagens a partir da entrada, BR-GRP-003; readmissão de quem saiu), "Remover do grupo" com confirmação (W22), renomear (W24, FR-GRP-006, BR-GRP-008: "Salvar" desabilitado com o mesmo nome), "Tornar administrador" só para membros ativos que não são administradores (W25, FR-GRP-007, BR-GRP-012; mensagem "{ator} tornou {nome} administrador"; sem rebaixar). Cada ação gera a mensagem de sistema (BR-GRP-004). Casos do §9: remoção simultânea entre administradores ("Você não é mais administrador."), adicionar quem já é membro (sem efeito), membro removido com o chat aberto. BR-GRP-006: quem bloqueou ou foi bloqueado não aparece para ser adicionado.
-- **Depende de:** STEP-GRP-04.
-- **Agentes:** UI (ações e confirmações em Dados do grupo, renomear), MOB. Sem mudança de regras (aceitas no STEP-GRP-03).
+  - **Decisões de 2026-12-26 (onda 16):** confirmação antes de "Tornar administrador" (P-GRP-D8 = A, FR-GRP-007); remover permitido abaixo de 3 membros (BR-GRP-016); remover quem acabou de sair: sem efeito (S-GRP-8); "Você não é mais administrador." em todas as ações de administrador (BR-GRP-017); textos de retorno (BR-GRP-018); máximo de 20 membros ativos ao adicionar (BR-GRP-001, só no app, BR-GRP-010).
+- **Dados:** sem mudança de regras nem de índices ([rules-design §24](../../data-model/rules-design.md)); só o arquivo de testes `rules-tests/groups-admin.rules.test.mts`. Se algum teste falhar, o passo volta ao DADOS e passa a ter mudança de regra.
+- **Depende de:** STEP-GRP-04 (concluído). **Ordem da onda 16 (DADOS, rules-design §21):** STEP-GRP-05 e STEP-MSG-03 primeiro; como o STEP-MSG-03 reestrutura a validação de `messages` (onde ficam as mensagens de sistema), os testes de regras do STEP-GRP-05 precisam passar também depois do merge do STEP-MSG-03.
+- **Agentes:** DADOS (só testes de regras), UI (ações e confirmações em Dados do grupo, renomear; já desenhados em design-refresh), MOB. Sem mudança de regras (aceitas no STEP-GRP-03).
 - **O que deve continuar funcionando:** tudo dos STEP-GRP-03 e 04.
 - **Como verificar:** testes unitários (permissões por papel, textos de sistema, validação do nome); teste manual com 3 a 4 contas: adicionar (o novo membro não vê o histórico anterior), remover (o removido fica somente leitura na hora), renomear (nome novo na lista e no cabeçalho de todos), promover (mensagem de sistema para todos; sem opção para quem já é administrador nem para não administradores), dois administradores removendo um ao outro, tentar adicionar um bloqueado.
+- **Como verificar (complemento de 2026-12-26):** confirmação de promover com "Cancelar" sem efeito; remover num grupo de 3 (fica com 2); remover quem acabou de sair (sem erro); renomear, adicionar e promover depois de ser removido em outro aparelho ("Você não é mais administrador."); textos de sucesso e falha da BR-GRP-018 (inclusive "{n} membros adicionados."); "Nenhum contato para adicionar"; limite de 20 ao adicionar.
 - **Riscos e rollback:** corrida entre administradores; rollback = reverter o commit (só app).
 
 ## 14. Registro de decisões
@@ -265,9 +293,14 @@ Esta funcionalidade é entregue em duas fases: a estrutura de dados na fase 1 (S
 | 2026-12-26 | **STEP-GRP-03 mergeado; início do STEP-GRP-04.** PR #69 mergeado no `master` em 2026-12-25 (48d66c1 docs, fbba23c feat, merge 06afb47). Teste manual do dono ainda não informado: status "Mergeado; teste manual do dono pendente" (não Concluído); S-GRP-2 a S-GRP-4 continuam sem aceite. O usuário autorizou a onda 15 em paralelo: STEP-GRP-04 Em andamento (2026-12-26). Escopo do STEP-GRP-04 detalhado sem regra nova: volta do `newGroupId()` (W20), texto "Você criou o grupo" (BR-GRP-004), Dados do grupo para quem saiu (BR-GRP-011, BR-GRP-015). Aberta a Q-GRP-5. |
 | 2026-12-26 | **Respostas da onda 15 (GRP).** Resposta do usuário: "todas recomendadas". **Q-GRP-5 = A:** "Criar" sem conexão não cria, mostra "Sem conexão com a internet." e mantém seleção e nome (FR-GRP-001, §9). **Q-DM-10 / P-GRP-D5 = A:** Dados do grupo para quem saiu mostra só avatar, nome atual e "Você não faz mais parte deste grupo.", sem lista de membros (BR-GRP-011; corrige o escopo do STEP-GRP-04 escrito no mesmo dia). **P-GRP-D6 = A:** confirmação de sair explica a consequência (FR-GRP-003). **P-GRP-D7 = A:** "Contatos insuficientes" com "Adicionar contato" (FR-GRP-001, §9). Sem perguntas em aberto. |
 | 2026-12-26 | **STEP-GRP-04 implementado e testado.** Resposta do usuário: "testei tudo, pode fazer o commit e abrir o PR das alterações" (teste conjunto de STEP-GRP-04, STEP-MSG-02 e STEP-PRS-02 no emulador). Situação: Implementado; teste manual do dono aprovado em 2026-12-26; regras ainda não publicadas no projeto real; PR em preparação. Suposições aceitas com a aprovação: S-GRP-5 (criação sem resposta fica na fila com um único id), S-GRP-6 (W2 sem cópias de grupo se a leitura falhar), S-GRP-7 (esqueleto de 7 linhas). STEP-GRP-03 sem mudança: Mergeado; teste manual do dono pendente (S-GRP-2 a S-GRP-4 sem aceite). Nenhuma regra de negócio alterada. |
+| 2026-12-26 | **STEP-GRP-04 concluído.** PR #70 mergeado no `master` (3e337b9 docs, b421ac1 feat, merge 7c91ac9); teste manual do dono aprovado; o coordenador conferiu em 2026-12-26 que as regras no ar em `teams-fc3ac` são iguais ao `database.rules.json` do `master` (onda 15 publicada). Nenhuma regra de negócio alterada. |
+| 2026-12-26 | **Respostas da onda 16 (GRP).** Resposta do usuário: "aceito recomendadas". **P-GRP-D8 = A:** confirmação antes de "Tornar administrador", dizendo que não pode ser desfeito (FR-GRP-007, §5). **P-GRP-D9 = Q-DM-13 = A:** remover é permitido mesmo abaixo de 3 membros ativos (nova BR-GRP-016; BR-GRP-001 esclarecida: o mínimo vale só na criação). **Q-DM-12 = A:** remover quem acabou de sair ou foi removido no mesmo instante: sem efeito e sem erro (S-GRP-8). Suposições do design confirmadas: "Você não é mais administrador." em todas as ações de administrador (nova BR-GRP-017) e textos de retorno (nova BR-GRP-018). FR-GRP-002, 006 e 007, §9 e STEP-GRP-05 atualizados. Sem perguntas em aberto. |
 
 ## 15. Perguntas em aberto
 
 Nenhuma. Q-GRP-1 e Q-PSH-1 respondidas em 2026-12-21; Q-GRP-2 respondida no mesmo dia (A, §14). Respostas de 2026-12-25 na §14. Q-GRP-3 respondida em 2026-12-25 (A, BR-GRP-015, §14). Q-GRP-4 respondida em 2026-12-25 (A, §9, §14).
 
 - **Q-GRP-5 (respondida em 2026-12-26: A, FR-GRP-001, §9).** Tocar em "Criar" sem conexão com a internet: **A)** não cria; mostra "Sem conexão com a internet." e mantém a seleção e o nome na tela para tentar de novo; **B)** cria na fila do aparelho e abre o chat, que só aparece para os outros quando a conexão voltar. Recomendada: **A**, porque o grupo depende da validação do servidor (contatos nos dois lados, sem bloqueio) e, com B, uma recusa só apareceria depois, com o chat já aberto. Mesmo padrão das ações de MSG (S-MSG-3).
+- **P-GRP-D8 (respondida em 2026-12-26: A, FR-GRP-007).** Confirmar "Tornar administrador": **A)** confirmação que diz que não pode ser desfeito; **B)** sem confirmação.
+- **P-GRP-D9 = Q-DM-13 (respondida em 2026-12-26: A, BR-GRP-016).** Remover com 3 membros: **A)** permitido, como sair; **B)** indisponível abaixo de 3.
+- **Q-DM-12 (respondida em 2026-12-26: A, S-GRP-8).** Remover quem acabou de sair: **A)** sem efeito, sem erro; **B)** mostrar mensagem.

@@ -1,12 +1,18 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useThemedStyles } from '../../hooks/useTheme';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import { bubbleCorners } from '../../lib/bubble-corners';
 import {
   bubbleAccessibilityLabel,
   failureLineText,
   type DeliveryStatus,
 } from '../../lib/delivery-status';
+import {
+  DELETED_MESSAGE_ICON,
+  DELETED_MESSAGE_TEXT,
+  deletedBubbleAccessibilityLabel,
+} from '../../lib/message-delete';
 import type { BubblePosition } from '../../lib/message-groups';
 import {
   menuAccessibilityActions,
@@ -14,7 +20,14 @@ import {
   MESSAGE_ACTIONS_HINT,
   type MessageMenuOption,
 } from '../../lib/message-menu';
-import { radius, sizes, spacing, typography, type ColorTokens } from '../theme';
+import {
+  iconSize,
+  radius,
+  sizes,
+  spacing,
+  typography,
+  type ColorTokens,
+} from '../theme';
 import { BubbleMeta } from './BubbleMeta';
 import { LeadingRow, type BubbleLeading } from './BubbleLeading';
 import { FailureLine } from './FailureLine';
@@ -43,6 +56,8 @@ type MessageBubbleProps = {
   leading?: BubbleLeading;
   /** Texto editado (W14): "(editada)" na hora e no rótulo acessível. */
   isEdited?: boolean;
+  /** Apagada para todos (W15): "Mensagem apagada", só com a hora (§30.3). */
+  isDeleted?: boolean;
 };
 
 /** Balão de mensagem com a hora; mensagens seguidas formam um grupo (D13). */
@@ -60,20 +75,25 @@ export function MessageBubble({
   onMenuAction,
   leading,
   isEdited = false,
+  isDeleted = false,
 }: MessageBubbleProps) {
   const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   // Véu só no toque longo (screens.md §24.1): nem no toque curto nem ao rolar.
   const [isHeld, setIsHeld] = useState(false);
   const startsGroup = position === 'single' || position === 'first';
   const isFailed = status === 'failed';
-  const accessibilityLabel = bubbleAccessibilityLabel(
-    isMine ? 'Você' : authorName,
-    time,
-    text,
-    status,
-    failureReason,
-    isEdited,
-  );
+  const spokenAuthor = isMine ? 'Você' : authorName;
+  const accessibilityLabel = isDeleted
+    ? deletedBubbleAccessibilityLabel(spokenAuthor, time)
+    : bubbleAccessibilityLabel(
+        spokenAuthor,
+        time,
+        text,
+        status,
+        failureReason,
+        isEdited,
+      );
   const rowStyle = [
     styles.row,
     isMine ? styles.rowMine : styles.rowTheirs,
@@ -86,7 +106,27 @@ export function MessageBubble({
   ];
   // Sem `selectable`: a seleção do sistema disputaria o toque longo; "Copiar"
   // copia a mensagem inteira (BR-MSG-011).
-  const content = (
+  const content = isDeleted ? (
+    <>
+      <View style={styles.deletedLine}>
+        <Ionicons
+          name={DELETED_MESSAGE_ICON}
+          size={iconSize.sm}
+          color={isMine ? colors.onBubbleMineMuted : colors.onBubbleTheirsMuted}
+        />
+        <Text
+          style={[
+            styles.text,
+            styles.deletedText,
+            isMine ? styles.deletedMine : styles.deletedTheirs,
+          ]}
+        >
+          {DELETED_MESSAGE_TEXT}
+        </Text>
+      </View>
+      <BubbleMeta time={time} isMine={isMine} />
+    </>
+  ) : (
     <>
       <Text style={[styles.text, isMine ? styles.textMine : styles.textTheirs]}>
         {text}
@@ -178,6 +218,14 @@ const createStyles = (c: ColorTokens) =>
     text: { ...typography.body },
     textMine: { color: c.onBubbleMine },
     textTheirs: { color: c.onBubbleTheirs },
+    deletedLine: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    deletedText: { fontStyle: 'italic' },
+    deletedMine: { color: c.onBubbleMineMuted },
+    deletedTheirs: { color: c.onBubbleTheirsMuted },
     pressed: { opacity: PRESSED_OPACITY },
     // Véu do toque longo sobre o balão, não sobre a linha (screens.md §24.1).
     overlay: { ...StyleSheet.absoluteFill, backgroundColor: c.pressedOverlay },

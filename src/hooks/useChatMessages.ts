@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { chatIdFor } from '../lib/keys';
 import type { LoadedMessage } from '../lib/loaded-messages';
 import type { Message } from '../modules/chat/chat.schema';
 import {
@@ -38,6 +39,7 @@ export function useChatMessages(partnerUid: string) {
   );
 
   const timeline = useMessageTimeline({
+    chatId: chatIdFor(uid, partnerUid),
     isLiveReady,
     liveMessages: isLiveReady ? live.data.messages : NO_MESSAGES,
     hiddenIds: isLiveReady ? live.data.hiddenIds : NO_HIDDEN_IDS,

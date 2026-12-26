@@ -146,16 +146,18 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
     summaryLastMessageId,
     isReadOnly,
     draft,
+    messages,
   });
   // Editando, o texto do campo não é uma nova mensagem: sem "digitando…" (P-PRS-D3 = A).
   const isEditing = edit.composerEditing !== undefined;
   useTypingSender(chatId, canType && !isEditing, draft.text);
   // "Apagar para mim" vale também em conversa somente leitura e com bloqueio
-  // (W16); "Editar", não (Q-MSG-11 = A).
+  // (W16); "Editar" e "Apagar para todos", não (BR-MSG-013).
   const messageMenu = useMessageMenu(chatId, summaryLastMessageId, {
     // Enquanto os contatos carregam, também sem "Editar" (D51).
     isReadOnly: access !== 'open',
     onEdit: edit.start,
+    recipients,
   });
   const readOnlyNotice = useReadOnlyNotice(
     { id: contactId, name },

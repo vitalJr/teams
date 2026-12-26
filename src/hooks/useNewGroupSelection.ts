@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import {
   GROUP_LIMIT_MESSAGE,
   keepContacts,
+  MAX_SELECTED_CONTACTS,
   toggleSelected,
 } from '../lib/new-group';
 import { sortByName, withPublicProfiles } from '../lib/public-profiles';
@@ -20,8 +21,13 @@ const contactUid = (contact: Contact) => contact.id;
  * Passo 1 do Novo grupo (screens.md §26.2): meus contatos (BR-GRP-002; quem
  * bloqueou ou foi bloqueado já não é contato, BR-GRP-006) em ordem alfabética
  * pelo nome exibido, a busca e a seleção de até 19 (FR-GRP-001).
+ * Em Adicionar membros (§29.5): sem `excludedUids` (membros ativos) e com
+ * `limit` = 20 − ativos.
  */
-export function useNewGroupSelection() {
+export function useNewGroupSelection({
+  excludedUids,
+  limit = MAX_SELECTED_CONTACTS,
+}: { excludedUids?: ReadonlySet<string>; limit?: number } = {}) {
   const contacts = useContacts();
   const publicProfiles = usePublicProfiles(
     contacts.status === 'ready' ? contacts.data.map(contactUid) : [],
@@ -34,10 +40,16 @@ export function useNewGroupSelection() {
     () =>
       contacts.status === 'ready'
         ? sortByName(
-            withPublicProfiles(contacts.data, publicProfiles, contactUid),
+            withPublicProfiles(
+              contacts.data.filter(
+                contact => excludedUids?.has(contact.id) !== true,
+              ),
+              publicProfiles,
+              contactUid,
+            ),
           )
         : [],
-    [contacts, publicProfiles],
+    [contacts, publicProfiles, excludedUids],
   );
   const contactsById = useMemo(
     () => new Map(allContacts.map(contact => [contact.id, contact])),
@@ -67,7 +79,7 @@ export function useNewGroupSelection() {
 
   const toggle = useCallback(
     (selectedUid: string) => {
-      const change = toggleSelected(selected, selectedUid);
+      const change = toggleSelected(selected, selectedUid, limit);
       if (change.isOverLimit) {
         showSnackbar({
           message: GROUP_LIMIT_MESSAGE,
@@ -77,7 +89,7 @@ export function useNewGroupSelection() {
       }
       setChosen(change.selected);
     },
-    [selected, showSnackbar],
+    [selected, limit, showSnackbar],
   );
 
   return {

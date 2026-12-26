@@ -260,12 +260,22 @@ conversations/u/c/lastMessage      = novoTexto     // para mim e para cada outro
 - Leitura: a edição chega pela página em tempo real (as 50 mais recentes). **O listener por id da A14 não existe no app** (revisão de 2026-12-26): uma mensagem editada que só está carregada por "carregar mais antigas" (mais de 50 mensagens em 15 min) só mostra o texto novo ao reabrir o chat. Aceito para o STEP-MSG-02 (raro e sem dado falso: é o texto anterior do próprio autor). **Obrigatório no STEP-MSG-03:** criar a A14 (listener por id para as mensagens carregadas fora da página em tempo real com `createdAt > agora do servidor − 60 min`), senão o conteúdo apagado para todos continuaria visível para quem já o carregou.
 - Recusa por bloqueio ou contato removido (o app só sabe depois da negação): se o prazo ainda não venceu pelo relógio do servidor (`.info/serverTimeOffset`), mostrar o motivo do envio recusado ("Vocês não são mais contatos.", o mesmo texto neutro do envio, sem revelar o bloqueio), não o texto do prazo. Zod: `editedAt` opcional; o balão mostra "(editada)" quando existe.
 
-**W15 — Apagar para todos** (FR-MSG-003). Até 60 min.
+**W15 — Apagar para todos** (FR-MSG-003; STEP-MSG-03, regras em [rules-design](rules-design.md) §22). Só minha mensagem `text` ou `image` (nunca `system`, BR-MSG-007), não apagada, com menos de 60 min (BR-MSG-003), e só se eu ainda posso enviar no chat (BR-MSG-013).
 ```
-messages/c/m       = { senderUid: me, type, createdAt: <original>, deletedAt: TS }   // remove text, image, editedAt
-attachments/c/m    = null                                                           // se type === 'image'
-// se m é a mais recente: conversations/u/c/<P(m)> para cada participante ativo (lastMessageType 'deleted', lastMessage '')
+messages/c/m                       = { senderUid: me, type, createdAt: <original>, deletedAt: TS }   // nó inteiro: remove text, image, editedAt
+attachments/c/m                    = null                                                           // só se type === 'image' (obrigatório)
+// só se m é a última mensagem do chat (a mais nova da página em tempo real):
+conversations/u/c/lastMessage      = ''
+conversations/u/c/lastMessageType  = 'deleted'       // para mim e para cada outro participante ativo u (1:1: o outro; grupo: membros sem leftAt)
 ```
+- Basta trocar os 2 campos: `lastMessageId`, autor e `updatedAt` ficam (ordem e contador não mudam; nunca `INC`). A regra **exige** a prévia `deleted` no meu resumo e, no 1:1, no do outro, se eles apontam para `m` («NO_STALE_PREVIEW»); em grupo, o app inclui todos os ativos.
+- Imagem: mensagem e anexo **sempre** no mesmo `update` (a regra nega cada um sem o outro, BR-ATT-004). Depois: tirar `c/m` do cache de imagens (BR-ATT-010) e fechar o visualizador se estiver aberto (S-MSG-4, também quando a exclusão chega de outro autor).
+- **Corrida com mensagem nova** (como no W14): negado porque a prévia de alguém já não aponta para `m` → reler `messages/c/m` por id; se continua apagável, regravar **uma vez** só a mensagem (+ anexo) e o meu resumo **se** a minha página ainda mostra `m` como a última.
+- Prazo: o app esconde "Apagar para todos" a partir de 60 min pelo relógio do aparelho corrigido por `.info/serverTimeOffset`; negado por prazo → "O prazo para esta ação expirou." (§9). Negado por bloqueio/contato removido/saída: mesma regra do W14 (motivo do envio, sem revelar o bloqueio).
+- Sem conexão no toque: "Sem conexão com a internet." e nada muda (S-MSG-3). Mensagem em "falhou": não existe no servidor, sem "Apagar para todos".
+- **Leitura (A14, obrigatória neste passo):** listener por id `messages/c/{id}` para cada mensagem carregada **fora** da página em tempo real com `createdAt > agora do servidor − 60 min`; fechar quando passa de 60 min, ao sair do chat e da conta. Sem ela, quem carregou a mensagem por "carregar mais antigas" continuaria vendo o conteúdo apagado. Mensagem com `deletedAt` = "Mensagem apagada" para todos; tirar o texto do índice de busca das carregadas (`loaded-messages`).
+- Prévia em Conversas: `lastMessageType === 'deleted'` → "Mensagem apagada" (com "Você: " se `lastSenderUid === me`, conforme o UI); se `hiddenLastMessageId === lastMessageId`, continua sem prévia (BR-MSG-009). Avisos no app: exclusão não gera aviso.
+- **Custo:** 1 gravação de ~100 B + até 40 caminhos de prévia em grupo; A14 = até algumas dezenas de listeners pequenos e só por 60 min.
 
 **W16 — Apagar para mim** (FR-MSG-004, BR-MSG-009; **implementado nas regras no STEP-MSG-01**, testes em [rules-tests](rules-tests.md) §7)
 ```
@@ -283,11 +293,23 @@ update(ref(db), {
 - **Zod (MOB):** `HiddenMessagesSchema = z.record(PushId, z.literal(true))` para `hiddenMessages/me/c`; `ConversationSchema.hiddenLastMessageId = PushId.optional()` (README §3.2).
 - **Custo:** 1 gravação por "Apagar para mim"; leitura de ~30 B por escondida da conversa aberta; nenhuma leitura extra na aba Conversas.
 
-**W17 — Marcar como lida** (BR-UNR-005; ao abrir o chat e a cada mensagem recebida com o chat aberto)
+**W17 — Marcar como lida** (BR-UNR-005; ao abrir o chat e a cada mensagem recebida com o chat aberto e o app em primeiro plano; STEP-PRS-03, regras em [rules-design](rules-design.md) §23)
 ```
 conversations/me/c/unreadCount = 0
-chatReads/c/me                 = { lastReadAt: TS }   // fase 3; na fase 1 (STEP-GRP-02) só a linha de cima
+chatReads/c/me                 = { lastReadAt: TS }   // STEP-PRS-03; Q-DM-11 = B: só em chat em que posso enviar
 ```
+- Q-DM-11 = B: em chat somente leitura (ex-contato, bloqueio, saí do grupo) gravar **só** a primeira linha. Se o `update` for negado (a minha visão estava defasada), repetir **uma vez** só com `unreadCount = 0`. Com a variante A, sempre as duas linhas.
+- Gravar mesmo com as minhas confirmações desligadas (a regra esconde; §23.1 R3).
+- Para não multiplicar gravações em grupo cheio: no máximo 1 W17 por segundo por chat aberto (juntar as mensagens que chegam no intervalo); continua dentro dos 2 s do requisito.
+- **Publicação:** o app com a segunda linha só depois das regras de `chatReads` (antes, o W17 inteiro é negado e o contador não zera).
+
+**Lida no app (A24, STEP-PRS-03; leituras)**
+- Só se a **minha** `showReadReceipts !== false` (recíproco, BR-PRS-005); senão, nenhum listener e só ✓.
+- **1:1:** `onValue(chatReads/c/{outro})`. Valor: ✓✓ nas minhas mensagens com `createdAt <= lastReadAt` (BR-PRS-004); `null` = nada lido ainda. `permission_denied` (o outro desligou, chat somente leitura) = só ✓; reabrir quando mudar `privacySettings/{outro}` (já escutado para a presença) ou ao reabrir o chat.
+- **Grupo:** um `onValue(chatReads/g/{u})` por membro **ativo** `u ≠ me` (do listener de `chatMembers/g`, até 19). Se **qualquer** um for negado → nenhuma ✓✓ no grupo (BR-PRS-006; a regra nega quando `u` desligou). Senão, para cada minha mensagem: contam os ativos `u ≠ me` com `joinedAt <= createdAt` (BR-PRS-008, S-PRS-2); ✓✓ se todos têm `lastReadAt >= createdAt`; nenhum conta → ✓ (S-PRS-5). Membro que sai: fechar o listener dele e tirá-lo da conta (e do conjunto de negados). Negados: tentar de novo ao reabrir o chat e ao voltar ao primeiro plano (quem religou não avisa os não contatos; aceito).
+- Fechar tudo ao sair do chat e da conta. Ao mudar a minha preferência, fechar/reabrir.
+- **Zod (MOB):** `ChatReadSchema = z.object({ lastReadAt: z.number() })`; leitura tolerante (inválido = ausente).
+- **Custo:** até 19 listeners de ~40 B por grupo aberto; cada W17 de um membro gera 1 evento para cada membro com o chat aberto (~20 × 20 eventos de ~40 B por mensagem num grupo de 20 todo aberto ≈ 16 KB).
 
 **W18 — Arquivar / desarquivar** (FR-MSG-005; conferido no STEP-MSG-04, testes em [rules-tests](rules-tests.md) §6)
 ```
@@ -377,6 +399,15 @@ messages/g/m                   = { senderUid: me, type: 'system', event: 'adminP
 + prévias como em W24 (sem name)
 ```
 Não existe operação de rebaixar: a regra nega `admin` → `member` fora da readmissão (BR-GRP-012).
+
+**Corridas do STEP-GRP-05 (W21, W22, W24, W25; sem mudança de regra, rules-design §24).** A regra avalia contra o estado atual; em `permission_denied`, o app relê `chatMembers/g/me`, o alvo `chatMembers/g/x` e, no W24, `chats/g/name`, e decide:
+- Eu não sou mais admin ativo (outro admin me removeu, BA-3) → "Você não é mais administrador." e nada muda.
+- W21: `x` já está ativo (outro admin o adicionou no mesmo instante) → sem efeito, sem erro (§9 "Adicionar quem já é membro"). `x` deixou de ser contato ou houve bloqueio → mensagem de erro do UI.
+- W25: `x` já é admin ou saiu → sem efeito, sem erro (S-GRP-1).
+- W22: `x` já tem `leftAt` (saiu ou foi removido no mesmo instante) → sem efeito, sem erro (Q-DM-12 = A).
+- W24: `chats/g/name` já é o nome pedido → sem efeito; outro nome → mostrar o nome atual.
+- Prévias: um membro adicionado ou removido no mesmo instante faz a operação ser negada como no W12; reler `chatMembers/g` e repetir **uma vez** com a lista nova, se a ação ainda faz sentido.
+- Limites só no app (BR-GRP-010): adicionar até 20 ativos no total (contando os do mapa); remover é permitido mesmo abaixo de 3 ativos (Q-DM-13 = A).
 
 Formato das mensagens de sistema (regra `«SYSTEM_EVENT_OK»`): `groupCreated` e `groupRenamed` **sem** `targetUid`; os outros quatro **com** `targetUid`; `name` só em `groupRenamed`. Nunca `text` nem `image`. O texto exibido é montado no app (BA-5) com os nomes de `chatMembers/g/{uid}/name` (ator = `senderUid`, alvo = `targetUid`) e, no `groupRenamed`, o `name` da própria mensagem.
 

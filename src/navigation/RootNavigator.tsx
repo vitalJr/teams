@@ -17,9 +17,11 @@ import { BlockedUsersScreen } from '../screens/contacts/BlockedUsersScreen';
 import { ArchivedConversationsScreen } from '../screens/chat/ArchivedConversationsScreen';
 import { ChatScreen } from '../screens/chat/ChatScreen';
 import { GroupChatScreen } from '../screens/chat/GroupChatScreen';
+import { AddGroupMembersScreen } from '../screens/groups/AddGroupMembersScreen';
 import { GroupInfoScreen } from '../screens/groups/GroupInfoScreen';
 import { NewGroupNameScreen } from '../screens/groups/NewGroupNameScreen';
 import { NewGroupScreen } from '../screens/groups/NewGroupScreen';
+import { RenameGroupScreen } from '../screens/groups/RenameGroupScreen';
 import { ContactProfileScreen } from '../screens/contacts/ContactProfileScreen';
 import { CompleteProfileScreen } from '../screens/auth/CompleteProfileScreen';
 import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
@@ -149,6 +151,16 @@ export function RootNavigator() {
               name="GroupInfo"
               component={GroupInfoScreen}
               options={{ title: 'Dados do grupo', headerShadowVisible: false }}
+            />
+            <Stack.Screen
+              name="RenameGroup"
+              component={RenameGroupScreen}
+              options={{ title: 'Renomear grupo' }}
+            />
+            <Stack.Screen
+              name="AddGroupMembers"
+              component={AddGroupMembersScreen}
+              options={{ title: 'Adicionar membros' }}
             />
             <Stack.Screen
               name="ContactProfile"

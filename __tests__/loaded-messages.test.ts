@@ -295,3 +295,52 @@ describe('conversation search with loaded messages', () => {
     expect(perKeystrokeMs).toBeLessThan(300);
   });
 });
+
+describe('messages deleted for everyone (STEP-MSG-03)', () => {
+  it('should stop finding a message once it is deleted for everyone', () => {
+    const loaded = createLoadedMessages();
+    loaded.remember('me', 'ana_me', [textMessage(1, 'orçamento secreto')]);
+    loaded.remember('me', 'ana_me', [{ ...textMessage(1, ''), deletedAt: 5 }]);
+
+    expect(
+      loaded.getSnapshot().hasMatch('me', 'ana_me', needleOf('orçamento')),
+    ).toBe(false);
+  });
+
+  it('should ignore the text of a deleted message even if it comes', () => {
+    const loaded = createLoadedMessages();
+    loaded.remember('me', 'ana_me', [
+      { ...textMessage(1, 'orçamento secreto'), deletedAt: 5 },
+    ]);
+
+    expect(
+      loaded.getSnapshot().hasMatch('me', 'ana_me', needleOf('orçamento')),
+    ).toBe(false);
+  });
+});
+
+describe('forgetMessage (STEP-MSG-03, BR-SRC-010)', () => {
+  it('should stop finding a message deleted for everyone while the chat is closed', () => {
+    const loaded = createLoadedMessages();
+    loaded.remember('me', 'ana_me', [
+      textMessage(1, 'orçamento secreto'),
+      textMessage(2, 'orçamento aprovado'),
+    ]);
+
+    loaded.forgetMessage('me', 'ana_me', 'm1');
+
+    const snapshot = loaded.getSnapshot();
+    expect(snapshot.hasMatch('me', 'ana_me', needleOf('secreto'))).toBe(false);
+    expect(snapshot.hasMatch('me', 'ana_me', needleOf('aprovado'))).toBe(true);
+  });
+
+  it('should not notify when the message was not stored', () => {
+    const loaded = createLoadedMessages();
+    const listener = jest.fn();
+    loaded.subscribe(listener);
+
+    loaded.forgetMessage('me', 'ana_me', 'm9');
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+});

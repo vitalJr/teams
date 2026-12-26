@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ActionSheetItem } from '../components/ui';
 import { copyToClipboard } from '../lib/clipboard';
-import { confirmDestructive } from '../lib/confirm';
+import { chooseDestructive, confirmDestructive } from '../lib/confirm';
 import { OFFLINE_MESSAGE } from '../lib/errors';
+import { canDeleteForAll, type DeletableMessage } from '../lib/message-delete';
 import {
   canEditMessage,
   EDIT_EXPIRED_MESSAGE,
@@ -23,17 +24,27 @@ import {
 import { hideChatMessageForMe } from '../modules/chat/hidden-messages.service';
 import { useCurrentUser } from './useAuth';
 import { useIsConnected, useServerNow } from './useConnection';
+import { useDeleteForAll } from './useDeleteForAll';
 import { useSnackbar } from './useSnackbar';
 
-export type MenuTarget = MenuMessage & EditableMessage & { id: string };
+export type MenuTarget = MenuMessage &
+  EditableMessage &
+  DeletableMessage & { id: string };
 
-/** "Editar" (STEP-MSG-02): sem esta opção, o menu não tem o item. */
+/**
+ * "Editar" (STEP-MSG-02) e "Apagar para todos" (STEP-MSG-03): sem esta opção,
+ * o menu não tem "Editar" e "Apagar" é só para mim.
+ */
 export type MenuEditOptions = {
-  /** Conversa somente leitura: sem "Editar" (Q-MSG-11 = A). */
+  /** Conversa somente leitura: sem "Editar" nem "Apagar para todos" (BR-MSG-013). */
   isReadOnly: boolean;
   /** Entra no modo de edição com a mensagem escolhida. */
   onEdit: (message: MenuTarget) => void;
+  /** Os outros participantes ativos, para as prévias do W15. */
+  recipients: readonly string[];
 };
+
+const NO_RECIPIENTS: readonly string[] = [];
 
 const ICONS = {
   copy: 'copy-outline',
@@ -58,6 +69,12 @@ export function useMessageMenu(
   const serverNow = useServerNow();
   const isReadOnly = edit?.isReadOnly ?? true;
   const onEdit = edit?.onEdit;
+  const canOfferDeleteForAll = edit !== undefined;
+  const deleteForAll = useDeleteForAll(
+    chatId,
+    summaryLastMessageId,
+    edit?.recipients ?? NO_RECIPIENTS,
+  );
   // Calculado na hora (ao desenhar, abrir o menu e tocar), pelo relógio do servidor.
   const canEdit = useCallback(
     (message: MenuTarget) =>
@@ -127,18 +144,47 @@ export function useMessageMenu(
     [uid, chatId, summaryLastMessageId, showSnackbar],
   );
 
-  // BR-DSG-004. No STEP-MSG-01 só cabe "para mim" (D41).
-  const confirmHide = useCallback(
-    (message: MenuTarget) =>
-      confirmDestructive({
+  // BR-DSG-004. "Para todos" só quando vale agora (D56, §30.1); senão só "para mim".
+  const confirmDelete = useCallback(
+    (message: MenuTarget) => {
+      const canDeleteForEveryone =
+        canOfferDeleteForAll &&
+        canDeleteForAll(message, {
+          myUid: uid,
+          serverNow: serverNow(),
+          isReadOnly,
+        });
+      if (!canDeleteForEveryone) {
+        confirmDestructive({
+          title: 'Apagar mensagem?',
+          message: 'Ela será apagada só para você.',
+          confirmLabel: 'Apagar',
+          onConfirm: () => {
+            hide(message);
+          },
+        });
+        return;
+      }
+      chooseDestructive({
         title: 'Apagar mensagem?',
-        message: 'Ela será apagada só para você.',
-        confirmLabel: 'Apagar',
-        onConfirm: () => {
-          hide(message);
-        },
-      }),
-    [hide],
+        message: 'Escolha para quem apagar.',
+        choices: [
+          {
+            label: 'Apagar para todos',
+            onPress: () => {
+              deleteForAll(message);
+            },
+          },
+          {
+            label: 'Apagar para mim',
+            onPress: () => {
+              hide(message);
+            },
+          },
+        ],
+      });
+    },
+    [canOfferDeleteForAll, uid, serverNow, isReadOnly, hide, deleteForAll],
   );
 
   // O prazo é conferido de novo no toque: pode ter vencido com o menu aberto (§27).
@@ -160,10 +206,10 @@ export function useMessageMenu(
       } else if (option === 'edit') {
         startEditing(message);
       } else if (canDelete) {
-        confirmHide(message);
+        confirmDelete(message);
       }
     },
-    [copy, startEditing, confirmHide, canDelete],
+    [copy, startEditing, confirmDelete, canDelete],
   );
 
   const optionsFor = useCallback(

@@ -16,6 +16,7 @@ import {
   noticeDragOffset,
   noticeRelease,
 } from '../../lib/notice-gesture';
+import type { MessagePreview } from '../../lib/format';
 import type { NoticeLeaveReason, ShownNotice } from '../../lib/notice-slot';
 import {
   elevation,
@@ -37,7 +38,7 @@ export type InAppNoticeContent = {
   leading: InAppNoticeLeadingKind;
   title: string;
   text: string;
-  textIcon?: 'image-outline';
+  textIcon?: MessagePreview['icon'];
   /** Lido pelo leitor de tela ao aparecer e como rótulo do cartão. */
   announcement: string;
   hint: string;

@@ -283,7 +283,7 @@ O que isso impede: membro comum se promover ou readmitir; mexer no `joinedAt` (v
 
 ## 7. Mensagens e anexos
 
-> **Ramo de grupo:** o desenho fechado do STEP-GRP-03 está em §16.4–§16.5 (2026-12-25): `name` na mensagem `groupRenamed`, `targetUid` obrigatório/proibido por evento, eventos presos ao estado antigo. `«MSG_EDIT»`/`«MSG_DELETE_ALL»` abaixo continuam rascunho dos STEP-MSG-02/03.
+> **Ramo de grupo:** o desenho fechado do STEP-GRP-03 está em §16.4–§16.5 (2026-12-25): `name` na mensagem `groupRenamed`, `targetUid` obrigatório/proibido por evento, eventos presos ao estado antigo. `«MSG_EDIT»` fechado em §18; `«MSG_DELETE_ALL»` e o anexo fechados em §22 (2026-12-26; exige `«CAN_SEND»`, não `«PARTICIPANT»`).
 
 ```jsonc
 "messages": { "$chatId": {
@@ -422,6 +422,7 @@ O que isso impede: texto/data falsos no resumo do outro; inflar `unreadCount` se
 ## 9. Leitura, digitação, presença, privacidade
 
 ```jsonc
+// Rascunho: substituído pelo §23 (STEP-PRS-03).
 "chatReads": { "$chatId": { "$uid": {
   ".read":  "auth != null && (auth.uid === $uid || («PARTICIPANT» && root.child('privacySettings').child($uid).child('showReadReceipts').val() !== false && root.child('privacySettings').child(auth.uid).child('showReadReceipts').val() !== false))",
   ".write": "auth != null && auth.uid === $uid && (!newData.exists() || («ALIVE» && «PARTICIPANT»))",
@@ -452,7 +453,7 @@ O que isso impede: texto/data falsos no resumo do outro; inflar `unreadCount` se
 }},
 
 "privacySettings": { "$uid": {
-  ".read":  "auth != null && (auth.uid === $uid || «MUTUAL($uid)»)",   // PRS-03 reavalia para membros de grupo (BR-PRS-006)
+  ".read":  "auth != null && (auth.uid === $uid || «MUTUAL($uid)»)",   // PRS-03: sem mudança (§23.1 R1)
   ".write": "auth != null && auth.uid === $uid && (!newData.exists() || «ALIVE»)",
   ".validate": "newData.hasChildren(['showPresence','showReadReceipts','updatedAt']) && newData.child('updatedAt').val() === now",
   "showPresence":     { ".validate": "newData.isBoolean()" },
@@ -932,3 +933,153 @@ Desenho de 2026-12-26; não executado no emulador. Substitui o rascunho de §9 p
 Conferido em 2026-12-26 contra `database.rules.json` (STEP-GRP-03, publicado): W20 (criar), W23 (sair, inclusive último admin promovendo o mais antigo e último membro encerrando o grupo) e o W2 com `chatMembers/{g}/me/name` já são aceitos pelas regras de §16. "Dados do grupo" só lê `chats/{g}` e `chatMembers/{g}` (já liberados). O passo só acrescenta testes com os **mapas exatos do app** ([rules-tests](rules-tests.md) §9.2). Se algum desses testes falhar, o passo passa a ter mudança de regra e volta ao DADOS.
 
 **Revisão da implementação (2026-12-26):** confirmado sem mudança em `database.rules.json`; 16 testes com os mapas exatos de `src/modules/groups/group.writes.ts` (W20, W23 com promoção do ativo de menor `joinedAt`, desempate pelo uid, último membro, parte de grupos do W2). Aceitos: cópia do nome do membro só quando o perfil público do contato foi lido (sem ela, a entrada fica sem `name` e a interface mostra "Membro do grupo"); W2 sem as cópias quando a leitura dos grupos ativos falha (write-sets W2); saída relendo os membros na confirmação e repetindo uma vez se negada.
+
+## 21. Onda 16: ordem, arquivos e publicação
+
+Revisão de 2026-12-26. **Validado num rascunho fora do repositório** (cópia do `database.rules.json` atual + as mudanças de §22 e §23 + 25 testes de sonda, emulador do Database com JDK 21): os 452 testes atuais e os 25 novos passam (477). A variante A da Q-DM-11 (§23) também foi rodada: só os casos que dependem da escolha mudam.
+
+| Passo | Nós de `database.rules.json` que muda | Arquivo de testes (namespace próprio) |
+|---|---|---|
+| STEP-GRP-05 | **nenhum** (§24) | `rules-tests/groups-admin.rules.test.mts` (`demo-teams-groups-admin`) |
+| STEP-MSG-03 | `messages/$chatId/$messageId` (`.write`, `.validate`, `deletedAt` novo), `attachments/$chatId/$messageId/.write`, `conversations/$uid/$chatId/.validate` (só `«PREVIEW_OK»`) | `rules-tests/delete.rules.test.mts` (`demo-teams-delete`) |
+| STEP-PRS-03 | só o nó novo `chatReads` (raiz), inserido **logo depois de `typing`** | `rules-tests/reads.rules.test.mts` (`demo-teams-reads`) |
+
+- **Ordem MSG-03 × PRS-03:** as chaves do JSON não se cruzam, então podem ser desenvolvidos em paralelo. **Merge: STEP-MSG-03 primeiro, STEP-PRS-03 depois** (ordem sequencial do índice §4.3; o MSG-03 mexe em regras existentes e é o de maior risco). Quem mergear depois roda `npm run test:rules` sobre o arquivo combinado. GRP-05 não muda regras e pode entrar em qualquer ordem, mas seus testes precisam passar **depois** do MSG-03 (que reestrutura o `.validate` de `messages`, onde ficam as mensagens de sistema).
+- **MSG-02 → MSG-03:** sequenciais (mesma regra de `messages`); o §22 parte do texto do §18 já aplicado.
+- **Publicação:** as mudanças da onda 16 só **acrescentam** permissões (nada aceito hoje passa a ser negado; conferido pelos 452 testes). O arquivo é cumulativo: publicar a onda 16 publica também a onda 15.
+  - **PRS-03:** o app que grava `chatReads/c/me` no W17 **só pode ser publicado depois** das regras de `chatReads` (antes, a linha nega o W17 inteiro e o contador de não lidas deixa de zerar).
+  - **MSG-03:** o app antes das regras só falharia ao apagar (sem regressão); publicar regras antes ou junto.
+  - **Onda 15:** publicada. Conferido em 2026-12-26: as regras em vigor em `teams-fc3ac` são idênticas ao `database.rules.json` do `master` (onda 15). A onda 16 parte desse estado; nada da onda 15 a publicar antes.
+
+## 22. STEP-MSG-03 (DM-11, W15, V7): apagar para todos
+
+Desenho de 2026-12-26, validado no rascunho (§21). Substitui o rascunho `«MSG_DELETE_ALL»` de §7.
+
+### 22.1 Decisões
+
+| # | Decisão | Por quê |
+|---|---|---|
+| D1 | `«MSG_DELETE_ALL»` exige `«CAN_SEND»` (o mesmo do envio e da edição), não `«PARTICIPANT»` como no rascunho. | BR-MSG-013 (Q-MSG-11 = A): sem "Apagar para todos" em chat somente leitura (ex-contato, bloqueio, saí do grupo). `«ALIVE»` cobre a BR-MSG-006. |
+| D2 | Tipos apagáveis em lista positiva: `text` ou `image`. | BR-MSG-007 (sistema nunca); um tipo futuro nasce negado. |
+| D3 | Forma da apagada: só `senderUid`, `type`, `createdAt` (originais) e `deletedAt === now`; nada de `text`, `image`, `editedAt`, `event`, `targetUid`, `name`. Não se cria mensagem já apagada (`data.exists()`). Apagada não volta, não é editada, não é apagada de novo. | BR-MSG-003, S-MSG-2. |
+| D4 | Imagem apagada **exige** o anexo ausente no estado final; o anexo só pode ser apagado se a mensagem de mesmo id recebe `deletedAt === now` na mesma operação e é `image` (premissa **V7 confirmada no rascunho**: a regra navega `newData.parent()` a partir do nó apagado). | BR-ATT-004: os dois juntos, nunca um sem o outro. |
+| D5 | `«NO_STALE_PREVIEW»`: se o **meu** resumo (1:1 e grupo) ou o do **outro** (1:1) aponta para a mensagem apagada, ele precisa ficar com `lastMessageType: 'deleted'` na mesma operação. | BR-MSG-003 ("o conteúdo sai do banco"): sem isso, um app com a página defasada deixaria o texto apagado na prévia. Em grupo a regra não consegue listar os membros; ali vale o mapa do app (os envios atômicos garantem que todos os ativos apontam para a mesma última mensagem). |
+| D6 | O contador de não lidas **não muda** ao apagar (`«UNREAD_OK»` do §18 já mantém). | A mensagem continua como um balão "Mensagem apagada"; quem não é o dono não consegue saber se o outro já a leu. Limitação técnica registrada (não há como decrementar com segurança). |
+| D7 | `hiddenLastMessageId` e `hiddenMessages` não mudam. | BR-MSG-009: continua sem prévia para quem a escondeu. |
+
+### 22.2 `messages/$chatId/$messageId`
+
+**`.write`** — no ramo de alteração do §18, trocar
+
+```
+data.child('type').val() === 'text' && !data.child('deletedAt').exists() && now - data.child('createdAt').val() <= 900000
+```
+por
+```
+!data.child('deletedAt').exists() && (newData.child('deletedAt').exists()
+   ? ((data.child('type').val() === 'text' || data.child('type').val() === 'image') && now - data.child('createdAt').val() <= 3600000)   // «MSG_DELETE_ALL», 60 min
+   : (data.child('type').val() === 'text' && now - data.child('createdAt').val() <= 900000))                                         // «MSG_EDIT», 15 min
+```
+O resto do ramo (`data.exists() && senderUid === auth.uid && … && «CAN_SEND»`) não muda.
+
+**`.validate`** — envolver a expressão atual depois de `hasChildren([...]) &&`:
+
+```
+newData.hasChildren(['senderUid','type','createdAt'])
+&& (newData.hasChild('deletedAt')
+     ? «DELETED_SHAPE»
+     : (<«SHAPE_GRP03» de hoje> && (data.exists() ? newData.child('editedAt').val() === now : !newData.hasChild('editedAt'))))
+```
+
+`«DELETED_SHAPE»` (`N` = `newData.parent().parent().parent()`, `«PEER»` como em §1):
+```
+data.exists()
+&& !newData.hasChild('text') && !newData.hasChild('image') && !newData.hasChild('editedAt')
+&& !newData.hasChild('event') && !newData.hasChild('targetUid') && !newData.hasChild('name')
+&& (newData.child('type').val() === 'image'
+      ? !N.child('attachments').child($chatId).child($messageId).exists()
+      : newData.child('type').val() === 'text')
+&& «NO_STALE_PREVIEW»
+```
+`«NO_STALE_PREVIEW»`:
+```
+(N.child('conversations').child(auth.uid).child($chatId).child('lastMessageId').val() !== $messageId
+   || N.child('conversations').child(auth.uid).child($chatId).child('lastMessageType').val() === 'deleted')
+&& (!«DIRECT»
+   || N.child('conversations').child(«PEER»).child($chatId).child('lastMessageId').val() !== $messageId
+   || N.child('conversations').child(«PEER»).child($chatId).child('lastMessageType').val() === 'deleted')
+```
+
+**Filho novo** (antes de `$other`): `"deletedAt": { ".validate": "newData.isNumber() && newData.val() === now" }`.
+
+`senderUid`, `type`, `createdAt`: sem mudança (já exigem autor, tipo igual e `createdAt` original). Leituras: sem mudança.
+
+### 22.3 `attachments/$chatId/$messageId/.write`
+
+```
+auth != null && (newData.exists()
+   ? (<criação de hoje, sem mudança>)
+   : (N.child('messages').child($chatId).child($messageId).child('deletedAt').val() === now
+      && root.child('messages').child($chatId).child($messageId).child('type').val() === 'image'))
+```
+O autor, o prazo e `«CAN_SEND»` vêm da regra da mensagem, que é avaliada porque ela muda na mesma operação. `.validate` não roda em exclusão. `.read`: sem mudança (anexo ausente = `null`).
+
+### 22.4 `conversations/$uid/$chatId/.validate` (`«PREVIEW_OK»`)
+
+1. `«PREVIEW_REWRITE»` (§18) ganha a exclusão: trocar `MSG.child('editedAt').val() === now` por `(MSG.child('editedAt').val() === now || MSG.child('deletedAt').val() === now)`.
+2. A comparação de tipo e texto passa a ser:
+```
+(MSG.child('deletedAt').exists()
+   ? (newData.child('lastMessageType').val() === 'deleted' && newData.child('lastMessage').val() === '')
+   : (<comparação de hoje: tipo === MSG.type && lastMessage === (MSG.text existe ? MSG.text : '')>))
+```
+`«UNREAD_OK»`, `«OWNER_ONLY_OK»`, `«NAME_KEEP_OK»`: sem mudança. Sem índice novo.
+
+### 22.5 Zod e app (resumo; detalhes em write-sets W15)
+
+`MessageSchema.deletedAt = z.number().optional()`; mensagem com `deletedAt` = "Mensagem apagada" (ignorar `text`/`image` se vierem). `ConversationSchema.lastMessageType` já aceita `'deleted'`. **A14 obrigatória neste passo** (write-sets W14/W15).
+
+## 23. STEP-PRS-03 (DM-10, W17 completo): `chatReads`
+
+Desenho de 2026-12-26, validado no rascunho (§21). Substitui o rascunho de §9 para `chatReads`. **Q-DM-11 = B** (decisão do usuário, 2026-12-26; README §12): vale o texto abaixo. A variante A fica só como registro.
+
+### 23.1 Decisões
+
+| # | Decisão | Por quê |
+|---|---|---|
+| R1 | `privacySettings` **não muda** (dono e contatos nos dois lados). Para a BR-PRS-006 em grupo, o app usa a própria regra de `chatReads`: a leitura de `chatReads/g/u` é **negada** quando `u` (ou eu) desligou as confirmações; negado = "alguém desligou" → nenhuma ✓✓ no grupo. | As regras leem `privacySettings` de qualquer um, mesmo que o leitor não possa. Evita abrir `privacySettings` a qualquer logado (revelaria também `showPresence`) e evita copiar a preferência em `chatMembers` (cópia a sincronizar em até N grupos no W28). O que se revela aos membros é só o bit exigido pela BR-PRS-006. |
+| R2 | Um valor por pessoa e conversa (`lastReadAt === now`), sobrescrito; sem histórico. | D5 (fonte única de "lido até"); minimização. |
+| R3 | O W17 grava `chatReads` mesmo com as minhas confirmações desligadas; a reciprocidade é só na leitura. | Mais simples; ao religar, o efeito é o mesmo de gravar só na próxima leitura (qualquer leitura nova cobre as mensagens anteriores). |
+| R4 | Leitura de outro uid só por id (`chatReads/c/u`); sem `.read` em `chatReads/c` nem na raiz. No 1:1, só o `$uid` do outro participante. | Regras não filtram; o app abre um listener por membro (A24). |
+| R5 | (Q-DM-11 = B, decidida em 2026-12-26) Ler e gravar o `lastReadAt` de outros só em chat em que posso enviar (`«CAN_SEND»`; grupo: membro ativo). O dono sempre lê e apaga o próprio. | Bloqueio, contato removido e saída do grupo param de expor quando a pessoa lê, como a presença (§9 dos requisitos de PRS). |
+
+### 23.2 Regra
+
+```jsonc
+"chatReads": { "$chatId": { "$uid": {
+  ".read":  "auth != null && (auth.uid === $uid || («RR_GATE» && («DIRECT» ? $uid === «PEER» : true) && root.child('privacySettings').child($uid).child('showReadReceipts').val() !== false && root.child('privacySettings').child(auth.uid).child('showReadReceipts').val() !== false))",
+  ".write": "auth != null && auth.uid === $uid && (!newData.exists() || «RR_WRITE»)",   // apagar o próprio: sempre (W30)
+  ".validate": "newData.hasChildren(['lastReadAt'])",
+  "lastReadAt": { ".validate": "newData.isNumber() && newData.val() === now" },
+  "$other": { ".validate": false }
+}}}
+```
+- **Variante B (recomendada):** `«RR_GATE»` = o `«CAN_SEND»` sem `«ALIVE»` (1:1: guarda canônica, contato nos dois lados, sem bloqueio nos dois sentidos, outro sem `deletedUsers`; grupo: `ACTIVE_ME`); `«RR_WRITE»` = `«CAN_SEND»` (o mesmo texto do `.write` de `typing`, §19).
+- **Variante A:** `«RR_GATE»` = `(«DIRECT» ? GUARD_1_1 : ME.exists())` (participou: histórico); `«RR_WRITE»` = `«ALIVE» && «RR_GATE»`.
+- No emulador: um listener aberto em `chatReads/c/alice` é **cancelado na hora** quando Alice desliga as confirmações (testado no rascunho), como em `presence`.
+- Sem índice. Retenção: enquanto a conversa existir; W30 já apaga `chatReads/{c}/me` (anonimização do comportamento).
+
+## 24. STEP-GRP-05: sem mudança de regras nem de índices
+
+Conferido em 2026-12-26 contra o `database.rules.json` atual (onda 15) e repetido no rascunho com as mudanças de §22 e §23: W21, W22, W24 e W25 são aceitos pelas regras de §16 sem mudança.
+
+| Operação | O que a regra já garante | Só no app |
+|---|---|---|
+| W21 adicionar / readmitir | admin ativo (estado antigo); contato nos dois lados; sem bloqueio em nenhum sentido; conta não excluída; `role: 'member'`; `joinedAt === now`; readmissão tira `leftAt` (nó inteiro); `memberAdded` preso à entrada nova; resumo e nome do grupo no resumo do novo membro; quem já é ativo: negado (muda `joinedAt`) | até 20 membros ativos (BR-GRP-001/010, sem `numChildren()`); não oferecer quem já é membro, bloqueados e não contatos |
+| W22 remover | admin ativo; `leftAt === now` só uma vez; `memberRemoved` com alvo ≠ eu e ativo no estado antigo; resumo do removido só com a mensagem da própria remoção; segunda remoção simultânea negada (BA-3) | "Você não é mais administrador."; mínimo de membros (Q-DM-13) |
+| W24 renomear | admin ativo; nome 1–60 sem espaço nas pontas; `groupRenamed` exige nome diferente e `name` igual ao novo; `name` dos resumos só por admin e igual a `chats/g/name` | "Salvar" desabilitado com o mesmo nome |
+| W25 promover | admin ativo; só `member` → `admin` de membro sem `leftAt`; `adminPromoted` preso à mudança; sem rebaixar (BR-GRP-012) | sem opção para quem já é admin ou saiu |
+
+- Corridas (todas negadas pela regra; o app relê e decide a mensagem): ver write-sets W21–W25.
+- Limitações aceitas (G12): os limites 3–20 e "sempre um admin" ficam no app; a regra não exige que a mudança venha com a mensagem de sistema (o app grava as duas no mesmo `update`).
+- Se algum teste de §9.3 do rules-tests falhar, o passo passa a ter mudança de regra e volta ao DADOS.

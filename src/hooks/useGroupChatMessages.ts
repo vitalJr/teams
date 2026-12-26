@@ -51,6 +51,7 @@ export function useGroupChatMessages(groupId: string) {
 
   const liveMessages = isLiveReady ? live.data.messages : NO_MESSAGES;
   const timeline = useMessageTimeline({
+    chatId: groupId,
     isLiveReady,
     liveMessages,
     hiddenIds: isLiveReady ? live.data.hiddenIds : NO_HIDDEN_IDS,

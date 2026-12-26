@@ -62,6 +62,25 @@ export function absorbLive<M extends PagedMessage>(
   return { ...history, older: mergeMessages(history.older, live) };
 }
 
+/**
+ * A versão nova de uma mensagem já carregada (A14: editada ou apagada para
+ * todos fora da página em tempo real). Sem ela no histórico, nada muda.
+ */
+export function replaceOlderMessage<M extends PagedMessage>(
+  history: MessageHistory<M>,
+  message: M,
+): MessageHistory<M> {
+  if (!history.older.some(olderMessage => olderMessage.id === message.id)) {
+    return history;
+  }
+  return {
+    ...history,
+    older: history.older.map(olderMessage =>
+      olderMessage.id === message.id ? message : olderMessage,
+    ),
+  };
+}
+
 export function startLoading<M extends PagedMessage>(
   history: MessageHistory<M>,
   live: readonly M[],

@@ -1,7 +1,7 @@
 # Online, visto por último, digitando e confirmação de leitura
 
 > Proposta aprovada: **#13**. Prefixo de IDs: `PRS`. Fase: **3**.
-> Status: **pronto para design e desenvolvimento**. **2026-12-18:** passos definidos (STEP-PRS-01 a 03, §13). **2026-12-21:** Q-PRS-1 = A (BR-PRS-007) e Q-PRS-2 = A (BR-PRS-008, S-PRS-2 reescrita); nenhum passo bloqueado. Q-PRS-3 = A (S-PRS-3 a S-PRS-5 confirmadas). Sem perguntas em aberto. **STEP-PRS-01 concluído em 2026-12-21 (PR #63).** **2026-12-26:** STEP-PRS-02 implementado (onda 15); teste manual do dono aprovado em 2026-12-26; regras ainda não publicadas no projeto real; PR em preparação.
+> Status: **pronto para design e desenvolvimento**. **2026-12-18:** passos definidos (STEP-PRS-01 a 03, §13). **2026-12-21:** Q-PRS-1 = A (BR-PRS-007) e Q-PRS-2 = A (BR-PRS-008, S-PRS-2 reescrita); nenhum passo bloqueado. Q-PRS-3 = A (S-PRS-3 a S-PRS-5 confirmadas). Sem perguntas em aberto. **STEP-PRS-01 concluído em 2026-12-21 (PR #63).** **2026-12-26:** STEP-PRS-02 concluído (onda 15, PR #70, merge 7c91ac9; regras publicadas em `teams-fc3ac`). Decisões da onda 16 registradas (P-PRS-D4 = Q-DM-11 = B; BR-PRS-011 nova; S-PRS-7 a S-PRS-10 confirmadas): STEP-PRS-03 pronto para desenvolvimento. Sem perguntas em aberto.
 
 ## 1. Visão geral
 
@@ -58,6 +58,8 @@ O usuário abre o chat com B. O cabeçalho mostra "online", ou "visto por últim
 - Dado uma mensagem minha enviada, então ela mostra ✓.
 - Dado que B abriu a conversa depois da mensagem, então ela mostra ✓✓ na cor de destaque.
 - Dado uma mensagem minha num grupo, então ela mostra ✓✓ só quando todos os membros que contam a leram (BR-PRS-008). Exemplo: mensagem às 10:00 num grupo com Ana, Bruno e Pedro; Pedro entrou às 10:05 e Ana saiu às 10:10 → fica ✓✓ quando Bruno a ler.
+- Dado um chat somente leitura (1:1 com contato removido ou bloqueio em qualquer sentido; grupo de que saí ou fui removido), então todas as minhas mensagens nele mostram só ✓, inclusive as que já mostravam ✓✓, e o meu horário de leitura deixa de ser gravado e lido ali (BR-PRS-011, P-PRS-D4 = Q-DM-11 = B, 2026-12-26).
+- Dado que o outro (ou um membro do grupo) religou as confirmações, então as ✓✓ voltam quando eu reabrir o chat ou o app voltar para o primeiro plano (S-PRS-9).
 
 **FR-PRS-004 — Privacidade** (BR-PRS-005)
 - Na aba Conta (Minha conta) → Privacidade, posso desligar "Mostrar online e visto por último" e "Confirmações de leitura" (ambos ligados por padrão).
@@ -75,6 +77,7 @@ O usuário abre o chat com B. O cabeçalho mostra "online", ou "visto por últim
 - **BR-PRS-005.** As preferências de privacidade são recíprocas. "Digitando" não pode ser desligado.
 - **BR-PRS-010.** Mudar uma chave de privacidade ("Mostrar online e visto por último" ou "Confirmações de leitura") exige conexão no momento do toque; sem conexão a chave não muda e aparece "Sem conexão com a internet." (P-PRS-D2 = A; mesmo padrão da S-MSG-3). A chave só muda na tela depois que o servidor confirma a gravação (não há mudança otimista; decisão do usuário em 2026-12-21, no STEP-PRS-01). Exemplo: modo avião, toco em "Mostrar online e visto por último" (ligada) → continua ligada e vejo a mensagem.
 - **BR-PRS-007.** "Digitando" em grupo mostra quem digita, sem contar comigo (Q-PRS-1 = A), no subtítulo do chat do grupo e no lugar da prévia em Conversas: 1 pessoa → "{nome} está digitando…"; 2 → "{nome1} e {nome2} estão digitando…"; 3 ou mais → "{n} pessoas estão digitando…". O nome é o mesmo exibido nas mensagens do grupo (BR-PRF-006). Com 2 pessoas, os nomes aparecem na ordem em que começaram a digitar (S-PRS-3, confirmada em 2026-12-21). No 1:1 o texto continua "digitando…". Cada pessoa segue a BR-PRS-003 (1 gravação a cada 3 s, expira em 5 s).
+- **BR-PRS-011.** A confirmação de leitura só funciona em chat em que posso enviar (P-PRS-D4 = Q-DM-11 = B, 2026-12-26; como a presença e o "digitando"). A partir do momento do bloqueio (em qualquer sentido), da remoção do contato ou da minha saída/remoção do grupo, ninguém lê nem grava o horário de leitura dos outros naquele chat; o app não grava o meu `lastReadAt` ali (o contador de não lidas continua zerando ao abrir, BR-UNR-005); as minhas mensagens nesse chat mostram só ✓. Exemplo: B leu minha mensagem (✓✓); eu bloqueio B → a mensagem passa a mostrar ✓; B não vê mais quando eu leio. Se o chat voltar a permitir envio (desbloqueio, nova amizade, readmissão), as ✓✓ voltam conforme a BR-PRS-004/008.
 - **BR-PRS-008.** Em grupo, uma mensagem minha fica ✓✓ quando todos os membros que contam a leram (`lastReadAt` ≥ `createdAt`), respeitando a BR-PRS-006 (Q-PRS-2 = A). Contam os membros ativos agora (sem saída), exceto o autor, cuja entrada atual (`joinedAt`) é anterior ou igual ao `createdAt` da mensagem (os que podem vê-la, BR-GRP-003). Quem entrou depois, quem saiu ou foi removido e quem foi readmitido depois da mensagem não contam. Exemplo: mensagem às 10:00; Pedro entrou às 10:05 → não conta; Ana saiu às 10:10 → não conta; Bruno (desde 09:00) leu às 10:20 → ✓✓ às 10:20. Se nenhum membro conta, a mensagem fica com ✓ (S-PRS-5, confirmada em 2026-12-21).
 
 ## 8. Dados
@@ -95,6 +98,9 @@ O usuário abre o chat com B. O cabeçalho mostra "online", ou "visto por últim
 | Conta excluída | Sem presença. O cabeçalho mostra "Esta conta foi excluída." |
 | Grupos | O "visto por último" não aparece em grupos. "Lida" em grupo = lida por todos os membros que contam (BR-PRS-008, S-PRS-2). |
 | Membro sai ou é removido enquanto digita | O nome dele some do "digitando" em até 5 s (BR-PRS-003). |
+| Chat somente leitura (bloqueio, contato removido, saí ou fui removido do grupo) | Minhas mensagens mostram só ✓; ninguém lê nem grava horário de leitura ali (BR-PRS-011). |
+| Desligo "Confirmações de leitura" | Meu horário de leitura continua gravado, mas ninguém o lê e eu não leio o dos outros (S-PRS-7, BR-PRS-005). |
+| Outro religa as confirmações com meu chat aberto | As ✓✓ voltam ao reabrir o chat ou ao voltar ao primeiro plano (S-PRS-9). |
 
 ## 10. Integrações
 
@@ -112,6 +118,10 @@ Realtime Database (detecção de desconexão pelo servidor).
 - S-PRS-3 (**confirmada em 2026-12-21**, Q-PRS-3 = A): com 2 pessoas digitando no grupo, os nomes aparecem na ordem em que começaram a digitar.
 - S-PRS-4 (**confirmada em 2026-12-21**, Q-PRS-3 = A): em grupo, "digitando" é visto por todos os membros ativos, mesmo os que não são meus contatos e mesmo quem eu bloqueei (como as mensagens, FR-GRP-005). O §3 foi corrigido (antes dizia "apenas para os contatos" também para "digitando").
 - S-PRS-5 (**confirmada em 2026-12-21**, Q-PRS-3 = A): se nenhum membro conta para uma mensagem (todos os outros entraram depois dela ou saíram), ela fica com ✓.
+- S-PRS-7 (**confirmada em 2026-12-26**, suposição do DADOS, rules-design §23 R3): com as minhas confirmações desligadas, o app continua gravando o meu horário de leitura (W17); a reciprocidade vale só na leitura (ninguém o lê, eu não leio o dos outros). Ao religar, os outros passam a ver ✓✓ até onde li, inclusive o que li com a opção desligada (o mesmo que aconteceria na minha próxima leitura).
+- S-PRS-8 (**confirmada em 2026-12-26**, suposição do DADOS): o horário de leitura é gravado no máximo 1 vez por segundo por chat aberto (várias mensagens recebidas no mesmo segundo geram 1 gravação); o ✓ → ✓✓ continua aparecendo em até 2 s (STEP-PRS-03).
+- S-PRS-9 (**confirmada em 2026-12-26**, suposição do DADOS): quando alguém religa as confirmações, o app só percebe ao reabrir o chat ou ao voltar ao primeiro plano (não há atualização com o chat aberto).
+- S-PRS-10 (**confirmada em 2026-12-26**, suposição do DADOS, rules-design §23 R1; privacidade): o app nunca mostra quem desligou as confirmações num grupo (só aplica a BR-PRS-006), mas um membro com conhecimento técnico consegue descobrir quais membros as desligaram (só essa informação, sem revelar a presença). Aceito para não abrir a todos os usuários as preferências de privacidade nem copiá-las em cada grupo.
 - S-PRS-6 (**aceita em 2026-12-26**, STEP-PRS-02, com a aprovação do teste do dono): "digitando" é calculado a partir do texto do rascunho no composer (enviado quando o texto muda, BR-PRS-003); o texto devolvido ao composer (por exemplo, após falha ou ao sair da conta, DLV-03) pode mostrar "digitando…" para o outro por até 5 s.
 
 ## 13. Ordem de implementação
@@ -124,8 +134,8 @@ Realtime Database (detecção de desconexão pelo servidor).
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
 | STEP-PRS-01 | Online, visto por último e privacidade da presença | FR-PRS-001, FR-PRS-004 (1ª opção), BR-PRS-001, BR-PRS-002, BR-PRS-005, BR-PRS-009, BR-PRS-010; BR-ACS-005 (presença offline ao sair); DM-10 (`presence`, `privacySettings`, premissa V5) | Fase 2 concluída | DADOS, UI, MOB | **Concluído** em 2026-12-21 (PR #63: 997331d docs, 1404f90 feat, merge a69a0fb; regras de `presence` e `privacySettings` publicadas em `teams-fc3ac`) |
-| STEP-PRS-02 | Digitando (1:1 e grupo) | FR-PRS-002, BR-PRS-003, BR-PRS-007, S-PRS-3, S-PRS-4, §11 (1 gravação a cada 3 s); DM-10 (`typing`, W27) | STEP-GRP-03 | DADOS, UI, MOB | **Implementado; teste manual do dono aprovado em 2026-12-26; regras ainda não publicadas no projeto real; PR em preparação** |
-| STEP-PRS-03 | Confirmação de leitura (1:1 e grupo) | FR-PRS-003, FR-PRS-004 (2ª opção), BR-PRS-004, BR-PRS-006, BR-PRS-008, BR-PRS-010, S-PRS-2, S-PRS-5; DM-10 (`chatReads`, W17 completo) | STEP-PRS-01; STEP-GRP-03 | DADOS, UI, MOB | A fazer |
+| STEP-PRS-02 | Digitando (1:1 e grupo) | FR-PRS-002, BR-PRS-003, BR-PRS-007, S-PRS-3, S-PRS-4, §11 (1 gravação a cada 3 s); DM-10 (`typing`, W27) | STEP-GRP-03 | DADOS, UI, MOB | **Concluído** em 2026-12-26 (PR #70: 3e337b9 docs, b421ac1 feat, merge 7c91ac9; teste manual do dono aprovado; regras publicadas em `teams-fc3ac`) |
+| STEP-PRS-03 | Confirmação de leitura (1:1 e grupo) | FR-PRS-003, FR-PRS-004 (2ª opção), BR-PRS-004, BR-PRS-006, BR-PRS-008, BR-PRS-010, BR-PRS-011, S-PRS-2, S-PRS-5, S-PRS-7 a S-PRS-10; DM-10 (`chatReads`, W17 completo) | STEP-PRS-01; STEP-GRP-03; merge depois do STEP-MSG-03 | DADOS, UI, MOB | A fazer (onda 16; decisões registradas em 2026-12-26; pronto para desenvolvimento) |
 
 ### STEP-PRS-01 — Online, visto por último e privacidade da presença
 
@@ -151,11 +161,13 @@ Realtime Database (detecção de desconexão pelo servidor).
 ### STEP-PRS-03 — Confirmação de leitura
 
 - **Escopo:** W17 completo: ao abrir o chat e a cada mensagem recebida com o chat aberto e o app em primeiro plano, grava `chatReads/{chatId}/{eu}/lastReadAt` (BR-UNR-005) junto com o zerar do `unreadCount`. Minhas mensagens mostram ✓ (enviada) e ✓✓ na cor de destaque (lida) quando o `lastReadAt` do outro ≥ `createdAt` (FR-PRS-003, BR-PRS-004). Em grupo: ✓✓ só quando todos os membros que contam leram (BR-PRS-008, S-PRS-2: ativos que entraram até o `createdAt` e não saíram, exceto o autor; nenhum conta → ✓, S-PRS-5) e nunca se algum membro desligou as confirmações (BR-PRS-006). Aba Conta → Privacidade ganha "Confirmações de leitura" (ligado por padrão; recíproco, BR-PRS-005). Rótulos acessíveis "enviada" / "lida" (§11).
-- **Depende de:** STEP-PRS-01 (Privacidade e `privacySettings`); STEP-GRP-03.
+  - **Decisões de 2026-12-26 (onda 16):** em chat somente leitura, só ✓ e nenhuma leitura ou gravação de `chatReads` (BR-PRS-011; o W17 ali só zera o contador, sem a linha de `chatReads`, senão a gravação inteira é recusada); `lastReadAt` gravado mesmo com as minhas confirmações desligadas (S-PRS-7); no máximo 1 gravação por segundo por chat aberto (S-PRS-8); confirmações religadas percebidas ao reabrir ou voltar ao primeiro plano (S-PRS-9); quem desligou num grupo não é mostrado pelo app (S-PRS-10).
+- **Depende de:** STEP-PRS-01 (Privacidade e `privacySettings`); STEP-GRP-03. **Ordem da onda 16 (DADOS, rules-design §21 e §23):** pode ser desenvolvido em paralelo com o STEP-MSG-03, mas é mergeado **depois** dele (quem mergeia por último roda `npm run test:rules` no arquivo combinado). **O app só pode ser publicado depois que as regras de `chatReads` estiverem no ar em `teams-fc3ac`**: antes disso o W17 inteiro é recusado e o contador de não lidas deixa de zerar.
 - **Agentes:** DADOS (regra de `chatReads`, leitura por participantes, respeito a `showReadReceipts`), UI (✓✓, segunda opção), MOB.
 - **O que deve continuar funcionando:** contador de não lidas e badge de Conversas (UNR-02: zera ao abrir); status de envio enviando / enviada / falhou (DLV); tudo do STEP-PRS-01.
 - **Como verificar:** testes unitários (cálculo de lida em 1:1 e em grupo, com e sem opção desligada); testes de regras (só o dono grava o próprio `lastReadAt` com horário do servidor; não participante não lê); teste manual com 2 contas (✓ → ✓✓ em até 2 s) e em grupo com 3 contas (✓✓ só quando os dois leram; um desliga → sempre ✓) e com uma quarta conta adicionada depois da mensagem (não conta) e um membro que sai sem ler (deixa de contar).
-- **Riscos e rollback:** uma gravação a mais por mensagem recebida com o chat aberto; em grupo, até 19 leituras de `chatReads` por chat aberto. Rollback padrão.
+- **Como verificar (complemento de 2026-12-26):** bloquear, remover o contato e sair do grupo com mensagens já em ✓✓ (passam a ✓; o contador continua zerando ao abrir); desligar e religar a opção (S-PRS-7, S-PRS-9); várias mensagens recebidas no mesmo segundo (1 gravação, S-PRS-8).
+- **Riscos e rollback:** uma gravação a mais por mensagem recebida com o chat aberto (no máximo 1 por segundo); em grupo, até 19 leituras de `chatReads` por chat aberto. Publicar o app antes das regras quebra o zerar das não lidas (ver Depende de). Rollback padrão (reverter o app primeiro; as regras de `chatReads` podem ficar no ar, só acrescentam permissões).
 
 ## 14. Registro de decisões
 
@@ -172,7 +184,11 @@ Realtime Database (detecção de desconexão pelo servidor).
 | 2026-12-26 | **Início do STEP-PRS-02.** STEP-GRP-03 mergeado (PR #69, merge 06afb47; teste manual do dono pendente). O usuário autorizou a onda 15 em paralelo: Em andamento (2026-12-26). Escopo detalhado sem regra nova: nome de quem digita com a BR-GRP-015; quem saiu não vê nem grava "digitando" (BR-GRP-011, "só membros do chat" do W27). Nenhuma regra alterada. |
 | 2026-12-26 | **P-PRS-D3 = A.** Resposta do usuário: "todas recomendadas". Editar uma mensagem não envia "digitando" (FR-PRS-002; também no FR-MSG-002). Nenhuma outra regra alterada. |
 | 2026-12-26 | **STEP-PRS-02 implementado e testado.** Resposta do usuário: "testei tudo, pode fazer o commit e abrir o PR das alterações" (teste conjunto da onda 15 no emulador). Situação: Implementado; teste manual do dono aprovado em 2026-12-26; regras ainda não publicadas no projeto real; PR em preparação. Suposição aceita: S-PRS-6 ("digitando" a partir do rascunho, inclusive texto devolvido, por até 5 s). Nenhuma regra de negócio alterada. |
+| 2026-12-26 | **STEP-PRS-02 concluído.** PR #70 mergeado no `master` (3e337b9 docs, b421ac1 feat, merge 7c91ac9); teste manual do dono aprovado; regras de `typing` conferidas no ar em `teams-fc3ac` (iguais ao `master`). Nenhuma regra de negócio alterada. |
+| 2026-12-26 | **Respostas da onda 16 (PRS).** Resposta do usuário: "aceito recomendadas". **P-PRS-D4 = Q-DM-11 = B:** confirmação de leitura só em chat em que se pode enviar; em chat somente leitura, só ✓ (nova BR-PRS-011, FR-PRS-003, §9). Suposições do DADOS confirmadas: S-PRS-7 (grava `lastReadAt` com as minhas confirmações desligadas), S-PRS-8 (no máximo 1 gravação por segundo por chat aberto), S-PRS-9 (religar percebido ao reabrir ou voltar ao primeiro plano), S-PRS-10 (membros do grupo podem descobrir tecnicamente quem desligou; o app não mostra). STEP-PRS-03 atualizado (ordem: merge depois do STEP-MSG-03; app só depois das regras de `chatReads` no ar). Sem perguntas em aberto. |
 
 ## 15. Perguntas em aberto
 
 Nenhuma. Q-PRS-1 e Q-PRS-2 respondidas em 2026-12-21; Q-PRS-3 respondida no mesmo dia (A, §14).
+
+- **P-PRS-D4 = Q-DM-11 (respondida em 2026-12-26: B, BR-PRS-011).** ✓✓ em chat somente leitura: **A)** segue o histórico (1:1 continua, grupo de que saí só ✓); **B)** só ✓ em qualquer chat somente leitura; **C)** sem ícone.

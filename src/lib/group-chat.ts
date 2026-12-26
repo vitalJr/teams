@@ -2,6 +2,7 @@
 
 import {
   conversationPreview,
+  isDeletedPreview,
   messagePreview,
   type MessagePreview,
 } from './format';
@@ -149,7 +150,11 @@ export function groupConversationPreview(
     const text = details.systemText ?? '';
     return { text, spokenText: text };
   }
-  if (lastMessage.senderUid === myUid || details.authorName === undefined) {
+  if (
+    lastMessage.senderUid === myUid ||
+    details.authorName === undefined ||
+    isDeletedPreview(lastMessage)
+  ) {
     return conversationPreview(lastMessage, myUid);
   }
   const preview = messagePreview(lastMessage);

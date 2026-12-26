@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -7,9 +8,10 @@ import {
   View,
 } from 'react-native';
 import { useDelayedVisibility } from '../../hooks/useDelayedVisibility';
-import { useThemedStyles } from '../../hooks/useTheme';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import {
   avatarText,
+  iconSize,
   motion,
   radius,
   sizes,
@@ -35,6 +37,11 @@ type ProfileHeaderProps = {
   action?: ReactNode;
   /** Padrão `xl`; Dados do grupo usa `lg` (screens.md §26.5). */
   avatarSize?: AvatarSize;
+  /**
+   * Só administradores (screens.md §29.1): nome + lápis viram um único botão
+   * "Renomear grupo, {nome}". Sem a prop, igual a antes.
+   */
+  onRename?: () => void;
 };
 
 /** Bloco centralizado com avatar `xl`, nome e e-mail, sem limite de linhas (components.md §17). */
@@ -45,9 +52,23 @@ export function ProfileHeader({
   photo,
   action,
   avatarSize = 'xl',
+  onRename,
 }: ProfileHeaderProps) {
   const styles = useThemedStyles(createStyles);
   const hasSubtitle = subtitle !== undefined && subtitle !== '';
+
+  if (onRename !== undefined) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.identity}>
+          <Avatar name={name} uid={uid} size={avatarSize} photo={photo} />
+          <RenameButton name={name} onPress={onRename} />
+          {hasSubtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+        </View>
+        {action !== undefined && <View style={styles.action}>{action}</View>}
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -62,6 +83,26 @@ export function ProfileHeader({
       </View>
       {action !== undefined && <View style={styles.action}>{action}</View>}
     </View>
+  );
+}
+
+/** Nome + `create-outline` em `primary`, com 48 de toque (components.md §21). */
+function RenameButton({ name, onPress }: { name: string; onPress: () => void }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Renomear grupo, ${name}`}
+      accessibilityHint="Abre a edição do nome."
+      onPress={onPress}
+      style={({ pressed }) => [styles.renameRow, pressed && styles.pressed]}
+    >
+      <Text style={[styles.name, styles.renameName]}>{name}</Text>
+      <View style={styles.renameIcon}>
+        <Ionicons name="create-outline" size={iconSize.md} color={colors.primary} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -147,6 +188,23 @@ const createStyles = (c: ColorTokens) =>
       textAlign: 'center',
       marginTop: spacing.sm,
     },
+    renameRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: sizes.touchTarget,
+      marginTop: spacing.sm,
+      paddingLeft: sizes.touchTarget,
+      borderRadius: radius.md,
+    },
+    renameName: { marginTop: 0, flexShrink: 1 },
+    renameIcon: {
+      width: sizes.touchTarget,
+      height: sizes.touchTarget,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    pressed: { backgroundColor: c.pressedOverlay },
     subtitle: {
       ...typography.bodySmall,
       color: c.onSurfaceVariant,

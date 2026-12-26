@@ -123,6 +123,7 @@ export function GroupChatScreen({
     summaryLastMessageId,
     isReadOnly,
     draft,
+    messages,
   });
   // Editando, o texto do campo não é uma nova mensagem: sem "digitando…" (P-PRS-D3 = A).
   const isEditing = edit.composerEditing !== undefined;
@@ -170,6 +171,7 @@ export function GroupChatScreen({
     // Sem saber se sou membro ativo, também sem "Editar" (§25.5).
     isReadOnly: access !== 'open',
     onEdit: edit.start,
+    recipients,
   });
 
   useLayoutEffect(() => {

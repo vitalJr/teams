@@ -1,4 +1,8 @@
-import { messagePreview, truncatePreview } from '../../lib/format';
+import {
+  messagePreview,
+  truncatePreview,
+  type MessagePreview,
+} from '../../lib/format';
 import type { GroupNotice } from './group-notices';
 import type { NoticeEvent } from './notice-events';
 
@@ -77,7 +81,7 @@ export type NoticeContent = {
   leading: NoticeLeading;
   title: string;
   text: string;
-  textIcon?: 'image-outline';
+  textIcon?: MessagePreview['icon'];
   announcement: string;
   hint: string;
   target: NoticeTarget;

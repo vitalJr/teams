@@ -238,7 +238,7 @@ export function syncMyGroupSummaryName(
 }
 
 /** Lista inteira de membros, lida na hora; `null` se a regra a nega (não sou ativo). */
-async function readMembersNow(groupId: string): Promise<ChatMember[] | null> {
+export async function readMembersNow(groupId: string): Promise<ChatMember[] | null> {
   try {
     const snapshot = await withTimeout(
       get(ref(db, `chatMembers/${groupId}`)),
@@ -364,7 +364,7 @@ const unexpected = () =>
   new AppError('unexpected', 'Ocorreu um erro inesperado. Tente novamente.');
 
 /** `push().key` de `path`: id definitivo gerado no aparelho, sem rede. */
-function newPushKey(path: string): string {
+export function newPushKey(path: string): string {
   const key = push(ref(db, path)).key;
   if (key === null) {
     throw unexpected();

@@ -20,6 +20,7 @@ import { combineSubscriptions } from '../../lib/combine-subscriptions';
 import { AppError, isPermissionDenied } from '../../lib/errors';
 import { UNKNOWN_CONTACT_NAME } from '../../lib/format';
 import { chatIdFor, isGroupChatId, peerUid } from '../../lib/keys';
+import { DELETED_PREVIEW_TYPE } from '../../lib/message-delete';
 import { DIRECT_SEND_REJECTED } from '../../lib/message-edit';
 import { toOlderPage } from '../../lib/message-history';
 import {
@@ -757,6 +758,17 @@ export const getSessionImage = (
 ): SessionImage | undefined =>
   sessionImages.get(sessionImageKey(chatId, messageId));
 
+/** Imagem apagada para todos (W15): sai da memória da sessão (BR-ATT-010). */
+export function forgetDeletedImage(chatId: string, messageId: string): void {
+  sessionImages.forgetDeleted(sessionImageKey(chatId, messageId));
+}
+
+/** A imagem foi apagada para todos nesta sessão (o visualizador fecha, S-MSG-4). */
+export const isSessionImageDeleted = (
+  chatId: string,
+  messageId: string,
+): boolean => sessionImages.isDeleted(sessionImageKey(chatId, messageId));
+
 export const subscribeSessionImages = sessionImages.subscribe;
 
 export const subscribeOutbox = outbox.subscribe;
@@ -817,6 +829,29 @@ export function subscribeMessages(
     limitToLast(MESSAGES_PAGE_SIZE),
   );
   return subscribeList(messagesQuery, MessageSchema, onData, onError);
+}
+
+/**
+ * Uma mensagem por id, em tempo real (A14): as carregadas fora da página em
+ * tempo real que ainda podem ser editadas ou apagadas. Valor ausente ou fora
+ * do formato é ignorado.
+ */
+export function subscribeChatMessage(
+  chatId: string,
+  messageId: string,
+  onData: (message: Message) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  return onValue(
+    ref(db, `messages/${chatId}/${messageId}`),
+    snapshot => {
+      const parsed = MessageSchema.safeParse(snapshot.val());
+      if (parsed.success) {
+        onData({ ...parsed.data, id: messageId });
+      }
+    },
+    onError,
+  );
 }
 
 /**
@@ -1066,6 +1101,25 @@ export function subscribeUnreadConversationsCount(
   );
 }
 
+/**
+ * Resumos cuja última foi apagada para todos (W15): a mensagem sai da busca
+ * nas carregadas, mesmo com o chat fechado (BR-SRC-010).
+ */
+function forgetDeletedLastMessages(
+  uid: string,
+  conversations: readonly Conversation[],
+): void {
+  for (const conversation of conversations) {
+    if (conversation.lastMessageType === DELETED_PREVIEW_TYPE) {
+      loadedMessages.forgetMessage(
+        uid,
+        conversation.id,
+        conversation.lastMessageId,
+      );
+    }
+  }
+}
+
 /** Escuta resumos e contatos; entrega a lista quando os dois já chegaram. */
 export function subscribeConversations(
   uid: string,
@@ -1077,7 +1131,10 @@ export function subscribeConversations(
       subscribeList(
         ref(db, `conversations/${uid}`),
         ConversationSchema,
-        onList,
+        conversations => {
+          forgetDeletedLastMessages(uid, conversations);
+          onList(conversations);
+        },
         onListError,
       ),
     (onList, onListError) => subscribeContacts(uid, onList, onListError),
@@ -1111,7 +1168,10 @@ export function subscribeGroupConversations(
   return subscribeList(
     ref(db, `conversations/${uid}`),
     ConversationSchema,
-    conversations => onData(toGroupConversations(conversations)),
+    conversations => {
+      forgetDeletedLastMessages(uid, conversations);
+      onData(toGroupConversations(conversations));
+    },
     onError,
   );
 }

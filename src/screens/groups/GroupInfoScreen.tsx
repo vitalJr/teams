@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useCallback } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { MemberRow } from '../../components/groups/MemberRow';
+import { GroupMembersSection } from '../../components/groups/GroupMembersSection';
 import {
   iconSize,
   spacing,
@@ -9,6 +9,7 @@ import {
   type ColorTokens,
 } from '../../components/theme';
 import {
+  ActionSheet,
   ConnectionBanner,
   ErrorState,
   ProfileHeader,
@@ -18,13 +19,23 @@ import {
 } from '../../components/ui';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useGroupInfo } from '../../hooks/useGroupInfo';
+import {
+  useGroupMemberActions,
+  type MemberTarget,
+} from '../../hooks/useGroupMemberActions';
+import { useSnackbar } from '../../hooks/useSnackbar';
 import { useLeaveGroup } from '../../hooks/useLeaveGroup';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import { LEFT_GROUP_MESSAGE } from '../../lib/group-chat';
-import { LEAVE_GROUP_LABEL } from '../../lib/group-info';
+import {
+  MAX_GROUP_MEMBERS,
+  MEMBER_OPTIONS_HINT,
+} from '../../lib/group-admin';
+import { LEAVE_GROUP_LABEL, type MemberRow } from '../../lib/group-info';
+import { GROUP_LIMIT_MESSAGE } from '../../lib/new-group';
 import type { RootScreenProps } from '../../navigation/types';
 
-/** Dados do grupo (screens.md §26.5): ver membros e sair; administrar fica para o STEP-GRP-05. */
+/** Dados do grupo (screens.md §26.5, §29): membros, sair e, para administradores, administrar. */
 export function GroupInfoScreen({
   navigation,
   route,
@@ -45,6 +56,57 @@ export function GroupInfoScreen({
     nameOf: info.nameOf,
     onLeft: closeAfterLeaving,
   });
+  const showSnackbar = useSnackbar();
+  const openProfile = useCallback(
+    (member: MemberTarget) =>
+      navigation.navigate('ContactProfile', {
+        contactId: member.id,
+        name: member.name,
+      }),
+    [navigation],
+  );
+  const memberActions = useGroupMemberActions({
+    groupId,
+    isViewerAdmin: info.isAdmin,
+    isContact: info.isContact,
+    onOpenProfile: openProfile,
+  });
+  const targetOf = (row: MemberRow): MemberTarget => ({
+    id: row.id,
+    name: row.name,
+    role: row.isAdmin ? 'admin' : 'member',
+  });
+  // Administrador: toda linha de outro membro abre a folha (§29.1).
+  const pressHandlerOf = (row: MemberRow) => {
+    if (row.isMe) {
+      return undefined;
+    }
+    if (info.isAdmin) {
+      return () => memberActions.openSheet(targetOf(row));
+    }
+    return info.isContact(row.id)
+      ? () => openProfile(targetOf(row))
+      : undefined;
+  };
+  const accessibilityActionsOf = (row: MemberRow) =>
+    row.isMe || !info.isAdmin
+      ? []
+      : memberActions.itemsFor(targetOf(row)).map(item => ({
+          label: item.label,
+          onActivate: item.onPress,
+        }));
+  // Grupo cheio: a tela não abre (§29.5).
+  const openAdd = () => {
+    if (info.rows.length >= MAX_GROUP_MEMBERS) {
+      showSnackbar({
+        message: GROUP_LIMIT_MESSAGE,
+        icon: 'alert-circle-outline',
+      });
+      return;
+    }
+    navigation.navigate('AddGroupMembers', { groupId });
+  };
+  const sheetMember = memberActions.sheetMember;
 
   return (
     <View style={styles.screen}>
@@ -55,6 +117,15 @@ export function GroupInfoScreen({
           uid={groupId}
           subtitle={info.subtitle}
           avatarSize="lg"
+          onRename={
+            info.isAdmin
+              ? () =>
+                  navigation.navigate('RenameGroup', {
+                    groupId,
+                    name: info.name,
+                  })
+              : undefined
+          }
         />
         {info.view === 'loading' && <SkeletonList />}
         {info.view === 'error' && info.loadError !== null && (
@@ -66,28 +137,15 @@ export function GroupInfoScreen({
         {info.view === 'notMember' && <NotMemberLine />}
         {info.view === 'active' && (
           <>
-            <SettingsGroup label={`Membros (${info.rows.length})`}>
-              {info.rows.map((row, rowIndex) => (
-                <MemberRow
-                  key={row.id}
-                  uid={row.id}
-                  name={row.name}
-                  avatarName={row.isMe ? info.myAvatarName : row.name}
-                  photo={info.photoOf(row.id)}
-                  isAdmin={row.isAdmin}
-                  hasDivider={rowIndex < info.rows.length - 1}
-                  onPress={
-                    !row.isMe && info.isContact(row.id)
-                      ? () =>
-                          navigation.navigate('ContactProfile', {
-                            contactId: row.id,
-                            name: row.name,
-                          })
-                      : undefined
-                  }
-                />
-              ))}
-            </SettingsGroup>
+            <GroupMembersSection
+              rows={info.rows}
+              photoOf={info.photoOf}
+              myAvatarName={info.myAvatarName}
+              onAdd={info.isAdmin ? openAdd : undefined}
+              pressHandlerOf={pressHandlerOf}
+              hintOf={() => (info.isAdmin ? MEMBER_OPTIONS_HINT : undefined)}
+              accessibilityActionsOf={accessibilityActionsOf}
+            />
             <SettingsGroup>
               <SettingsRow
                 icon="exit-outline"
@@ -100,6 +158,12 @@ export function GroupInfoScreen({
           </>
         )}
       </ScrollView>
+      <ActionSheet
+        isVisible={sheetMember !== null}
+        title={sheetMember?.name}
+        items={sheetMember === null ? [] : memberActions.itemsFor(sheetMember)}
+        onClose={memberActions.closeSheet}
+      />
     </View>
   );
 }

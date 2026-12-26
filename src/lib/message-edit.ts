@@ -22,6 +22,8 @@ export type EditableMessage = {
   createdAt: number;
   /** Minha ainda sem confirmação ("enviando" ou "falhou"): não editável (§9). */
   delivery?: unknown;
+  /** Apagada para todos (W15): não editável. */
+  deletedAt?: number;
 };
 
 /** Ainda dentro dos 15 min, pela hora do servidor estimada no aparelho. */
@@ -44,6 +46,7 @@ export function canEditMessage(
   return (
     !isReadOnly &&
     message.delivery === undefined &&
+    message.deletedAt === undefined &&
     message.type === 'text' &&
     message.senderUid === myUid &&
     isWithinEditWindow(message.createdAt, serverNow)

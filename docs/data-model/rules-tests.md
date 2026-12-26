@@ -18,7 +18,7 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 | V4 | `serverTimestamp()` em dois caminhos da mesma operação é igual ao `now` dos dois | ✅ |
 | V5 | `onDisconnect().update({ lastSeenAt: TS })` registrado com a regra `=== now` (mais forte que o `<= now` previsto) | ✅ confirmada |
 | V6 | Consulta `orderByChild('createdAt').startAt(x).endAt(y, key).limitToLast(50)` expõe `query.startAt/endAt/limitToLast` às regras | ✅ |
-| V7 | Regra de exclusão que navega `newData.parent()` a partir de um nó apagado | ✅ |
+| V7 | Regra de exclusão que navega `newData.parent()` a partir de um nó apagado | ✅ **confirmada em rascunho (2026-12-26, STEP-MSG-03)**; o caso entra em `delete.rules.test.mts` (§7.2) com as regras reais |
 
 ## 1. Geral
 
@@ -309,6 +309,31 @@ Arquivo novo, namespace `demo-teams-edit` (rules-design §17, §18). Personagens
 | Resumo com `hiddenLastMessageId === m`: a edição mantém a marca | ✅ |
 | Envio novo (W11/W12/W13) depois da mudança: continua igual (regressão) | ✅ |
 
+### 7.2 STEP-MSG-03 (W15, V7): `rules-tests/delete.rules.test.mts`
+
+Arquivo novo, namespace `demo-teams-delete` (rules-design §21, §22). Personagens e semeadura como em §7.1, com mensagens de Alice de 1 min (`m1`, a última), 59 min e 61 min, uma de Bob, uma imagem com legenda e anexo, uma de sistema no grupo, e Dave com `leftAt` no grupo. Os 25 casos de sonda do rascunho cobrem as linhas marcadas com (s).
+
+| Caso | Esperado |
+|---|---|
+| (s) W15 da última de texto, 1:1 e grupo, com a prévia `deleted` de todos os ativos: mensagem só com `senderUid`, `type`, `createdAt`, `deletedAt`; `unreadCount`, `updatedAt`, `lastMessageId` iguais | ✅ |
+| (s) W15 de imagem com `attachments/c/m = null`, 1:1 e grupo (V7); o anexo some | ✅ |
+| (s) W15 por caminhos de campo (`text = null`, `deletedAt = TS`) | ✅ |
+| (s) Com 59 min / com 61 min | ✅ / ❌ |
+| (s) Imagem apagada mantendo o anexo; só o anexo apagado (`update` e `remove`); anexo de outra mensagem junto com a exclusão de um texto | ❌ |
+| (s) Bob apaga mensagem de Alice; Eve apaga; mensagem de sistema (inclusive o próprio autor) | ❌ (BR-MSG-007) |
+| (s) `deletedAt` sem tirar `text`; `deletedAt` do cliente; `deletedAt` + `editedAt`; criar mensagem já apagada; apagar mudando `createdAt` | ❌ |
+| Apagar mudando `senderUid` ou `type`; acrescentando `image`, `event`, `targetUid`, `name` | ❌ |
+| (s) Depois de apagada: editar, apagar de novo, "desapagar" (voltar com `text`), `remove()` da mensagem | ❌ |
+| (s) Chat somente leitura: bloqueio (qualquer sentido), contato removido (W8), quem saiu do grupo | ❌ (BR-MSG-013) |
+| Conta com marcador `deletedUsers` apaga a própria mensagem | ❌ (BR-MSG-006) |
+| (s) Prévia `deleted` sem apagar a mensagem; prévia `deleted` com `lastMessage` diferente de `''`; com `unreadCount` +1 | ❌ |
+| (s) «NO_STALE_PREVIEW»: apagar a última sem a minha prévia, ou sem a do outro (1:1), ou no grupo sem a minha / grupo com a minha e só parte dos outros | ❌ / ❌ / ❌ / ✅ |
+| (s) Prévia reescrita quando o resumo aponta para outra mensagem (corrida) | ❌ |
+| (s) Resumo com `hiddenLastMessageId === m`: a marca fica | ✅ |
+| (s) Última mensagem de imagem apagada no grupo com as prévias | ✅ |
+| Membro do grupo lê `messages/g/m` apagada e `attachments/g/m` (= `null`) | ✅ |
+| Regressão: W14 (editar), W11/W12/W13, W16 e mensagens de sistema W20–W25 continuam iguais; `npm run test:rules` inteiro passa | ✅ |
+
 ## 8. Imagens
 
 > **STEP-ATT-01 (DM-12), 2026-12-18:** implementados em `database.rules.test.mts`, bloco "imagens (messages.image + attachments, STEP-ATT-01)" (17 testes; 232 no total, todos passam), só 1:1. Também cobertos: prévia "Foto" ou legenda diferente da mensagem, `lastMessageType: 'text'` numa imagem, legenda vazia ou com 1.001 caracteres (1 e 1.000 aceitos), miniatura e anexo fora do base64 ou só com o prefixo, anexo que não é texto, `image` ou anexo junto de mensagem de texto, anexo com id diferente do da mensagem, campo extra em `image`, apagar o anexo (negado para todos até o W15), W13 sem contato, com bloqueio nos dois sentidos, para conta excluída e por Eve; anexo legível por ex-contato e com bloqueio (FR-ATT-006); página do histórico traz a miniatura; W11 de texto sem mudança. **Fica para depois:** "membro de grupo lê anexo de antes da entrada" (passo 9, grupos) e exclusão do anexo no W15 com a premissa V7 (MSG).
@@ -506,6 +531,21 @@ Arquivo novo, namespace `demo-teams-groups-create`; usa os mapas **exatos** que 
 | W2 do app com `chatMembers/g/me/name` em 2 grupos ativos / incluindo um grupo sem a minha entrada | ✅ / ❌ |
 | "Dados do grupo": membro ativo lê `chats/g` e `chatMembers/g` | ✅ |
 
+### 9.3 STEP-GRP-05 (sem mudança de regra): `rules-tests/groups-admin.rules.test.mts`
+
+Arquivo novo, namespace `demo-teams-groups-admin`; usa os mapas **exatos** do app do STEP-GRP-05 (funções de `src/modules/groups/`), para provar que nenhuma regra precisa mudar (rules-design §24). Rodar sobre o arquivo de regras **depois** do merge do STEP-MSG-03.
+
+| Caso | Esperado |
+|---|---|
+| W21 do app: um contato; três de uma vez (pares `chatMembers` + `memberAdded`, prévia da última); readmissão de quem saiu (novo `joinedAt`, sem `leftAt`, papel `member` mesmo se era admin) | ✅ |
+| W21: não contato, contato de um lado só, bloqueio em qualquer sentido, conta excluída, quem já é ativo, por membro comum, por admin que já saiu | ❌ |
+| W21: o readmitido não lê mensagem de antes da nova entrada (consulta e por id) | ❌ |
+| W22 do app (o removido recebe a prévia da própria remoção) / remover quem já tem `leftAt` / por membro comum / segunda remoção entre admins | ✅ / ❌ / ❌ / ❌ |
+| Depois do W22: ninguém grava no resumo do removido; o removido não envia | ❌ |
+| W24 do app (nome em `chats`, mensagem com `name`, nome em todos os resumos ativos) / mesmo nome / com espaço nas pontas / 61 caracteres / por membro comum | ✅ / ❌ / ❌ / ❌ / ❌ |
+| W25 do app / promover quem já é admin / quem saiu / por membro comum / rebaixar admin / promover sem `adminPromoted` (a regra aceita; registro de G12) | ✅ / ❌ / ❌ / ❌ / ❌ / ✅ |
+| Mensagem de sistema de W21–W25 não aceita `deletedAt` (W15) nem edição | ❌ |
+
 ## 10. Presença, digitando, lida, privacidade
 
 > **STEP-PRS-01 (DM-10, parte): implementado em 2026-12-21** em `rules-tests/database.rules.test.mts`, bloco "presença e privacidade (presence + privacySettings, STEP-PRS-01)" (23 testes) + 5 de premissa V5; total 260 (eram 232). Helpers do bloco: `w26` (registra o `onDisconnect` e grava a conexão), `w26Offline` (W26b), `w28`, `seedPresence`, `seedPrivacy`. Datas do cliente nos testes usam 1 s para trás ou 1 min para a frente (o "agora" local pode coincidir com o `now` do emulador). `typing` e `chatReads` ficam para PRS-02/03.
@@ -528,8 +568,7 @@ Arquivo novo, namespace `demo-teams-groups-create`; usa os mapas **exatos** que 
 | Participante grava `typing/c/me` com `updatedAt = now` | ✅ | PRS-02 |
 | Gravar `typing` de outro uid / em chat em que não pode enviar | ❌ | PRS-02 |
 | Não participante lê `typing/c` | ❌ | PRS-02 |
-| Dono grava `chatReads/c/me`; outro grava `chatReads/c/alice` | ✅ / ❌ | PRS-03 |
-| Participante lê `chatReads/c/bob` com as duas preferências ligadas / com uma desligada | ✅ / ❌ | PRS-03 |
+| `chatReads`: ver §10.2 | — | PRS-03 |
 | W28: dono grava o nó inteiro com `updatedAt = TS` e muda de novo | ✅ | PRS-01 |
 | Primeira gravação sem uma das chaves ou sem `updatedAt` | ❌ | PRS-01 |
 | Alteração sem renovar `updatedAt` (ausente, do cliente, valor antigo) / com `TS` | ❌ / ✅ | PRS-01 |
@@ -554,6 +593,26 @@ Arquivo novo, namespace `demo-teams-typing` (rules-design §17, §19). Substitui
 | Grupo: membros ativos leem `typing/G` (também quem bloqueou o autor, S-PRS-4); quem saiu e Eve | ✅ / ❌ |
 | W11, W12 e W13 com `typing/c/me = null` no mesmo `update` | ✅ |
 | W11 com `typing/c/bob = null` (apagar o de outro) | ❌ |
+
+### 10.2 STEP-PRS-03 (W17, `chatReads`): `rules-tests/reads.rules.test.mts`
+
+Arquivo novo, namespace `demo-teams-reads` (rules-design §21, §23). Variante **B** da Q-DM-11 (decidida em 2026-12-26); as linhas [B] são obrigatórias. (s) = coberto pela sonda do rascunho.
+
+| Caso | Esperado |
+|---|---|
+| (s) W17 completo (`unreadCount = 0` + `chatReads/c/me = { lastReadAt: TS }`) em 1:1 e grupo; dono lê o próprio | ✅ |
+| (s) `lastReadAt` do cliente (passado, futuro); campo extra; gravar `chatReads/c/alice` sendo Bob; Eve; chat não canônico | ❌ |
+| `lastReadAt` texto; nó sem `lastReadAt`; conta com marcador grava | ❌ |
+| (s) Bob lê `chatReads/alice_bob/alice` com as preferências ausentes / ligadas | ✅ |
+| (s) … quando Alice desligou / quando Bob desligou (recíproco) | ❌ / ❌ |
+| (s) Eve, Carol (fora do 1:1), anônimo; ler `chatReads/c` inteiro; raiz `chatReads` | ❌ |
+| (s) Grupo: membro ativo lê `chatReads/g/u` de outro membro / de quem desligou / quem saiu lê / não membro lê | ✅ / ❌ / ❌ / ❌ |
+| (s) [B] 1:1 com bloqueio ou contato removido: ler o do outro / gravar o próprio | ❌ / ❌ |
+| [B] Grupo: quem saiu grava o próprio `chatReads/g/me` | ❌ |
+| (s) Dono apaga o próprio (W30), inclusive em chat somente leitura e com marcador | ✅ |
+| (s) Listener de Bob em `chatReads/c/alice` é cancelado quando Alice desliga (W28) | ✅ (cancelado) |
+| Listener cancelado quando o contato é removido (W8) / quando o leitor sai do grupo | ✅ (cancelado) |
+| Regressão: W17 só com `unreadCount = 0` continua aceito; W28 e `presence` sem mudança | ✅ |
 
 ## 11. Exclusão de conta
 

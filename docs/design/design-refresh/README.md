@@ -1,6 +1,6 @@
 # Prosa: renovação de design (design-refresh)
 
-> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16; aviso "Confirme seu e-mail" revisado, STEP-ACS-02: §3.8; Trocar senha revisada, STEP-ACS-03: §3.9; Editar perfil só com o nome e nome do perfil público nas telas, STEP-PRF-01: §3.9; foto compacta, STEP-PRF-02, 2026-12-18: §3.9; Perfil do contato, STEP-PRF-03, 2026-12-18: §3.9; perfil aberto a partir de um pedido, STEP-PRF-04, 2026-12-18: §3.4 e §3.9; receber e ver imagens, STEP-ATT-01, 2026-12-18: §3.11; avisos dentro do app revisados, STEP-PSH-01, 2026-12-21: §3.13; presença, digitando e leitura (PRS) e menu da mensagem, edição, apagar e arquivadas (MSG), 2026-12-21: §3.17 e §3.18; chat do grupo e grupos em Conversas, STEP-GRP-03, 2026-12-25: §3.19; onda 15, 2026-12-26: criar grupo, Dados do grupo e sair (STEP-GRP-04) §3.20, editar mensagem (STEP-MSG-02) §3.21, digitando (STEP-PRS-02) §3.22). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
+> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16; aviso "Confirme seu e-mail" revisado, STEP-ACS-02: §3.8; Trocar senha revisada, STEP-ACS-03: §3.9; Editar perfil só com o nome e nome do perfil público nas telas, STEP-PRF-01: §3.9; foto compacta, STEP-PRF-02, 2026-12-18: §3.9; Perfil do contato, STEP-PRF-03, 2026-12-18: §3.9; perfil aberto a partir de um pedido, STEP-PRF-04, 2026-12-18: §3.4 e §3.9; receber e ver imagens, STEP-ATT-01, 2026-12-18: §3.11; avisos dentro do app revisados, STEP-PSH-01, 2026-12-21: §3.13; presença, digitando e leitura (PRS) e menu da mensagem, edição, apagar e arquivadas (MSG), 2026-12-21: §3.17 e §3.18; chat do grupo e grupos em Conversas, STEP-GRP-03, 2026-12-25: §3.19; onda 15, 2026-12-26: criar grupo, Dados do grupo e sair (STEP-GRP-04) §3.20, editar mensagem (STEP-MSG-02) §3.21, digitando (STEP-PRS-02) §3.22; onda 16, 2026-12-26: administrar o grupo (STEP-GRP-05) §3.23, apagar para todos (STEP-MSG-03) §3.24, confirmação de leitura (STEP-PRS-03) §3.25). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
 > Requisitos: [`docs/requirements/design-refresh`](../../requirements/design-refresh/README.md) (DSG), mais as telas de UNR, DLV, HIS, SRC, REQ e ACS.
 > Detalhes: [decisões](decisions.md) · [componentes](components.md) · [telas](screens.md) · [tokens (`theme.ts`)](tokens/theme.ts) · [protótipo HTML](prototype/index.html)
 
@@ -19,6 +19,7 @@ Login ─► Criar conta ─► (Home)
   └──► Recuperar senha ─► Login
 Home (abas inferiores)
   ├─ Conversas ─► Chat ─► Perfil do contato | Dados do grupo
+  │     └─ Dados do grupo (administrador) ─► Renomear grupo · Adicionar membros · membro: Ver perfil · Tornar administrador · Remover do grupo
   │     ├─ [Arquivadas  ②] ─► Arquivadas ─► Chat   (toque longo: Desarquivar · Apagar conversa)
   │     └─ toque longo no item: Arquivar · Apagar conversa; no chat, toque longo na mensagem: Copiar · Editar · Apagar
   │     └─ [Nova conversa] ─► Novo grupo ─► Nome do grupo ─► Chat do grupo
@@ -327,6 +328,44 @@ Especificação completa: [screens.md §28](screens.md#28-digitando-prs-step-prs
 - "digitando…" no topo do chat 1:1 e no lugar da última mensagem em Conversas. Nos grupos, quem digita: "Bruno Lima está digitando…", "Bruno Lima e Carla Mendes estão digitando…" ou "3 pessoas estão digitando…".
 - Some sem conexão, em conversa somente leitura e depois de sair do grupo.
 
+### 3.23 Administrar o grupo (STEP-GRP-05)
+
+Especificação completa: [screens.md §29](screens.md#29-administrar-o-grupo-grp-step-grp-05).
+
+<img src="images/grp05-info-admin-light.png" alt="Dados do grupo para administradores" width="200"> <img src="images/grp05-info-admin-dark.png" alt="Dados do grupo, escuro" width="200"> <img src="images/grp05-member-sheet-light.png" alt="Opções do membro" width="200"> <img src="images/grp05-promote-confirm-light.png" alt="Confirmar promoção" width="200">
+
+<img src="images/grp05-remove-confirm-light.png" alt="Confirmar remoção" width="200"> <img src="images/grp05-rename-changed-light.png" alt="Renomear grupo" width="200"> <img src="images/grp05-rename-discard-light.png" alt="Descartar alterações" width="200"> <img src="images/grp05-add-light.png" alt="Adicionar membros" width="200">
+
+<img src="images/grp05-add-dark.png" alt="Adicionar membros, escuro" width="200"> <img src="images/grp05-not-admin-light.png" alt="Você não é mais administrador" width="200"> <img src="images/grp05-chat-system-light.png" alt="Avisos do grupo" width="200"> <img src="images/grp05-chat-system-dark.png" alt="Avisos do grupo, escuro" width="200">
+
+- **Só para administradores**, em Dados do grupo: um lápis ao lado do nome (renomear), "Adicionar membros" no topo da lista e o toque em cada membro, com "Ver perfil", "Tornar administrador" e "Remover do grupo". Quem não é administrador não vê nada disso.
+- **Promover e remover** pedem confirmação; promover avisa que não pode ser desfeito.
+- **Renomear:** "Salvar" só funciona quando o nome mudou; sair com alteração pergunta se quer descartar.
+- **Adicionar:** a mesma escolha de contatos do Novo grupo, até completar 20 pessoas, avisando que os novos membros só verão as mensagens a partir da entrada.
+- Cada mudança aparece no chat para todos ("Você tornou Bruno Lima administrador").
+
+### 3.24 Apagar para todos (STEP-MSG-03)
+
+Especificação completa: [screens.md §30](screens.md#30-apagar-para-todos-msg-step-msg-03) (e §24.1, §24.3).
+
+<img src="images/msg03-confirm-light.png" alt="Escolher para quem apagar" width="200"> <img src="images/msg03-confirm-dark.png" alt="Escolher para quem apagar, escuro" width="200"> <img src="images/msg03-deleted-group-light.png" alt="Mensagem apagada no grupo" width="200"> <img src="images/msg03-deleted-group-dark.png" alt="Mensagem apagada, escuro" width="200">
+
+<img src="images/msg03-deleted-image-light.png" alt="Imagem apagada" width="200"> <img src="images/msg03-readonly-confirm-light.png" alt="Somente leitura: só para mim" width="200"> <img src="images/msg03-list-light.png" alt="Mensagem apagada em Conversas" width="200"> <img src="images/msg03-list-dark.png" alt="Mensagem apagada em Conversas, escuro" width="200">
+
+- Segurar uma mensagem minha com menos de 60 minutos e tocar em "Apagar" oferece "Apagar para todos" e "Apagar para mim". Fora do prazo, de outra pessoa, de sistema ou em conversa somente leitura, só "para mim".
+- Todos passam a ver "Mensagem apagada" no lugar do texto ou da imagem, no 1:1 e no grupo; em Conversas, a prévia também mostra "Mensagem apagada".
+
+### 3.25 Confirmação de leitura (STEP-PRS-03)
+
+Especificação completa: [screens.md §31](screens.md#31-confirmação-de-leitura-prs-step-prs-03) (e §23.2, §23.4).
+
+<img src="images/prs-read-light.png" alt="Lida no 1:1" width="200"> <img src="images/prs03-group-light.png" alt="Lida no grupo" width="200"> <img src="images/prs03-group-dark.png" alt="Lida no grupo, escuro" width="200"> <img src="images/prs03-group-off-light.png" alt="Alguém desligou: só um tique" width="200">
+
+<img src="images/prs03-privacy-off-light.png" alt="Confirmações de leitura desligadas" width="200"> <img src="images/prs03-privacy-off-dark.png" alt="Privacidade, escuro" width="200">
+
+- Um tique = enviada; dois tiques em ciano = lida. No grupo, dois tiques só quando todos que já estavam no grupo leram.
+- Em Conta → Privacidade, "Confirmações de leitura" pode ser desligada; quem desliga também deixa de ver a leitura dos outros. No grupo, basta um membro desligar para todos verem só um tique.
+
 ## 4. Paleta de cores
 
 ![Escalas e avatares](images/tokens-scales.png)
@@ -497,6 +536,8 @@ Registro completo, com o motivo de cada uma: [decisions.md](decisions.md).
 - **Presença em texto simples**, "digitando…" em destaque e ✓✓ em ciano claro (D37 a D40).
 - **Menus por toque longo** na mensagem e na conversa; a confirmação de apagar escolhe "para mim" ou "para todos" (D41, D42).
 - **Grupos:** nome do autor só no início de cada sequência, avisos do grupo discretos e sem hora, "Você" no lugar do próprio nome, mesma linha de lista das conversas 1:1 (D44 a D47).
+- **Administrar o grupo** dentro de Dados do grupo, só para administradores, com confirmação para promover e remover (D53 a D55).
+- **Apagar para todos** dentro do mesmo "Apagar" e ✓✓ com os mesmos ícones do status de envio (D56, D57).
 
 ## 8. Acessibilidade
 
@@ -519,7 +560,7 @@ Registro completo, com o motivo de cada uma: [decisions.md](decisions.md).
 - **Reduzir movimento:** sem pulso do skeleton e sem rolagem animada.
 - **Foco visível:** anel de 2 px `primary`.
 - **Presença, digitando e leitura:** rótulos "{nome}, online", "Enviada." / "Lida."; mudanças de presença, digitando e leitura não são anunciadas (seriam ruído).
-- **Menus de toque longo** também como `accessibilityActions` na mensagem e na conversa (Copiar, Editar, Apagar; Arquivar, Apagar conversa).
+- **Menus de toque longo** também como `accessibilityActions` na mensagem e na conversa (Copiar, Editar, Apagar; Arquivar, Apagar conversa) e nos membros de Dados do grupo (Ver perfil, Tornar administrador, Remover do grupo).
 - **Aviso dentro do app:** anunciado ao aparecer ("Nova mensagem de {nome}: {texto}"), sem roubar o foco; dura o dobro com leitor de tela; "Dispensar aviso" como ação acessível no lugar do deslizar.
 - **Toque longo nunca é o único caminho:** as ações do toque longo em Contatos também ficam no menu "…" do chat, em Perfil do contato e em `accessibilityActions`.
 - **Grupos:** cada balão é lido com o nome do autor ("Bruno Lima, 10:13: …"), mesmo quando o nome não aparece acima dele; nome e avatar visuais ficam escondidos do leitor. Avisos do grupo lidos com a hora; o item da lista começa com "Grupo"; a saída ou remoção com o chat aberto é anunciada.
@@ -600,7 +641,7 @@ Cada passo é um commit, testado no Android e no iOS.
    - busca (SRC);
    - Recebidos/Enviados com "Cancelar" e "Bloquear" no pedido (REQ, CON).
 9. **Fase 2, rodada 2:** `ActionSheet`, `NoticeBanner` (verificação de e-mail), `SettingsGroup`, a aba Conta completa, Trocar senha, Editar perfil com foto (`Avatar` com `photo`), Perfil do contato, menu do chat, `ReadOnlyNotice`, Usuários bloqueados.
-10. **Fase 3:** imagens no chat (`ImageBubble`, `ImageSendPreview`, `ImageViewer`), grupos (Novo grupo, chat do grupo, Dados do grupo) e `InAppNotice`. **STEP-GRP-03:** `SystemMessage`, `SenderLabel`, funções puras `memberDisplayName` e `systemMessageText` em `src/lib/`, variantes de grupo em `ChatHeaderTitle`, `ConversationListItem`, `MessageBubble`/`ImageBubble`, `ReadOnlyNotice` e `HistoryEdge` (components.md §19, screens.md §25). Reusar `ActionSheet`, `Alert`, `ErrorState`, `ConnectionBanner`, `InAppNotice` e o menu da mensagem do MSG-01; sem token novo. Telas de referência no protótipo: `?s=grp03`, `?s=grp03conv`, `?s=grp03notice`. **Onda 15 (três passos em paralelo; components.md §20):** STEP-GRP-04 (`SelectableListItem`, `SelectedChips`, `MemberRow`, rotas Novo grupo, Nome do grupo e Dados do grupo; `?s=grp04`), STEP-MSG-02 (`EditingBar`, `MessageComposer` em modo de edição, "(editada)"; `?s=msg02`), STEP-PRS-02 (`typingLabel`, `typingText` no cabeçalho e na lista; `?s=prs02`). GRP-04 e PRS-02 mexem no `ChatHeaderTitle`; MSG-02 e PRS-02 mexem no `MessageComposer` (o sinal de digitando): combinar a ordem dos merges.
+10. **Fase 3:** imagens no chat (`ImageBubble`, `ImageSendPreview`, `ImageViewer`), grupos (Novo grupo, chat do grupo, Dados do grupo) e `InAppNotice`. **STEP-GRP-03:** `SystemMessage`, `SenderLabel`, funções puras `memberDisplayName` e `systemMessageText` em `src/lib/`, variantes de grupo em `ChatHeaderTitle`, `ConversationListItem`, `MessageBubble`/`ImageBubble`, `ReadOnlyNotice` e `HistoryEdge` (components.md §19, screens.md §25). Reusar `ActionSheet`, `Alert`, `ErrorState`, `ConnectionBanner`, `InAppNotice` e o menu da mensagem do MSG-01; sem token novo. Telas de referência no protótipo: `?s=grp03`, `?s=grp03conv`, `?s=grp03notice`. **Onda 15 (três passos em paralelo; components.md §20):** STEP-GRP-04 (`SelectableListItem`, `SelectedChips`, `MemberRow`, rotas Novo grupo, Nome do grupo e Dados do grupo; `?s=grp04`), STEP-MSG-02 (`EditingBar`, `MessageComposer` em modo de edição, "(editada)"; `?s=msg02`), STEP-PRS-02 (`typingLabel`, `typingText` no cabeçalho e na lista; `?s=prs02`). GRP-04 e PRS-02 mexem no `ChatHeaderTitle`; MSG-02 e PRS-02 mexem no `MessageComposer` (o sinal de digitando): combinar a ordem dos merges. **Onda 16 (components.md §21):** STEP-GRP-05 (`MemberRow` com folha do membro, `ProfileHeader onRename`, rotas Renomear grupo e Adicionar membros reusando o passo 1 do Novo grupo; `?s=grp05`), STEP-MSG-03 (`deleteOptions`, `DeletedBubble`, prévia `deleted`, fechar o `ImageViewer`; `?s=msg03`), STEP-PRS-03 (estado `read` no `BubbleMeta`, token `readReceipt` levado de `tokens/theme.ts` para o tema do app, `isReadByAll`, segunda chave de Privacidade; `?s=prs03`). MSG-03 e PRS-03 mexem no `MessageBubble`/`BubbleMeta`: combinar a ordem dos merges.
 11. **Fase 4:** Excluir conta + Baixar meus dados, "Usuário excluído", tela de exclusão incompleta.
 12. **Limpeza:** remover as imagens e dependências antigas; revisar o tema escuro e a fonte de 200% em todas as telas.
 
@@ -687,3 +728,27 @@ Perguntas em aberto para o `business-analyst-senior`:
     - **A (recomendada):** não; "digitando" anuncia mensagem nova, e a edição não gera mensagem nova.
     - **B:** sim, como qualquer digitação no campo.
     - O design segue a A.
+
+44. **P-GRP-D8. Confirmar "Tornar administrador" (STEP-GRP-05).** O fluxo da FR-GRP-007 vai direto da folha à promoção, e a promoção não pode ser desfeita (BR-GRP-012).
+    - **A (recomendada):** `Alert` "Tornar {nome} administrador?" / "{nome} poderá adicionar e remover membros, renomear o grupo e tornar outros administradores. Isso não pode ser desfeito." / "Cancelar" e "Tornar administrador".
+    - **B:** sem confirmação; promove ao tocar no item.
+    - O design segue a A.
+45. **P-GRP-D9. Remover quando o grupo tem 3 membros (STEP-GRP-05).** A BR-GRP-001 fala de 3 a 20 membros, mas sair deixa o grupo com menos (até encerrar). Não está dito se remover pode deixar o grupo com 2.
+    - **A (recomendada):** pode, como sair; o grupo continua com 2.
+    - **B:** não pode; "Remover do grupo" some (ou mostra "Um grupo precisa ter pelo menos 3 membros.") quando há 3 membros.
+    - O design segue a A.
+46. **P-MSG-D3. "Apagar para todos" quando a conexão cai depois do toque (STEP-MSG-03).** A S-MSG-3 diz que esse caso é definido no STEP-MSG-03, que não o define.
+    - **A (recomendada):** como a edição (Q-DM-9): o balão vira "Mensagem apagada" na hora; aos 10 s, "Sem conexão com a internet."; se o servidor recusar quando a conexão voltar, o conteúdo volta e aparece "O prazo para esta ação expirou." (ou a falha neutra, se o prazo não venceu).
+    - **B:** o balão fica num estado "Apagando…" até o servidor confirmar.
+    - O design segue a A.
+47. **P-PRS-D4. ✓✓ em conversa somente leitura (STEP-PRS-03).** Contato removido, bloqueio ou grupo de que saí: o requisito não diz o que as minhas mensagens mostram.
+    - **A:** 1:1 continua mostrando ✓✓ como as regras permitirem; grupo de que saí, só ✓.
+    - **B (recomendada):** só ✓ em qualquer conversa somente leitura (sem listeners de `chatReads`), como a presença e o "digitando". Evita que quem bloqueei veja quando abro a conversa.
+    - **C:** sem ícone de status em conversa somente leitura.
+    - O design segue a B. Pede também a confirmação do `data-architect-nosql-senior` (regra de leitura de `chatReads` para quem saiu).
+
+**Suposições da onda 16 (seguem o padrão existente; confirmar com o `business-analyst-senior`):**
+- Remover alguém que já saiu ou foi removido por outro administrador no mesmo instante: sem efeito e sem erro, como a S-GRP-1 e "adicionar quem já é membro" (§9).
+- "Você não é mais administrador." vale para todas as ações de administrador (adicionar, remover, renomear, promover), não só para remover e promover.
+- "Apagar para todos" não muda a data, a ordem nem o contador de não lidas da conversa (como a BR-MSG-009).
+- Textos de retorno criados pelo design: "{nome} agora é administrador.", "Membro removido.", "Membro adicionado." / "{n} membros adicionados.", "Nome do grupo atualizado.", "Não foi possível renomear o grupo. Tente de novo.", "Não foi possível adicionar os membros. Tente de novo.", "Não foi possível remover o membro. Tente de novo.", "Não foi possível tornar {nome} administrador. Tente de novo.", "Os novos membros verão só as mensagens a partir da entrada.", "Nenhum contato para adicionar".

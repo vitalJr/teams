@@ -11,6 +11,7 @@ import {
   mergeMessages,
   pageFailed,
   pageLoaded,
+  replaceOlderMessage,
   startLoading,
   withPending,
   type MessageHistory,
@@ -19,10 +20,16 @@ import { TimeoutError } from '../lib/timeout';
 import type { Message } from '../modules/chat/chat.schema';
 import { useIsConnected } from './useConnection';
 import type { PendingMessage } from './useOutbox';
+import {
+  useForgetDeletedImages,
+  useRecentOlderMessages,
+} from './useRecentOlderMessages';
 
 type OlderPage = { messages: Message[]; hasMore: boolean };
 
 export type TimelineInput = {
+  /** A conversa (1:1 ou grupo), para os listeners por id (A14). */
+  chatId: string;
   isLiveReady: boolean;
   /** Página em tempo real (referência estável enquanto não muda). */
   liveMessages: Message[];
@@ -52,6 +59,7 @@ export type TimelineInput = {
  * Comum ao 1:1 e ao grupo.
  */
 export function useMessageTimeline({
+  chatId,
   isLiveReady,
   liveMessages,
   hiddenIds,
@@ -89,6 +97,18 @@ export function useMessageTimeline({
     setHistory(current => absorbLive(current, liveMessages));
   }, [liveMessages]);
 
+  const replaceOlder = useCallback(
+    (message: Message) =>
+      setHistory(current => replaceOlderMessage(current, message)),
+    [],
+  );
+  useRecentOlderMessages({
+    chatId,
+    older: history.older,
+    liveMessages,
+    onUpdate: replaceOlder,
+  });
+
   // Tudo o que foi carregado, inclusive o que apaguei para mim: decide o
   // cursor das anteriores, a conversa nova e a mais recente (botão "Novas
   // mensagens"). Sem nada de antes do início, nem de uma página pedida antes.
@@ -108,6 +128,8 @@ export function useMessageTimeline({
     const all = withPending(loaded, pending);
     return all[all.length - 1];
   }, [loaded, pending]);
+
+  useForgetDeletedImages(chatId, loaded);
 
   // As pendentes ficam de fora da busca: entram quando o servidor as confirma.
   useEffect(() => {

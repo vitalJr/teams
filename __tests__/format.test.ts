@@ -362,3 +362,32 @@ describe('last message deleted for me (BR-MSG-009)', () => {
     ).toEqual(['Bruno', 'oi']);
   });
 });
+
+describe('last message deleted for everyone (STEP-MSG-03, §30.4)', () => {
+  const deleted = (senderUid: string) => ({
+    type: 'deleted',
+    text: '',
+    senderUid,
+  });
+
+  it('should show "Mensagem apagada" in italics with the ban icon', () => {
+    expect(messagePreview(deleted('ana'))).toEqual({
+      text: 'Mensagem apagada',
+      spokenText: 'Mensagem apagada',
+      icon: 'ban-outline',
+      isItalic: true,
+    });
+  });
+
+  it('should not prefix "Você: " when the deleted message was mine (D56)', () => {
+    expect(conversationPreview(deleted('me'), 'me').text).toBe(
+      'Mensagem apagada',
+    );
+  });
+
+  it('should keep the empty preview of who had hidden it (BR-MSG-009)', () => {
+    expect(
+      conversationPreview({ ...deleted('ana'), isHidden: true }, 'me').text,
+    ).toBe('');
+  });
+});
