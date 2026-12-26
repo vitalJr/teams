@@ -569,3 +569,29 @@ Nenhum token novo. Cada passo mexe em arquivos diferentes, exceto onde indicado.
 - **`ChatHeaderTitle` [muda]:** `typingText?` substitui o subtítulo (cor `primary`). Conflito possível com o STEP-GRP-04 no mesmo arquivo: só props novas, sem mudança das existentes.
 - **`ConversationListItem` [muda]:** `typingText?` substitui a prévia (cor `primary`, peso normal).
 - **Função pura `typingLabel(names, isGroup)`** em `src/lib/` com os textos de screens.md §28.
+
+## 21. Componentes da onda 16 (STEP-GRP-05, STEP-MSG-03, STEP-PRS-03; 2026-12-26)
+
+Nenhum token novo no design. O `readReceipt` já está em `tokens/theme.ts` (2026-12-21) e precisa ser levado para o tema do app no STEP-PRS-03. Specs: screens.md §29 a §31.
+
+### STEP-GRP-05
+
+- **`MemberRow` [muda]:** para administradores, toda linha de outro membro recebe `onPress` (abre a folha do membro) e `accessibilityActions` com os itens da folha; chevron sempre que há `onPress` (regra já existente).
+- **`ProfileHeader` [muda]:** prop `onRename?`. Quando existe, nome + `IconButton` `create-outline` (`primary`, 48 de toque) formam um só botão "Renomear grupo, {nome}". Sem a prop, igual a hoje.
+- **Folha do membro:** `ActionSheet` existente com título = nome e os itens de screens.md §29.2 (função pura `memberActions(viewerIsAdmin, member)` em `src/lib/`, com teste).
+- **Rota "Renomear grupo" [nova]:** `FormScreen` + `Avatar xl` + `TextField` com contador + `InlineMessage` + `Button` (`isLoading`); regra de "Salvar" desabilitado igual ao Editar perfil; `usePreventRemove` para "Descartar alterações?".
+- **Rota "Adicionar membros" [nova]:** reusa a tela do passo 1 do Novo grupo (`SelectableListItem`, `SelectedChips`, `SearchField`) com um modo `add` (título, botão "Adicionar", limite k = 20 − ativos, aviso fixo, lista sem membros ativos). Não duplicar a tela.
+- **Reuso:** `Alert` (`confirm`/`confirmDestructive`), `Snackbar`, `SettingsRow`, `EmptyState`, `ErrorState`, `SkeletonList`, `ConnectionBanner`, `SystemMessage` e `systemMessageText` (textos de promover, remover, adicionar e renomear já existem).
+
+### STEP-MSG-03
+
+- **`MessageActionsSheet` / confirmação [muda]:** o `Alert` de "Apagar" escolhe a variante (para todos + para mim, ou só para mim) por uma função pura `deleteOptions(message, now, isReadOnly)` em `src/lib/` (60 min, autor, tipo, somente leitura, BR-MSG-007, BR-MSG-013), com teste.
+- **`DeletedBubble` [novo, pequeno]** (ou variante `deleted` de `MessageBubble`): `ban-outline` + "Mensagem apagada" itálico `on*Muted`, meta só com a hora. `ImageBubble` com `deletedAt` renderiza esse balão. Em grupo, `SenderLabel` e avatar seguem a mesma regra dos outros balões.
+- **`ConversationListItem` [muda]:** prévia `deleted` (`lastMessageType: 'deleted'`): ícone + texto itálico, sem prefixo de autor; a regra da BR-MSG-009 (prévia vazia) tem prioridade.
+- **`ImageViewer` [muda]:** fecha e anuncia "A imagem foi apagada." quando a mensagem aberta recebe `deletedAt` (S-MSG-4).
+
+### STEP-PRS-03
+
+- **`DeliveryStatus` / `BubbleMeta` [muda]:** novo estado `read` → `checkmark-done` na cor `readReceipt`; `STATUS_ICON` ganha `read`. O rótulo acessível do balão termina com "Lida.".
+- **Função pura `isReadByAll(message, members, reads, privacy)`** em `src/lib/` (1:1 e grupo; BR-PRS-006, BR-PRS-008, S-PRS-5; somente leitura → `false`), com teste.
+- **`SettingsSwitchRow` [reuso]:** segunda linha "Confirmações de leitura" no grupo PRIVACIDADE (já desenhada no §23.2).
