@@ -1,6 +1,14 @@
-import { get, onValue, update } from 'firebase/database';
+import { get, onValue, push, update } from 'firebase/database';
+import {
+  getMyProfile,
+  retryIfMyNameWasStale,
+} from '../src/modules/auth/auth.service';
 import {
   buildGroupSendUpdate,
+  createGroup,
+  leaveGroup,
+  newGroupId,
+  readMyActiveGroupIds,
   GROUP_PAGE_SIZE,
   LEFT_WINDOW_SIZE,
   loadOlderGroupMessages,
@@ -38,12 +46,20 @@ jest.mock('firebase/database', () => ({
   endAt: (value: number, key?: string) => ({ endAt: [value, key] }),
   increment: (delta: number) => ({ increment: delta }),
   serverTimestamp: () => 'TS',
+  push: jest.fn((path: string) => ({ key: `${path}-key` })),
 }));
 jest.mock('../src/config/firebase', () => ({ db: {} }));
+jest.mock('../src/modules/auth/auth.service', () => ({
+  getMyProfile: jest.fn(async () => ({ name: 'Ana Souza' })),
+  retryIfMyNameWasStale: jest.fn(async (error: unknown) => {
+    throw error;
+  }),
+}));
 
 const getMock = get as jest.Mock;
 const updateMock = update as jest.Mock;
 const onValueMock = onValue as unknown as jest.Mock;
+const pushMock = push as unknown as jest.Mock;
 
 const MEMBERS = {
   ana: { role: 'admin', joinedAt: 1 },
@@ -82,6 +98,7 @@ describe('buildGroupSendUpdate (W12)', () => {
       'conversations/bia/G1/lastSenderUid': 'ana',
       'conversations/bia/G1/updatedAt': 'TS',
       'conversations/bia/G1/unreadCount': { increment: 1 },
+      'typing/G1/ana': null,
     });
   });
 
@@ -105,7 +122,7 @@ describe('buildGroupSendUpdate (W12)', () => {
     expect(changes['conversations/bia/G1/lastMessageType']).toBe('image');
   });
 
-  it('should never write typing nor the group name', () => {
+  it('should never write the group name', () => {
     const paths = Object.keys(
       buildGroupSendUpdate({
         groupId: 'G1',
@@ -116,9 +133,22 @@ describe('buildGroupSendUpdate (W12)', () => {
       }),
     );
 
+    expect(paths.filter(path => path.endsWith('/name'))).toEqual([]);
+  });
+
+  it('should remove only my own typing entry in the same update (W27)', () => {
+    const changes = buildGroupSendUpdate({
+      groupId: 'G1',
+      messageId: 'm1',
+      myUid: 'ana',
+      recipients: ['bia', 'caio'],
+      text: '',
+      image: { thumbnail: 'thumb', width: 10, height: 20, fullImage: 'full' },
+    });
+
     expect(
-      paths.filter(path => path.includes('typing') || path.endsWith('/name')),
-    ).toEqual([]);
+      Object.entries(changes).filter(([path]) => path.startsWith('typing/')),
+    ).toEqual([['typing/G1/ana', null]]);
   });
 });
 
@@ -256,5 +286,152 @@ describe('readGroupMember', () => {
       joinedAt: 1,
       name: 'Bia',
     });
+  });
+});
+
+describe('newGroupId (W20, G2)', () => {
+  it('should use the push key of chats with every "_" turned into "-"', () => {
+    pushMock.mockReturnValueOnce({ key: '-Nab_cd_EFghijklmnop' });
+    expect(newGroupId()).toBe('-Nab-cd-EFghijklmnop');
+    expect(pushMock).toHaveBeenCalledWith('chats');
+  });
+});
+
+describe('createGroup (W20)', () => {
+  const input = {
+    myUid: 'ana',
+    groupId: 'G1',
+    name: 'Projeto',
+    members: [{ uid: 'bia', name: 'Bia Lima' }, { uid: 'caio' }],
+  };
+
+  it('should write the whole creation in one update with my profile name', async () => {
+    await createGroup(input);
+
+    expect(updateMock).toHaveBeenCalledTimes(1);
+    const changes = updateMock.mock.calls[0][1];
+    expect(changes['chatMembers/G1/ana']).toEqual({
+      role: 'admin',
+      joinedAt: 'TS',
+      name: 'Ana Souza',
+    });
+    expect(changes['messages/G1/messages/G1-key']).toMatchObject({
+      event: 'groupCreated',
+    });
+    expect(changes['conversations/caio/G1']).toMatchObject({ unreadCount: 1 });
+  });
+
+  it('should write again with the fresh name when mine was stale', async () => {
+    updateMock.mockRejectedValueOnce(denied());
+    (retryIfMyNameWasStale as jest.Mock).mockImplementationOnce(
+      async (_staleError, _usedProfile, write) => write({ name: 'Ana Lima' }),
+    );
+
+    await createGroup(input);
+
+    expect(updateMock).toHaveBeenCalledTimes(2);
+    expect(updateMock.mock.calls[1][1]['chatMembers/G1/ana'].name).toBe(
+      'Ana Lima',
+    );
+  });
+
+  it('should fail when the rules deny it for another reason', async () => {
+    updateMock.mockRejectedValueOnce(denied());
+    await expect(createGroup(input)).rejects.toThrow('PERMISSION_DENIED');
+    expect(getMyProfile).toHaveBeenCalled();
+  });
+});
+
+describe('leaveGroup (W23)', () => {
+  it('should promote the oldest active member when I am the last admin', async () => {
+    getMock.mockResolvedValueOnce(
+      listSnapshot({
+        ana: { role: 'admin', joinedAt: 1 },
+        bia: { role: 'member', joinedAt: 9 },
+        caio: { role: 'member', joinedAt: 5 },
+      }),
+    );
+
+    await leaveGroup('ana', 'G1');
+
+    const changes = updateMock.mock.calls[0][1];
+    expect(changes['chatMembers/G1/ana/leftAt']).toBe('TS');
+    expect(changes['chatMembers/G1/caio/role']).toBe('admin');
+    expect(changes['conversations/bia/G1/unreadCount']).toEqual({
+      increment: 1,
+    });
+  });
+
+  it('should not promote anyone when another admin is active', async () => {
+    getMock.mockResolvedValueOnce(
+      listSnapshot({
+        ana: { role: 'admin', joinedAt: 1 },
+        bia: { role: 'admin', joinedAt: 2 },
+      }),
+    );
+
+    await leaveGroup('ana', 'G1');
+
+    const changes = updateMock.mock.calls[0][1];
+    expect(Object.keys(changes).filter(path => path.endsWith('/role'))).toEqual(
+      [],
+    );
+  });
+
+  it('should read the members again and retry once when the rules deny it', async () => {
+    getMock
+      .mockResolvedValueOnce(listSnapshot(MEMBERS))
+      .mockResolvedValueOnce(
+        listSnapshot({
+          ...MEMBERS,
+          bia: { role: 'member', joinedAt: 1, leftAt: 7 },
+        }),
+      );
+    updateMock.mockRejectedValueOnce(denied());
+
+    await leaveGroup('ana', 'G1');
+
+    expect(updateMock).toHaveBeenCalledTimes(2);
+    const retried = updateMock.mock.calls[1][1];
+    expect(retried['conversations/bia/G1/unreadCount']).toBeUndefined();
+  });
+
+  it('should refuse when I am no longer an active member', async () => {
+    getMock.mockRejectedValueOnce(denied());
+    await expect(leaveGroup('ana', 'G1')).rejects.toThrow(
+      'Você não faz mais parte deste grupo.',
+    );
+    expect(updateMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('readMyActiveGroupIds (W2, BR-PRF-006)', () => {
+  afterEach(() => getMock.mockReset());
+
+  it('should keep only groups where my entry is readable and has no leftAt', async () => {
+    getMock.mockImplementation(async (path: string) => {
+      const values: Record<string, unknown> = {
+        'conversations/ana': {
+          ana_bia: { lastMessage: 'oi' },
+          G1: { name: 'Ativo' },
+          G2: { name: 'Saí' },
+          G3: { name: 'Sem entrada' },
+        },
+        'chatMembers/G1/ana': { role: 'member', joinedAt: 1 },
+        'chatMembers/G2/ana': { role: 'member', joinedAt: 1, leftAt: 4 },
+      };
+      if (path === 'chatMembers/G3/ana') {
+        throw denied();
+      }
+      return { val: () => values[path] ?? null };
+    });
+
+    await expect(readMyActiveGroupIds('ana')).resolves.toEqual(['G1']);
+    expect(getMock).not.toHaveBeenCalledWith('chatMembers/ana_bia/ana');
+  });
+
+  it('should return no groups without summaries', async () => {
+    getMock.mockResolvedValueOnce({ val: () => null });
+    await expect(readMyActiveGroupIds('ana')).resolves.toEqual([]);
   });
 });

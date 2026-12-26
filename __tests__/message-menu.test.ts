@@ -83,6 +83,39 @@ describe('messageMenuOptions before the summary is read', () => {
   });
 });
 
+describe('messageMenuOptions with edit (STEP-MSG-02)', () => {
+  it('should put edit between copy and delete when the message is editable', () => {
+    expect(
+      messageMenuOptions(
+        { type: 'text', text: 'oi' },
+        { canDelete: true, canEdit: true },
+      ),
+    ).toEqual(['copy', 'edit', 'delete']);
+  });
+
+  it('should not offer edit by default', () => {
+    expect(
+      messageMenuOptions({ type: 'text', text: 'oi' }, CAN_DELETE),
+    ).not.toContain('edit');
+  });
+
+  it('should not offer edit while sending or failed, even if allowed', () => {
+    expect(
+      messageMenuOptions(
+        { type: 'text', text: 'oi', delivery: FAILED },
+        { canDelete: true, canEdit: true },
+      ),
+    ).toEqual([]);
+  });
+
+  it('should label the option "Editar" for the screen reader', () => {
+    expect(menuAccessibilityActions(['copy', 'edit'])).toEqual([
+      { name: 'copy', label: 'Copiar' },
+      { name: 'edit', label: 'Editar' },
+    ]);
+  });
+});
+
 describe('copyableText', () => {
   it('should copy the whole text', () => {
     expect(

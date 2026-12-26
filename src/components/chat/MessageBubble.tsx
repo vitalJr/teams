@@ -41,6 +41,8 @@ type MessageBubbleProps = {
   onMenuAction?: (option: MessageMenuOption) => void;
   /** Só em grupos, nas mensagens dos outros: nome e avatar do autor (D44). */
   leading?: BubbleLeading;
+  /** Texto editado (W14): "(editada)" na hora e no rótulo acessível. */
+  isEdited?: boolean;
 };
 
 /** Balão de mensagem com a hora; mensagens seguidas formam um grupo (D13). */
@@ -57,6 +59,7 @@ export function MessageBubble({
   onLongPress,
   onMenuAction,
   leading,
+  isEdited = false,
 }: MessageBubbleProps) {
   const styles = useThemedStyles(createStyles);
   // Véu só no toque longo (screens.md §24.1): nem no toque curto nem ao rolar.
@@ -69,6 +72,7 @@ export function MessageBubble({
     text,
     status,
     failureReason,
+    isEdited,
   );
   const rowStyle = [
     styles.row,
@@ -87,7 +91,12 @@ export function MessageBubble({
       <Text style={[styles.text, isMine ? styles.textMine : styles.textTheirs]}>
         {text}
       </Text>
-      <BubbleMeta time={time} isMine={isMine} status={status} />
+      <BubbleMeta
+        time={time}
+        isMine={isMine}
+        status={status}
+        isEdited={isEdited}
+      />
     </>
   );
 

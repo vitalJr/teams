@@ -40,6 +40,8 @@ export type ListMessage = {
   /** Só em `type: 'image'` válida; sem ela, o aviso de não suportada. */
   image?: MessageImage;
   createdAt: number;
+  /** Editada (W14): o balão mostra "(editada)". */
+  editedAt?: number;
   /** Minha, ainda sem confirmação do servidor. */
   delivery?: PendingDelivery;
   /** Só em `type: 'system'` (grupo): o evento, o alvo e o novo nome. */
@@ -66,6 +68,8 @@ type MessageListProps = {
   newestMessage: { id: string; senderUid: string } | undefined;
   /** "Apagar" só com o resumo da conversa lido (marca do W16, BR-MSG-009). */
   canDelete: boolean;
+  /** "Editar" para esta mensagem agora (prazo, autor, tipo, somente leitura). */
+  canEdit?: (message: ListMessage) => boolean;
   myUid: string;
   /** No 1:1, o nome do contato; no grupo vale o de cada autor (`group`). */
   partnerName: string;
@@ -108,6 +112,7 @@ export function MessageList({
   messages,
   newestMessage,
   canDelete,
+  canEdit,
   myUid,
   partnerName,
   group,
@@ -134,7 +139,10 @@ export function MessageList({
         : () => onPressFailed(item.message.id, delivery);
     const { message } = item;
     const menu = {
-      menuOptions: messageMenuOptions(message, { canDelete }),
+      menuOptions: messageMenuOptions(message, {
+        canDelete,
+        canEdit: canEdit?.(message) ?? false,
+      }),
       onLongPress: () => onLongPressMessage(message),
       onMenuAction: (option: MessageMenuOption) =>
         onMessageMenuAction(message, option),
@@ -192,6 +200,7 @@ export function MessageList({
         status={deliveryStatusOf(item.message, myUid)}
         failureReason={delivery?.failureReason}
         onPressFailed={onPressMessageFailed}
+        isEdited={message.editedAt !== undefined}
         {...menu}
       />
     );

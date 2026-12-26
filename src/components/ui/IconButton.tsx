@@ -24,6 +24,8 @@ type IconButtonProps = {
   disabled?: boolean;
   /** Cor do ícone `standard` sobre fundos fora do tema (ex.: foto em tela cheia). */
   color?: string;
+  /** Dica do leitor de tela (ex.: "Abre as opções de nova conversa."). */
+  accessibilityHint?: string;
 };
 
 /** Botão só com ícone. A área de toque é sempre de 48 × 48. */
@@ -35,6 +37,7 @@ export function IconButton({
   size = 'md',
   disabled = false,
   color,
+  accessibilityHint,
 }: IconButtonProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -50,6 +53,7 @@ export function IconButton({
   return (
     <Pressable
       accessibilityLabel={label}
+      accessibilityHint={accessibilityHint}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}

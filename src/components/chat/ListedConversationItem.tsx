@@ -1,5 +1,9 @@
 import React from 'react';
-import type { ListedConversation } from '../../hooks/useConversationLists';
+import type {
+  ListedConversation,
+  ListedGroupConversation,
+} from '../../hooks/useConversationLists';
+import { useGroupListTyping } from '../../hooks/useListTyping';
 import { groupSpokenName } from '../../lib/group-chat';
 import type { ListItemAccessibilityAction } from '../ui';
 import { ConversationListItem } from './ConversationListItem';
@@ -24,6 +28,17 @@ export function ListedConversationItem({
       <DirectConversationItem conversation={conversation} {...itemProps} />
     );
   }
+  return <GroupConversationItem conversation={conversation} {...itemProps} />;
+}
+
+/** Um grupo da lista, com "{nome} está digitando…" no lugar da prévia. */
+function GroupConversationItem({
+  conversation,
+  ...itemProps
+}: Omit<ListedConversationItemProps, 'conversation'> & {
+  conversation: ListedGroupConversation;
+}) {
+  const typingText = useGroupListTyping(conversation.id);
   return (
     <ConversationListItem
       name={conversation.name}
@@ -37,6 +52,7 @@ export function ListedConversationItem({
       preview={conversation.preview}
       updatedAt={conversation.updatedAt}
       unreadCount={conversation.unreadCount}
+      typingText={typingText}
       {...itemProps}
     />
   );

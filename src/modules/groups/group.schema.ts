@@ -21,3 +21,15 @@ export const ChatMemberSchema = z.object({
   name: z.string().min(1).optional().catch(undefined),
 });
 export type ChatMember = WithId<z.infer<typeof ChatMemberSchema>>;
+
+export const GROUP_NAME_MAX_LENGTH = 60;
+
+/** Nome do grupo (BR-GRP-008, FR-GRP-001): 1 a 60 caracteres, sem espaços nas pontas. */
+export const GroupNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Digite o nome do grupo.')
+  .max(
+    GROUP_NAME_MAX_LENGTH,
+    `O nome do grupo pode ter no máximo ${GROUP_NAME_MAX_LENGTH} caracteres.`,
+  );

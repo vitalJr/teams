@@ -22,9 +22,11 @@ import { useGroupChatMenu } from '../../hooks/useGroupChatMenu';
 import { useGroupChatMessages } from '../../hooks/useGroupChatMessages';
 import { useGroupMembers } from '../../hooks/useGroupMembers';
 import { useImageSend } from '../../hooks/useImageSend';
+import { useLeaveGroup } from '../../hooks/useLeaveGroup';
 import { useLeftGroupNameSync } from '../../hooks/useLeftGroupNameSync';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
 import { useMemberIdentities } from '../../hooks/useMemberIdentities';
+import { useMessageEdit } from '../../hooks/useMessageEdit';
 import { useMessageMenu } from '../../hooks/useMessageMenu';
 import {
   useFailedMessageMenu,
@@ -33,6 +35,7 @@ import {
 } from '../../hooks/useOutbox';
 import { useReturnedText } from '../../hooks/useReturnedText';
 import { useThemedStyles } from '../../hooks/useTheme';
+import { useChatTypers, useTypingSender } from '../../hooks/useTyping';
 import {
   groupChatAccess,
   groupHeaderAccessibilityLabel,
@@ -41,10 +44,12 @@ import {
   LEFT_GROUP_MESSAGE,
   membersSubtitle,
 } from '../../lib/group-chat';
+import { OPEN_GROUP_INFO_HINT } from '../../lib/group-info';
+import { typingLabel, typingSpokenText } from '../../lib/typing';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
 import type { RootScreenProps } from '../../navigation/types';
 
-/** Chat do grupo (screens.md §25.2 a §25.5): ver e conversar; criar e administrar ficam para depois. */
+/** Chat do grupo (screens.md §25.2 a §25.5, §26.4): ver, conversar, Dados do grupo e sair. */
 export function GroupChatScreen({
   navigation,
   route,
@@ -64,8 +69,22 @@ export function GroupChatScreen({
 
   const peopleUids = useMemo(() => groupPeopleUids(messages), [messages]);
   const members = useGroupMembers(groupId, membership, peopleUids);
-  const authorOf = useMemberIdentities(peopleUids, members.members);
   const isActive = membership?.status === 'active';
+  // "digitando…": só membro ativo, conectado; só aparecem os membros ativos (W27).
+  const activeUids = members.activeUids;
+  const typers = useChatTypers(groupId, isActive && !isOffline, typerUid =>
+    activeUids === undefined ? false : activeUids.has(typerUid),
+  );
+  const identityUids = useMemo(
+    () => [...new Set([...peopleUids, ...typers])],
+    [peopleUids, typers],
+  );
+  const authorOf = useMemberIdentities(identityUids, members.members);
+  const typingText =
+    typingLabel(
+      typers.map(typerUid => authorOf(typerUid).name),
+      true,
+    ) ?? undefined;
   // Quem saiu só lê parte dos membros: a contagem ficaria errada (Q-DM-8 = B).
   const subtitle =
     isActive && members.activeCount !== undefined
@@ -91,6 +110,23 @@ export function GroupChatScreen({
   const failedMenu = useFailedMessageMenu();
   const pressImage = useChatImages(groupId);
   useReturnedText(groupId, access, draft.restore);
+  const summaryLastMessageId =
+    summaryData === undefined ? undefined : summaryData?.lastMessageId ?? null;
+  const recipients = useMemo(
+    () => [...(activeUids ?? [])].filter(memberUid => memberUid !== user.uid),
+    [activeUids, user.uid],
+  );
+  // Antes do efeito abaixo: sair da edição devolve o rascunho, que ele descarta.
+  const edit = useMessageEdit({
+    chatId: groupId,
+    recipients,
+    summaryLastMessageId,
+    isReadOnly,
+    draft,
+  });
+  // Editando, o texto do campo não é uma nova mensagem: sem "digitando…" (P-PRS-D3 = A).
+  const isEditing = edit.composerEditing !== undefined;
+  useTypingSender(groupId, isActive && !isEditing, draft.text);
   // Removido com o chat aberto: o texto digitado se perde com o composer (§25.4).
   const takeDraft = draft.take;
   useEffect(() => {
@@ -108,16 +144,33 @@ export function GroupChatScreen({
       onStarted: () => navigation.goBack(),
     });
   }, [navigation, confirmClear, groupId]);
-  const optionsMenu = useGroupChatMenu(
-    name,
-    summaryData === null || summaryData === undefined
-      ? undefined
-      : clearConversation,
+  const openInfo = useCallback(
+    () => navigation.navigate('GroupInfo', { groupId, name }),
+    [navigation, groupId, name],
   );
-  const messageMenu = useMessageMenu(
+  const nameOf = useCallback(
+    (memberUid: string) => authorOf(memberUid).name,
+    [authorOf],
+  );
+  const leave = useLeaveGroup({
     groupId,
-    summaryData === undefined ? undefined : summaryData?.lastMessageId ?? null,
-  );
+    groupName: name,
+    members: isActive ? members.entries : undefined,
+    nameOf,
+  });
+  const optionsMenu = useGroupChatMenu(name, {
+    onOpenInfo: membership === undefined ? undefined : openInfo,
+    onLeave: leave.canLeave ? leave.confirmLeave : undefined,
+    onClear:
+      summaryData === null || summaryData === undefined
+        ? undefined
+        : clearConversation,
+  });
+  const messageMenu = useMessageMenu(groupId, summaryLastMessageId, {
+    // Sem saber se sou membro ativo, também sem "Editar" (§25.5).
+    isReadOnly: access !== 'open',
+    onEdit: edit.start,
+  });
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -126,11 +179,25 @@ export function GroupChatScreen({
         name,
         uid: groupId,
         subtitle,
-        accessibilityLabel: groupHeaderAccessibilityLabel(name, subtitle),
+        typingText,
+        accessibilityLabel: groupHeaderAccessibilityLabel(
+          name,
+          typingText === undefined ? subtitle : typingSpokenText(typingText),
+        ),
+        accessibilityHint: OPEN_GROUP_INFO_HINT,
+        onPress: openInfo,
       }),
       headerRight: optionsButtonFor(optionsMenu.open),
     });
-  }, [navigation, name, groupId, subtitle, optionsMenu.open]);
+  }, [
+    navigation,
+    name,
+    groupId,
+    subtitle,
+    typingText,
+    openInfo,
+    optionsMenu.open,
+  ]);
 
   const isLoading = live.status === 'loading' || members.status === 'loading';
   const loadError =
@@ -176,6 +243,7 @@ export function GroupChatScreen({
             messages={messages}
             newestMessage={chat.newest}
             canDelete={messageMenu.canDelete}
+            canEdit={messageMenu.canEdit}
             myUid={user.uid}
             partnerName={name}
             group={{ authorOf, startLabel: startLabel ?? '' }}
@@ -207,6 +275,7 @@ export function GroupChatScreen({
             onSend: () => draft.submit(send.send),
             maxLength: MESSAGE_MAX_LENGTH,
             onAttach: imageSend.openSheet,
+            editing: edit.composerEditing,
           }}
         />
       )}
@@ -236,12 +305,12 @@ export function GroupChatScreen({
   );
 }
 
-/** Título do grupo, não tocável no STEP-GRP-03 (Dados do grupo chega no GRP-04). */
+/** Título do grupo: tocar abre Dados do grupo, também para quem saiu (§26.4). */
 function headerTitleFor(props: React.ComponentProps<typeof ChatHeaderTitle>) {
   return () => <ChatHeaderTitle {...props} />;
 }
 
-/** "Mais opções": no STEP-GRP-03, só "Apagar conversa" (§25.2). */
+/** "Mais opções" do grupo (§26.4). */
 function optionsButtonFor(onPress: () => void) {
   return () => <ChatOptionsButton onPress={onPress} />;
 }

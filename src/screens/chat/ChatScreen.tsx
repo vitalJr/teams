@@ -1,5 +1,5 @@
 import { useHeaderHeight } from '@react-navigation/elements';
-import React, { useCallback, useLayoutEffect } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 import { ChatFooter } from '../../components/chat/ChatFooter';
 import { ChatHeaderTitle } from '../../components/chat/ChatHeaderTitle';
@@ -29,6 +29,7 @@ import { useClearConversation } from '../../hooks/useClearConversation';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useImageSend } from '../../hooks/useImageSend';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
+import { useMessageEdit } from '../../hooks/useMessageEdit';
 import { useMessageMenu } from '../../hooks/useMessageMenu';
 import { useNow } from '../../hooks/useNow';
 import {
@@ -40,9 +41,11 @@ import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useReadOnlyNotice } from '../../hooks/useReadOnlyNotice';
 import { useReturnedText } from '../../hooks/useReturnedText';
 import { useThemedStyles } from '../../hooks/useTheme';
+import { useChatTypers, useTypingSender } from '../../hooks/useTyping';
 import { chatIdFor } from '../../lib/keys';
 import { presenceSubtitle } from '../../lib/presence';
 import { chatDisplayName } from '../../lib/public-profiles';
+import { typingLabel } from '../../lib/typing';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
 import type { RootScreenProps } from '../../navigation/types';
 
@@ -94,6 +97,10 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   // A cada minuto: "hoje às 23:50" vira "ontem às 23:50" na meia-noite (BR-PRS-009).
   const now = useNow(60_000);
   const subtitle = presenceSubtitle({ presence, isOffline, now }) ?? undefined;
+  // "digitando…" só onde posso enviar: somente leitura e bloqueio não mostram (§28).
+  const canType = access === 'open' && !isBlocked;
+  const typers = useChatTypers(chatId, canType && !isOffline);
+  const typingText = typingLabel(typers, false) ?? undefined;
   // As três entradas abrem a mesma rota (screens.md §12.1).
   const openProfile = useCallback(
     () =>
@@ -126,14 +133,30 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
           : undefined,
     },
   );
-  // Vale também em conversa somente leitura e com bloqueio (W16).
-  // Sem o resumo lido não há "Apagar": o W16 sairia sem a marca da última.
-  const messageMenu = useMessageMenu(
-    chatId,
+  // Sem o resumo lido não há "Apagar" nem "Editar": o W16 sairia sem a
+  // marca da última e o W14 não saberia se reescreve a prévia.
+  const summaryLastMessageId =
     summary.status === 'ready'
       ? summary.data?.lastMessageId ?? null
-      : undefined,
-  );
+      : undefined;
+  const recipients = useMemo(() => [contactId], [contactId]);
+  const edit = useMessageEdit({
+    chatId,
+    recipients,
+    summaryLastMessageId,
+    isReadOnly,
+    draft,
+  });
+  // Editando, o texto do campo não é uma nova mensagem: sem "digitando…" (P-PRS-D3 = A).
+  const isEditing = edit.composerEditing !== undefined;
+  useTypingSender(chatId, canType && !isEditing, draft.text);
+  // "Apagar para mim" vale também em conversa somente leitura e com bloqueio
+  // (W16); "Editar", não (Q-MSG-11 = A).
+  const messageMenu = useMessageMenu(chatId, summaryLastMessageId, {
+    // Enquanto os contatos carregam, também sem "Editar" (D51).
+    isReadOnly: access !== 'open',
+    onEdit: edit.start,
+  });
   const readOnlyNotice = useReadOnlyNotice(
     { id: contactId, name },
     blockedUsers,
@@ -147,6 +170,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
         uid: contactId,
         photo: publicPerson?.photo,
         subtitle,
+        typingText,
         onPress: openProfile,
       }),
       headerRight: optionsButtonFor(contactMenu.open),
@@ -157,6 +181,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
     contactId,
     publicPerson?.photo,
     subtitle,
+    typingText,
     openProfile,
     contactMenu.open,
   ]);
@@ -196,6 +221,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
             messages={messages}
             newestMessage={newest}
             canDelete={messageMenu.canDelete}
+            canEdit={messageMenu.canEdit}
             myUid={user.uid}
             partnerName={name}
             historyEdge={isPendingOnly ? 'loading' : edge}
@@ -221,6 +247,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
           maxLength: MESSAGE_MAX_LENGTH,
           autoFocus: isNewChat,
           onAttach: imageSend.openSheet,
+          editing: edit.composerEditing,
         }}
       />
       <ActionSheet {...imageSend.sheet} />

@@ -17,7 +17,7 @@ import {
   typography,
   type ColorTokens,
 } from '../theme';
-import { Avatar } from './Avatar';
+import { Avatar, type AvatarSize } from './Avatar';
 import { IconButton } from './IconButton';
 
 type ProfileHeaderProps = {
@@ -33,6 +33,8 @@ type ProfileHeaderProps = {
   photo?: string;
   /** Ação abaixo do e-mail (ex.: "Editar perfil"), fora do bloco lido junto. */
   action?: ReactNode;
+  /** Padrão `xl`; Dados do grupo usa `lg` (screens.md §26.5). */
+  avatarSize?: AvatarSize;
 };
 
 /** Bloco centralizado com avatar `xl`, nome e e-mail, sem limite de linhas (components.md §17). */
@@ -42,6 +44,7 @@ export function ProfileHeader({
   subtitle,
   photo,
   action,
+  avatarSize = 'xl',
 }: ProfileHeaderProps) {
   const styles = useThemedStyles(createStyles);
   const hasSubtitle = subtitle !== undefined && subtitle !== '';
@@ -53,7 +56,7 @@ export function ProfileHeader({
         accessibilityLabel={hasSubtitle ? `${name}, ${subtitle}` : name}
         style={styles.identity}
       >
-        <Avatar name={name} uid={uid} size="xl" photo={photo} />
+        <Avatar name={name} uid={uid} size={avatarSize} photo={photo} />
         <Text style={styles.name}>{name}</Text>
         {hasSubtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
       </View>

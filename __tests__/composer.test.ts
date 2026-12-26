@@ -1,5 +1,6 @@
 import {
   characterCounter,
+  composerAction,
   SENT_ECHO_WINDOW_MS,
   stripSentEcho,
 } from '../src/lib/composer';
@@ -53,5 +54,32 @@ describe('stripSentEcho', () => {
       text: 'MsgUm',
       echo: null,
     });
+  });
+});
+
+describe('composerAction', () => {
+  it('should send when there is text and no edit', () => {
+    expect(composerAction('oi')).toEqual({
+      icon: 'send',
+      label: 'Enviar mensagem',
+      isEnabled: true,
+    });
+  });
+
+  it('should disable send for blank text', () => {
+    expect(composerAction('   ').isEnabled).toBe(false);
+  });
+
+  it('should save the edit with a checkmark when the text changed', () => {
+    expect(composerAction('olá', 'oi')).toEqual({
+      icon: 'checkmark',
+      label: 'Salvar edição',
+      isEnabled: true,
+    });
+  });
+
+  it('should disable save when the edited text is empty or equals the original', () => {
+    expect(composerAction('', 'oi').isEnabled).toBe(false);
+    expect(composerAction(' oi ', 'oi').isEnabled).toBe(false);
   });
 });

@@ -1,13 +1,19 @@
-import { subscribeConnection } from '../src/modules/connection/connection.service';
+import {
+  subscribeConnection,
+  subscribeServerTimeOffset,
+} from '../src/modules/connection/connection.service';
 
 type Listener = (snapshot: { val: () => unknown }) => void;
 
 const mockUnsubscribe = jest.fn();
 let mockListener: Listener | undefined;
 
+let mockPath: unknown;
+
 jest.mock('firebase/database', () => ({
   ref: (_db: unknown, path: string) => path,
-  onValue: (_query: unknown, listener: Listener) => {
+  onValue: (query: unknown, listener: Listener) => {
+    mockPath = query;
     mockListener = listener;
     return mockUnsubscribe;
   },
@@ -40,5 +46,31 @@ describe('subscribeConnection', () => {
 
   it('should return the function that cancels the listener', () => {
     expect(subscribeConnection(jest.fn())).toBe(mockUnsubscribe);
+  });
+});
+
+describe('subscribeServerTimeOffset', () => {
+  it('should listen to the server time offset', () => {
+    subscribeServerTimeOffset(jest.fn());
+
+    expect(mockPath).toBe('.info/serverTimeOffset');
+  });
+
+  it('should report the offset in milliseconds', () => {
+    const onChange = jest.fn();
+    subscribeServerTimeOffset(onChange);
+
+    emit(-1500);
+
+    expect(onChange).toHaveBeenCalledWith(-1500);
+  });
+
+  it('should treat an unexpected value as no offset', () => {
+    const onChange = jest.fn();
+    subscribeServerTimeOffset(onChange);
+
+    emit('x');
+
+    expect(onChange).toHaveBeenCalledWith(0);
   });
 });

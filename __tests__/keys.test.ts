@@ -4,6 +4,7 @@ import {
   isDirectChatId,
   isGroupChatId,
   peerUid,
+  toGroupId,
 } from '../src/lib/keys';
 
 describe('emailKey', () => {
@@ -105,5 +106,21 @@ describe('isGroupChatId', () => {
 
   it('should not treat an empty id as a group', () => {
     expect(isGroupChatId('')).toBe(false);
+  });
+});
+
+describe('toGroupId (newGroupId, regra G2)', () => {
+  it('should turn every underscore of a push key into a hyphen', () => {
+    expect(toGroupId('-Nab_cd_EFghijklmnop')).toBe('-Nab-cd-EFghijklmnop');
+  });
+
+  it('should keep a key without underscores as it is', () => {
+    expect(toGroupId('-NabcdEFghijklmnopqr')).toBe('-NabcdEFghijklmnopqr');
+  });
+
+  it('should give an id that is never a 1:1 chat id and matches the rule format', () => {
+    const groupId = toGroupId('_abcdefghij_klmnopq_');
+    expect(isDirectChatId(groupId)).toBe(false);
+    expect(groupId).toMatch(/^[-A-Za-z0-9]{20}$/);
   });
 });

@@ -11,6 +11,7 @@ import {
   typography,
   type ColorTokens,
 } from '../theme';
+import { typingSpokenText } from '../../lib/typing';
 import { OPEN_PROFILE_HINT } from '../contacts/ContactActionsSheet';
 import { Avatar } from '../ui';
 
@@ -25,6 +26,10 @@ type ChatHeaderTitleProps = {
   subtitle?: string;
   /** Rótulo lido no lugar de "{nome}, {subtítulo}" (grupo: "{nome}, grupo, {n} membros"). */
   accessibilityLabel?: string;
+  /** Dica do toque (padrão: abre o perfil; grupo: "Abre os dados do grupo."). */
+  accessibilityHint?: string;
+  /** "digitando…" (screens.md §28): no lugar do subtítulo, em `primary`, sem transição. */
+  typingText?: string;
 };
 
 /** Título do chat: avatar + nome em 1 linha e, se houver, o subtítulo (o texto completo vai no rótulo acessível). */
@@ -35,13 +40,18 @@ export function ChatHeaderTitle({
   onPress,
   subtitle,
   accessibilityLabel,
+  accessibilityHint = OPEN_PROFILE_HINT,
+  typingText,
 }: ChatHeaderTitleProps) {
   const styles = useThemedStyles(createStyles);
-  const hasSubtitle = subtitle !== undefined;
+  const isTyping = typingText !== undefined;
+  const hasSubtitle = subtitle !== undefined || isTyping;
   // O cabeçalho nativo tem altura fixa: duas linhas só cabem até 1,15× (D37).
   const fontScaleLimit = hasSubtitle ? maxFontScale.header : undefined;
+  const spokenSubtitle = isTyping ? typingSpokenText(typingText) : subtitle;
   const label =
-    accessibilityLabel ?? (hasSubtitle ? `${name}, ${subtitle}` : name);
+    accessibilityLabel ??
+    (spokenSubtitle === undefined ? name : `${name}, ${spokenSubtitle}`);
   const content = (
     <>
       <Avatar name={name} uid={uid} size="sm" photo={photo} />
@@ -53,7 +63,17 @@ export function ChatHeaderTitle({
         >
           {name}
         </Text>
-        {hasSubtitle && <HeaderSubtitle text={subtitle} />}
+        {isTyping ? (
+          <Text
+            numberOfLines={1}
+            maxFontSizeMultiplier={maxFontScale.header}
+            style={styles.typing}
+          >
+            {typingText}
+          </Text>
+        ) : (
+          subtitle !== undefined && <HeaderSubtitle text={subtitle} />
+        )}
       </View>
     </>
   );
@@ -75,7 +95,7 @@ export function ChatHeaderTitle({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityHint={OPEN_PROFILE_HINT}
+      accessibilityHint={accessibilityHint}
       onPress={onPress}
       style={({ pressed }) => [
         styles.container,
@@ -136,4 +156,5 @@ const createStyles = (c: ColorTokens) =>
     texts: { flexShrink: 1 },
     name: { ...typography.title, color: c.onSurface },
     subtitle: { ...typography.caption, color: c.onSurfaceVariant },
+    typing: { ...typography.caption, color: c.primary },
   });

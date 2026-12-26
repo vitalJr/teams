@@ -430,6 +430,7 @@ O que isso impede: texto/data falsos no resumo do outro; inflar `unreadCount` se
   "$other": { ".validate": false }
 }}},
 
+// Rascunho: substituído pelo §19 (STEP-PRS-02, com startedAt).
 "typing": { "$chatId": {
   ".read": "auth != null && «ACTIVE»",
   "$uid": {
@@ -830,3 +831,104 @@ Nenhum novo. `messages/$chatId` já tem `.indexOn: ["createdAt"]`, que serve à 
 - As regras só acrescentam ramos (ids sem `_` hoje são negados em tudo); o app atual continua funcionando. Podem ir antes do app ou junto, com a confirmação do usuário.
 - Nenhum grupo existe no projeto real até o STEP-GRP-04 (o teste manual usa um grupo semeado **só no emulador**). Rollback: publicar as regras anteriores; nada a limpar.
 - Tamanho estimado do JSON depois do passo: ~40–45 KB (hoje 22 KB), abaixo do limite de 256 KB.
+
+## 17. Onda 15: como manter os três passos separáveis em `database.rules.json`
+
+Revisão de 2026-12-26. STEP-MSG-02, STEP-PRS-02 e STEP-GRP-04 são feitos em paralelo por desenvolvedores diferentes e podem ser mergeados em qualquer ordem.
+
+| Passo | Nós de `database.rules.json` que muda | Arquivo de testes |
+|---|---|---|
+| STEP-MSG-02 | `messages/$chatId/$messageId` (`.write`, `.validate`, `type`, `createdAt`, `editedAt` novo) e `conversations/$uid/$chatId/.validate` (só o trecho de `«PREVIEW_OK»`) | `rules-tests/edit.rules.test.mts` (novo) |
+| STEP-PRS-02 | só o nó novo `typing` (raiz), inserido **logo depois de `presence`** | `rules-tests/typing.rules.test.mts` (novo) |
+| STEP-GRP-04 | **nenhum** | `rules-tests/groups-create.rules.test.mts` (novo) |
+
+- Os três passos não tocam as mesmas chaves do JSON. O único ponto de contato possível é a linha da vírgula entre nós vizinhos: o PRS-02 insere `typing` entre `presence` e `hiddenMessages` e não mexe em nenhum outro nó.
+- **Testes em arquivos separados**, para os três não acrescentarem `describe` no fim de `database.rules.test.mts` (conflito certo). Cada arquivo novo usa um **namespace próprio do emulador** (`demo-teams-edit`, `demo-teams-typing`, `demo-teams-groups-create`), carregando o mesmo `database.rules.json`, como `premises.test.mts` já faz (o `node --test` roda os arquivos em paralelo). Helpers pequenos (seed, contas falsas) são copiados no arquivo; não extrair helpers comuns nesta onda (seria uma mudança no mesmo arquivo pelos três).
+- Ordem de publicação: as regras de cada passo só acrescentam permissões e podem ir para o projeto real antes do app. **Exceção do PRS-02:** o app que grava `typing/c/me = null` no W11/W12/W13 **só pode ser publicado depois** das regras de `typing` (antes delas, essa linha nega o envio inteiro).
+- Quem mergear depois roda `npm run test:rules` de novo sobre o `database.rules.json` já combinado.
+
+## 18. STEP-MSG-02 (DM-11, W14): editar texto
+
+**Publicação (onda 15):** Regras combinadas da onda 15 (STEP-MSG-02 + STEP-PRS-02; o STEP-GRP-04 não muda regras) publicadas no projeto Firebase real (`teams-fc3ac`) em 2026-12-26, a pedido do usuário, antes do merge do PR (só acrescentam permissões; o app atual continua funcionando). Rollback: publicar as regras do STEP-GRP-03 (`database.rules.json` do `master` em 06afb47).
+
+Desenho de 2026-12-26; não executado no emulador.
+
+**`messages/$chatId/$messageId`**
+
+```
+".write": "auth != null && newData.exists() && ((!data.exists() && <criação de hoje, sem mudança>) || «MSG_EDIT»)"
+".validate": "newData.hasChildren(['senderUid','type','createdAt']) && «SHAPE_GRP03» && (data.exists() ? newData.child('editedAt').val() === now : !newData.hasChild('editedAt'))"
+"type":      { ".validate": "<de hoje> && (!data.exists() || newData.val() === data.val())" }
+"createdAt": { ".validate": "«CREATED_NOW»" }                     // hoje: newData.val() === now; na edição fica o original
+"editedAt":  { ".validate": "newData.isNumber() && newData.val() === now" }
+"senderUid": sem mudança (=== auth.uid; na edição o autor é auth, então fica igual)
+```
+
+`«MSG_EDIT»` (BR-MSG-001, 002, 006, 007):
+
+```
+data.exists()
+&& data.child('senderUid').val() === auth.uid
+&& data.child('type').val() === 'text'
+&& !data.child('deletedAt').exists()                              // MSG-03: apagada não volta
+&& now - data.child('createdAt').val() <= 900000                  // 15 min, relógio do servidor
+&& «CAN_SEND»                                                     // 1:1: contato nos dois lados, sem bloqueio, outro sem deletedUsers, «ALIVE»; grupo: membro ativo, «ALIVE»
+```
+
+- O que o `.validate` garante na edição: só `text` (1–1000) muda; `editedAt === now` obrigatório (toda alteração é uma edição); `type`, `senderUid` e `createdAt` iguais aos originais; `image`, `event`, `targetUid`, `name` continuam proibidos em texto (`«SHAPE_GRP03»`); `deletedAt` continua negado (`$other`) até o MSG-03. Imagem, legenda e sistema não passam (`type === 'text'`).
+- Quem saiu do grupo, ex-contato, bloqueado nos dois sentidos e conta excluída (BR-MSG-006, `«ALIVE»`) não editam: mesmo critério do envio.
+- "Texto igual ao original" não é barrado pela regra (só renova `editedAt`); o app não grava (FR-MSG-002).
+
+**`conversations/$uid/$chatId/.validate`, `«PREVIEW_OK»`:** na condição de mensagem nova, trocar `MSG.child('createdAt').val() === now` por
+
+```
+(MSG.child('createdAt').val() === now || «PREVIEW_REWRITE»)
+«PREVIEW_REWRITE» = data.exists() && newData.child('lastMessageId').val() === data.child('lastMessageId').val() && MSG.child('editedAt').val() === now
+```
+
+- Reescrever a prévia só vale para a **mesma** mensagem que já é a última do resumo e só se ela foi editada **nesta operação**. As demais exigências continuam: espelho exato (texto, tipo, autor), `updatedAt` = `createdAt` original (ordem não muda), quem não é o dono só aponta para mensagem própria.
+- `«UNREAD_OK»` **muda** (corrigido na revisão da implementação, 2026-12-26; o desenho original dizia que não mudava, o que forçaria +1 numa edição da última mensagem): no ramo de quem não é o dono, +1 só quando a prévia muda **e** `MSG.createdAt === now`; nos demais casos o contador fica igual. Para toda gravação aceita antes do passo o resultado é o mesmo (antes, prévia mudada já exigia mensagem nova em `«PREVIEW_OK»`); a única novidade é a reescrita da edição, que mantém o contador. MSG-03 herda a mesma expressão.
+- `hiddenLastMessageId` não muda (a prévia continua escondida para quem a escondeu, BR-MSG-009).
+- MSG-03 acrescenta `|| MSG.child('deletedAt').val() === now` dentro de `«PREVIEW_REWRITE»`: por isso a macro fica isolada.
+
+Sem índice novo. Zod: `MessageSchema.editedAt = z.number().optional()`.
+
+**Revisão de segurança da implementação (2026-12-26):** `database.rules.json` conferido contra este §18. Aceitos: a mudança de `«UNREAD_OK»` acima; `«CAN_SEND»` do `«MSG_EDIT»` = no 1:1 a mesma expressão do envio, no grupo membro ativo e `«ALIVE»` (sem o ramo de criação do grupo), o que cobre a Q-MSG-11 = A (sem edição em conversa somente leitura); `editedAt` validado como `=== now` no campo e exigido no nó em toda alteração.
+
+## 19. STEP-PRS-02 (DM-10, W27): `typing`
+
+**Publicação (onda 15):** Regras combinadas da onda 15 (STEP-MSG-02 + STEP-PRS-02; o STEP-GRP-04 não muda regras) publicadas no projeto Firebase real (`teams-fc3ac`) em 2026-12-26, a pedido do usuário, antes do merge do PR (só acrescentam permissões; o app atual continua funcionando). Rollback: publicar as regras do STEP-GRP-03 (`database.rules.json` do `master` em 06afb47).
+
+Desenho de 2026-12-26; não executado no emulador. Substitui o rascunho de §9 para `typing`.
+
+```jsonc
+"typing": { "$chatId": {
+  ".read": "auth != null && («DIRECT» ? GUARD_1_1 : ACTIVE_ME)",          // 1:1: os dois participantes; grupo: membros ativos, também quem eu bloqueei (S-PRS-4)
+  "$uid": {
+    ".write": "auth != null && auth.uid === $uid && (!newData.exists() || «CAN_SEND»)",   // apagar o próprio: sempre (envio, parar, onDisconnect, saída)
+    ".validate": "newData.hasChildren(['startedAt','updatedAt'])",
+    "startedAt": { ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())" },   // ordem de início (S-PRS-3)
+    "updatedAt": { ".validate": "newData.isNumber() && newData.val() === now" },
+    "$other":    { ".validate": false }
+  }
+}}
+```
+
+- **`startedAt`** é novo em relação ao rascunho: S-PRS-3 pede os dois nomes "na ordem em que começaram a digitar", e quem abre o chat depois não tem como saber essa ordem só com `updatedAt` (que é renovado a cada 3 s). Custo: 1 número.
+- Só quem pode enviar grava (`«CAN_SEND»`): bloqueado, ex-contato, quem saiu, conta excluída não aparecem digitando. Não depende de `privacySettings` (BR-PRS-005: "digitando" não pode ser desligado).
+- Sem `.read` na raiz `typing`; sem índice (o nó do chat é lido inteiro, ≤ 20 entradas).
+- Retenção: efêmero; some com `onDisconnect().remove()`, no envio e ao parar. Sem TTL no RTDB: entradas órfãs (raras) são ignoradas pelo app (write-sets W27). W30 (fase 4): `typing/{c}/me = null` para cada conversa.
+
+**Revisão de segurança da implementação (2026-12-26):** conferido o `database.rules.json` do passo contra este desenho. Aceitos:
+- `GUARD_1_1` = `«IN_DIRECT(auth.uid)»` + `«CANONICAL»` (a mesma guarda da leitura de `messages` 1:1); `ACTIVE_ME` = minha entrada em `chatMembers` existe e sem `leftAt`. A leitura não repete `«PEER» !== auth.uid`: `typing/alice_alice` fica legível por Alice, mas ninguém consegue gravar lá (a escrita exige `«CAN_SEND»`); sem efeito.
+- O teste antigo do STEP-GRP-03 "W12 com `typing/G/bob = null`" passou de negado para aceito: é o comportamento novo esperado (§17).
+- Os envios W11/W12/W13 só ganham a linha `typing/{c}/{me} = null`. **Publicação: regras antes do app** (o app novo com regras antigas tem todo envio negado).
+- Teste a acrescentar antes do merge: gravar ou apagar o `typing` de **outro** uid (`typing/c/bob` por Alice, inclusive como linha `= null` dentro de um W11), negado.
+
+## 20. STEP-GRP-04: sem mudança de regras nem de índices
+
+**Publicação (onda 15):** Regras combinadas da onda 15 (STEP-MSG-02 + STEP-PRS-02; o STEP-GRP-04 não muda regras) publicadas no projeto Firebase real (`teams-fc3ac`) em 2026-12-26, a pedido do usuário, antes do merge do PR (só acrescentam permissões; o app atual continua funcionando). Rollback: publicar as regras do STEP-GRP-03 (`database.rules.json` do `master` em 06afb47).
+
+Conferido em 2026-12-26 contra `database.rules.json` (STEP-GRP-03, publicado): W20 (criar), W23 (sair, inclusive último admin promovendo o mais antigo e último membro encerrando o grupo) e o W2 com `chatMembers/{g}/me/name` já são aceitos pelas regras de §16. "Dados do grupo" só lê `chats/{g}` e `chatMembers/{g}` (já liberados). O passo só acrescenta testes com os **mapas exatos do app** ([rules-tests](rules-tests.md) §9.2). Se algum desses testes falhar, o passo passa a ter mudança de regra e volta ao DADOS.
+
+**Revisão da implementação (2026-12-26):** confirmado sem mudança em `database.rules.json`; 16 testes com os mapas exatos de `src/modules/groups/group.writes.ts` (W20, W23 com promoção do ativo de menor `joinedAt`, desempate pelo uid, último membro, parte de grupos do W2). Aceitos: cópia do nome do membro só quando o perfil público do contato foi lido (sem ela, a entrada fica sem `name` e a interface mostra "Membro do grupo"); W2 sem as cópias quando a leitura dos grupos ativos falha (write-sets W2); saída relendo os membros na confirmação e repetindo uma vez se negada.

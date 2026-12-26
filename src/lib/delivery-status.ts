@@ -46,8 +46,10 @@ export function bubbleAccessibilityLabel(
   text: string,
   status: DeliveryStatus | undefined,
   failureReason: string | null = null,
+  isEdited = false,
 ): string {
-  const base = `${author}, ${time}: ${text}`;
+  // ", editada" antes do status (screens.md §24.2).
+  const base = `${author}, ${time}: ${text}${isEdited ? ', editada' : ''}`;
   if (status === undefined) {
     return base;
   }

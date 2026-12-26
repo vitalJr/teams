@@ -8,6 +8,8 @@ import { IconButton, type IconName } from '../ui';
 export type TabHeaderAction = {
   icon: IconName;
   label: string;
+  /** Dica do leitor de tela, quando o toque não é óbvio pelo rótulo. */
+  hint?: string;
   onPress: () => void;
 };
 
@@ -31,6 +33,7 @@ export function TabHeader({ title, action }: TabHeaderProps) {
         <IconButton
           icon={action.icon}
           label={action.label}
+          accessibilityHint={action.hint}
           variant="tonal"
           onPress={action.onPress}
         />

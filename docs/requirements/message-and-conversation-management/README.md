@@ -1,7 +1,7 @@
 # Editar e apagar mensagens; arquivar e apagar conversas
 
 > Proposta aprovada: **#14**. Prefixo de IDs: `MSG`. Fase: **3**.
-> Status: **pronto para design e desenvolvimento**. **2026-12-18:** passos definidos (STEP-MSG-01 a 05, §13). **2026-12-21:** Q-MSG-1 = A, Q-MSG-2 = B, Q-MSG-3 = B e Q-MSG-4 = A (S-MSG-3 e S-MSG-4 confirmadas); nenhum passo bloqueado. Q-MSG-5 = A (S-MSG-5 confirmada). Sem perguntas em aberto. **STEP-MSG-01 concluído em 2026-12-21 (PR #64); STEP-MSG-04 concluído em 2026-12-21 (PR #65, regra D-MSG-1); STEP-MSG-05 concluído em 2026-12-21 (PR #66). Próximos: STEP-MSG-02 e STEP-MSG-03, depois do STEP-GRP-03 (Q-F3-1 = A).** Q-MSG-6 = A (exceção L-MSG-1 da S-MSG-3). **D-MSG-1 (2026-12-21):** conversa arquivada continua arquivada ao receber mensagem, sem aviso no app; Q-MSG-7 a Q-MSG-10 = A. Sem perguntas em aberto.
+> Status: **pronto para design e desenvolvimento**. **2026-12-18:** passos definidos (STEP-MSG-01 a 05, §13). **2026-12-21:** Q-MSG-1 = A, Q-MSG-2 = B, Q-MSG-3 = B e Q-MSG-4 = A (S-MSG-3 e S-MSG-4 confirmadas); nenhum passo bloqueado. Q-MSG-5 = A (S-MSG-5 confirmada). Sem perguntas em aberto. **STEP-MSG-01 concluído em 2026-12-21 (PR #64); STEP-MSG-04 concluído em 2026-12-21 (PR #65, regra D-MSG-1); STEP-MSG-05 concluído em 2026-12-21 (PR #66). Próximos: STEP-MSG-02 e STEP-MSG-03, depois do STEP-GRP-03 (Q-F3-1 = A).** **2026-12-26:** STEP-GRP-03 mergeado (PR #69); STEP-MSG-02 implementado (onda 15); teste manual do dono aprovado em 2026-12-26; regras ainda não publicadas no projeto real; PR em preparação. Q-MSG-11 = A (BR-MSG-013); sem perguntas em aberto. Q-MSG-6 = A (exceção L-MSG-1 da S-MSG-3). **D-MSG-1 (2026-12-21):** conversa arquivada continua arquivada ao receber mensagem, sem aviso no app; Q-MSG-7 a Q-MSG-10 = A. Sem perguntas em aberto.
 
 ## 1. Visão geral
 
@@ -45,6 +45,9 @@
 - Dado que passaram mais de 15 minutos, então a opção "Editar" não aparece.
 - Dado um texto editado vazio ou igual ao original, então nada é gravado.
 - Dado que a mensagem editada é a última da conversa, então a prévia em Conversas também muda.
+- Dado um chat somente leitura (contato desfeito ou bloqueio no 1:1, ou grupo de que saí ou fui removido), então "Editar" não aparece e as regras do banco também recusam a edição (BR-MSG-013).
+- Dado que editei e a conexão caiu antes da resposta (L-MSG-1), então o texto novo aparece na hora; se o servidor recusar quando a conexão voltar (por exemplo, prazo de 15 min vencido), o texto volta ao original e aparece "O prazo para esta ação expirou." (Q-DM-9 = A, 2026-12-26).
+- Dado que estou editando no composer, então não é enviado o sinal de "digitando" (P-PRS-D3 = A, 2026-12-26).
 
 **FR-MSG-003 — Apagar para todos** (BR-MSG-003)
 - Dado uma mensagem minha enviada há menos de 60 minutos, quando escolho "Apagar para todos", então o texto é removido e os dois veem "Mensagem apagada".
@@ -86,6 +89,7 @@
 - **BR-MSG-010.** A linha "Arquivadas" mostra um número = quantidade de **conversas** arquivadas com pelo menos 1 mensagem não lida (não a quantidade de mensagens), e o leitor de tela o anuncia (D-MSG-1, 2026-12-21; substitui o negrito sem número da P-MSG-D1 = C). Exemplo: 5 arquivadas, uma com 4 não lidas e outra com 1 → número 2; ao abrir e ler uma delas → 1. Formato (Q-MSG-8 = A): a linha mostra só o texto "Arquivadas", sem o total de arquivadas, com esse número num contador à direita (o mesmo das conversas); com 0, sem contador.
 - **BR-MSG-011.** O texto do balão não pode ser selecionado por partes; "Copiar" copia sempre o texto (ou a legenda) inteiro. Exemplo: balão "Reunião às 15h na sala 2" → "Copiar" copia a frase toda. Decisão de design aceita pelo usuário em 2026-12-21.
 - **BR-MSG-012.** O menu da mensagem e o da conversa abrem ao segurar (não há gesto de deslizar). Depois de arquivar, aparece "Conversa arquivada." com "Desfazer", que desarquiva; sem conexão, "Desfazer" segue a S-MSG-3 (nada muda e "Sem conexão com a internet."). Decisão de design aceita pelo usuário em 2026-12-21.
+- **BR-MSG-013.** Em chat somente leitura (contato desfeito ou bloqueio no 1:1, ou grupo de que saí ou fui removido), não há "Editar" nem, no STEP-MSG-03, "Apagar para todos"; o menu fica com Copiar e Apagar para mim, e as regras do banco recusam a gravação (Q-MSG-11 / P-MSG-D2 = A, 2026-12-26). Exemplo: saí do grupo 2 min depois de enviar "oi" → segurar "oi" mostra só Copiar e Apagar para mim.
 - **BR-MSG-009.** Quando a última mensagem do resumo de uma conversa é uma que apaguei para mim, a prévia em Conversas fica sem texto (sem "Você:", sem "Foto"), mantendo nome, avatar, data, ordem e contador, até chegar uma mensagem nova; vale também se essa mensagem for depois editada ou apagada para todos pelo autor (Q-MSG-3 = B). Exemplo: apago "ok" (última, 14:05) → item "Bruno · 14:05" sem prévia; Bruno edita o "ok" → continua sem prévia; Bruno envia "oi" → prévia "oi".
 
 ## 8. Dados
@@ -114,6 +118,8 @@
 | Conexão cai depois do toque em "Apagar" de "Apagar conversa" e passam 10 s sem resposta | Só "Sem conexão com a internet." (sem "Conversa apagada."); a conversa continua fora da lista e a gravação é aplicada quando a conexão volta (L-MSG-1, S-MSG-9). |
 | "Mais opções" (…) do chat sem resumo da conversa meu | "Apagar conversa" não aparece; com resumo, aparece também em chat somente leitura ou com bloqueio (S-MSG-10). |
 | "Apagar conversa" pelo "Mais opções" (…) do chat com sucesso | O app volta para a tela anterior, onde aparece o Snackbar (S-MSG-11). |
+| Edição aplicada na tela e recusada pelo servidor quando a conexão volta (L-MSG-1) | O texto volta ao original e aparece "O prazo para esta ação expirou." (Q-DM-9 = A). |
+| Chat somente leitura | Sem "Editar" e sem "Apagar para todos" (BR-MSG-013). |
 | Sem conexão ao tocar em editar, apagar para todos, apagar para mim, arquivar, desarquivar ou apagar conversa | "Sem conexão com a internet." e nada muda; a ação não fica guardada para depois (S-MSG-3). |
 | Imagem aberta em tela cheia é apagada para todos pelo autor | O visualizador fecha e o balão passa a "Mensagem apagada" (S-MSG-4). |
 
@@ -139,6 +145,8 @@ Apenas o Realtime Database.
 - S-MSG-11 (**aceita em 2026-12-21**, STEP-MSG-05): depois de apagar pelo "Mais opções" (…) do chat, o app volta para a tela anterior, onde aparece o Snackbar.
 - Nota de dados aceita (STEP-MSG-05, `data-architect-nosql-senior`, [write-sets W19](../../data-model/write-sets.md)): o dono poderia remover o próprio `clearedAt` (a validação não roda em exclusão); isso só revela o próprio histórico, e o app nunca faz isso. Regras do banco sem mudança.
 - S-MSG-5 (**confirmada em 2026-12-21**, Q-MSG-5 = A): o item "Arquivadas" aparece só quando há ao menos 1 conversa arquivada (BR-MSG-008; desde a Q-MSG-8 = A, sem o total "(n)").
+- S-MSG-12 (**aceita em 2026-12-26**, STEP-MSG-02, com a aprovação do teste do dono): quando o servidor recusa uma edição, o texto do aviso depende do horário do servidor: se já passaram os 15 min (BR-MSG-001), "O prazo para esta ação expirou." (Q-DM-9 = A); senão, o texto neutro de falha de envio já usado no app.
+- S-MSG-13 (**aceita em 2026-12-26**, STEP-MSG-02): enquanto o app ainda carrega se o chat é somente leitura (BR-MSG-013), "Editar" não aparece no menu.
 
 ## 13. Ordem de implementação
 
@@ -151,7 +159,7 @@ Apenas o Realtime Database.
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
 | STEP-MSG-01 | Menu da mensagem: Copiar e Apagar para mim | FR-MSG-001, FR-MSG-004, BR-MSG-007 (menu por tipo), BR-MSG-009, BR-MSG-011, BR-MSG-012 (segurar), BR-DSG-004, S-MSG-3, §11; DM-11 (`hiddenMessages`, W16) | Fase 2 concluída | DADOS, UI, MOB | **Concluído** em 2026-12-21 (PR #64: 7e49c04 docs, f69bd4a feat, merge 0231e60) |
-| STEP-MSG-02 | Editar (1:1 e grupo) | FR-MSG-002, BR-MSG-001, BR-MSG-002, BR-MSG-006, BR-MSG-007, §9; DM-11 (W14) | STEP-MSG-01; STEP-GRP-03 | DADOS, UI, MOB | A fazer |
+| STEP-MSG-02 | Editar (1:1 e grupo) | FR-MSG-002, BR-MSG-001, BR-MSG-002, BR-MSG-006, BR-MSG-007, §9; DM-11 (W14) | STEP-MSG-01; STEP-GRP-03 | DADOS, UI, MOB | **Implementado; teste manual do dono aprovado em 2026-12-26; regras ainda não publicadas no projeto real; PR em preparação** |
 | STEP-MSG-03 | Apagar para todos, com a imagem (1:1 e grupo) | FR-MSG-003, BR-MSG-003, BR-MSG-006, BR-MSG-007, BR-ATT-004, §9; DM-11 (W15, premissa V7) | STEP-MSG-02 (mesmas regras de `messages`) | DADOS, UI, MOB | A fazer |
 | STEP-MSG-04 | Arquivar e desarquivar conversa | FR-MSG-005, BR-MSG-004, BR-MSG-008, BR-MSG-010, BR-MSG-012, BR-SRC-006, BR-PSH-002 (sem aviso de arquivadas, D-MSG-1), S-MSG-5; W18 | Fase 2 concluída | DADOS, UI, MOB | **Concluído** em 2026-12-21 (PR #65: b623d7c docs, b987cfb feat, merge 39c44f0) |
 | STEP-MSG-05 | Apagar conversa | FR-MSG-006, BR-MSG-005, BR-SRC-007; W19 | STEP-MSG-04 (mesmo menu da aba Conversas) | DADOS (só conferir), UI, MOB | **Concluído** em 2026-12-21 (PR #66: 461ad0a docs, c228867 feat, merge c4f841d) |
@@ -229,7 +237,12 @@ Apenas o Realtime Database.
 | 2026-12-21 | **STEP-MSG-04 concluído; início do STEP-MSG-05.** PR #65 mergeado no `master` (b623d7c docs, b987cfb feat, merge 39c44f0). O usuário autorizou começar o STEP-MSG-05 ("sim"): Em andamento (2026-12-21). Nenhuma regra alterada. |
 | 2026-12-21 | **STEP-MSG-05 implementado e testado.** Resposta do usuário: "funcionou pode fazer o commit". Situação: Implementado; teste manual do dono aprovado em 2026-12-21; sem mudança de regras do banco (só testes de regras); commit em preparação. Testes automáticos: 1226 unitários e 298 de regras passando, typecheck e lint ok. Suposições do desenvolvimento aceitas com a aprovação do teste: S-MSG-8 (a conversa some da lista no toque; reaparece se o servidor recusar), S-MSG-9 (textos "Conversa apagada." e "Não foi possível apagar a conversa. Tente de novo."), S-MSG-10 ("Apagar conversa" no "…" do chat só com resumo existente) e S-MSG-11 (volta para a tela anterior), registradas na §9 e na §12. Nota de dados aceita: o dono poderia remover o próprio `clearedAt` (W19); só revela o próprio histórico, o app nunca faz isso; regras sem mudança. A consulta de grupo com max(`joinedAt`, `clearedAt` + 1) continua no STEP-GRP-03. Nenhuma regra de negócio alterada. |
 | 2026-12-25 | **STEP-MSG-05 concluído.** PR #66 mergeado no `master` (461ad0a docs, c228867 feat, merge c4f841d). Próximo passo da fase 3 autorizado pelo usuário: STEP-GRP-03 (antes do STEP-MSG-02 e do STEP-MSG-03, Q-F3-1 = A); ele aplica o `clearedAt` na consulta de grupo. Nenhuma regra alterada. |
+| 2026-12-26 | **Início do STEP-MSG-02.** STEP-GRP-03 mergeado (PR #69, merge 06afb47; teste manual do dono pendente). O usuário autorizou a onda 15 em paralelo (STEP-GRP-04, STEP-MSG-02, STEP-PRS-02): Em andamento (2026-12-26). Aberta a Q-MSG-11 (editar em chat somente leitura). Nenhuma regra alterada. |
+| 2026-12-26 | **Respostas da onda 15 (MSG).** Resposta do usuário: "todas recomendadas". **Q-MSG-11 / P-MSG-D2 = A:** criada a BR-MSG-013 (sem "Editar" em chat somente leitura, regras também recusam; vale depois para "Apagar para todos" no STEP-MSG-03). **Q-DM-9 = A:** edição aparece na hora; se o servidor recusar quando a conexão voltar, volta ao original com "O prazo para esta ação expirou." (FR-MSG-002, §9). **P-PRS-D3 = A:** editar não envia "digitando" (FR-MSG-002; também no FR-PRS-002). Sem perguntas em aberto. |
+| 2026-12-26 | **STEP-MSG-02 implementado e testado.** Resposta do usuário: "testei tudo, pode fazer o commit e abrir o PR das alterações" (teste conjunto da onda 15 no emulador). Situação: Implementado; teste manual do dono aprovado em 2026-12-26; regras ainda não publicadas no projeto real; PR em preparação. Suposições aceitas: S-MSG-12 (texto da recusa pelo horário do servidor) e S-MSG-13 ("Editar" oculto enquanto carrega o acesso). Nenhuma regra de negócio alterada. |
 
 ## 15. Perguntas em aberto
 
 Nenhuma. Q-MSG-1 a Q-MSG-4 respondidas em 2026-12-21; Q-MSG-5 a Q-MSG-10 respondidas no mesmo dia (§14).
+
+- **Q-MSG-11 (respondida em 2026-12-26: A, BR-MSG-013).** "Editar" em chat somente leitura (contato desfeito ou bloqueio no 1:1, ou grupo de que saí ou fui removido), para minha mensagem de texto com menos de 15 min: **A)** "Editar" não aparece; o menu fica igual ao do STEP-MSG-01 (Copiar, Apagar para mim); **B)** aparece e a edição é aceita. Recomendada: **A**, porque quem não pode enviar também não deve mudar o que os outros leem; no grupo, quem saiu já não atualiza o resumo dos membros ativos (W14). A mesma resposta vale para "Apagar para todos" no STEP-MSG-03.

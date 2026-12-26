@@ -23,6 +23,19 @@ export type RootStackParamList = {
   /** Chat do grupo (screens.md §25.2). `name`: o do resumo, até `chats/{g}` chegar. */
   GroupChat: { groupId: string; name: string };
   /**
+   * Novo grupo, passo 1 (screens.md §26.2). `draftName` e `groupId` voltam do
+   * passo 2 quando a pessoa volta, para manter o nome digitado e a cor.
+   */
+  NewGroup: { draftName?: string; groupId?: string } | undefined;
+  /** Novo grupo, passo 2 (§26.3). `members`: os escolhidos, com o nome exibido. */
+  NewGroupName: {
+    members: NewGroupContact[];
+    draftName?: string;
+    groupId?: string;
+  };
+  /** Dados do grupo (§26.5). `name`: o exibido no chat, até `chats/{g}` chegar. */
+  GroupInfo: { groupId: string; name: string };
+  /**
    * Perfil do contato (screens.md §12.1). `name`: nome exibido na origem, só
    * como reserva; `from: 'chat'` faz "Enviar mensagem" voltar ao mesmo chat.
    * `from: 'requests'` (§12.11.3): aberto de Pedidos, com os estados de
@@ -48,6 +61,9 @@ export type RootStackParamList = {
     createdAt: number;
   };
 };
+
+/** Contato escolhido no Novo grupo (nome exibido na hora da escolha). */
+export type NewGroupContact = { uid: string; name: string };
 
 export type HomeTabParamList = {
   Conversations: undefined;

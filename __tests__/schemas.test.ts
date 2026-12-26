@@ -71,6 +71,15 @@ describe('MessageTextSchema', () => {
 });
 
 describe('MessageSchema', () => {
+  it('should keep editedAt of an edited message and drop an invalid one', () => {
+    const base = { type: 'text', senderUid: 'a', text: 'oi', createdAt: 1 };
+    const edited = MessageSchema.safeParse({ ...base, editedAt: 5 });
+    const invalid = MessageSchema.safeParse({ ...base, editedAt: 'x' });
+
+    expect(edited.success && edited.data.editedAt).toBe(5);
+    expect(invalid.success && invalid.data.editedAt).toBeUndefined();
+  });
+
   it('should reject records missing required fields coming from the database', () => {
     expect(MessageSchema.safeParse({ text: 'oi' }).success).toBe(false);
     expect(

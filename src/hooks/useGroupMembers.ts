@@ -18,6 +18,10 @@ export type GroupMembers = {
   members: ReadonlyMap<string, MemberEntry | null>;
   /** Membros ativos, eu incluído; só para membro ativo (Q-DM-8 = B). */
   activeCount?: number;
+  /** As entradas completas (papel, entrada, saída); só para membro ativo. */
+  entries?: readonly ChatMember[];
+  /** Os uids desses membros ativos (destinatários da edição, "digitando…" só deles, W27). */
+  activeUids?: ReadonlySet<string>;
   /** Texto do erro, com `status: 'error'`. */
   errorMessage?: string;
   retry: () => void;
@@ -97,10 +101,17 @@ export function useGroupMembers(
     const members = new Map<string, MemberEntry | null>(
       list.data.map(entry => [entry.id, entry]),
     );
+    const activeUids = new Set(
+      list.data
+        .filter(entry => entry.leftAt === undefined)
+        .map(entry => entry.id),
+    );
     return {
       status: 'ready',
       members,
-      activeCount: list.data.filter(entry => entry.leftAt === undefined).length,
+      activeCount: activeUids.size,
+      activeUids,
+      entries: list.data,
       retry: list.retry,
     };
   }, [membership, isLeft, list, directory, groupId]);
