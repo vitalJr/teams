@@ -17,6 +17,9 @@ import { BlockedUsersScreen } from '../screens/contacts/BlockedUsersScreen';
 import { ArchivedConversationsScreen } from '../screens/chat/ArchivedConversationsScreen';
 import { ChatScreen } from '../screens/chat/ChatScreen';
 import { GroupChatScreen } from '../screens/chat/GroupChatScreen';
+import { GroupInfoScreen } from '../screens/groups/GroupInfoScreen';
+import { NewGroupNameScreen } from '../screens/groups/NewGroupNameScreen';
+import { NewGroupScreen } from '../screens/groups/NewGroupScreen';
 import { ContactProfileScreen } from '../screens/contacts/ContactProfileScreen';
 import { CompleteProfileScreen } from '../screens/auth/CompleteProfileScreen';
 import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
@@ -131,6 +134,21 @@ export function RootNavigator() {
               name="GroupChat"
               component={GroupChatScreen}
               options={groupChatOptions}
+            />
+            <Stack.Screen
+              name="NewGroup"
+              component={NewGroupScreen}
+              options={{ title: 'Novo grupo' }}
+            />
+            <Stack.Screen
+              name="NewGroupName"
+              component={NewGroupNameScreen}
+              options={{ title: 'Nome do grupo' }}
+            />
+            <Stack.Screen
+              name="GroupInfo"
+              component={GroupInfoScreen}
+              options={{ title: 'Dados do grupo', headerShadowVisible: false }}
             />
             <Stack.Screen
               name="ContactProfile"

@@ -5,6 +5,7 @@ import {
   conversationPreview,
   type MessagePreview,
 } from '../../lib/format';
+import { typingSpokenText } from '../../lib/typing';
 import {
   Avatar,
   Badge,
@@ -38,6 +39,8 @@ type ConversationListItemProps = {
   preview?: MessagePreview;
   /** Nome lido pelo leitor de tela (grupo: "Grupo {nome}"); sem ele, `name`. */
   spokenName?: string;
+  /** "digitando…" no lugar da prévia (screens.md §28); data, badge e negrito ficam. */
+  typingText?: string;
 };
 
 const EMPTY_PREVIEW = '\u00A0';
@@ -57,8 +60,12 @@ export function ConversationListItem({
   accessibilityActions,
   preview: givenPreview,
   spokenName = name,
+  typingText,
 }: ConversationListItemProps) {
-  const preview = givenPreview ?? conversationPreview(lastMessage, myUid);
+  const preview =
+    typingText === undefined
+      ? givenPreview ?? conversationPreview(lastMessage, myUid)
+      : { text: typingText, spokenText: typingSpokenText(typingText) };
   const label = conversationAccessibilityLabel({
     name: spokenName,
     unreadCount,
@@ -74,6 +81,7 @@ export function ConversationListItem({
       // Espaço sem quebra: a linha vazia mantém a altura do item.
       subtitle={preview.text === '' ? EMPTY_PREVIEW : preview.text}
       subtitleIcon={preview.icon}
+      isSubtitleHighlighted={typingText !== undefined}
       trailing={unreadCount > 0 ? <Badge count={unreadCount} /> : undefined}
       isUnread={unreadCount > 0}
       accessibilityLabel={label}

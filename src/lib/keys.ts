@@ -47,3 +47,11 @@ export const peerUid = (chatId: string, uid: string): string | undefined => {
   }
   return undefined;
 };
+
+/**
+ * Id de grupo a partir de um `push().key` (20 caracteres de `[-0-9A-Za-z_]`):
+ * `_` vira `-`, porque ids com `_` são de conversas 1:1. Nas regras: G2,
+ * `$chatId.matches(/^[-A-Za-z0-9]{20}$/)` (rules-design §16.1).
+ */
+export const toGroupId = (pushKey: string): string =>
+  pushKey.replace(/_/g, '-');

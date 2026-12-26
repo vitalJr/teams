@@ -1,11 +1,12 @@
 import React from 'react';
+import { useDirectListTyping } from '../../hooks/useListTyping';
 import { isLastMessageHidden } from '../../lib/hidden-messages';
 import type { DirectConversation } from '../../modules/chat/chat.schema';
 import type { ListItemAccessibilityAction } from '../ui';
 import { ConversationListItem } from './ConversationListItem';
 
 type DirectConversationItemProps = {
-  conversation: DirectConversation & { photo?: string };
+  conversation: DirectConversation & { photo?: string; isContact: boolean };
   myUid: string;
   now: number;
   onPress: () => void;
@@ -13,7 +14,7 @@ type DirectConversationItemProps = {
   accessibilityActions: readonly ListItemAccessibilityAction[];
 };
 
-/** Uma conversa 1:1 do resumo, igual em Conversas e em Arquivadas. */
+/** Uma conversa 1:1 do resumo, igual em Conversas e em Arquivadas (com "digitando…"). */
 export function DirectConversationItem({
   conversation,
   myUid,
@@ -22,6 +23,10 @@ export function DirectConversationItem({
   onLongPress,
   accessibilityActions,
 }: DirectConversationItemProps) {
+  const typingText = useDirectListTyping(
+    conversation.id,
+    conversation.isContact,
+  );
   return (
     <ConversationListItem
       name={conversation.name}
@@ -40,6 +45,7 @@ export function DirectConversationItem({
       onPress={onPress}
       onLongPress={onLongPress}
       accessibilityActions={accessibilityActions}
+      typingText={typingText}
     />
   );
 }

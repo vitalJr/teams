@@ -1,5 +1,8 @@
-import { useEffect, useState } from 'react';
-import { subscribeConnection } from '../modules/connection/connection.service';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  subscribeConnection,
+  subscribeServerTimeOffset,
+} from '../modules/connection/connection.service';
 
 /** Tempo desconectado antes de avisar, para a faixa não piscar (components.md §12). */
 export const OFFLINE_NOTICE_DELAY_MS = 2000;
@@ -28,4 +31,22 @@ export function useIsOffline(): boolean {
   }, [isConnected]);
 
   return isOffline;
+}
+
+/**
+ * Hora do servidor estimada pelo aparelho (`Date.now()` + `.info/serverTimeOffset`),
+ * lida na hora da chamada: para prazos conferidos ao tocar (BR-MSG-001).
+ */
+export function useServerNow(): () => number {
+  const offset = useRef(0);
+
+  useEffect(
+    () =>
+      subscribeServerTimeOffset(offsetMs => {
+        offset.current = offsetMs;
+      }),
+    [],
+  );
+
+  return useCallback(() => Date.now() + offset.current, []);
 }

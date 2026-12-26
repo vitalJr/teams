@@ -40,3 +40,29 @@ export function stripSentEcho(
   }
   return { text: next.slice(echo.text.length), echo };
 }
+
+/** Botão do composer: enviar ou, no modo de edição, salvar (screens.md §24.2). */
+export type ComposerAction = {
+  icon: 'send' | 'checkmark';
+  label: string;
+  isEnabled: boolean;
+};
+
+/**
+ * Enviar precisa de texto; salvar a edição precisa de texto diferente do
+ * original (FR-MSG-002), sem contar espaços nas pontas.
+ */
+export function composerAction(
+  text: string,
+  editingOriginalText?: string,
+): ComposerAction {
+  const typed = text.trim();
+  if (editingOriginalText === undefined) {
+    return { icon: 'send', label: 'Enviar mensagem', isEnabled: typed !== '' };
+  }
+  return {
+    icon: 'checkmark',
+    label: 'Salvar edição',
+    isEnabled: typed !== '' && typed !== editingOriginalText.trim(),
+  };
+}

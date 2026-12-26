@@ -20,6 +20,7 @@ import { combineSubscriptions } from '../../lib/combine-subscriptions';
 import { AppError, isPermissionDenied } from '../../lib/errors';
 import { UNKNOWN_CONTACT_NAME } from '../../lib/format';
 import { chatIdFor, isGroupChatId, peerUid } from '../../lib/keys';
+import { DIRECT_SEND_REJECTED } from '../../lib/message-edit';
 import { toOlderPage } from '../../lib/message-history';
 import {
   createLoadedMessages,
@@ -55,6 +56,7 @@ import {
   readActiveRecipients,
   writeGroupMessage,
 } from '../groups/group.service';
+import { typingPath } from '../presence/typing.service';
 import {
   AttachmentSchema,
   ConversationSchema,
@@ -109,7 +111,7 @@ type SendImageInput = SendInput & {
 };
 
 /**
- * Os resumos dos dois lados (parte comum de W11 e W13). Os campos vão como
+ * Os resumos dos dois lados e o fim do meu "digitando" (parte comum de W11 e W13). Os campos vão como
  * caminhos separados para não apagar os demais campos do dono. No meu resumo
  * não vão `name`/`email` do outro: as regras os comparam com `users/{outro}`,
  * que não posso ler; a lista usa o que o outro grava no meu resumo ou, sem
@@ -137,6 +139,8 @@ function buildSummariesUpdate(
     [`${theirs}/unreadCount`]: increment(1),
     [`${theirs}/name`]: myProfile.name,
     [`${theirs}/email`]: myProfile.email,
+    // Enviar apaga o meu "digitando" na mesma operação (W27).
+    [typingPath(chatId, myUid)]: null,
   };
 }
 
@@ -334,10 +338,7 @@ export async function writeMessage(
       // As regras negam o envio quando o contato não existe mais dos dois
       // lados (removido durante a conversa, FR-CON-001/002).
       if (isPermissionDenied(finalError)) {
-        throw new AppError(
-          'message-not-allowed',
-          'Não foi possível enviar. Vocês não são mais contatos.',
-        );
+        throw new AppError('message-not-allowed', DIRECT_SEND_REJECTED);
       }
       // Inesperado: registra; a bolha mostra a falha com "Tentar de novo".
       console.error(finalError);

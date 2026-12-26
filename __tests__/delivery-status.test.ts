@@ -80,6 +80,20 @@ describe('bubbleAccessibilityLabel', () => {
   });
 });
 
+describe('bubbleAccessibilityLabel of an edited message', () => {
+  it('should end with ", editada" before the status', () => {
+    expect(
+      bubbleAccessibilityLabel('Você', '14:06', 'Oi', 'sent', null, true),
+    ).toBe('Você, 14:06: Oi, editada. Enviada.');
+  });
+
+  it('should end with ", editada" in a message from someone else', () => {
+    expect(
+      bubbleAccessibilityLabel('Bia', '14:05', 'Oi', undefined, null, true),
+    ).toBe('Bia, 14:05: Oi, editada');
+  });
+});
+
 describe('failureLineText', () => {
   it('should invite to retry when there is no rejection reason', () => {
     expect(failureLineText(null)).toBe(

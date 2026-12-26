@@ -10,12 +10,21 @@ import {
   TabHeader,
   type TabHeaderAction,
 } from '../../components/home/TabHeader';
-import { ConnectionBanner, type IconName } from '../../components/ui';
+import {
+  ActionSheet,
+  ConnectionBanner,
+  type IconName,
+} from '../../components/ui';
 import { useIsOffline } from '../../hooks/useConnection';
 import { usePendingRequestsCount } from '../../hooks/useContactRequests';
 import { useUnreadConversationsCount } from '../../hooks/useConversations';
 import { useEmailVerificationChecks } from '../../hooks/useEmailVerification';
 import { useMyProfile } from '../../hooks/useMyProfile';
+import {
+  NEW_CONVERSATION_HINT,
+  NEW_CONVERSATION_LABEL,
+  useNewConversationMenu,
+} from '../../hooks/useNewConversationMenu';
 import { useTheme } from '../../hooks/useTheme';
 import {
   pendingTabLabel,
@@ -91,6 +100,8 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
   // Mantém o cache do meu nome em dia durante a sessão (ex.: nome trocado em
   // outro aparelho): os envios copiam o meu nome e as regras o comparam.
   useMyProfile();
+  const newConversation = useNewConversationMenu();
+  const openNewConversation = newConversation.open;
 
   const screenOptions = useMemo<BottomTabNavigationOptions>(
     () => ({
@@ -110,12 +121,19 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
       label: 'Adicionar contato',
       onPress: () => navigation.navigate('AddContact'),
     };
+    // Conversas: um botão para começar qualquer conversa (D48).
+    const startConversation: TabHeaderAction = {
+      icon: 'create-outline',
+      label: NEW_CONVERSATION_LABEL,
+      hint: NEW_CONVERSATION_HINT,
+      onPress: openNewConversation,
+    };
     return {
       conversations: tabOptions({
         title: 'Conversas',
         icon: 'chatbubble-outline',
         iconFocused: 'chatbubble',
-        action: addContact,
+        action: startConversation,
         isOffline,
         hasEmailNotice: true,
         badgeCount: unreadConversations,
@@ -144,30 +162,39 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
         hasEmailNotice: true,
       }),
     };
-  }, [navigation, isOffline, unreadConversations, pendingRequests]);
+  }, [
+    navigation,
+    isOffline,
+    unreadConversations,
+    pendingRequests,
+    openNewConversation,
+  ]);
 
   return (
-    <Tab.Navigator screenOptions={screenOptions}>
-      <Tab.Screen
-        name="Conversations"
-        component={ConversationsTab}
-        options={options.conversations}
-      />
-      <Tab.Screen
-        name="Contacts"
-        component={ContactsTab}
-        options={options.contacts}
-      />
-      <Tab.Screen
-        name="Requests"
-        component={RequestsTab}
-        options={options.requests}
-      />
-      <Tab.Screen
-        name="Account"
-        component={AccountTab}
-        options={options.account}
-      />
-    </Tab.Navigator>
+    <>
+      <Tab.Navigator screenOptions={screenOptions}>
+        <Tab.Screen
+          name="Conversations"
+          component={ConversationsTab}
+          options={options.conversations}
+        />
+        <Tab.Screen
+          name="Contacts"
+          component={ContactsTab}
+          options={options.contacts}
+        />
+        <Tab.Screen
+          name="Requests"
+          component={RequestsTab}
+          options={options.requests}
+        />
+        <Tab.Screen
+          name="Account"
+          component={AccountTab}
+          options={options.account}
+        />
+      </Tab.Navigator>
+      <ActionSheet {...newConversation.sheet} />
+    </>
   );
 }

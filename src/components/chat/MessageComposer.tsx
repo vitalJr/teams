@@ -1,12 +1,28 @@
-import React from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useRef, type ComponentRef } from 'react';
+import {
+  AccessibilityInfo,
+  findNodeHandle,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCounterAnnouncements } from '../../hooks/useCounterAnnouncements';
 import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
-import { characterCounter } from '../../lib/composer';
+import { characterCounter, composerAction } from '../../lib/composer';
+import { EDITING_ANNOUNCEMENT } from '../../lib/message-edit';
 import { radius, spacing, typography, type ColorTokens } from '../theme';
 import { IconButton } from '../ui';
+import { EditingBar } from './EditingBar';
+
+/** Modo de edição (STEP-MSG-02): faixa acima do campo e botão "Salvar edição". */
+export type ComposerEditing = {
+  originalText: string;
+  onCancel: () => void;
+  onSave: () => void;
+};
 
 type MessageComposerProps = {
   text: string;
@@ -16,6 +32,8 @@ type MessageComposerProps = {
   autoFocus?: boolean;
   /** "Anexar imagem" (STEP-ATT-02): abre "Câmera" / "Galeria". */
   onAttach?: () => void;
+  /** Editando uma mensagem: sem anexar, e o botão salva em vez de enviar. */
+  editing?: ComposerEditing;
 };
 
 /** Campo de mensagem + botões de anexar e enviar, no rodapé do chat. */
@@ -26,6 +44,7 @@ export function MessageComposer({
   maxLength,
   autoFocus = false,
   onAttach,
+  editing,
 }: MessageComposerProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -33,14 +52,22 @@ export function MessageComposer({
   const isKeyboardVisible = useKeyboardHeight() > 0;
   const counter = characterCounter(text.length, maxLength);
   // O envio é otimista: o campo nunca fica preso esperando o servidor.
-  const canSend = text.trim().length > 0;
+  const action = composerAction(text, editing?.originalText);
   useCounterAnnouncements(counter?.label ?? null, counter?.isAtLimit ?? false);
+  const inputRef = useRef<InputRef>(null);
+  useEditingFocus(inputRef, editing !== undefined);
 
   // A área segura de baixo só vale com o teclado fechado.
   const paddingBottom = (isKeyboardVisible ? 0 : insets.bottom) + spacing.sm;
 
   return (
     <View style={[styles.composer, { paddingBottom }]}>
+      {editing !== undefined && (
+        <EditingBar
+          originalText={editing.originalText}
+          onCancel={editing.onCancel}
+        />
+      )}
       {counter !== null && (
         <Text
           style={[styles.counter, counter.isAtLimit && styles.counterLimit]}
@@ -49,7 +76,7 @@ export function MessageComposer({
         </Text>
       )}
       <View style={styles.row}>
-        {onAttach !== undefined && (
+        {onAttach !== undefined && editing === undefined && (
           <IconButton
             icon="image-outline"
             label="Anexar imagem"
@@ -57,6 +84,7 @@ export function MessageComposer({
           />
         )}
         <TextInput
+          ref={inputRef}
           accessibilityLabel="Mensagem"
           style={styles.input}
           placeholder="Mensagem"
@@ -69,15 +97,41 @@ export function MessageComposer({
           onChangeText={onChangeText}
         />
         <IconButton
-          icon="send"
-          label="Enviar mensagem"
+          icon={action.icon}
+          label={action.label}
           variant="filled"
-          disabled={!canSend}
-          onPress={onSend}
+          disabled={!action.isEnabled}
+          onPress={editing?.onSave ?? onSend}
         />
       </View>
     </View>
   );
+}
+
+type InputRef = ComponentRef<typeof TextInput>;
+
+/**
+ * Ao entrar na edição, o campo ganha foco (teclado aberto, cursor no fim do
+ * texto) e o leitor de tela anuncia; ao sair, o foco do leitor volta ao campo.
+ */
+function useEditingFocus(
+  inputRef: React.RefObject<InputRef | null>,
+  isEditing: boolean,
+) {
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    const input = inputRef.current;
+    if (isEditing && !wasEditing.current) {
+      input?.focus();
+      AccessibilityInfo.announceForAccessibility(EDITING_ANNOUNCEMENT);
+    } else if (!isEditing && wasEditing.current) {
+      const node = findNodeHandle(input);
+      if (node !== null && node !== undefined) {
+        AccessibilityInfo.setAccessibilityFocus(node);
+      }
+    }
+    wasEditing.current = isEditing;
+  }, [inputRef, isEditing]);
 }
 
 const INPUT_MIN_HEIGHT = 44;

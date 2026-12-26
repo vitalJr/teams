@@ -33,6 +33,9 @@ jest.mock('../src/config/firebase', () => ({
 
 const ANA = { uid: 'ana', email: 'ana@example.com' };
 
+/** Grupos já lidos pela tela (nenhum): a gravação do nome começa na hora. */
+const NO_GROUPS: string[] = [];
+
 const W2_FOR = (name: string) => ({
   'users/ana/name': name,
   'publicProfiles/ana/name': name,
@@ -61,6 +64,36 @@ describe('updateMyName (FR-PRF-001, W2)', () => {
   ])('should reject the name "%s" without writing', async (name, message) => {
     await expect(updateMyName({ name })).rejects.toThrow(message);
     expect(databaseMock.update).not.toHaveBeenCalled();
+  });
+
+  it('should copy the new name into the active groups the screen already read', async () => {
+    await updateMyName({ name: 'Ana Souza' }, ['G1', 'G2']);
+
+    expect(databaseMock.update).toHaveBeenCalledWith('', {
+      ...W2_FOR('Ana Souza'),
+      'chatMembers/G1/ana/name': 'Ana Souza',
+      'chatMembers/G2/ana/name': 'Ana Souza',
+    });
+  });
+
+  it('should read the active groups itself when the screen has not read them', async () => {
+    mockData['conversations/ana'] = { G1: { name: 'Projeto' }, ana_bia: {} };
+    mockData['chatMembers/G1/ana'] = { role: 'member', joinedAt: 1 };
+
+    await updateMyName({ name: 'Ana Souza' });
+
+    expect(databaseMock.update).toHaveBeenCalledWith('', {
+      ...W2_FOR('Ana Souza'),
+      'chatMembers/G1/ana/name': 'Ana Souza',
+    });
+  });
+
+  it('should save the name without copies when the groups cannot be read', async () => {
+    databaseMock.get.mockRejectedValueOnce(new Error('Client is offline.'));
+
+    await updateMyName({ name: 'Ana Souza' });
+
+    expect(databaseMock.update).toHaveBeenCalledWith('', W2_FOR('Ana Souza'));
   });
 
   it('should accept a 60 character name', async () => {
@@ -316,6 +349,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
       name: 'Ana Lima',
       photo: { kind: 'set', photo: PHOTO },
       isPublicProfileConfirmed: true,
+      activeGroupIds: NO_GROUPS,
     });
 
     // As duas gravações já começaram, mesmo com o nome ainda pendente.
@@ -341,6 +375,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
       name: 'Ana Lima',
       photo: { kind: 'set', photo: PHOTO },
       isPublicProfileConfirmed: true,
+      activeGroupIds: NO_GROUPS,
     });
     expect(result.name).toEqual({ status: 'saved' });
     expect(result.photo?.status).toBe('failed');
@@ -355,6 +390,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
       name: 'Ana Lima',
       photo: { kind: 'remove' },
       isPublicProfileConfirmed: true,
+      activeGroupIds: NO_GROUPS,
     });
     expect(result.name?.status).toBe('failed');
     expect(result.photo).toEqual({ status: 'saved' });
@@ -368,6 +404,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
         name: 'Ana Lima',
         photo: { kind: 'set', photo: PHOTO },
         isPublicProfileConfirmed: true,
+        activeGroupIds: NO_GROUPS,
       });
       await jest.advanceTimersByTimeAsync(NAME_SAVE_TIMEOUT_MS);
       await expect(saving).resolves.toEqual({
@@ -385,6 +422,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
     await saveProfileChanges({
       photo: { kind: 'set', photo: PHOTO },
       isPublicProfileConfirmed: true,
+      activeGroupIds: NO_GROUPS,
     });
     expect(databaseMock.update).toHaveBeenCalledTimes(1);
     expect(databaseMock.update).toHaveBeenCalledWith('', W2F_FOR(PHOTO));
@@ -404,6 +442,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
         name: 'Ana Lima',
         photo: { kind: 'set', photo: PHOTO },
         isPublicProfileConfirmed: false,
+        activeGroupIds: NO_GROUPS,
       });
       expect(databaseMock.update).toHaveBeenCalledTimes(1);
       finishName();
@@ -421,6 +460,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
         name: 'Ana Lima',
         photo: { kind: 'set', photo: PHOTO },
         isPublicProfileConfirmed: false,
+        activeGroupIds: NO_GROUPS,
       });
       expect(result.photo?.status).toBe('failed');
       expect(databaseMock.update).toHaveBeenCalledTimes(1);
@@ -435,6 +475,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
         name: 'Ana Lima',
         photo: { kind: 'set', photo: PHOTO },
         isPublicProfileConfirmed: false,
+        activeGroupIds: NO_GROUPS,
       });
 
       expect(result.photo?.status).toBe('failed');
@@ -457,6 +498,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
           name: 'Ana Lima',
           photo: { kind: 'set', photo: PHOTO },
           isPublicProfileConfirmed: false,
+          activeGroupIds: NO_GROUPS,
         });
         await jest.advanceTimersByTimeAsync(9000);
         finishName();
@@ -483,6 +525,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
           name: 'Ana Lima',
           photo: { kind: 'set', photo: PHOTO },
           isPublicProfileConfirmed: false,
+          activeGroupIds: NO_GROUPS,
         });
         // O nome ainda não terminou e a foto já foi enviada.
         await jest.advanceTimersByTimeAsync(0);
@@ -508,6 +551,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
         name: 'Ana Lima',
         photo: { kind: 'remove' },
         isPublicProfileConfirmed: false,
+        activeGroupIds: NO_GROUPS,
       });
 
       expect(result.name?.status).toBe('failed');
@@ -522,6 +566,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
         name: 'Ana Lima',
         photo: { kind: 'set', photo: PHOTO },
         isPublicProfileConfirmed: false,
+        activeGroupIds: NO_GROUPS,
       });
 
       expect(databaseMock.get).toHaveBeenCalledWith('publicProfiles/ana');
@@ -543,6 +588,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
       const result = await saveProfileChanges({
         photo: { kind: 'set', photo: PHOTO },
         isPublicProfileConfirmed: false,
+        activeGroupIds: NO_GROUPS,
       });
 
       expect(result.photo).toEqual({ status: 'saved' });
@@ -559,6 +605,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
       await saveProfileChanges({
         photo: { kind: 'remove' },
         isPublicProfileConfirmed: false,
+        activeGroupIds: NO_GROUPS,
       });
 
       expect(databaseMock.get).toHaveBeenCalledWith('users/ana/name');
@@ -576,6 +623,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
       const result = await saveProfileChanges({
         photo: { kind: 'set', photo: PHOTO },
         isPublicProfileConfirmed: false,
+        activeGroupIds: NO_GROUPS,
       });
 
       expect(result.photo).toEqual({ status: 'saved' });
@@ -600,6 +648,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
         const result = await saveProfileChanges({
           photo: { kind: 'set', photo: PHOTO },
           isPublicProfileConfirmed: false,
+          activeGroupIds: NO_GROUPS,
         });
 
         expect(result.photo).toEqual({
@@ -620,6 +669,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
       const result = await saveProfileChanges({
         photo: { kind: 'set', photo: PHOTO },
         isPublicProfileConfirmed: false,
+        activeGroupIds: NO_GROUPS,
       });
 
       expect(result.photo?.status).toBe('failed');
@@ -632,6 +682,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
       const result = await saveProfileChanges({
         photo: { kind: 'set', photo: PHOTO },
         isPublicProfileConfirmed: false,
+        activeGroupIds: NO_GROUPS,
       });
 
       expect(result.photo?.status).toBe('failed');
@@ -646,6 +697,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
       const result = await saveProfileChanges({
         photo: { kind: 'set', photo: PHOTO },
         isPublicProfileConfirmed: false,
+        activeGroupIds: NO_GROUPS,
       });
 
       expect(result.photo?.status).toBe('failed');
@@ -659,6 +711,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
         const saving = saveProfileChanges({
           photo: { kind: 'set', photo: PHOTO },
           isPublicProfileConfirmed: false,
+          activeGroupIds: NO_GROUPS,
         });
         await jest.advanceTimersByTimeAsync(PHOTO_SAVE_TIMEOUT_MS);
         await expect(saving).resolves.toEqual({
@@ -677,6 +730,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
         const saving = saveProfileChanges({
           photo: { kind: 'set', photo: PHOTO },
           isPublicProfileConfirmed: false,
+          activeGroupIds: NO_GROUPS,
         });
         await jest.advanceTimersByTimeAsync(PHOTO_SAVE_TIMEOUT_MS);
         expect((await saving).photo?.status).toBe('failed');
@@ -707,6 +761,7 @@ describe('saveProfileChanges (BR-PRF-010)', () => {
         const saving = saveProfileChanges({
           photo: { kind: 'set', photo: PHOTO },
           isPublicProfileConfirmed: false,
+          activeGroupIds: NO_GROUPS,
         });
         await jest.advanceTimersByTimeAsync(PHOTO_SAVE_TIMEOUT_MS);
         expect((await saving).photo).toEqual({ status: 'unconfirmed' });

@@ -7,6 +7,7 @@ import {
 } from '../modules/profile/profile-save';
 import { saveProfileChanges } from '../modules/profile/profile.service';
 import { useIsConnected } from './useConnection';
+import { useMyActiveGroupIds } from './useMyActiveGroupIds';
 
 /**
  * "Salvar" de Editar perfil (FR-PRF-001, FR-PRF-002): nome e foto pendentes em
@@ -14,6 +15,7 @@ import { useIsConnected } from './useConnection';
  */
 export function useSaveProfile() {
   const isConnected = useIsConnected();
+  const activeGroupIds = useMyActiveGroupIds();
   const [isRunning, setIsRunning] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [isDone, setIsDone] = useState(false);
@@ -52,6 +54,7 @@ export function useSaveProfile() {
       const result = await saveProfileChanges({
         ...sent,
         isPublicProfileConfirmed,
+        activeGroupIds,
       });
       const resultMessage = saveResultMessage(result, sent.photo?.kind ?? null);
       // Tudo salvo: continua travado, a tela vai fechar.

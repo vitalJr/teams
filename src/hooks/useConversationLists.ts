@@ -17,6 +17,8 @@ import type { SubscriptionResult } from './useSubscription';
 export type ListedDirectConversation = DirectConversation & {
   kind: 'direct';
   photo?: string;
+  /** Contato atual: só então o "digitando…" é lido (W27). */
+  isContact: boolean;
 };
 export type ListedGroupConversation = GroupListItem & { kind: 'group' };
 export type ListedConversation =
@@ -40,13 +42,18 @@ export function useConversationLists(): {
   // Só quem tem conversa e é contato atual: a conversa somente leitura fica
   // com o nome do resumo (BR-PRF-005), e assim nenhum listener é negado.
   const contacts = useContacts();
+  const contactIds = useMemo(
+    () =>
+      new Set(
+        contacts.status === 'ready'
+          ? contacts.data.map(contact => contact.id)
+          : [],
+      ),
+    [contacts],
+  );
   const publicProfiles = usePublicProfiles(
-    conversations.status === 'ready' && contacts.status === 'ready'
-      ? conversations.data
-          .map(peerUid)
-          .filter(peerId =>
-            contacts.data.some(contact => contact.id === peerId),
-          )
+    conversations.status === 'ready'
+      ? conversations.data.map(peerUid).filter(peerId => contactIds.has(peerId))
       : [],
   );
   const pending = usePendingArchive();
@@ -62,7 +69,11 @@ export function useConversationLists(): {
       conversations.data,
       publicProfiles,
       peerUid,
-    ).map(conversation => ({ ...conversation, kind: 'direct' as const }));
+    ).map(conversation => ({
+      ...conversation,
+      kind: 'direct' as const,
+      isContact: contactIds.has(conversation.peerUid),
+    }));
     const grouped = groups.data.map(group => ({
       ...group,
       kind: 'group' as const,
@@ -76,5 +87,5 @@ export function useConversationLists(): {
       main: { ...conversations, data: main },
       archived: { ...conversations, data: archived },
     };
-  }, [conversations, groups, publicProfiles, pending]);
+  }, [conversations, groups, publicProfiles, pending, contactIds]);
 }

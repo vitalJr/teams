@@ -1,10 +1,11 @@
 // Menu da mensagem ao segurar (FR-MSG-001, FR-MSG-004, BR-MSG-007, screens.md §24.1).
 
-/** Itens do STEP-MSG-01; "Editar" e "Apagar para todos" chegam no MSG-02 e 03. */
-export type MessageMenuOption = 'copy' | 'delete';
+/** Itens do menu; "Apagar para todos" chega no MSG-03. */
+export type MessageMenuOption = 'copy' | 'edit' | 'delete';
 
 export const MESSAGE_MENU_LABELS: Record<MessageMenuOption, string> = {
   copy: 'Copiar',
+  edit: 'Editar',
   delete: 'Apagar',
 };
 
@@ -33,10 +34,11 @@ export function copyableText(message: MenuMessage): string | null {
  * "enviando" não tem e a "falhou" usa o menu do DLV (lista vazia).
  * `canDelete`: falso enquanto o resumo da conversa não foi lido, para o W16
  * não sair sem a marca da última (BR-MSG-009).
+ * `canEdit`: a mensagem é editável agora (`canEditMessage`, BR-MSG-001).
  */
 export function messageMenuOptions(
   message: MenuMessage,
-  { canDelete }: { canDelete: boolean },
+  { canDelete, canEdit = false }: { canDelete: boolean; canEdit?: boolean },
 ): MessageMenuOption[] {
   if (message.delivery !== undefined) {
     return [];
@@ -44,6 +46,9 @@ export function messageMenuOptions(
   const options: MessageMenuOption[] = [];
   if (copyableText(message) !== null) {
     options.push('copy');
+  }
+  if (canEdit) {
+    options.push('edit');
   }
   if (canDelete) {
     options.push('delete');

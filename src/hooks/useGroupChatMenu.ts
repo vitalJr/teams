@@ -1,32 +1,65 @@
 import { useCallback, useState } from 'react';
 import type { ActionSheetItem } from '../components/ui';
 import { CLEAR_CONVERSATION_LABEL } from '../lib/clear-conversation';
+import { GROUP_INFO_LABEL, LEAVE_GROUP_LABEL } from '../lib/group-info';
+
+/** Cada ação só aparece quando existe (ex.: "Sair do grupo" só para membro ativo). */
+export type GroupChatMenuActions = {
+  onOpenInfo?: () => void;
+  onLeave?: () => void;
+  onClear?: () => void;
+};
+
+/** Itens do "Mais opções" do chat do grupo, na ordem de screens.md §26.4. */
+export function groupChatMenuItems({
+  onOpenInfo,
+  onLeave,
+  onClear,
+}: GroupChatMenuActions): ActionSheetItem[] {
+  const items: ActionSheetItem[] = [];
+  if (onOpenInfo !== undefined) {
+    items.push({
+      label: GROUP_INFO_LABEL,
+      icon: 'information-circle-outline',
+      onPress: onOpenInfo,
+    });
+  }
+  if (onLeave !== undefined) {
+    items.push({
+      label: LEAVE_GROUP_LABEL,
+      icon: 'exit-outline',
+      isDestructive: true,
+      onPress: onLeave,
+    });
+  }
+  if (onClear !== undefined) {
+    items.push({
+      label: CLEAR_CONVERSATION_LABEL,
+      icon: 'trash-outline',
+      isDestructive: true,
+      onPress: onClear,
+    });
+  }
+  return items;
+}
 
 /**
- * "Mais opções" do chat do grupo (screens.md §25.2): no STEP-GRP-03, só
- * "Apagar conversa". Sem `onClear` (resumo ainda não lido), o menu fica vazio.
+ * "Mais opções" do chat do grupo (screens.md §26.4): membro ativo vê "Dados
+ * do grupo", "Sair do grupo" e "Apagar conversa"; quem saiu, sem "Sair".
  */
-export function useGroupChatMenu(groupName: string, onClear?: () => void) {
+export function useGroupChatMenu(
+  groupName: string,
+  actions: GroupChatMenuActions,
+) {
   const [isOpen, setIsOpen] = useState(false);
   const open = useCallback(() => setIsOpen(true), []);
-  const items: ActionSheetItem[] =
-    onClear === undefined
-      ? []
-      : [
-          {
-            label: CLEAR_CONVERSATION_LABEL,
-            icon: 'trash-outline',
-            isDestructive: true,
-            onPress: onClear,
-          },
-        ];
 
   return {
     open,
     sheet: {
       isVisible: isOpen,
       title: groupName,
-      items,
+      items: groupChatMenuItems(actions),
       onClose: () => setIsOpen(false),
     },
   };

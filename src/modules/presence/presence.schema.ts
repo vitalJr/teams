@@ -4,6 +4,7 @@ import {
   type PresenceState,
   type PrivacySettings,
 } from '../../lib/presence';
+import type { TypingEntry } from '../../lib/typing';
 
 /** Chave de conexão (`push().key`), o mesmo formato que as regras aceitam. */
 const ConnectionIdSchema = z.string().regex(/^[-_A-Za-z0-9]{1,40}$/);
@@ -36,4 +37,27 @@ export function parsePresence(value: unknown): PresenceState | null {
 export function parsePrivacySettings(value: unknown): PrivacySettings {
   const parsed = PrivacySettingsSchema.safeParse(value);
   return parsed.success ? parsed.data : DEFAULT_PRIVACY_SETTINGS;
+}
+
+/** `typing/{chatId}/{uid}` (W27, rules-design §19). */
+export const TypingEntrySchema = z.object({
+  startedAt: z.number(),
+  updatedAt: z.number(),
+});
+
+/** Nó do chat inteiro; entradas inválidas são ignoradas. */
+export function parseTypingEntries(
+  value: unknown,
+): Record<string, TypingEntry> {
+  if (value === null || typeof value !== 'object') {
+    return {};
+  }
+  const entries: Record<string, TypingEntry> = {};
+  for (const [typerUid, entry] of Object.entries(value)) {
+    const parsed = TypingEntrySchema.safeParse(entry);
+    if (parsed.success) {
+      entries[typerUid] = parsed.data;
+    }
+  }
+  return entries;
 }

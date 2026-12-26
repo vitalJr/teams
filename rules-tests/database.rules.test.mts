@@ -4073,9 +4073,9 @@ describe('grupos (chats, chatMembers, ramo de grupo, STEP-GRP-03)', () => {
       assert.equal(await read(`conversations/${CAROL.uid}/${G}/lastMessageId`), 'm3');
     });
 
-    it('should reject a W12 with typing/G/bob = null (no rule until PRS-02)', async () => {
+    it('should accept a W12 with typing/G/bob = null (STEP-PRS-02, W27; more in typing.rules.test.mts)', async () => {
       await seedGroup();
-      await assertFails(db(BOB).ref().update({ ...w12(BOB, [ALICE, CAROL]), [`typing/${G}/${BOB.uid}`]: null }));
+      await assertSucceeds(db(BOB).ref().update({ ...w12(BOB, [ALICE, CAROL]), [`typing/${G}/${BOB.uid}`]: null }));
     });
 
     it('should reject system without event, system with text or image, and text with event, targetUid or name', async () => {

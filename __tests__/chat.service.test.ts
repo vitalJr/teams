@@ -141,6 +141,7 @@ describe('sendMessage', () => {
       'conversations/bia/ana_bia/unreadCount': { increment: 1 },
       'conversations/bia/ana_bia/name': 'Ana',
       'conversations/bia/ana_bia/email': 'ana@example.com',
+      'typing/ana_bia/ana': null,
     });
   });
 
@@ -942,6 +943,7 @@ describe('buildSendImageUpdate (W13)', () => {
       'conversations/bia/ana_bia/unreadCount': { increment: 1 },
       'conversations/bia/ana_bia/name': 'Ana',
       'conversations/bia/ana_bia/email': 'ana@example.com',
+      'typing/ana_bia/ana': null,
     });
   });
 

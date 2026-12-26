@@ -22,6 +22,8 @@ type ListItemProps = {
   subtitle?: string;
   /** Ícone antes do subtítulo, na cor dele (ex.: prévia de imagem); nunca é cortado. */
   subtitleIcon?: IconName;
+  /** Subtítulo em `primary` e peso normal, mesmo não lido (ex.: "digitando…"). */
+  isSubtitleHighlighted?: boolean;
   /** Normalmente um `Avatar md`. */
   leading?: ReactNode;
   /** Canto superior direito (hora, data). */
@@ -46,6 +48,7 @@ export function ListItem({
   title,
   subtitle,
   subtitleIcon,
+  isSubtitleHighlighted = false,
   leading,
   meta,
   trailing,
@@ -114,7 +117,11 @@ export function ListItem({
                 )}
                 <Text
                   numberOfLines={1}
-                  style={[styles.subtitle, isUnread && styles.subtitleUnread]}
+                  style={[
+                    styles.subtitle,
+                    isUnread && styles.subtitleUnread,
+                    isSubtitleHighlighted && styles.subtitleHighlighted,
+                  ]}
                 >
                   {subtitle}
                 </Text>
@@ -162,6 +169,7 @@ const createStyles = (c: ColorTokens) =>
     },
     subtitle: { ...typography.bodySmall, color: c.onSurfaceVariant, flex: 1 },
     subtitleUnread: { color: c.onSurface, fontWeight: '600' },
+    subtitleHighlighted: { color: c.primary, fontWeight: '400' },
     meta: { ...typography.caption, color: c.onSurfaceVariant },
     metaUnread: { color: c.primary, fontWeight: '600' },
     actions: {

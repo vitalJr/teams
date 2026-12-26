@@ -51,5 +51,11 @@ export function useComposerDraft() {
     return draft;
   }, []);
 
-  return { text, onChangeText, submit, restore, take };
+  /** Troca o texto do campo (entrar e sair do modo de edição, screens.md §24.2). */
+  const replace = useCallback((next: string) => {
+    echo.current = null;
+    update(next);
+  }, []);
+
+  return { text, onChangeText, submit, restore, take, replace };
 }

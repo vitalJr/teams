@@ -61,6 +61,8 @@ export const MessageSchema = z.object({
   text: z.string().default(''),
   image: MessageImageSchema.optional().catch(undefined),
   createdAt: z.number(),
+  /** Horário do servidor da última edição (W14); o balão mostra "(editada)". */
+  editedAt: z.number().optional().catch(undefined),
   event: z.string().optional().catch(undefined),
   targetUid: z.string().optional().catch(undefined),
   name: z.string().optional().catch(undefined),

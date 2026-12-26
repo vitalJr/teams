@@ -31,6 +31,18 @@ const ana: Row = { id: 'ana_me', name: 'Ana' };
 const bruno: Row = { id: 'bruno_me', name: 'Bruno' };
 
 describe('createLoadedMessages', () => {
+  it('should search the new text of an edited message, not the original (STEP-MSG-02)', () => {
+    const loaded = createLoadedMessages();
+    loaded.remember('me', 'ana_me', [textMessage(1, 'orçamento antigo')]);
+    loaded.remember('me', 'ana_me', [textMessage(1, 'proposta nova')]);
+    const snapshot = loaded.getSnapshot();
+
+    expect(snapshot.hasMatch('me', 'ana_me', needleOf('proposta'))).toBe(true);
+    expect(snapshot.hasMatch('me', 'ana_me', needleOf('orçamento'))).toBe(
+      false,
+    );
+  });
+
   it('should find a conversation by an older loaded message, ignoring case and accents', () => {
     const loaded = createLoadedMessages();
     loaded.remember('me', 'ana_me', [

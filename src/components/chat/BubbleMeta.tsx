@@ -13,20 +13,29 @@ export const STATUS_ICON = {
 
 export const STATUS_ICON_SIZE = iconSize.sm - 2;
 
+export const EDITED_LABEL = '(editada)';
+
 type BubbleMetaProps = {
   time: string;
   isMine: boolean;
   status?: DeliveryStatus;
+  /** Editada (W14): "(editada)" antes da hora, para todos (screens.md §24.2). */
+  isEdited?: boolean;
 };
 
 /** Hora e, nas minhas, o ícone de status, no canto de baixo do balão. */
-export function BubbleMeta({ time, isMine, status }: BubbleMetaProps) {
+export function BubbleMeta({
+  time,
+  isMine,
+  status,
+  isEdited = false,
+}: BubbleMetaProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   return (
     <View style={styles.meta}>
       <Text style={[styles.time, isMine ? styles.timeMine : styles.timeTheirs]}>
-        {time}
+        {isEdited ? `${EDITED_LABEL} ${time}` : time}
       </Text>
       {status !== undefined && (
         <Ionicons

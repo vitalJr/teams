@@ -7,6 +7,8 @@ import { TimeoutError, withTimeout } from '../../lib/timeout';
 import { parseInput } from '../../lib/validation';
 import { NameSchema } from '../auth/auth.schema';
 import { rememberMyName, requireUser } from '../auth/auth.service';
+import { readMyActiveGroupIds } from '../groups/group.service';
+import { groupNameCopiesUpdate } from '../groups/group.writes';
 import type { PartOutcome, PhotoChange, SaveResult } from './profile-save';
 import {
   EditProfileInputSchema,
@@ -25,21 +27,52 @@ export const NAME_SAVE_TIMEOUT_MS = 10000;
 /** Tempo máximo da leitura do próprio perfil público na criação tardia. */
 export const PUBLIC_PROFILE_READ_TIMEOUT_MS = 10000;
 
+/** Parte do prazo do nome usada para descobrir os grupos ativos (BR-PRF-006). */
+export const NAME_GROUPS_READ_TIMEOUT_MS = 5000;
+
 const UNEXPECTED_MESSAGE = 'Ocorreu um erro inesperado. Tente novamente.';
 
-/** Editar nome (FR-PRF-001, W2): `users` e perfil público na mesma operação. */
-export async function updateMyName(input: unknown): Promise<void> {
+/**
+ * Grupos em que estou ativo, para a cópia do nome. Sem conseguir ler (ex.:
+ * sem conexão), o nome é salvo sem as cópias: a regra aceita, e quem não é
+ * meu contato continua vendo o nome antigo no grupo até a próxima troca.
+ */
+async function activeGroupIdsOrNone(uid: string): Promise<string[]> {
+  try {
+    return await withTimeout(
+      readMyActiveGroupIds(uid),
+      NAME_GROUPS_READ_TIMEOUT_MS,
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Editar nome (FR-PRF-001, W2): `users`, perfil público e a cópia do nome em
+ * cada grupo ativo (BR-PRF-006), na mesma operação. `activeGroupIds`: os
+ * grupos já lidos pela tela (a gravação começa na hora); sem eles, lê agora.
+ */
+export async function updateMyName(
+  input: unknown,
+  activeGroupIds?: readonly string[],
+): Promise<void> {
   const { name } = parseInput(EditProfileInputSchema, input);
   const user = requireUser();
   if (user.email === null) {
     throw new AppError('unexpected', UNEXPECTED_MESSAGE);
   }
+  const startedAt = Date.now();
+  const groupIds = activeGroupIds ?? (await activeGroupIdsOrNone(user.uid));
   try {
     // Offline o update() fica na fila e não termina: desiste da espera, mas a
     // gravação pode ser aplicada quando a conexão voltar.
     await withTimeout(
-      update(ref(db), nameChangeWrite(user.uid, name, user.email)),
-      NAME_SAVE_TIMEOUT_MS,
+      update(ref(db), {
+        ...nameChangeWrite(user.uid, name, user.email),
+        ...groupNameCopiesUpdate(user.uid, groupIds, name),
+      }),
+      NAME_SAVE_TIMEOUT_MS - (Date.now() - startedAt),
     );
   } catch (error) {
     if (error instanceof TimeoutError) {
@@ -99,16 +132,22 @@ export async function saveProfileChanges({
   name,
   photo,
   isPublicProfileConfirmed,
+  activeGroupIds,
 }: {
   name?: string;
   photo?: PhotoChange;
   isPublicProfileConfirmed: boolean;
+  /** Grupos em que estou ativo, para a cópia do nome (BR-PRF-006). */
+  activeGroupIds?: readonly string[];
 }): Promise<SaveResult> {
   const uidAtTap = auth.currentUser?.uid;
   const savingName =
     name === undefined
       ? undefined
-      : settle(updateMyName({ name }), 'name-change-unconfirmed');
+      : settle(
+          updateMyName({ name }, activeGroupIds),
+          'name-change-unconfirmed',
+        );
   const savingPhoto =
     photo === undefined
       ? undefined
