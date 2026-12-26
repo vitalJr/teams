@@ -1,7 +1,7 @@
 # Online, visto por último, digitando e confirmação de leitura
 
 > Proposta aprovada: **#13**. Prefixo de IDs: `PRS`. Fase: **3**.
-> Status: **pronto para design e desenvolvimento**. **2026-12-18:** passos definidos (STEP-PRS-01 a 03, §13). **2026-12-21:** Q-PRS-1 = A (BR-PRS-007) e Q-PRS-2 = A (BR-PRS-008, S-PRS-2 reescrita); nenhum passo bloqueado. Q-PRS-3 = A (S-PRS-3 a S-PRS-5 confirmadas). Sem perguntas em aberto. **STEP-PRS-01 concluído em 2026-12-21 (PR #63).**
+> Status: **pronto para design e desenvolvimento**. **2026-12-18:** passos definidos (STEP-PRS-01 a 03, §13). **2026-12-21:** Q-PRS-1 = A (BR-PRS-007) e Q-PRS-2 = A (BR-PRS-008, S-PRS-2 reescrita); nenhum passo bloqueado. Q-PRS-3 = A (S-PRS-3 a S-PRS-5 confirmadas). Sem perguntas em aberto. **STEP-PRS-01 concluído em 2026-12-21 (PR #63).** **2026-12-26:** STEP-PRS-02 implementado (onda 15); teste manual do dono aprovado em 2026-12-26; regras ainda não publicadas no projeto real; PR em preparação.
 
 ## 1. Visão geral
 
@@ -52,6 +52,7 @@ O usuário abre o chat com B. O cabeçalho mostra "online", ou "visto por últim
 - Dado que Ana e Bruno digitam, então vejo "Ana e Bruno estão digitando…".
 - Dado que 3 ou mais membros digitam, então vejo "{n} pessoas estão digitando…" (exemplo: "3 pessoas estão digitando…").
 - Dado que eu mesmo digito no grupo, então eu não apareço na minha própria contagem.
+- Dado que estou editando uma mensagem (modo de edição, STEP-MSG-02), então o sinal de "digitando" não é enviado (P-PRS-D3 = A, 2026-12-26).
 
 **FR-PRS-003 — Confirmação de leitura** (BR-PRS-004)
 - Dado uma mensagem minha enviada, então ela mostra ✓.
@@ -111,6 +112,7 @@ Realtime Database (detecção de desconexão pelo servidor).
 - S-PRS-3 (**confirmada em 2026-12-21**, Q-PRS-3 = A): com 2 pessoas digitando no grupo, os nomes aparecem na ordem em que começaram a digitar.
 - S-PRS-4 (**confirmada em 2026-12-21**, Q-PRS-3 = A): em grupo, "digitando" é visto por todos os membros ativos, mesmo os que não são meus contatos e mesmo quem eu bloqueei (como as mensagens, FR-GRP-005). O §3 foi corrigido (antes dizia "apenas para os contatos" também para "digitando").
 - S-PRS-5 (**confirmada em 2026-12-21**, Q-PRS-3 = A): se nenhum membro conta para uma mensagem (todos os outros entraram depois dela ou saíram), ela fica com ✓.
+- S-PRS-6 (**aceita em 2026-12-26**, STEP-PRS-02, com a aprovação do teste do dono): "digitando" é calculado a partir do texto do rascunho no composer (enviado quando o texto muda, BR-PRS-003); o texto devolvido ao composer (por exemplo, após falha ou ao sair da conta, DLV-03) pode mostrar "digitando…" para o outro por até 5 s.
 
 ## 13. Ordem de implementação
 
@@ -122,7 +124,7 @@ Realtime Database (detecção de desconexão pelo servidor).
 | ID | Título | Escopo | Depende de | Agentes | Status |
 |---|---|---|---|---|---|
 | STEP-PRS-01 | Online, visto por último e privacidade da presença | FR-PRS-001, FR-PRS-004 (1ª opção), BR-PRS-001, BR-PRS-002, BR-PRS-005, BR-PRS-009, BR-PRS-010; BR-ACS-005 (presença offline ao sair); DM-10 (`presence`, `privacySettings`, premissa V5) | Fase 2 concluída | DADOS, UI, MOB | **Concluído** em 2026-12-21 (PR #63: 997331d docs, 1404f90 feat, merge a69a0fb; regras de `presence` e `privacySettings` publicadas em `teams-fc3ac`) |
-| STEP-PRS-02 | Digitando (1:1 e grupo) | FR-PRS-002, BR-PRS-003, BR-PRS-007, S-PRS-3, S-PRS-4, §11 (1 gravação a cada 3 s); DM-10 (`typing`, W27) | STEP-GRP-03 | DADOS, UI, MOB | A fazer |
+| STEP-PRS-02 | Digitando (1:1 e grupo) | FR-PRS-002, BR-PRS-003, BR-PRS-007, S-PRS-3, S-PRS-4, §11 (1 gravação a cada 3 s); DM-10 (`typing`, W27) | STEP-GRP-03 | DADOS, UI, MOB | **Implementado; teste manual do dono aprovado em 2026-12-26; regras ainda não publicadas no projeto real; PR em preparação** |
 | STEP-PRS-03 | Confirmação de leitura (1:1 e grupo) | FR-PRS-003, FR-PRS-004 (2ª opção), BR-PRS-004, BR-PRS-006, BR-PRS-008, BR-PRS-010, S-PRS-2, S-PRS-5; DM-10 (`chatReads`, W17 completo) | STEP-PRS-01; STEP-GRP-03 | DADOS, UI, MOB | A fazer |
 
 ### STEP-PRS-01 — Online, visto por último e privacidade da presença
@@ -139,7 +141,7 @@ Realtime Database (detecção de desconexão pelo servidor).
 
 ### STEP-PRS-02 — Digitando
 
-- **Escopo:** `typing/{chatId}/{uid}` (W27, só membros do chat, `onDisconnect().remove()`), apagado na mesma operação do envio (W11, W12, W13: linha `typing/c/me = null`); no máximo 1 gravação a cada 3 s enquanto digita; expira em 5 s sem atualização (BR-PRS-003). "digitando…" no subtítulo do chat e no lugar da prévia em Conversas (FR-PRS-002). Não pode ser desligado (BR-PRS-005). Em grupo: "Ana está digitando…", "Ana e Bruno estão digitando…", "3 pessoas estão digitando…", sem contar comigo (BR-PRS-007, S-PRS-3), visto por todos os membros ativos (S-PRS-4).
+- **Escopo:** `typing/{chatId}/{uid}` (W27, só membros do chat, `onDisconnect().remove()`), apagado na mesma operação do envio (W11, W12, W13: linha `typing/c/me = null`); no máximo 1 gravação a cada 3 s enquanto digita; expira em 5 s sem atualização (BR-PRS-003). "digitando…" no subtítulo do chat e no lugar da prévia em Conversas (FR-PRS-002). Não pode ser desligado (BR-PRS-005). Em grupo: "Ana está digitando…", "Ana e Bruno estão digitando…", "3 pessoas estão digitando…", sem contar comigo (BR-PRS-007, S-PRS-3), visto por todos os membros ativos (S-PRS-4). Nome de quem digita igual ao das mensagens do grupo (BR-PRS-007, BR-PRF-006), com "Membro do grupo" quando não há nome (BR-GRP-015). Só membros ativos gravam e leem `typing` do grupo; quem saiu não vê "digitando…" (BR-GRP-011).
 - **Depende de:** STEP-GRP-03 (regra de membros de grupo). Na ordem escolhida (Q-F3-1 = A), vem depois do STEP-PRS-01 e reusa o subtítulo do cabeçalho.
 - **Agentes:** DADOS (regra de `typing`, linha nova em W11/W12/W13), UI, MOB.
 - **O que deve continuar funcionando:** tudo do STEP-PRS-01 (se já existir); envio de texto e imagem 1:1 e em grupo, fila sem conexão; prévia, contador e busca em Conversas.
@@ -167,6 +169,9 @@ Realtime Database (detecção de desconexão pelo servidor).
 | 2026-12-21 | Resposta do usuário: "aceito todas as recomendações". **Q-PRS-3 = A:** S-PRS-3, S-PRS-4 e S-PRS-5 confirmadas; §3 corrigido ("digitando" visível a todos os membros ativos do grupo). STEP-PRS-02 e 03 sem pendências. |
 | 2026-12-21 | Perguntas do `ui-designer-senior` na rodada de design de PRS (design-refresh §10, P-PRS-D1 e D2). Resposta do usuário: "todas as recomendadas". **P-PRS-D1 = B:** criada a BR-PRS-009 (formatos da BR-UNR-004: "terça às 14:05" de 2 a 6 dias, "em 05/11/2026 às 14:05" com 7 dias ou mais); exemplo do FR-PRS-001 corrigido. **P-PRS-D2 = A:** criada a BR-PRS-010 (chaves de privacidade exigem conexão) e critério no FR-PRS-004. Escolhas de design informadas, sem pedido de mudança: presença só em texto, sem ponto verde; chaves na aba Conta. Corrigidas aspas escapadas na linha anterior. |
 | 2026-12-21 | **STEP-PRS-01 concluído.** PR #63 mergeado no `master` (997331d docs, 1404f90 feat, merge a69a0fb); teste manual do dono aprovado; regras de `presence` e `privacySettings` publicadas em `teams-fc3ac`. Decisão do usuário (sem objeção à recomendação): a chave "Mostrar online e visto por último" só muda depois da confirmação do servidor, sem mudança otimista (BR-PRS-010, texto completado). |
+| 2026-12-26 | **Início do STEP-PRS-02.** STEP-GRP-03 mergeado (PR #69, merge 06afb47; teste manual do dono pendente). O usuário autorizou a onda 15 em paralelo: Em andamento (2026-12-26). Escopo detalhado sem regra nova: nome de quem digita com a BR-GRP-015; quem saiu não vê nem grava "digitando" (BR-GRP-011, "só membros do chat" do W27). Nenhuma regra alterada. |
+| 2026-12-26 | **P-PRS-D3 = A.** Resposta do usuário: "todas recomendadas". Editar uma mensagem não envia "digitando" (FR-PRS-002; também no FR-MSG-002). Nenhuma outra regra alterada. |
+| 2026-12-26 | **STEP-PRS-02 implementado e testado.** Resposta do usuário: "testei tudo, pode fazer o commit e abrir o PR das alterações" (teste conjunto da onda 15 no emulador). Situação: Implementado; teste manual do dono aprovado em 2026-12-26; regras ainda não publicadas no projeto real; PR em preparação. Suposição aceita: S-PRS-6 ("digitando" a partir do rascunho, inclusive texto devolvido, por até 5 s). Nenhuma regra de negócio alterada. |
 
 ## 15. Perguntas em aberto
 

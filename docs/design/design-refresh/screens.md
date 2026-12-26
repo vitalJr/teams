@@ -1078,6 +1078,8 @@ Respondidas em 2026-12-18 ("27A 28A"): 27 = A, ícone de foto na prévia também
 
 ## 18. Grupos (GRP, fase 3)
 
+> **2026-12-26:** criar grupo, Dados do grupo e sair revistos para o STEP-GRP-04 no [§26](#26-criar-grupo-dados-do-grupo-e-sair-grp-step-grp-04).
+>
 > **2026-12-25:** chat do grupo, mensagens de sistema, grupos em Conversas, somente leitura de quem saiu e avisos revistos para o STEP-GRP-03 no [§25](#25-chat-do-grupo-e-grupos-em-conversas-grp-step-grp-03), que prevalece sobre este resumo. Novo grupo, Dados do grupo e sair (STEP-GRP-04) e administrar (STEP-GRP-05) serão revistos nos seus passos.
 
 <img src="images/new-group-select-light.png" width="240"> <img src="images/new-group-name-light.png" width="240"> <img src="images/group-chat-light.png" width="240"> <img src="images/group-chat-dark.png" width="240"> <img src="images/group-info-light.png" width="240">
@@ -1736,3 +1738,157 @@ Só pares já aprovados (README §4): texto e status `onSurfaceVariant` / `surfa
 | Iniciais do avatar do grupo e dos membros | `avatarText` / `avatarColors` | 5,13 a 8,20 | igual |
 | Balão de outro membro | `onBubbleTheirs` / `bubbleTheirs`; hora `onBubbleTheirsMuted` | 14,67; 5,47 | 11,52; 7,70 |
 | Toque na mensagem de sistema | `onSurfaceVariant` sobre `background` + `pressedOverlay` (pior caso) | 5,03 | 7,96 |
+
+## 26. Criar grupo, Dados do grupo e sair (GRP, STEP-GRP-04)
+
+> 2026-12-26. Substitui o §18 nas partes do STEP-GRP-04 (as imagens antigas `new-group-*`, `group-chat-*` e `group-info-light` ficam só como histórico). Requisitos: FR-GRP-001, FR-GRP-003, BR-GRP-001, BR-GRP-002, BR-GRP-005, BR-GRP-006, BR-GRP-010, BR-PRF-006, §5 e STEP-GRP-04 de [group-chats](../../requirements/group-chats/README.md). Decisões D48 a D50. Nenhum token novo. Perguntas P-GRP-D5 a D7 ([README §10](README.md#10-pendências-e-perguntas)). Administrar (adicionar, remover, renomear, promover) é do STEP-GRP-05.
+
+### 26.1 Entrada: "Nova conversa" na aba Conversas
+
+<img src="images/grp04-new-conversation-sheet-light.png" width="200"> <img src="images/grp04-new-conversation-sheet-dark.png" width="200">
+
+- O `IconButton tonal` do cabeçalho de Conversas troca "Adicionar contato" (`person-add-outline`) por **"Nova conversa"** (`create-outline`), como previsto na D17 e no §0.
+- Toque → `ActionSheet` sem título: "Novo grupo" (`people-outline`) e "Adicionar contato" (`person-add-outline`), mais "Cancelar". Contatos e Pedidos continuam com "Adicionar contato" direto.
+- Rótulo acessível: "Nova conversa", dica "Abre as opções de nova conversa.".
+- O estado vazio de Conversas ("Ver contatos") não muda.
+
+### 26.2 Novo grupo, passo 1: escolher membros
+
+<img src="images/grp04-select-light.png" width="200"> <img src="images/grp04-select-dark.png" width="200"> <img src="images/grp04-select-empty-selection-light.png" width="200"> <img src="images/grp04-select-limit-light.png" width="200">
+
+<img src="images/grp04-select-few-contacts-light.png" width="200"> <img src="images/grp04-select-search-empty-light.png" width="200"> <img src="images/grp04-select-loading-light.png" width="200"> <img src="images/grp04-select-a11y-light.png" width="200">
+
+- **Rota de pilha** "Novo grupo", cabeçalho nativo: voltar à esquerda; à direita, `Button text sm` **"Avançar"**, desabilitado com menos de 2 escolhidos (D26).
+- **Conteúdo, de cima para baixo:** `SearchField` "Buscar contatos" (nome e e-mail, mesma busca de Contatos); linha de ajuda `bodySmall` `onSurfaceVariant` com `accessibilityLiveRegion="polite"`: "Escolha pelo menos 2 contatos." (0 ou 1) ou "{n} de 19 selecionados" (2 ou mais); `SelectedChips` (só com 1 ou mais; o chip mais novo entra no fim e a faixa rola até ele); lista de `SelectableListItem` (avatar com foto, nome, e-mail), em ordem alfabética.
+- **Quem aparece:** só meus contatos (BR-GRP-002). Bloqueados nos dois sentidos não são contatos (o bloqueio remove o contato), então não aparecem (BR-GRP-006).
+- **Marcar/desmarcar:** tocar na linha inteira (48+ de altura). Desmarcar também pelo "x" do chip. A busca não apaga a seleção.
+- **Limite:** com 19 escolhidos, tocar num 20º não marca e mostra o Snackbar "Um grupo pode ter no máximo 20 membros." (FR-GRP-001; ícone `alert-circle-outline`).
+- **Estados:**
+
+  | Estado | Comportamento |
+  |---|---|
+  | Carregando | `SkeletonList`; "Avançar" desabilitado. |
+  | Menos de 2 contatos | Busca e ajuda escondidas; `EmptyState` `people-outline`, "Contatos insuficientes", "Para criar um grupo, você precisa de pelo menos 2 contatos." e `Button filled` "Adicionar contato" (abre Adicionar contato) (P-GRP-D7). |
+  | Busca sem resultado | `search-outline` + "Nenhum contato encontrado para "{termo}"."; a seleção continua nos chips. |
+  | Erro ao carregar | `ErrorState` + "Tentar de novo". |
+  | Sem conexão | `ConnectionBanner`; dá para escolher normalmente (os contatos vêm do cache). |
+- **Voltar com seleção:** sai sem perguntar (refazer a seleção é rápido; não há texto digitado).
+- **Leitor de tela:** linha = "{nome}, {e-mail}", `accessibilityRole="checkbox"`, estado marcado/desmarcado; ao mudar, a ajuda é anunciada ("2 de 19 selecionados"). "Avançar" desabilitado: "Avançar, indisponível" + dica "Escolha pelo menos 2 contatos.".
+
+### 26.3 Novo grupo, passo 2: nome
+
+<img src="images/grp04-name-light.png" width="200"> <img src="images/grp04-name-dark.png" width="200"> <img src="images/grp04-name-error-light.png" width="200"> <img src="images/grp04-name-creating-light.png" width="200">
+
+<img src="images/grp04-name-create-error-light.png" width="200"> <img src="images/grp04-name-offline-light.png" width="200">
+
+- **Rota de pilha** "Nome do grupo" (`FormScreen`). O id do grupo (`newGroupId()`) é gerado ao entrar, para o avatar já ter a cor final (BR-DSG-002).
+- `Avatar xl`: iniciais do nome digitado, atualizando a cada tecla; com o campo vazio, ícone `people-outline` branco na mesma cor.
+- `TextField` "Nome do grupo", com foco e teclado ao abrir, `placeholder` "Ex.: Equipe do projeto", `maxLength` 60, `autoCapitalize="sentences"`, `returnKeyType="done"` (envia). Ajuda fixa à direita: contador "{n}/60" (`caption`), contando o texto sem espaços nas pontas.
+- Linha "Membros: {n} (você e mais {n−1})" com até 5 avatares `xs` empilhados (borda de 2 em `background`); tocar não faz nada (voltar edita a seleção).
+- `Button filled` **"Criar grupo"**, sempre habilitado (D12); validação ao tocar:
+  - vazio ou só espaços → erro no campo "Digite o nome do grupo." (ícone + texto `error`, foco volta ao campo);
+  - colado com mais de 60 → o campo corta em 60 (não há como ultrapassar; o contador mostra 60/60).
+- **Criar:**
+  - Sem conexão no toque: Snackbar "Sem conexão com a internet.", nenhum grupo é criado e a seleção e o nome continuam na tela (Q-GRP-5 = A).
+  - Gravando: botão com spinner e "Criando grupo…" (rótulo acessível igual), campo e voltar bloqueados.
+  - Sucesso: a pilha troca "Novo grupo" e "Nome do grupo" pelo chat do grupo (voltar leva a Conversas). O chat abre com "Início da conversa" e "Você criou o grupo", composer com foco desligado (sem teclado).
+  - Falha ou recusa: `InlineMessage` de erro no topo "Não foi possível criar o grupo. Tente de novo."; o nome e a seleção continuam. Mesmo texto se a gravação passar de 10 s sem resposta.
+- **Voltar:** volta ao passo 1 com a seleção; o nome digitado é mantido enquanto o fluxo estiver aberto.
+
+### 26.4 Chat do grupo: cabeçalho e "Mais opções"
+
+<img src="images/grp04-chat-created-light.png" width="200"> <img src="images/grp04-chat-created-dark.png" width="200"> <img src="images/grp04-chat-header-tap-light.png" width="200"> <img src="images/grp04-chat-menu-light.png" width="200"> <img src="images/grp04-chat-menu-dark.png" width="200"> <img src="images/grp04-left-menu-light.png" width="200">
+
+- O título do cabeçalho passa a ser **tocável** e abre Dados do grupo (também para quem saiu). Pressionado: opacidade `stateOpacity.pressed` (como no 1:1). Leitor: `accessibilityRole="button"`, "{nome}, grupo, {n} membros", dica "Abre os dados do grupo.".
+- "Mais opções" (título = nome do grupo):
+  - membro ativo: "Dados do grupo" (`information-circle-outline`), "Sair do grupo" (`exit-outline`, destrutivo), "Apagar conversa" (destrutivo);
+  - quem saiu ou foi removido: "Dados do grupo" e "Apagar conversa".
+
+### 26.5 Dados do grupo
+
+<img src="images/grp04-info-light.png" width="200"> <img src="images/grp04-info-dark.png" width="200"> <img src="images/grp04-info-loading-light.png" width="200"> <img src="images/grp04-info-left-light.png" width="200">
+
+- **Rota de pilha** "Dados do grupo", fundo `background`, cabeçalho nativo sem borda.
+- **Topo** (`ProfileHeader`, sem e-mail): `Avatar lg` do grupo, nome em `headline` (até 2 linhas, centralizado), "{n} membros" em `bodySmall` `onSurfaceVariant` (membros ativos).
+- **"MEMBROS ({n})"** (`SettingsGroup`): eu primeiro, como "Você"; depois os outros em ordem alfabética. Cada linha (`ListItem`, mín. 60): `Avatar sm` (foto só de contato), nome do §25.1 (1 linha com "…"), rótulo "Administrador" (`caption` peso 600, `primary`) como meta quando for o caso.
+  - Contato: linha tocável com `chevron-forward` (`outline`) → Perfil do contato. Leitor: "{nome}, administrador, botão", dica "Abre o perfil.".
+  - Não contato e eu: sem toque e sem chevron. Leitor: "{nome}" / "Você, administrador".
+  - O STEP-GRP-05 transforma o toque numa folha de ações para administradores; aqui não há ação de administração.
+- **"Sair do grupo"**: grupo próprio no fim, `SettingsRow` destrutivo (`exit-outline`, `error`).
+- **Ao vivo:** a lista, o nome e o número acompanham `chatMembers` e `chats/{g}` sem recarregar.
+- **Estados:** carregando (skeleton de 4 linhas; topo sem o número); erro (`ErrorState` + "Tentar de novo" no lugar da lista); sem conexão (`ConnectionBanner`, dados do cache; "Sair do grupo" mostra "Sem conexão com a internet." ao confirmar).
+- **Quem saiu ou foi removido** (Q-DM-8 = B): topo com avatar e nome, sem o número; no lugar da lista, uma linha informativa `exit-outline` + "Você não faz mais parte deste grupo." (`onSurfaceVariant`); sem "Sair do grupo" (P-GRP-D5).
+
+### 26.6 Sair do grupo
+
+<img src="images/grp04-leave-confirm-light.png" width="200"> <img src="images/grp04-leave-confirm-dark.png" width="200"> <img src="images/grp04-leave-last-admin-light.png" width="200"> <img src="images/grp04-leave-last-member-light.png" width="200"> <img src="images/grp04-after-leave-light.png" width="200"> <img src="images/grp04-after-leave-dark.png" width="200">
+
+- Pelo "Mais opções" do chat ou por Dados do grupo → `Alert` (P-GRP-D6):
+
+  | Caso | Título | Mensagem |
+  |---|---|---|
+  | Membro, ou administrador com outro administrador ativo | "Sair do grupo {nome}?" | "Você deixará de receber as mensagens deste grupo." |
+  | Último administrador, com outros membros | idem | "Você deixará de receber as mensagens deste grupo. {membro mais antigo} passará a ser administrador." |
+  | Último membro | idem | "Você é o último membro. O grupo será encerrado." |
+
+  Botões "Cancelar" e "Sair" (destrutivo). O caso é calculado ao abrir o `Alert`.
+- **Depois de confirmar:** sem conexão no toque → "Sem conexão com a internet." e nada muda. Sucesso → volta ao chat (se veio de Dados do grupo, Dados do grupo fecha), que fica somente leitura (§25.4) com "Você saiu", sem o subtítulo de membros, e o Snackbar "Você saiu do grupo.". Falha → "Não foi possível sair do grupo. Tente de novo.".
+- O item continua em Conversas (histórico somente leitura, BR-GRP-011) até "Apagar conversa".
+- O novo administrador escolhido automaticamente não gera mensagem própria (só "{nome} saiu", W23).
+
+### 26.7 Nome copiado nos grupos (BR-PRF-006)
+
+- Editar perfil não muda visualmente: salvar o nome atualiza também a cópia em cada grupo ativo, na mesma gravação. As mensagens e o tempo de "Salvando…" seguem o §13.
+
+### 26.8 Contraste (só pares existentes, README §4)
+
+| Uso | Par | Claro | Escuro |
+|---|---|---|---|
+| Ajuda, contador, "Membros: n" | `onSurfaceVariant` / `background` | 5,92 | 10,69 |
+| "Administrador" | `primary` / `surface` | 6,19 | 7,60 |
+| "Sair do grupo" | `error` / `surface` | 5,80 | 10,03 |
+| Caixa marcada (ícone) | `onPrimary` / `primary` | 6,19 | 7,34 |
+| Caixa vazia (componente) | `outline` / `surface` | 4,47 | 5,16 |
+| Chip | `onSurface` / `surfaceVariant` | 14,67 | 11,52 |
+
+## 27. Editar mensagem (MSG, STEP-MSG-02)
+
+> 2026-12-26. Revisão do §24.1 e §24.2 para o passo, agora valendo também para grupos (o STEP-GRP-03 já existe). Requisitos: FR-MSG-002, BR-MSG-001, BR-MSG-002, BR-MSG-006, BR-MSG-007, S-MSG-3, L-MSG-1 e §9 de [message-and-conversation-management](../../requirements/message-and-conversation-management/README.md). Decisão D51. Nenhum token novo. Pergunta P-MSG-D2.
+
+<img src="images/msg02-group-menu-light.png" width="200"> <img src="images/msg02-group-menu-dark.png" width="200"> <img src="images/msg02-group-edit-light.png" width="200"> <img src="images/msg02-group-edit-dark.png" width="200">
+
+<img src="images/msg02-group-edited-light.png" width="200"> <img src="images/msg02-group-edited-dark.png" width="200"> <img src="images/msg02-expired-light.png" width="200"> <img src="images/msg02-offline-light.png" width="200"> <img src="images/msg02-readonly-menu-light.png" width="200">
+
+Imagens do 1:1: §24.1 e §24.2 (`msg-menu-*`, `msg-edit-*`, `msg-edited-light`).
+
+- **Vale o §24.2 inteiro** (faixa `EditingBar`, campo preenchido, "Salvar edição" com `checkmark`, desabilitado com texto vazio ou igual, contador 900/1000, "(editada)" antes da hora, sair sem perguntar, anúncio "Editando mensagem."). Este § só acrescenta o que faltava.
+- **Quando "Editar" aparece** (calculado ao abrir o menu): minha mensagem, tipo texto, enviada (não "enviando" nem "falhou"), há menos de 15 min, e a conversa **não está somente leitura** (1:1 com contato removido ou bloqueio; grupo de que saí ou fui removido; P-MSG-D2). Imagem, legenda e mensagem de sistema nunca.
+- **Em grupo:** igual ao 1:1. O balão editado continua sem `SenderLabel` (é meu); os outros membros veem "(editada)" no meu balão e a prévia em Conversas muda para "{primeiro nome}: {texto novo}" sem mudar ordem nem contador.
+- **Prazo:** conferido ao abrir o menu, ao tocar "Editar" e ao salvar. Vencido em qualquer um → Snackbar "O prazo para esta ação expirou." (`time-outline`) e, se estava editando, sai da edição (o rascunho anterior volta ao campo). Não há contagem regressiva na tela.
+- **Sem conexão ao salvar:** Snackbar "Sem conexão com a internet." acima da faixa de edição; continua editando (S-MSG-3). Conexão que cai depois do toque: o balão já mostra o texto novo; aos 10 s, "Sem conexão com a internet."; a gravação vai quando a conexão volta (L-MSG-1).
+- **Edição otimista e recusa depois** (Q-DM-9 = A): o balão mostra o texto novo na hora; se o servidor recusar depois (prazo vencido no servidor ou outra causa), o balão volta ao texto original e aparece "O prazo para esta ação expirou.".
+- **A conversa fica somente leitura durante a edição** (fui removido, contato removido, bloqueio): a edição é encerrada sem gravar, o composer vira o `ReadOnlyNotice` (anunciado) e nada mais é mostrado.
+- **Leitor de tela:** "Editar" nas `accessibilityActions` do balão só quando o item aparece no menu. Rótulo do balão editado termina com ", editada" antes do status.
+- **Fonte grande:** `EditingBar` com o texto original em 1 linha com "…"; o campo cresce até 5 linhas (como no envio).
+- **Contraste:** pares do §24.7 e README §4; "(editada)" usa a mesma cor da hora (4,89 / 6,39 nas minhas).
+
+## 28. Digitando (PRS, STEP-PRS-02)
+
+> 2026-12-26. Revisão do §23.3 para o passo, agora com grupos. Requisitos: FR-PRS-002, BR-PRS-003, BR-PRS-005, BR-PRS-007, S-PRS-3, S-PRS-4 e §9 de [presence-and-read-receipts](../../requirements/presence-and-read-receipts/README.md). Decisão D52. Nenhum token novo. Pergunta P-PRS-D3.
+
+<img src="images/prs02-group-one-light.png" width="200"> <img src="images/prs02-group-one-dark.png" width="200"> <img src="images/prs02-group-two-long-light.png" width="200"> <img src="images/prs02-group-three-light.png" width="200"> <img src="images/prs02-group-three-dark.png" width="200">
+
+<img src="images/prs02-list-group-light.png" width="200"> <img src="images/prs02-list-group-dark.png" width="200">
+
+Imagens do 1:1: §23.3 (`prs-typing-*`).
+
+- **Vale o §23.3 inteiro** (cor `primary`, `caption`, 1 linha com "…", sem animação de pontos, sem anúncio). Este § fecha os detalhes do passo.
+- **Textos:** 1:1 "digitando…"; grupo "{nome} está digitando…", "{nome1} e {nome2} estão digitando…" (ordem em que começaram), "{n} pessoas estão digitando…" (3 ou mais). `{nome}` = **nome completo** do §25.1 (com a reserva "Membro do grupo"), o mesmo das mensagens (BR-PRS-007). Eu não conto, nem de outro aparelho meu.
+- **Onde:** no cabeçalho do chat, no lugar do subtítulo ("online"/"visto por último" no 1:1, "{n} membros" no grupo), voltando a ele quando ninguém mais digita; em Conversas, no lugar da prévia (e em Arquivadas para as arquivadas). O badge, a data e o negrito não mudam.
+- **Quando não aparece:** conversa 1:1 somente leitura ou com bloqueio (a regra não permite gravar; um registro antigo é ignorado); grupo de que saí ou fui removido; sem conexão (o dado não é confiável, como a presença); registro com mais de 5 s.
+- **Em grupo, quem eu bloqueei** aparece normalmente (S-PRS-4), como as mensagens dele.
+- **Mudanças** (alguém começa, para, envia, sai): o texto troca na hora, sem transição.
+- **Quem digita** (eu): sinal enviado no máximo a cada 3 s enquanto o campo muda de conteúdo e tem texto; apagado ao enviar, ao esvaziar o campo, ao sair do chat e ao ir para o segundo plano. Durante a edição de uma mensagem (§27), **não** envia "digitando" (P-PRS-D3).
+- **Leitor de tela:** não anuncia. Cabeçalho: "{nome}, digitando" (1:1) / "{grupo}, grupo, Bruno Lima está digitando" (grupo, no lugar de "{n} membros"). Lista: a prévia falada vira o mesmo texto.
+- **Fonte grande:** subtítulo limitado a 1,15× (§10); com dois nomes longos corta no fim com "…".
+- **Contraste:** `primary` / `surface` 6,19 (claro) e 7,60 (escuro).

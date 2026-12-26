@@ -1,6 +1,6 @@
 # Prosa: renovação de design (design-refresh)
 
-> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16; aviso "Confirme seu e-mail" revisado, STEP-ACS-02: §3.8; Trocar senha revisada, STEP-ACS-03: §3.9; Editar perfil só com o nome e nome do perfil público nas telas, STEP-PRF-01: §3.9; foto compacta, STEP-PRF-02, 2026-12-18: §3.9; Perfil do contato, STEP-PRF-03, 2026-12-18: §3.9; perfil aberto a partir de um pedido, STEP-PRF-04, 2026-12-18: §3.4 e §3.9; receber e ver imagens, STEP-ATT-01, 2026-12-18: §3.11; avisos dentro do app revisados, STEP-PSH-01, 2026-12-21: §3.13; presença, digitando e leitura (PRS) e menu da mensagem, edição, apagar e arquivadas (MSG), 2026-12-21: §3.17 e §3.18; chat do grupo e grupos em Conversas, STEP-GRP-03, 2026-12-25: §3.19). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
+> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16; aviso "Confirme seu e-mail" revisado, STEP-ACS-02: §3.8; Trocar senha revisada, STEP-ACS-03: §3.9; Editar perfil só com o nome e nome do perfil público nas telas, STEP-PRF-01: §3.9; foto compacta, STEP-PRF-02, 2026-12-18: §3.9; Perfil do contato, STEP-PRF-03, 2026-12-18: §3.9; perfil aberto a partir de um pedido, STEP-PRF-04, 2026-12-18: §3.4 e §3.9; receber e ver imagens, STEP-ATT-01, 2026-12-18: §3.11; avisos dentro do app revisados, STEP-PSH-01, 2026-12-21: §3.13; presença, digitando e leitura (PRS) e menu da mensagem, edição, apagar e arquivadas (MSG), 2026-12-21: §3.17 e §3.18; chat do grupo e grupos em Conversas, STEP-GRP-03, 2026-12-25: §3.19; onda 15, 2026-12-26: criar grupo, Dados do grupo e sair (STEP-GRP-04) §3.20, editar mensagem (STEP-MSG-02) §3.21, digitando (STEP-PRS-02) §3.22). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
 > Requisitos: [`docs/requirements/design-refresh`](../../requirements/design-refresh/README.md) (DSG), mais as telas de UNR, DLV, HIS, SRC, REQ e ACS.
 > Detalhes: [decisões](decisions.md) · [componentes](components.md) · [telas](screens.md) · [tokens (`theme.ts`)](tokens/theme.ts) · [protótipo HTML](prototype/index.html)
 
@@ -287,6 +287,46 @@ Especificação completa: [screens.md §25](screens.md#25-chat-do-grupo-e-grupos
 - **Em Conversas:** avatar de iniciais do grupo, nome do grupo e prévia "Bruno: …" (ou "Você: …"); não lidas, busca, arquivar e apagar iguais às conversas 1:1.
 - **Estados:** carregando (sem campo de mensagem até saber se a pessoa ainda é membro), erro com "Tentar de novo", sem conexão (mensagens ficam "enviando").
 
+### 3.20 Criar grupo, Dados do grupo e sair (STEP-GRP-04)
+
+Especificação completa: [screens.md §26](screens.md#26-criar-grupo-dados-do-grupo-e-sair-grp-step-grp-04).
+
+<img src="images/grp04-new-conversation-sheet-light.png" alt="Nova conversa" width="200"> <img src="images/grp04-select-light.png" alt="Escolher membros" width="200"> <img src="images/grp04-select-dark.png" alt="Escolher membros, escuro" width="200"> <img src="images/grp04-select-limit-light.png" alt="Limite de 20 membros" width="200">
+
+<img src="images/grp04-select-few-contacts-light.png" alt="Contatos insuficientes" width="200"> <img src="images/grp04-name-light.png" alt="Nome do grupo" width="200"> <img src="images/grp04-name-dark.png" alt="Nome do grupo, escuro" width="200"> <img src="images/grp04-name-error-light.png" alt="Nome vazio" width="200">
+
+<img src="images/grp04-name-creating-light.png" alt="Criando" width="200"> <img src="images/grp04-name-create-error-light.png" alt="Erro ao criar" width="200"> <img src="images/grp04-chat-created-light.png" alt="Grupo criado" width="200"> <img src="images/grp04-chat-menu-light.png" alt="Mais opções do grupo" width="200">
+
+<img src="images/grp04-info-light.png" alt="Dados do grupo" width="200"> <img src="images/grp04-info-dark.png" alt="Dados do grupo, escuro" width="200"> <img src="images/grp04-leave-last-admin-light.png" alt="Sair sendo o último administrador" width="200"> <img src="images/grp04-after-leave-light.png" alt="Depois de sair" width="200">
+
+- **Começar:** em Conversas, o botão do cabeçalho vira "Nova conversa", com "Novo grupo" e "Adicionar contato".
+- **Escolher membros:** busca, chips dos escolhidos e caixas de seleção; de 2 a 19 contatos (até 20 pessoas com você). "Avançar" só funciona com 2 ou mais.
+- **Nome:** o avatar mostra as iniciais enquanto se digita; de 1 a 60 caracteres. "Criar grupo" abre o chat com "Você criou o grupo".
+- **Dados do grupo:** ao tocar no topo do chat. Mostra os membros, com "Administrador" quando for o caso; tocar num contato abre o perfil.
+- **Sair:** a confirmação diz o que vai acontecer (quem passa a ser administrador ou que o grupo será encerrado). Depois, a conversa fica somente leitura.
+
+### 3.21 Editar mensagem (STEP-MSG-02)
+
+Especificação completa: [screens.md §27](screens.md#27-editar-mensagem-msg-step-msg-02) (e §24.2).
+
+<img src="images/msg02-group-menu-light.png" alt="Editar no menu" width="200"> <img src="images/msg02-group-edit-light.png" alt="Editando no grupo" width="200"> <img src="images/msg02-group-edit-dark.png" alt="Editando, escuro" width="200"> <img src="images/msg02-group-edited-light.png" alt="Mensagem editada" width="200">
+
+<img src="images/msg02-expired-light.png" alt="Prazo vencido" width="200"> <img src="images/msg02-offline-light.png" alt="Sem conexão ao salvar" width="200"> <img src="images/msg02-readonly-menu-light.png" alt="Sem Editar em somente leitura" width="200">
+
+- Segurar uma mensagem minha de texto com menos de 15 minutos mostra "Editar". O campo de mensagem vira o modo de edição; salvar troca o texto e mostra "(editada)" para todos, no 1:1 e no grupo.
+- Fora do prazo, "O prazo para esta ação expirou."; sem conexão, nada muda. Em conversa somente leitura, não há "Editar".
+
+### 3.22 Digitando (STEP-PRS-02)
+
+Especificação completa: [screens.md §28](screens.md#28-digitando-prs-step-prs-02) (e §23.3).
+
+<img src="images/prs02-group-one-light.png" alt="Uma pessoa digitando" width="200"> <img src="images/prs02-group-one-dark.png" alt="Uma pessoa digitando, escuro" width="200"> <img src="images/prs02-group-two-long-light.png" alt="Duas pessoas, nomes longos" width="200"> <img src="images/prs02-group-three-light.png" alt="Três pessoas" width="200">
+
+<img src="images/prs02-list-group-light.png" alt="Digitando em Conversas" width="200"> <img src="images/prs02-list-group-dark.png" alt="Digitando em Conversas, escuro" width="200">
+
+- "digitando…" no topo do chat 1:1 e no lugar da última mensagem em Conversas. Nos grupos, quem digita: "Bruno Lima está digitando…", "Bruno Lima e Carla Mendes estão digitando…" ou "3 pessoas estão digitando…".
+- Some sem conexão, em conversa somente leitura e depois de sair do grupo.
+
 ## 4. Paleta de cores
 
 ![Escalas e avatares](images/tokens-scales.png)
@@ -560,7 +600,7 @@ Cada passo é um commit, testado no Android e no iOS.
    - busca (SRC);
    - Recebidos/Enviados com "Cancelar" e "Bloquear" no pedido (REQ, CON).
 9. **Fase 2, rodada 2:** `ActionSheet`, `NoticeBanner` (verificação de e-mail), `SettingsGroup`, a aba Conta completa, Trocar senha, Editar perfil com foto (`Avatar` com `photo`), Perfil do contato, menu do chat, `ReadOnlyNotice`, Usuários bloqueados.
-10. **Fase 3:** imagens no chat (`ImageBubble`, `ImageSendPreview`, `ImageViewer`), grupos (Novo grupo, chat do grupo, Dados do grupo) e `InAppNotice`. **STEP-GRP-03:** `SystemMessage`, `SenderLabel`, funções puras `memberDisplayName` e `systemMessageText` em `src/lib/`, variantes de grupo em `ChatHeaderTitle`, `ConversationListItem`, `MessageBubble`/`ImageBubble`, `ReadOnlyNotice` e `HistoryEdge` (components.md §19, screens.md §25). Reusar `ActionSheet`, `Alert`, `ErrorState`, `ConnectionBanner`, `InAppNotice` e o menu da mensagem do MSG-01; sem token novo. Telas de referência no protótipo: `?s=grp03`, `?s=grp03conv`, `?s=grp03notice`.
+10. **Fase 3:** imagens no chat (`ImageBubble`, `ImageSendPreview`, `ImageViewer`), grupos (Novo grupo, chat do grupo, Dados do grupo) e `InAppNotice`. **STEP-GRP-03:** `SystemMessage`, `SenderLabel`, funções puras `memberDisplayName` e `systemMessageText` em `src/lib/`, variantes de grupo em `ChatHeaderTitle`, `ConversationListItem`, `MessageBubble`/`ImageBubble`, `ReadOnlyNotice` e `HistoryEdge` (components.md §19, screens.md §25). Reusar `ActionSheet`, `Alert`, `ErrorState`, `ConnectionBanner`, `InAppNotice` e o menu da mensagem do MSG-01; sem token novo. Telas de referência no protótipo: `?s=grp03`, `?s=grp03conv`, `?s=grp03notice`. **Onda 15 (três passos em paralelo; components.md §20):** STEP-GRP-04 (`SelectableListItem`, `SelectedChips`, `MemberRow`, rotas Novo grupo, Nome do grupo e Dados do grupo; `?s=grp04`), STEP-MSG-02 (`EditingBar`, `MessageComposer` em modo de edição, "(editada)"; `?s=msg02`), STEP-PRS-02 (`typingLabel`, `typingText` no cabeçalho e na lista; `?s=prs02`). GRP-04 e PRS-02 mexem no `ChatHeaderTitle`; MSG-02 e PRS-02 mexem no `MessageComposer` (o sinal de digitando): combinar a ordem dos merges.
 11. **Fase 4:** Excluir conta + Baixar meus dados, "Usuário excluído", tela de exclusão incompleta.
 12. **Limpeza:** remover as imagens e dependências antigas; revisar o tema escuro e a fonte de 200% em todas as telas.
 
@@ -625,4 +665,25 @@ Perguntas em aberto para o `business-analyst-senior`:
 38. ~~**P-GRP-D4. Marcar as mensagens de quem eu bloqueei no grupo (STEP-GRP-03).**~~ **Respondida (A, 2026-12-25):** sem marca. A FR-GRP-005 só diz que continuo vendo as mensagens.
     - **A (recomendada):** sem marca; aparecem como as de qualquer membro que não é contato.
     - **B:** um ícone `ban-outline` pequeno ao lado do nome, só para mim, lembrando que bloqueei a pessoa.
+    - O design segue a A.
+
+39. ~~**P-GRP-D5. Dados do grupo para quem saiu (STEP-GRP-04).**~~ **Respondida (A, 2026-12-26, "todas recomendadas").** Com a Q-DM-8 = B, quem saiu só lê os membros que entraram antes da saída; a lista ficaria incompleta.
+    - **A (recomendada):** só avatar, nome e "Você não faz mais parte deste grupo.", sem lista.
+    - **B:** a lista dos membros que dá para ler, com o título "Membros quando você saiu".
+    - O design segue a A.
+40. ~~**P-GRP-D6. Mensagem da confirmação de saída (STEP-GRP-04).**~~ **Respondida (A, 2026-12-26, "todas recomendadas").** O requisito só dá o título "Sair do grupo {nome}?".
+    - **A (recomendada):** acrescentar uma linha de consequência: "Você deixará de receber as mensagens deste grupo.", mais "{nome} passará a ser administrador." (último administrador) ou "Você é o último membro. O grupo será encerrado." (último membro).
+    - **B:** só o título.
+    - O design segue a A.
+41. ~~**P-GRP-D7. Menos de 2 contatos ao abrir "Novo grupo" (STEP-GRP-04).**~~ **Respondida (A, 2026-12-26, "todas recomendadas").** O requisito não cobre.
+    - **A (recomendada):** estado vazio "Contatos insuficientes" / "Para criar um grupo, você precisa de pelo menos 2 contatos." com "Adicionar contato".
+    - **B:** esconder "Novo grupo" da folha "Nova conversa" enquanto houver menos de 2 contatos.
+    - O design segue a A.
+42. ~~**P-MSG-D2. "Editar" em conversa somente leitura (STEP-MSG-02).**~~ **Respondida (A, 2026-12-26, "todas recomendadas").** Contato removido, bloqueio, ou grupo de que saí: a regra de edição exige poder enviar, então a gravação seria recusada.
+    - **A (recomendada):** "Editar" não aparece; se a conversa fica somente leitura durante a edição, a edição termina sem gravar.
+    - **B:** "Editar" aparece e a tentativa mostra "Não foi possível editar a mensagem. Tente de novo.".
+    - O design segue a A.
+43. ~~**P-PRS-D3. Editar uma mensagem envia "digitando"? (STEP-PRS-02 com STEP-MSG-02)**~~ **Respondida (A, 2026-12-26, "todas recomendadas").** O requisito fala só de digitar uma mensagem.
+    - **A (recomendada):** não; "digitando" anuncia mensagem nova, e a edição não gera mensagem nova.
+    - **B:** sim, como qualquer digitação no campo.
     - O design segue a A.

@@ -545,3 +545,27 @@ Telas: [screens.md §25](screens.md#25-chat-do-grupo-e-grupos-em-conversas-grp-s
 ### HistoryEdge [muda]
 
 - Textos alternativos a "Início da conversa": "Você entrou no grupo" e, para quem saiu com mais de 100 mensagens na janela, "Mensagens anteriores não estão disponíveis." (regra em screens.md §25.2). Mesmo estilo do `HistoryEdge` (`caption`, `onSurfaceVariant` sobre `background`, 5,92 / 10,69), sem indicador de carregamento nem ação.
+
+## 20. Componentes da onda 15 (STEP-GRP-04, STEP-MSG-02, STEP-PRS-02; 2026-12-26)
+
+Nenhum token novo. Cada passo mexe em arquivos diferentes, exceto onde indicado.
+
+### STEP-GRP-04
+
+- **`SelectableListItem` [novo, fechado]:** `ListItem` com `Avatar md` (foto se houver), título = nome, subtítulo = e-mail, `trailing` = caixa (círculo 24, borda 2 `outline`; marcada: `primary` + `checkmark` `onPrimary`). Linha inteira tocável; `accessibilityRole="checkbox"`, `accessibilityState={{ checked }}`, rótulo "{nome}, {e-mail}".
+- **`SelectedChips` [novo, fechado]:** faixa horizontal em `surface`, padding `spacing.sm` × `spacing.md`, gap `spacing.sm`; chip 36 de altura, `radius.pill`, `surfaceVariant`, `Avatar xs` + primeiro nome (`bodySmall`, `onSurface`) + `IconButton` `close` com 48 de toque e rótulo "Remover {nome}". Rola até o último chip ao entrar um novo.
+- **`MemberRow` [novo]:** `ListItem` mín. 60 com `Avatar sm`, nome, meta "Administrador" (`caption` 600 `primary`) e `chevron-forward` só quando `onPress` existe (contatos). Preparado para o STEP-GRP-05 (o `onPress` passa a abrir a folha de ações).
+- **`ChatHeaderTitle` [muda]:** variante grupo recebe `onPress` (abre Dados do grupo).
+- **Reuso:** `ActionSheet` (Nova conversa, Mais opções), `SearchField`, `SkeletonList`, `EmptyState`, `ErrorState`, `TextField` com contador, `Avatar xl`, `Button` com `isLoading`, `InlineMessage`, `Snackbar`, `ProfileHeader`, `SettingsGroup`/`SettingsRow`, `Alert`, `ReadOnlyNotice`.
+
+### STEP-MSG-02
+
+- **`EditingBar` [novo, fechado]** e **`MessageComposer` [muda]:** como no §18 deste arquivo e screens.md §24.2/§27. O composer recebe `editing?: { originalText, onCancel, onSave }`; nesse modo esconde o clipe e troca o botão para "Salvar edição".
+- **`BubbleMeta` [muda]:** "(editada) " antes da hora quando `editedAt` existe.
+- **`MessageActionsSheet` [muda]:** item "Editar" segundo screens.md §27.
+
+### STEP-PRS-02
+
+- **`ChatHeaderTitle` [muda]:** `typingText?` substitui o subtítulo (cor `primary`). Conflito possível com o STEP-GRP-04 no mesmo arquivo: só props novas, sem mudança das existentes.
+- **`ConversationListItem` [muda]:** `typingText?` substitui a prévia (cor `primary`, peso normal).
+- **Função pura `typingLabel(names, isGroup)`** em `src/lib/` com os textos de screens.md §28.

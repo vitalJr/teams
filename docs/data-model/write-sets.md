@@ -44,7 +44,7 @@ userEmails/key              = me      // sempre (ver abaixo)
 ```
 - **Caso do índice de e-mail (README §11, passo 2):** a regra de `users/me` exige, no estado final, `userEmails/key === me`. Conta antiga com perfil e **sem** índice teria o W2 negado; por isso a linha do índice vai **sempre** (regravar o próprio índice com o mesmo uid é aceito e não muda nada). Se o índice for de outro uid, a operação inteira é negada e nada muda: mostrar o erro genérico de gravação (não revelar o motivo).
 - Não gravar quando `n` é igual ao nome atual ("Salvar" desabilitado, FR-PRF-001).
-- Fase 3 (BR-PRF-006, STEP-GRP-04; regra pronta no STEP-GRP-03): acrescentar `chatMembers/{g}/me/name = n` para cada grupo em que estou **ativo** (grupos = chaves sem `_` de `conversations/me`; ativo = minha entrada sem `leftAt`). A regra também aceitaria nos grupos de que saí; não é necessário.
+- Fase 3 (BR-PRF-006, STEP-GRP-04; regra pronta no STEP-GRP-03): acrescentar `chatMembers/{g}/me/name = n` para cada grupo em que estou **ativo** e cuja entrada eu li (`get(chatMembers/{g}/me)`); um grupo sem a minha entrada no mapa nega o W2 inteiro (por isso só entram grupos cuja minha entrada foi lida e não tem `leftAt`). Se a leitura dos grupos falhar (sem conexão, tempo esgotado), o nome é salvo **sem** as cópias (aceito na revisão de 2026-12-26): quem não é meu contato continua vendo o nome antigo naquele grupo até a próxima troca de nome (grupos = chaves sem `_` de `conversations/me`; ativo = minha entrada sem `leftAt`). A regra também aceitaria nos grupos de que saí; não é necessário.
 - STEP-PRF-02: o W2 **nunca** inclui `photo` (decisão do usuário, 2026-12-18: nome e foto são duas gravações separadas, ver W2f). Como o W2 grava por campos, a foto atual é preservada (testado).
 - Depois de gravar, atualizar o cache do perfil em memória (`profileCache` de `auth.service.ts`), como o `completeProfile` já faz: `getMyProfile()` alimenta `name` em W3, W6 e W11, e as regras comparam esses campos com `users/me/name`. Um cache com o nome antigo faria esses envios serem negados. Outro aparelho da mesma conta continua com o nome antigo no cache até o listener `subscribeMyProfile` (que já atualiza o cache) disparar; se ele não estiver ativo durante toda a sessão, um envio negado deve reler `users/me` antes de mostrar erro.
 
@@ -246,13 +246,19 @@ conversations/me/c/unreadCount     = 0                     // como no W11
 - **`MessageTypeSchema`** ("tipos que este app grava") continua `['text']` no STEP-ATT-01; o STEP-ATT-02 acrescenta `'image'`.
 - **Teste manual sem envio no app:** gravar uma imagem no **emulador** com regras desligadas ou com o W13 acima por script de teste (dados falsos; nunca no projeto real).
 
-**W14 — Editar** (FR-MSG-002). Só `type: 'text'` (BR-MSG-007: imagem, legenda e sistema não são editáveis), até 15 min.
+**W14 — Editar** (FR-MSG-002; STEP-MSG-02, regras em [rules-design](rules-design.md) §18). Só minha mensagem `type: 'text'`, não apagada, com menos de 15 min (BR-MSG-001, BR-MSG-007), e só se eu ainda posso enviar no chat. `novoTexto` com trim, 1–1000, diferente do atual (senão não gravar).
 ```
-messages/c/m/text       = novoTexto
-messages/c/m/editedAt   = TS
-// se m é a mensagem mais recente do chat, para cada participante ativo u (inclusive me):
-conversations/u/c/<P(m)>     // updatedAt = createdAt original; unreadCount não muda
+messages/c/m/text                  = novoTexto
+messages/c/m/editedAt              = TS
+// só se m é a última mensagem do chat (a mais nova da página em tempo real):
+conversations/u/c/lastMessage      = novoTexto     // para mim e para cada outro participante ativo u (1:1: o outro; grupo: membros sem leftAt)
 ```
+- Basta o campo `lastMessage`: `lastMessageId`, tipo, autor e `updatedAt` (= `createdAt` original) não mudam, então a ordem e o contador não mudam (a regra exige `unreadCount` igual). Nunca gravar `unreadCount` nem `INC`.
+- Prazo: o app esconde "Editar" a partir de 15 min pelo relógio do aparelho corrigido por `.info/serverTimeOffset`; a regra decide no servidor. Negado por prazo → "O prazo para esta ação expirou." e o texto volta ao original (§9).
+- **Corrida com mensagem nova:** se outra mensagem chegou ao resumo de alguém antes do W14, a regra nega o `update` inteiro (a prévia dele não aponta mais para `m`). Em `permission_denied`: reler `messages/c/m` por id; se continua editável, regravar **uma vez** só `messages/c/m/text`, `editedAt` e o meu `conversations/me/c/lastMessage` (este só se a minha página em tempo real ainda mostra `m` como a última). Os outros ficam com a prévia que já têm (a mensagem mais nova; nunca texto falso).
+- Sem conexão no toque: "Sem conexão com a internet." e nada muda (S-MSG-3). Conexão caindo depois do toque (Q-DM-9 = A): o balão mostra o texto novo na hora (cache local do SDK); aos 10 s, "Sem conexão com a internet."; quando a gravação chega, aceita = fica; recusada (prazo vencido) = o SDK reverte o cache para o texto original e o app mostra "O prazo para esta ação expirou." (a promessa do `update` rejeita com `permission_denied`). Conversa somente leitura (ex-contato, bloqueio, saí do grupo): sem "Editar" (Q-MSG-11 = A; a regra também nega).
+- Leitura: a edição chega pela página em tempo real (as 50 mais recentes). **O listener por id da A14 não existe no app** (revisão de 2026-12-26): uma mensagem editada que só está carregada por "carregar mais antigas" (mais de 50 mensagens em 15 min) só mostra o texto novo ao reabrir o chat. Aceito para o STEP-MSG-02 (raro e sem dado falso: é o texto anterior do próprio autor). **Obrigatório no STEP-MSG-03:** criar a A14 (listener por id para as mensagens carregadas fora da página em tempo real com `createdAt > agora do servidor − 60 min`), senão o conteúdo apagado para todos continuaria visível para quem já o carregou.
+- Recusa por bloqueio ou contato removido (o app só sabe depois da negação): se o prazo ainda não venceu pelo relógio do servidor (`.info/serverTimeOffset`), mostrar o motivo do envio recusado ("Vocês não são mais contatos.", o mesmo texto neutro do envio, sem revelar o bloqueio), não o texto do prazo. Zod: `editedAt` opcional; o balão mostra "(editada)" quando existe.
 
 **W15 — Apagar para todos** (FR-MSG-003). Até 60 min.
 ```
@@ -346,7 +352,7 @@ conversations/u/g/<P(m)> + unreadCount = INC     // demais ativos
 conversations/me/g/<P(m)>
 ```
 
-**W23 — Sair** (FR-GRP-003). Se sou o último admin, promover o membro ativo com menor `joinedAt` na mesma operação (feito pelo app, BR-GRP-010).
+**W23 — Sair** (FR-GRP-003). Se sou o último admin, promover o membro ativo com menor `joinedAt` na mesma operação (feito pelo app, BR-GRP-010). Último membro ativo saindo: só as linhas de `me` (sem promoção nem resumos de outros); o grupo fica encerrado (todas as entradas com `leftAt`; nada é apagado). Conferido no STEP-GRP-04 (2026-12-26): sem mudança de regra. Dois admins saindo ao mesmo tempo podem deixar o grupo sem admin (cada app vê o outro ainda ativo); risco aceito na BR-GRP-010.
 ```
 chatMembers/g/me/leftAt        = TS
 chatMembers/g/y/role           = 'admin'      // só se eu era o último admin
@@ -388,6 +394,7 @@ Formato das mensagens de sistema (regra `«SYSTEM_EVENT_OK»`): `groupCreated` e
      - Qualquer outra forma é negada (sem `startAt`, `startAt` diferente de `START`, quem saiu sem `endAt(leftAt)`).
   4. `onValue(hiddenMessages/me/g)` como no 1:1 (W16).
 - **Mudança de janela com o chat aberto** (eu recebo `leftAt`, meu `joinedAt` muda na readmissão ou meu `clearedAt` muda no W19): **verificado no emulador (STEP-GRP-03, 2026-12-25)**, a consulta de mensagens já aberta **não** é cancelada: só deixa de receber mensagens novas (nada depois da saída chega; testado). Como em produção o servidor pode cancelar com `permission_denied`, o app não depende de nenhum dos dois: decide pela minha entrada em `chatMembers/g` e pelo `clearedAt` de `conversations/me`, fecha a consulta antiga e abre a da nova janela, e ignora `permission_denied` nessa consulta (sem mensagem ao usuário). O listener da **lista** `chatMembers/g` passa para a leitura por id de quem saiu. Mesmo tratamento para os listeners por id (A14).
+- **Dados do grupo de quem saiu** (STEP-GRP-04, Q-DM-10 = A): só `chats/g` (avatar de iniciais e nome atual) e o aviso "Você não faz mais parte deste grupo."; sem lista de membros e sem "{n} membros" (nenhuma leitura de `chatMembers/g` além da minha entrada).
 - **Autor e avatar** (FR-GRP-004, BR-PRF-006): nome de `chatMembers/g/{senderUid}/name`; foto só se o autor é contato (A4, `publicProfiles`); sem cópia de nome ou leitura negada → dados do contato, se for contato; senão "Membro do grupo" (Q-GRP-3 = A). "Usuário excluído" quando existe `deletedUsers/{uid}` (fase 4).
 - **Anexo de grupo** (A19): igual ao 1:1; a regra só libera mensagens dentro da minha janela (`joinedAt`–`leftAt`).
 - **Aba Conversas** (A11): o resumo de grupo traz `name`, a prévia e o contador. Para "{autor}: …" com autor que não é contato: `get(chatMembers/g)` (grupo de que saí: `get(chatMembers/g/{lastSenderUid})`) uma vez por grupo e por sessão (cache em memória; nova leitura quando aparece um `lastSenderUid` que não está no cache). Resumo sem `name` (caso anômalo): ler `chats/g/name`. Quem saiu não recebe a renomeação no resumo (ninguém escreve no resumo de quem saiu): **enquanto o chat está aberto** (aceito na revisão de 2026-12-25), sempre que `chats/g/name !== conversations/me/g/name` e o resumo existe, o app grava `conversations/me/g/name = chats/g/name` (o dono pode; a regra exige igualdade). Prévia de mensagem de sistema (Q-DM-7 = A, P-GRP-D2): `get(messages/g/{lastMessageId})` por id quando `lastMessageType === 'system'` (guardado em memória por id; nova leitura só quando o id muda) e o mesmo texto do chat, sem prefixo de autor; enquanto lê, linha vazia.
@@ -446,7 +453,20 @@ set(ref 'privacySettings/me', { showPresence, showReadReceipts, updatedAt: TS })
 - **Custo:** nenhuma conexão extra (a mesma do app). Gravações: ~2 por ida e volta do segundo plano por aparelho. Leituras: até 3 listeners pequenos (~100 B cada) por chat aberto.
 - **Zod (MOB):** `PresenceSchema = z.object({ connections: z.record(z.string(), z.literal(true)).optional(), lastSeenAt: z.number().optional() })`; `PrivacySettingsSchema = z.object({ showPresence: z.boolean(), showReadReceipts: z.boolean(), updatedAt: z.number() })`; leitura tolerante (valor inválido = tratar como ausente/ligado).
 
-**W27 — Digitando** (STEP-PRS-02; no máximo a cada 3 s): `typing/c/me = { updatedAt: TS }` com `onDisconnect().remove()`.
+**W27 — Digitando** (STEP-PRS-02; regras em [rules-design](rules-design.md) §19). Só em chat em que posso enviar.
+```
+começar (1ª tecla depois de parado):
+  1) onDisconnect(ref 'typing/c/me').remove()                    // esperar a promessa
+  2) set(ref 'typing/c/me', { startedAt: TS, updatedAt: TS })
+continuar (no máximo 1 vez a cada 3 s enquanto digita, BR-PRS-003):
+  update(ref 'typing/c/me', { updatedAt: TS })                   // startedAt fica
+parar (5 s sem tecla, campo vazio, sair do chat, segundo plano, sair da conta):
+  remove(ref 'typing/c/me') ; onDisconnect(ref 'typing/c/me').cancel()
+```
+- **Envio** (W11, W12, W13): acrescentar `typing/c/me = null` ao `update` do envio. **Só depois de as regras de `typing` estarem publicadas** (antes, a linha nega o envio inteiro; rules-design §17).
+- Sem conexão: não gravar (sem fila de "digitando"); negado (contato removido, bloqueio, saí do grupo): parar em silêncio, sem mensagem.
+- **Leitura:** `onValue(typing/c)` no chat aberto e, na aba Conversas, um por conversa **visível** em que posso ler (1:1 com contato; grupo em que estou ativo; não abrir em grupo de que saí, a regra nega). Ignorar a minha entrada. Cada evento = "digitando agora", escondido após 5 s pelo relógio local sem novo evento (BR-PRS-003). No **primeiro** valor (entradas antigas, ex.: aparelho que caiu antes do `onDisconnect`), mostrar só as com `updatedAt > agora do servidor − 5 s` (`Date.now() + .info/serverTimeOffset`). Em grupo, mostrar só membros ativos (do listener de `chatMembers/g`), em ordem de `startedAt` (S-PRS-3), nomes como nas mensagens (BR-PRS-007).
+- **Custo:** ≤ 1 gravação de ~60 B a cada 3 s por pessoa digitando; um listener pequeno por conversa visível.
 
 
 ## Exclusão de conta

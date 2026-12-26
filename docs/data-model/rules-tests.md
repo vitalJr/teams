@@ -286,6 +286,29 @@ Novo `describe('bloqueios (blocks, STEP-CON-02)', …)` em `rules-tests/database
 | W11 de Bob depois do W16: `lastMessageId` muda e a marca fica (prévia volta) / W11 de Alice com a marca | ✅ / ✅ |
 | Marca por conta com marcador | ❌ |
 
+### 7.1 STEP-MSG-02 (W14): `rules-tests/edit.rules.test.mts`
+
+Arquivo novo, namespace `demo-teams-edit` (rules-design §17, §18). Personagens: Alice e Bob (1:1), grupo G com Alice, Bob e Carol, Eve. Mensagens semeadas com `createdAt` = agora − 1 min, − 14 min e − 16 min (regras desligadas).
+
+| Caso | Esperado |
+|---|---|
+| Alice edita o próprio texto com 1 min e com 14 min (`text` + `editedAt = TS`), 1:1 e grupo | ✅ |
+| W14 da última mensagem: prévia de Alice e de Bob (1:1) / de todos os ativos (grupo) com o texto novo; `unreadCount`, `updatedAt`, `lastMessageId` iguais | ✅ |
+| Editar com 16 min | ❌ |
+| Bob edita mensagem de Alice; Eve edita | ❌ |
+| Edição sem `editedAt`; `editedAt` do cliente; `editedAt` na criação | ❌ |
+| Edição que muda `senderUid`, `createdAt` ou `type`; que acrescenta `image`, `event`, `targetUid`, `name` ou `deletedAt` | ❌ |
+| Texto vazio ou com 1.001 caracteres na edição / 1.000 | ❌ / ✅ |
+| Editar imagem (legenda) ou mensagem de sistema | ❌ (BR-MSG-007) |
+| Apagar a mensagem (`null`) pela edição | ❌ |
+| Editar depois de bloquear ou ser bloqueado; depois da remoção do contato (W8); ex-membro do grupo (com `leftAt`); conta com marcador | ❌ |
+| Prévia reescrita com texto diferente do novo; com `unreadCount` +1; com `updatedAt` = agora | ❌ |
+| Prévia reescrita sem editar a mensagem na mesma operação (a mensagem não muda) | ❌ |
+| Prévia reescrita apontando para outra mensagem (antiga, minha) / resumo cuja última é outra mensagem (corrida) | ❌ / ❌ |
+| Só a mensagem editada, sem tocar nas prévias (mensagem antiga) | ✅ |
+| Resumo com `hiddenLastMessageId === m`: a edição mantém a marca | ✅ |
+| Envio novo (W11/W12/W13) depois da mudança: continua igual (regressão) | ✅ |
+
 ## 8. Imagens
 
 > **STEP-ATT-01 (DM-12), 2026-12-18:** implementados em `database.rules.test.mts`, bloco "imagens (messages.image + attachments, STEP-ATT-01)" (17 testes; 232 no total, todos passam), só 1:1. Também cobertos: prévia "Foto" ou legenda diferente da mensagem, `lastMessageType: 'text'` numa imagem, legenda vazia ou com 1.001 caracteres (1 e 1.000 aceitos), miniatura e anexo fora do base64 ou só com o prefixo, anexo que não é texto, `image` ou anexo junto de mensagem de texto, anexo com id diferente do da mensagem, campo extra em `image`, apagar o anexo (negado para todos até o W15), W13 sem contato, com bloqueio nos dois sentidos, para conta excluída e por Eve; anexo legível por ex-contato e com bloqueio (FR-ATT-006); página do histórico traz a miniatura; W11 de texto sem mudança. **Fica para depois:** "membro de grupo lê anexo de antes da entrada" (passo 9, grupos) e exclusão do anexo no W15 com a premissa V7 (MSG).
@@ -468,6 +491,21 @@ Novo `describe('grupos (chats, chatMembers, ramo de grupo, STEP-GRP-03)', …)` 
 
 **Regressão 1:1 (sem mudança):** todos os 298 testes atuais continuam passando; em especial W11, W13 1:1, `«NO_BLOCK_OWNER»` no 1:1, W16 1:1, W18/W19 e a consulta 1:1 sem restrição de `startAt`.
 
+### 9.2 STEP-GRP-04 (sem mudança de regra): `rules-tests/groups-create.rules.test.mts`
+
+Arquivo novo, namespace `demo-teams-groups-create`; usa os mapas **exatos** que o app do STEP-GRP-04 grava (funções de `src/modules/groups/`), para provar que nenhuma regra precisa mudar (rules-design §20).
+
+| Caso | Esperado |
+|---|---|
+| W20 do app com 2 e com 19 contatos (criador + 19 = 20) | ✅ |
+| W20 do app com um contato bloqueado (qualquer sentido) / contato de um lado só | ❌ / ❌ |
+| W23 de membro comum; de admin com outro admin ativo (sem promoção) | ✅ / ✅ |
+| W23 do último admin promovendo o ativo de menor `joinedAt`, sem `adminPromoted` | ✅ |
+| W23 do último membro ativo (só as próprias linhas) | ✅ |
+| W23 de quem já saiu | ❌ |
+| W2 do app com `chatMembers/g/me/name` em 2 grupos ativos / incluindo um grupo sem a minha entrada | ✅ / ❌ |
+| "Dados do grupo": membro ativo lê `chats/g` e `chatMembers/g` | ✅ |
+
 ## 10. Presença, digitando, lida, privacidade
 
 > **STEP-PRS-01 (DM-10, parte): implementado em 2026-12-21** em `rules-tests/database.rules.test.mts`, bloco "presença e privacidade (presence + privacySettings, STEP-PRS-01)" (23 testes) + 5 de premissa V5; total 260 (eram 232). Helpers do bloco: `w26` (registra o `onDisconnect` e grava a conexão), `w26Offline` (W26b), `w28`, `seedPresence`, `seedPrivacy`. Datas do cliente nos testes usam 1 s para trás ou 1 min para a frente (o "agora" local pode coincidir com o `now` do emulador). `typing` e `chatReads` ficam para PRS-02/03.
@@ -499,6 +537,23 @@ Novo `describe('grupos (chats, chatMembers, ramo de grupo, STEP-GRP-03)', …)` 
 | Eve grava ou apaga `privacySettings/alice`; anônimo grava | ❌ | PRS-01 |
 | Conta com marcador grava / apaga as próprias preferências (W30) | ❌ / ✅ | PRS-01 |
 | Dono e contato nos dois lados leem `privacySettings/alice`; Eve, contato de um lado só, anônimo, raiz `privacySettings` | ✅ / ❌ | PRS-01 |
+
+### 10.1 STEP-PRS-02 (W27): `rules-tests/typing.rules.test.mts`
+
+Arquivo novo, namespace `demo-teams-typing` (rules-design §17, §19). Substitui as três linhas PRS-02 da tabela acima.
+
+| Caso | Esperado |
+|---|---|
+| Alice grava `typing/alice_bob/alice = { startedAt: TS, updatedAt: TS }`; renova só `updatedAt`; apaga | ✅ |
+| `onDisconnect().remove()` registrado e executado na queda (`goOffline`) | ✅ |
+| `updatedAt` ou `startedAt` do cliente; `startedAt` trocado por outro valor que não `TS`; sem `startedAt`; campo extra | ❌ |
+| Alice grava `typing/c/bob` (de outro uid) | ❌ |
+| Gravar sem poder enviar: ex-contato (W8), bloqueio em qualquer sentido, conta com marcador, chat não canônico, Eve | ❌ |
+| Grupo: membro ativo grava; quem saiu grava / apaga a própria entrada | ✅ / ❌ / ✅ |
+| Bob lê `typing/alice_bob`; Eve, anônimo, raiz `typing` | ✅ / ❌ |
+| Grupo: membros ativos leem `typing/G` (também quem bloqueou o autor, S-PRS-4); quem saiu e Eve | ✅ / ❌ |
+| W11, W12 e W13 com `typing/c/me = null` no mesmo `update` | ✅ |
+| W11 com `typing/c/bob = null` (apagar o de outro) | ❌ |
 
 ## 11. Exclusão de conta
 
