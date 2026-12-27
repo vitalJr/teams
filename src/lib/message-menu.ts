@@ -9,6 +9,19 @@ export const MESSAGE_MENU_LABELS: Record<MessageMenuOption, string> = {
   delete: 'Apagar',
 };
 
+/**
+ * Texto do item no menu e no leitor de tela. Na mensagem de sistema só existe
+ * apagar para mim, então o item já diz isso (BR-MSG-007).
+ */
+export function menuOptionLabel(
+  option: MessageMenuOption,
+  messageType: string,
+): string {
+  return option === 'delete' && messageType === 'system'
+    ? 'Apagar para mim'
+    : MESSAGE_MENU_LABELS[option];
+}
+
 /** O mínimo de uma mensagem do chat para montar o menu. */
 export type MenuMessage = {
   type: string;
@@ -68,10 +81,11 @@ export const MESSAGE_ACTIONS_HINT = 'Ações disponíveis.';
 /** As mesmas ações do menu, para o leitor de tela (rotor no iOS, menu de ações no Android). */
 export function menuAccessibilityActions(
   options: readonly MessageMenuOption[],
+  messageType = 'text',
 ): { name: MessageMenuOption; label: string }[] {
   return options.map(option => ({
     name: option,
-    label: MESSAGE_MENU_LABELS[option],
+    label: menuOptionLabel(option, messageType),
   }));
 }
 

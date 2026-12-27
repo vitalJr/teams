@@ -2,6 +2,7 @@ import {
   copyableText,
   menuAccessibilityActions,
   menuOptionFromAction,
+  menuOptionLabel,
   messageMenuOptions,
 } from '../src/lib/message-menu';
 
@@ -163,5 +164,32 @@ describe('messageMenuOptions for a message deleted for everyone (STEP-MSG-03)', 
 
   it('should have nothing to copy, even if the text came back', () => {
     expect(copyableText({ ...deleted, text: 'oi' })).toBeNull();
+  });
+});
+
+describe('menuOptionLabel', () => {
+  it('should say "Apagar para mim" on a system message (BR-MSG-007)', () => {
+    expect(menuOptionLabel('delete', 'system')).toBe('Apagar para mim');
+  });
+
+  it('should keep "Apagar" on a normal message, where the Alert chooses for whom', () => {
+    expect(menuOptionLabel('delete', 'text')).toBe('Apagar');
+    expect(menuOptionLabel('delete', 'image')).toBe('Apagar');
+  });
+
+  it('should keep the other labels on a system message', () => {
+    expect(menuOptionLabel('copy', 'system')).toBe('Copiar');
+  });
+
+  it('should give the screen reader "Apagar para mim" on a system message', () => {
+    expect(menuAccessibilityActions(['delete'], 'system')).toEqual([
+      { name: 'delete', label: 'Apagar para mim' },
+    ]);
+  });
+
+  it('should give the screen reader "Apagar" on a normal message', () => {
+    expect(menuAccessibilityActions(['delete'])).toEqual([
+      { name: 'delete', label: 'Apagar' },
+    ]);
   });
 });
