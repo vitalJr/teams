@@ -10,7 +10,7 @@ import {
 import { useCurrentUser } from '../../hooks/useAuth';
 import { useBlockedUsers } from '../../hooks/useBlockedUsers';
 import { useMyProfile } from '../../hooks/useMyProfile';
-import { usePresencePrivacy } from '../../hooks/usePresencePrivacy';
+import { usePrivacySwitches } from '../../hooks/usePrivacySwitches';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useSnackbar } from '../../hooks/useSnackbar';
 import { useThemedStyles } from '../../hooks/useTheme';
@@ -36,7 +36,7 @@ export function AccountTab({
   // A minha foto vem do meu perfil público, não de `users`.
   const myPhoto = usePublicProfiles([uid]).get(uid)?.photo;
   const blockedUsers = useBlockedUsers();
-  const presencePrivacy = usePresencePrivacy();
+  const privacy = usePrivacySwitches();
   const showSnackbar = useSnackbar();
   const successMessage = returnedSuccessMessage(route.params);
   const openEditProfile = () => navigation.navigate('EditProfile');
@@ -80,13 +80,13 @@ export function AccountTab({
       <SettingsGroup
         label="Privacidade"
         footer={
-          presencePrivacy.status === 'error'
+          privacy.status === 'error'
             ? 'Não foi possível carregar suas preferências.'
             : 'Se você desligar, também não verá essas informações dos seus contatos.'
         }
         footerAction={
-          presencePrivacy.status === 'error'
-            ? { title: 'Tentar de novo', onPress: presencePrivacy.retry }
+          privacy.status === 'error'
+            ? { title: 'Tentar de novo', onPress: privacy.retry }
             : undefined
         }
       >
@@ -94,9 +94,18 @@ export function AccountTab({
           icon="eye-outline"
           title="Online e visto por último"
           accessibilityLabel="Mostrar online e visto por último"
-          value={presencePrivacy.value}
-          onValueChange={presencePrivacy.onValueChange}
-          disabled={presencePrivacy.isDisabled}
+          value={privacy.presence.value}
+          onValueChange={privacy.presence.onValueChange}
+          disabled={privacy.presence.isDisabled}
+          hasDivider
+        />
+        <SettingsSwitchRow
+          icon="checkmark-done-outline"
+          title="Confirmações de leitura"
+          accessibilityLabel="Confirmações de leitura"
+          value={privacy.readReceipts.value}
+          onValueChange={privacy.readReceipts.onValueChange}
+          disabled={privacy.readReceipts.isDisabled}
           hasDivider
         />
         <SettingsRow

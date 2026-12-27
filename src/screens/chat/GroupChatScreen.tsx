@@ -28,6 +28,7 @@ import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
 import { useMemberIdentities } from '../../hooks/useMemberIdentities';
 import { useMessageEdit } from '../../hooks/useMessageEdit';
 import { useMessageMenu } from '../../hooks/useMessageMenu';
+import { useReadReceipts } from '../../hooks/useReadReceipts';
 import {
   useFailedMessageMenu,
   useSendGroupImage,
@@ -45,6 +46,7 @@ import {
   membersSubtitle,
 } from '../../lib/group-chat';
 import { OPEN_GROUP_INFO_HINT } from '../../lib/group-info';
+import { groupReaders, newestIncomingId } from '../../lib/read-receipts';
 import { typingLabel, typingSpokenText } from '../../lib/typing';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
 import type { RootScreenProps } from '../../navigation/types';
@@ -72,6 +74,11 @@ export function GroupChatScreen({
   const isActive = membership?.status === 'active';
   // "digitando…": só membro ativo, conectado; só aparecem os membros ativos (W27).
   const activeUids = members.activeUids;
+  // Quem conta para a ✓✓: os outros membros ativos, com a entrada (BR-PRS-008).
+  const readers = useMemo(
+    () => groupReaders(members.entries, user.uid),
+    [members.entries, user.uid],
+  );
   const typers = useChatTypers(groupId, isActive && !isOffline, typerUid =>
     activeUids === undefined ? false : activeUids.has(typerUid),
   );
@@ -211,7 +218,12 @@ export function GroupChatScreen({
   // Sem conexão ao abrir: as minhas "enviando" já aparecem (como no 1:1).
   const isPendingOnly = isLoading && loadError === null && messages.length > 0;
   const showsList = (!isLoading && loadError === null) || isPendingOnly;
-  useMarkChatAsRead(groupId, live.status === 'ready');
+  // Confirmação de leitura só para membro ativo (BR-PRS-011).
+  useMarkChatAsRead(groupId, live.status === 'ready', {
+    canWriteReadReceipt: isActive,
+    newestIncomingId: newestIncomingId(messages, user.uid),
+  });
+  const isReadByOthers = useReadReceipts(groupId, readers, isActive);
 
   const startLabel =
     membership === undefined ||
@@ -247,6 +259,7 @@ export function GroupChatScreen({
             canDelete={messageMenu.canDelete}
             canEdit={messageMenu.canEdit}
             myUid={user.uid}
+            isReadByOthers={isReadByOthers}
             partnerName={name}
             group={{ authorOf, startLabel: startLabel ?? '' }}
             historyEdge={isPendingOnly ? 'loading' : chat.edge}

@@ -8,6 +8,7 @@ import { iconSize, spacing, typography, type ColorTokens } from '../theme';
 export const STATUS_ICON = {
   sending: 'time-outline',
   sent: 'checkmark',
+  read: 'checkmark-done',
   failed: 'alert-circle-outline',
 } as const;
 
@@ -41,11 +42,26 @@ export function BubbleMeta({
         <Ionicons
           name={STATUS_ICON[status]}
           size={STATUS_ICON_SIZE}
-          color={isMine ? colors.onBubbleMineMuted : colors.onBubbleTheirsMuted}
+          color={statusIconColor(status, isMine, colors)}
         />
       )}
     </View>
   );
+}
+
+/** ✓✓ lida na cor de destaque; os outros estados na cor da hora (D57). */
+export function statusIconColor(
+  status: DeliveryStatus,
+  isMine: boolean,
+  colors: Pick<
+    ColorTokens,
+    'readReceipt' | 'onBubbleMineMuted' | 'onBubbleTheirsMuted'
+  >,
+): string {
+  if (status === 'read') {
+    return colors.readReceipt;
+  }
+  return isMine ? colors.onBubbleMineMuted : colors.onBubbleTheirsMuted;
 }
 
 const createStyles = (c: ColorTokens) =>

@@ -219,6 +219,18 @@
       }
     },
 
+    "chatReads": {
+      "$chatId": {
+        "$uid": {
+          ".read": "auth != null && (auth.uid === $uid || ((($chatId.contains('_') ? (($chatId.beginsWith(auth.uid + '_') || $chatId.endsWith('_' + auth.uid)) && $chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '') !== auth.uid && ($chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '').length > 0 && !$chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '').contains('_') && (auth.uid < $chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '') ? $chatId === auth.uid + '_' + $chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '') : $chatId === $chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '') + '_' + auth.uid)) && root.child('contacts').child(auth.uid).child($chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '')).exists() && root.child('contacts').child($chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '')).child(auth.uid).exists() && !root.child('blocks').child($chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '')).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child($chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '')).exists() && !root.child('deletedUsers').child($chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '')).exists()) : (root.child('chatMembers').child($chatId).child(auth.uid).exists() && !root.child('chatMembers').child($chatId).child(auth.uid).child('leftAt').exists()))) && ($chatId.contains('_') ? $uid === $chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '') : true) && root.child('privacySettings').child($uid).child('showReadReceipts').val() !== false && root.child('privacySettings').child(auth.uid).child('showReadReceipts').val() !== false))",
+          ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (!root.child('deletedUsers').child(auth.uid).exists() && ($chatId.contains('_') ? (($chatId.beginsWith(auth.uid + '_') || $chatId.endsWith('_' + auth.uid)) && $chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '') !== auth.uid && ($chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '').length > 0 && !$chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '').contains('_') && (auth.uid < $chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '') ? $chatId === auth.uid + '_' + $chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '') : $chatId === $chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '') + '_' + auth.uid)) && root.child('contacts').child(auth.uid).child($chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '')).exists() && root.child('contacts').child($chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '')).child(auth.uid).exists() && !root.child('blocks').child($chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '')).child(auth.uid).exists() && !root.child('blocks').child(auth.uid).child($chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '')).exists() && !root.child('deletedUsers').child($chatId.replace(auth.uid + '_', '').replace('_' + auth.uid, '')).exists()) : (root.child('chatMembers').child($chatId).child(auth.uid).exists() && !root.child('chatMembers').child($chatId).child(auth.uid).child('leftAt').exists()))))",
+          ".validate": "newData.hasChildren(['lastReadAt'])",
+          "lastReadAt": { ".validate": "newData.isNumber() && newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+
     "hiddenMessages": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",

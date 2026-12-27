@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
-import { useThemedStyles } from '../../hooks/useTheme';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import type { BubbleCorners } from '../../lib/bubble-corners';
 import type { DeliveryStatus } from '../../lib/delivery-status';
 import type { FrameSize } from '../../lib/image-message';
@@ -112,6 +112,7 @@ function Seal({ state }: { state: ImageBubbleState }) {
 
 function TimePill({ time, status }: { time: string; status?: DeliveryStatus }) {
   const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.pill} accessible={false}>
       <Text maxFontSizeMultiplier={maxFontScale.fixed} style={styles.pillText}>
@@ -121,7 +122,8 @@ function TimePill({ time, status }: { time: string; status?: DeliveryStatus }) {
         <Ionicons
           name={STATUS_ICON[status]}
           size={STATUS_ICON_SIZE}
-          color={media.onBackground}
+          // ✓✓ lida na cor de destaque também na pílula (screens.md §31.1).
+          color={status === 'read' ? colors.readReceipt : media.onBackground}
         />
       )}
     </View>

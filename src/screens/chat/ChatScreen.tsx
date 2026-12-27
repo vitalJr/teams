@@ -23,6 +23,7 @@ import { useChatContactMenu } from '../../hooks/useChatContactMenu';
 import { useChatImages } from '../../hooks/useChatImages';
 import { useComposerDraft } from '../../hooks/useComposerDraft';
 import { useContactPresence } from '../../hooks/useContactPresence';
+import { useContactPrivacySettings } from '../../hooks/useContactPrivacySettings';
 import { useChatMessages } from '../../hooks/useChatMessages';
 import { useChatPartnerCopy } from '../../hooks/useChatPartnerCopy';
 import { useClearConversation } from '../../hooks/useClearConversation';
@@ -39,11 +40,13 @@ import {
 } from '../../hooks/useOutbox';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useReadOnlyNotice } from '../../hooks/useReadOnlyNotice';
+import { useReadReceipts } from '../../hooks/useReadReceipts';
 import { useReturnedText } from '../../hooks/useReturnedText';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { useChatTypers, useTypingSender } from '../../hooks/useTyping';
 import { chatIdFor } from '../../lib/keys';
 import { presenceSubtitle } from '../../lib/presence';
+import { newestIncomingId } from '../../lib/read-receipts';
 import { chatDisplayName } from '../../lib/public-profiles';
 import { typingLabel } from '../../lib/typing';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
@@ -91,6 +94,10 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   const isBlocked = isInBlockedList(blockedUsers, contactId);
   // Presença só com contato e sem bloqueio; some sem a minha conexão (§23.1, D37).
   const presence = useContactPresence(
+    contactId,
+    access === 'open' && !isBlocked,
+  );
+  const contactPrivacy = useContactPrivacySettings(
     contactId,
     access === 'open' && !isBlocked,
   );
@@ -193,7 +200,19 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   // mensagens "enviando" já aparecem; o topo mostra que o resto está carregando.
   const isPendingOnly = live.status === 'loading' && messages.length > 0;
   const showsList = (live.status === 'ready' && !isNewChat) || isPendingOnly;
-  useMarkChatAsRead(chatId, live.status === 'ready');
+  // Confirmação de leitura só onde posso enviar (BR-PRS-011): somente
+  // leitura e bloqueio só zeram o contador e mostram ✓.
+  useMarkChatAsRead(chatId, live.status === 'ready', {
+    canWriteReadReceipt: canType,
+    newestIncomingId: newestIncomingId(messages, user.uid),
+  });
+  const readers = useMemo(() => [{ uid: contactId }], [contactId]);
+  const isReadByOthers = useReadReceipts(
+    chatId,
+    readers,
+    canType,
+    contactPrivacy?.updatedAt,
+  );
 
   // A bolha aparece na hora como "enviando" e o campo fica livre (FR-DLV-001).
   const handleSend = () => draft.submit(send.send);
@@ -225,6 +244,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
             canDelete={messageMenu.canDelete}
             canEdit={messageMenu.canEdit}
             myUid={user.uid}
+            isReadByOthers={isReadByOthers}
             partnerName={name}
             historyEdge={isPendingOnly ? 'loading' : edge}
             onLoadOlder={loadOlder}

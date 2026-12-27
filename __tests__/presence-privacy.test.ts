@@ -1,19 +1,19 @@
 import {
-  changeShowPresence,
+  changePrivacySetting,
   PRIVACY_SAVE_TIMEOUT_MS,
 } from '../src/modules/presence/presence-privacy';
 
 const CURRENT = { showPresence: true, showReadReceipts: false, updatedAt: 1 };
 
-describe('changeShowPresence', () => {
+describe('changePrivacySetting', () => {
   it('should not save anything without a connection', async () => {
     const save = jest.fn(async () => undefined);
     const onSettled = jest.fn();
 
-    const result = await changeShowPresence({
+    const result = await changePrivacySetting({
       isConnected: false,
       current: CURRENT,
-      showPresence: false,
+      change: { showPresence: false },
       save,
       onSettled,
     });
@@ -27,10 +27,10 @@ describe('changeShowPresence', () => {
     const save = jest.fn(async () => undefined);
     const onSettled = jest.fn();
 
-    const result = await changeShowPresence({
+    const result = await changePrivacySetting({
       isConnected: true,
       current: CURRENT,
-      showPresence: false,
+      change: { showPresence: false },
       save,
       onSettled,
     });
@@ -43,13 +43,30 @@ describe('changeShowPresence', () => {
     expect(onSettled).toHaveBeenCalledTimes(1);
   });
 
+  it('should save "Confirmações de leitura" keeping the current presence setting (STEP-PRS-03)', async () => {
+    const save = jest.fn(async () => undefined);
+
+    await changePrivacySetting({
+      isConnected: true,
+      current: CURRENT,
+      change: { showReadReceipts: true },
+      save,
+      onSettled: jest.fn(),
+    });
+
+    expect(save).toHaveBeenCalledWith({
+      showPresence: true,
+      showReadReceipts: true,
+    });
+  });
+
   it('should report a failure when the save is denied', async () => {
     const onSettled = jest.fn();
 
-    const result = await changeShowPresence({
+    const result = await changePrivacySetting({
       isConnected: true,
       current: CURRENT,
-      showPresence: false,
+      change: { showPresence: false },
       save: async () => {
         throw new Error('PERMISSION_DENIED');
       },
@@ -67,10 +84,10 @@ describe('changeShowPresence', () => {
     it('should report a failure but settle only when the write really ends', async () => {
       let finishSave: () => void = () => undefined;
       const onSettled = jest.fn();
-      const changing = changeShowPresence({
+      const changing = changePrivacySetting({
         isConnected: true,
         current: CURRENT,
-        showPresence: false,
+        change: { showPresence: false },
         save: () =>
           new Promise<void>(resolve => {
             finishSave = resolve;

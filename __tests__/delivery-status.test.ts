@@ -18,27 +18,85 @@ const pending = (
 describe('deliveryStatusOf', () => {
   it('should mark my unconfirmed message as sending', () => {
     expect(
-      deliveryStatusOf({ senderUid: 'ana', delivery: pending() }, 'ana'),
+      deliveryStatusOf(
+        { senderUid: 'ana', createdAt: 1, delivery: pending() },
+        'ana',
+      ),
     ).toBe('sending');
   });
 
   it('should mark my message that failed as failed', () => {
     expect(
       deliveryStatusOf(
-        { senderUid: 'ana', delivery: pending({ status: 'failed' }) },
+        {
+          senderUid: 'ana',
+          createdAt: 1,
+          delivery: pending({ status: 'failed' }),
+        },
         'ana',
       ),
     ).toBe('failed');
   });
 
   it('should mark my confirmed message as sent', () => {
-    expect(deliveryStatusOf({ senderUid: 'ana' }, 'ana')).toBe('sent');
+    expect(deliveryStatusOf({ senderUid: 'ana', createdAt: 1 }, 'ana')).toBe(
+      'sent',
+    );
   });
 
   it('should not give a status to the other person messages', () => {
     expect(
-      deliveryStatusOf({ senderUid: 'bia', delivery: pending() }, 'ana'),
+      deliveryStatusOf(
+        { senderUid: 'bia', createdAt: 1, delivery: pending() },
+        'ana',
+      ),
     ).toBeUndefined();
+  });
+});
+
+describe('deliveryStatusOf with read receipts (FR-PRS-003)', () => {
+  const isReadUpTo10 = (createdAt: number) => createdAt <= 10;
+
+  it('should mark my confirmed message read by who counts as read', () => {
+    expect(
+      deliveryStatusOf({ senderUid: 'ana', createdAt: 5 }, 'ana', isReadUpTo10),
+    ).toBe('read');
+  });
+
+  it('should keep a message not read yet as sent', () => {
+    expect(
+      deliveryStatusOf(
+        { senderUid: 'ana', createdAt: 20 },
+        'ana',
+        isReadUpTo10,
+      ),
+    ).toBe('sent');
+  });
+
+  it('should never mark a message still sending as read', () => {
+    expect(
+      deliveryStatusOf(
+        { senderUid: 'ana', createdAt: 5, delivery: pending() },
+        'ana',
+        isReadUpTo10,
+      ),
+    ).toBe('sending');
+  });
+
+  it('should give no status to a message deleted for everyone', () => {
+    expect(
+      deliveryStatusOf(
+        { senderUid: 'ana', createdAt: 5, deletedAt: 6 },
+        'ana',
+        isReadUpTo10,
+      ),
+    ).toBeUndefined();
+  });
+
+  it('should read "Lida." at the end of the bubble label', () => {
+    expect(bubbleAccessibilityLabel('Você', '10:22', 'Oi', 'read')).toBe(
+      'Você, 10:22: Oi. Lida.',
+    );
   });
 });
 

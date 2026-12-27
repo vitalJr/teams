@@ -30,6 +30,7 @@ import {
   isSendNotAllowed,
   loadOlderMessages,
   markChatAsRead,
+  markConversationAsRead,
   MESSAGES_PAGE_SIZE,
   readAttachment,
   rememberShownMessages,
@@ -1014,6 +1015,37 @@ describe('markChatAsRead', () => {
 
     expect(databaseMock.get).not.toHaveBeenCalled();
     expect(databaseMock.update).toHaveBeenCalledWith('', {
+      'conversations/ana/ana_bia/unreadCount': 0,
+    });
+  });
+});
+
+describe('markConversationAsRead with the read receipt (W17, STEP-PRS-03)', () => {
+  beforeEach(() => {
+    resetMocks();
+    mockAuth.currentUser = { uid: 'ana', email: 'ana@example.com' };
+  });
+
+  it('should reset the counter and write my lastReadAt in the same update', async () => {
+    await markConversationAsRead('ana_bia', true);
+
+    expect(databaseMock.update).toHaveBeenCalledWith('', {
+      'conversations/ana/ana_bia/unreadCount': 0,
+      'chatReads/ana_bia/ana': { lastReadAt: 0 },
+    });
+  });
+
+  it('should retry once with only the counter when the rules deny the read receipt (read-only chat)', async () => {
+    databaseMock.update.mockRejectedValueOnce(
+      Object.assign(new Error('PERMISSION_DENIED'), {
+        code: 'PERMISSION_DENIED',
+      }),
+    );
+
+    await markConversationAsRead('ana_bia', true);
+
+    expect(databaseMock.update).toHaveBeenCalledTimes(2);
+    expect(databaseMock.update).toHaveBeenLastCalledWith('', {
       'conversations/ana/ana_bia/unreadCount': 0,
     });
   });

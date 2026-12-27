@@ -9,26 +9,31 @@ export const PRIVACY_SAVE_TIMEOUT_MS = 10000;
 export const PRIVACY_SAVE_FAILED_MESSAGE =
   'Não foi possível salvar. Tente de novo.';
 
+/** As chaves da Privacidade (FR-PRS-004). */
+export type PrivacySwitches = Pick<
+  PrivacySettings,
+  'showPresence' | 'showReadReceipts'
+>;
+
 /**
- * Troca "Mostrar online e visto por último" (W28, BR-PRS-010). Sem conexão não
- * grava nada. `showReadReceipts` segue com o valor atual (só muda no PRS-03).
- * O resultado chega em até `PRIVACY_SAVE_TIMEOUT_MS`; `onSettled` só é chamado
- * quando a gravação de fato termina (o SDK continua tentando depois do limite),
- * para a tela mostrar o valor real do banco.
+ * Troca uma chave de Privacidade ("Mostrar online e visto por último" ou
+ * "Confirmações de leitura"; W28, BR-PRS-010), mantendo a outra com o valor
+ * atual. Sem conexão não grava nada. O resultado chega em até
+ * `PRIVACY_SAVE_TIMEOUT_MS`; `onSettled` só é chamado quando a gravação de
+ * fato termina (o SDK continua tentando depois do limite), para a tela
+ * mostrar o valor real do banco.
  */
-export async function changeShowPresence({
+export async function changePrivacySetting({
   isConnected,
   current,
-  showPresence,
+  change,
   save,
   onSettled,
 }: {
   isConnected: boolean;
   current: PrivacySettings;
-  showPresence: boolean;
-  save: (
-    settings: Pick<PrivacySettings, 'showPresence' | 'showReadReceipts'>,
-  ) => Promise<void>;
+  change: Partial<PrivacySwitches>;
+  save: (settings: PrivacySwitches) => Promise<void>;
   onSettled: () => void;
 }): Promise<PrivacyChangeResult> {
   if (!isConnected) {
@@ -36,8 +41,9 @@ export async function changeShowPresence({
     return 'offline';
   }
   const saving = save({
-    showPresence,
+    showPresence: current.showPresence,
     showReadReceipts: current.showReadReceipts,
+    ...change,
   });
   saving.then(onSettled, onSettled);
   try {

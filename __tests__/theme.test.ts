@@ -31,3 +31,10 @@ describe('navigationThemeFor', () => {
     expect(theme.colors.card).toBe(darkColors.surface);
   });
 });
+
+describe('readReceipt token (D57)', () => {
+  it('should exist in both themes for the read ✓✓', () => {
+    expect(lightColors.readReceipt).toBe('#9BE7FF');
+    expect(darkColors.readReceipt).toBe('#9BE7FF');
+  });
+});
