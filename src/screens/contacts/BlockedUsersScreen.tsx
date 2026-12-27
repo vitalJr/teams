@@ -7,6 +7,7 @@ import { useBlockedUsers } from '../../hooks/useBlockedUsers';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { useUnblockUser } from '../../hooks/useUnblockUser';
+import { useWithoutDeletedUsers } from '../../hooks/useWithoutDeletedUsers';
 import { blockedUserLines } from '../../modules/contacts/contacts.service';
 
 /**
@@ -16,7 +17,13 @@ import { blockedUserLines } from '../../modules/contacts/contacts.service';
  */
 export function BlockedUsersScreen() {
   const styles = useThemedStyles(createStyles);
-  const blockedUsers = useBlockedUsers();
+  // Limpeza tardia (BR-DEL-007): sem as contas excluídas, apagadas ao abrir;
+  // skeleton até a lista e os marcadores chegarem (§16.1).
+  const blockedUsers = useWithoutDeletedUsers(useBlockedUsers(), {
+    list: 'blocks',
+    waitsForMarkers: true,
+    removesLeftovers: true,
+  });
   const isOffline = useIsOffline();
   const { confirmUnblock, isUnblocking } = useUnblockUser();
 

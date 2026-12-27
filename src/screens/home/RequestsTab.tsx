@@ -14,6 +14,7 @@ import {
   useContactRequests,
   useSentRequests,
 } from '../../hooks/useContactRequests';
+import { useWithoutDeletedUsers } from '../../hooks/useWithoutDeletedUsers';
 import { useNow } from '../../hooks/useNow';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useRequestActions } from '../../hooks/useRequestActions';
@@ -37,8 +38,15 @@ export function RequestsTab({
   route,
 }: HomeTabScreenProps<'Requests'>) {
   const styles = useThemedStyles(createStyles);
-  const receivedCopies = useContactRequests();
-  const sentCopies = useSentRequests();
+  // Sobras de uma conta excluída: escondidas e apagadas (BR-DEL-007, Q-DM-14 = A).
+  const receivedCopies = useWithoutDeletedUsers(useContactRequests(), {
+    list: 'contactRequests',
+    removesLeftovers: true,
+  });
+  const sentCopies = useWithoutDeletedUsers(useSentRequests(), {
+    list: 'sentRequests',
+    removesLeftovers: true,
+  });
   const received = useDisplayedRequests(receivedCopies);
   const sent = useDisplayedRequests(sentCopies);
   const { accept, decline, cancel, pendingAction } = useRequestActions();

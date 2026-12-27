@@ -1,5 +1,6 @@
 // Regras de exibição do chat de grupo (STEP-GRP-03, screens.md §25).
 
+import { DELETED_USER_NAME } from './deleted-users';
 import {
   conversationPreview,
   isDeletedPreview,
@@ -31,6 +32,8 @@ export type MemberSources = {
   /** Perfil público, só de contatos. */
   publicName?: string;
   publicPhoto?: string;
+  /** Tem marcador de exclusão: vence todas as outras fontes (S-DEL-4). */
+  isDeleted?: boolean;
 };
 
 const hasText = (value: string | undefined): value is string =>
@@ -38,10 +41,14 @@ const hasText = (value: string | undefined): value is string =>
 
 /**
  * Nome exibido de um membro, o mesmo em balões, rótulos, mensagens de sistema,
- * prévia e avisos: contato → perfil público, senão a cópia, senão os meus
- * dados de contato; não contato → a cópia, senão "Membro do grupo".
+ * prévia e avisos: conta excluída → "Usuário excluído" (S-DEL-4); contato →
+ * perfil público, senão a cópia, senão os meus dados de contato; não contato →
+ * a cópia, senão "Membro do grupo".
  */
 export function memberDisplayName(sources: MemberSources): string {
+  if (sources.isDeleted === true) {
+    return DELETED_USER_NAME;
+  }
   const isContact = sources.contactName !== undefined;
   const candidates = isContact
     ? [sources.publicName, sources.copiedName, sources.contactName]
@@ -49,9 +56,15 @@ export function memberDisplayName(sources: MemberSources): string {
   return candidates.find(hasText) ?? MEMBER_FALLBACK_NAME;
 }
 
-/** Foto só de quem é contato (BR-PRF-006); os demais ficam nas iniciais. */
+/** Foto só de quem é contato (BR-PRF-006) e não foi excluído; os demais ficam nas iniciais. */
 export const memberPhoto = (sources: MemberSources): string | undefined =>
-  sources.contactName === undefined ? undefined : sources.publicPhoto;
+  sources.contactName === undefined || sources.isDeleted === true
+    ? undefined
+    : sources.publicPhoto;
+
+/** Prefixo da prévia: o primeiro nome; o da conta excluída vai inteiro (S-DEL-4). */
+const previewAuthorName = (name: string): string =>
+  name === DELETED_USER_NAME ? name : firstName(name);
 
 /** Primeira palavra do nome, para a prévia "{primeiro nome}: …" (§25.6). */
 export function firstName(name: string): string {
@@ -158,7 +171,7 @@ export function groupConversationPreview(
     return conversationPreview(lastMessage, myUid);
   }
   const preview = messagePreview(lastMessage);
-  const prefix = `${firstName(details.authorName)}: `;
+  const prefix = `${previewAuthorName(details.authorName)}: `;
   return {
     ...preview,
     text: `${prefix}${preview.text}`,

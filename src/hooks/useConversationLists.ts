@@ -2,11 +2,16 @@ import { useMemo } from 'react';
 import { splitArchived } from '../lib/archive';
 import { withoutCleared } from '../lib/clear-conversation';
 import { mergeConversations } from '../lib/conversation-list';
+import { DELETED_USER_NAME } from '../lib/deleted-users';
 import { withPublicProfiles } from '../lib/public-profiles';
 import type { DirectConversation } from '../modules/chat/chat.schema';
 import { useContacts } from './useContacts';
 import { usePendingArchive } from './useConversationArchive';
 import { useConversations } from './useConversations';
+import {
+  useDeletedUsers,
+  useRecheckDeletedWhenRemoved,
+} from './useDeletedUsers';
 import {
   useGroupConversations,
   type GroupListItem,
@@ -19,6 +24,8 @@ export type ListedDirectConversation = DirectConversation & {
   photo?: string;
   /** Contato atual: só então o "digitando…" é lido (W27). */
   isContact: boolean;
+  /** O outro tem marcador de exclusão: "Usuário excluído" (S-DEL-4). */
+  isDeleted?: boolean;
 };
 export type ListedGroupConversation = GroupListItem & { kind: 'group' };
 export type ListedConversation =
@@ -51,6 +58,24 @@ export function useConversationLists(): {
       ),
     [contacts],
   );
+  // Uma leitura por pessoa e por sessão (A27): o nome exibido, e com ele a
+  // busca, passa a "Usuário excluído" (S-DEL-4).
+  const deletedPeers = useDeletedUsers(
+    conversations.status === 'ready' ? conversations.data.map(peerUid) : [],
+  );
+  // A exclusão tira o e-mail do resumo e o contato da lista: confere de novo.
+  useRecheckDeletedWhenRemoved(
+    conversations.status === 'ready'
+      ? conversations.data
+          .filter(conversation => conversation.email !== undefined)
+          .map(peerUid)
+      : undefined,
+  );
+  useRecheckDeletedWhenRemoved(
+    contacts.status === 'ready'
+      ? contacts.data.map(contact => contact.id)
+      : undefined,
+  );
   const publicProfiles = usePublicProfiles(
     conversations.status === 'ready'
       ? conversations.data.map(peerUid).filter(peerId => contactIds.has(peerId))
@@ -69,11 +94,22 @@ export function useConversationLists(): {
       conversations.data,
       publicProfiles,
       peerUid,
-    ).map(conversation => ({
-      ...conversation,
-      kind: 'direct' as const,
-      isContact: contactIds.has(conversation.peerUid),
-    }));
+    ).map(conversation =>
+      deletedPeers.has(conversation.peerUid)
+        ? {
+            ...conversation,
+            name: DELETED_USER_NAME,
+            photo: undefined,
+            kind: 'direct' as const,
+            isContact: false,
+            isDeleted: true,
+          }
+        : {
+            ...conversation,
+            kind: 'direct' as const,
+            isContact: contactIds.has(conversation.peerUid),
+          },
+    );
     const grouped = groups.data.map(group => ({
       ...group,
       kind: 'group' as const,
@@ -87,5 +123,12 @@ export function useConversationLists(): {
       main: { ...conversations, data: main },
       archived: { ...conversations, data: archived },
     };
-  }, [conversations, groups, publicProfiles, pending, contactIds]);
+  }, [
+    conversations,
+    groups,
+    publicProfiles,
+    pending,
+    contactIds,
+    deletedPeers,
+  ]);
 }

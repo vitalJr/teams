@@ -53,7 +53,7 @@ export type ListMessage = {
 };
 
 /** Autor de uma mensagem do grupo: nome e foto do §25.1. */
-export type ListAuthor = { name: string; photo?: string };
+export type ListAuthor = { name: string; photo?: string; isDeleted?: boolean };
 
 /** Só no chat do grupo (screens.md §25.2). */
 export type GroupListOptions = {
@@ -262,7 +262,12 @@ function leadingOf(
   return {
     senderName: startsSequence ? author.name : undefined,
     avatar: endsSequence
-      ? { name: author.name, uid, photo: author.photo }
+      ? {
+          name: author.name,
+          uid,
+          photo: author.photo,
+          isDeleted: author.isDeleted,
+        }
       : undefined,
   };
 }

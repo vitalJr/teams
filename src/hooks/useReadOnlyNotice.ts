@@ -1,6 +1,7 @@
 import { useNavigation } from '@react-navigation/native';
 import { useEffect, useState, type ComponentProps } from 'react';
 import type { ReadOnlyNotice } from '../components/chat/ReadOnlyNotice';
+import { ACCOUNT_DELETED_MESSAGE } from '../lib/deleted-users';
 import { readOnlyNoticeVariant } from '../lib/read-only-notice';
 import type { BlockedUser } from '../modules/contacts/contacts.schema';
 import { useChatPartnerCopy } from './useChatPartnerCopy';
@@ -26,11 +27,13 @@ function hasItem(
  * Props do aviso da conversa somente leitura com `contact` (FR-CON-004,
  * screens.md §22). As leituras são escutas: o aviso muda sozinho quando um
  * pedido é enviado, aceito, recusado ou cancelado, ou quando eu (des)bloqueio.
- * `blockedUsers` é a lista que o chat já escuta.
+ * `blockedUsers` é a lista que o chat já escuta. `isAccountDeleted`: o outro
+ * tem marcador de exclusão (vence as outras variações, S-DEL-3).
  */
 export function useReadOnlyNotice(
   contact: { id: string; name: string },
   blockedUsers: SubscriptionResult<BlockedUser[]>,
+  isAccountDeleted = false,
 ): ReadOnlyNoticeProps {
   const navigation = useNavigation();
   const receivedRequests = useContactRequests();
@@ -46,7 +49,7 @@ export function useReadOnlyNotice(
     hasSentRequest: hasItem(sentRequests, contact.id),
     summaryEmail,
   };
-  const variant = readOnlyNoticeVariant(reads);
+  const variant = readOnlyNoticeVariant({ ...reads, isAccountDeleted });
 
   // A primeira resolução não é anunciada; só as mudanças depois dela (§22.2).
   const isResolved = Object.values(reads).every(read => read !== undefined);
@@ -56,6 +59,15 @@ export function useReadOnlyNotice(
       setAnnouncesChanges(true);
     }
   }, [isResolved]);
+
+  if (variant === 'accountDeleted') {
+    // Sem ação nem status (§16.1); anunciado quando entra com o chat aberto.
+    return {
+      icon: 'person-outline',
+      message: ACCOUNT_DELETED_MESSAGE,
+      announcesChanges: true,
+    };
+  }
 
   const blockedUser =
     blockedUsers.status === 'ready'

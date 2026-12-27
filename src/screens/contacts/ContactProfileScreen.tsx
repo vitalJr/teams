@@ -1,12 +1,16 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ContactProfileContent } from '../../components/contacts/ContactProfileContent';
+import {
+  ContactProfileContent,
+  DeletedProfileContent,
+} from '../../components/contacts/ContactProfileContent';
 import { RequestProfileContent } from '../../components/requests/RequestProfileContent';
 import { motion, type ColorTokens } from '../../components/theme';
 import { ConnectionBanner, ErrorState, LoadingView } from '../../components/ui';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useContactProfile } from '../../hooks/useContactProfile';
 import { useDelayedVisibility } from '../../hooks/useDelayedVisibility';
+import { useDeletedUser } from '../../hooks/useDeletedUsers';
 import { useRequestProfile } from '../../hooks/useRequestProfile';
 import { useThemedStyles } from '../../hooks/useTheme';
 import type { RootScreenProps } from '../../navigation/types';
@@ -20,11 +24,15 @@ type ScreenProps = RootScreenProps<'ContactProfile'>;
 export function ContactProfileScreen({ navigation, route }: ScreenProps) {
   const styles = useThemedStyles(createStyles);
   const isOffline = useIsOffline();
+  // Conta excluída com a tela aberta ou antes (P-DEL-D1 = A): escuta o marcador.
+  const isDeleted = useDeletedUser(route.params.contactId, { isLive: true });
 
   return (
     <View style={styles.screen}>
       <ConnectionBanner isVisible={isOffline} />
-      {route.params.from === 'requests' ? (
+      {isDeleted ? (
+        <DeletedProfileContent uid={route.params.contactId} />
+      ) : route.params.from === 'requests' ? (
         <RequestProfileBody navigation={navigation} route={route} />
       ) : (
         <ContactProfileBody navigation={navigation} route={route} />

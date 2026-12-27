@@ -20,6 +20,7 @@ import { combineSubscriptions } from '../../lib/combine-subscriptions';
 import { AppError, isPermissionDenied } from '../../lib/errors';
 import { UNKNOWN_CONTACT_NAME } from '../../lib/format';
 import { chatIdFor, isGroupChatId, peerUid } from '../../lib/keys';
+import { ACCOUNT_DELETED_SEND_REJECTED } from '../../lib/deleted-users';
 import { DELETED_PREVIEW_TYPE } from '../../lib/message-delete';
 import { buildMarkAsReadUpdate } from '../../lib/read-receipts';
 import { DIRECT_SEND_REJECTED } from '../../lib/message-edit';
@@ -52,6 +53,7 @@ import {
   subscribeAuthState,
 } from '../auth/auth.service';
 import { subscribeConnection } from '../connection/connection.service';
+import { recheckDeletedUser } from '../users/deleted-users.service';
 import { ContactSchema, type Contact } from '../contacts/contacts.schema';
 import { subscribeContacts } from '../contacts/contacts.service';
 import {
@@ -339,15 +341,28 @@ export async function writeMessage(
       await retryIfMyNameWasStale(error, myProfile, writeWith);
     } catch (finalError) {
       // As regras negam o envio quando o contato não existe mais dos dois
-      // lados (removido durante a conversa, FR-CON-001/002).
+      // lados (removido durante a conversa, FR-CON-001/002) ou quando a conta
+      // do outro foi excluída: o marcador escolhe o motivo (S-DEL-9).
       if (isPermissionDenied(finalError)) {
-        throw new AppError('message-not-allowed', DIRECT_SEND_REJECTED);
+        throw new AppError(
+          'message-not-allowed',
+          await directSendRejectedReason(message.partnerUid),
+        );
       }
       // Inesperado: registra; a bolha mostra a falha com "Tentar de novo".
       console.error(finalError);
       throw finalError;
     }
   }
+}
+
+/** Motivo do envio 1:1 recusado: conta excluída, senão o neutro (não revela bloqueio). */
+async function directSendRejectedReason(
+  partnerUid: string | undefined,
+): Promise<string> {
+  const isDeleted =
+    partnerUid !== undefined && (await recheckDeletedUser(partnerUid));
+  return isDeleted ? ACCOUNT_DELETED_SEND_REJECTED : DIRECT_SEND_REJECTED;
 }
 
 /** Recusa das regras: repetir não adianta, então não há "Tentar de novo" (FR-DLV-003). */

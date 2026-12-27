@@ -9,6 +9,7 @@ import { sortByName, withPublicProfiles } from '../lib/public-profiles';
 import { filterBySearch } from '../lib/search';
 import type { Contact } from '../modules/contacts/contacts.schema';
 import { useContacts } from './useContacts';
+import { useWithoutDeletedUsers } from './useWithoutDeletedUsers';
 import { usePublicProfiles } from './usePublicProfiles';
 import { useSnackbar } from './useSnackbar';
 
@@ -28,7 +29,7 @@ export function useNewGroupSelection({
   excludedUids,
   limit = MAX_SELECTED_CONTACTS,
 }: { excludedUids?: ReadonlySet<string>; limit?: number } = {}) {
-  const contacts = useContacts();
+  const contacts = useWithoutDeletedUsers(useContacts(), { list: 'contacts' });
   const publicProfiles = usePublicProfiles(
     contacts.status === 'ready' ? contacts.data.map(contactUid) : [],
   );

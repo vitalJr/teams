@@ -12,7 +12,7 @@ export type BubbleLeading = {
   /** Só no primeiro balão da sequência. */
   senderName?: string;
   /** Só no último balão da sequência; sem ele, o espaço de 28. */
-  avatar?: { name: string; uid: string; photo?: string };
+  avatar?: { name: string; uid: string; photo?: string; isDeleted?: boolean };
 };
 
 type LeadingRowProps = {
@@ -43,6 +43,7 @@ export function LeadingRow({
               name={leading.avatar.name}
               uid={leading.avatar.uid}
               photo={leading.avatar.photo}
+              isDeleted={leading.avatar.isDeleted}
               size="xs"
             />
           )}
