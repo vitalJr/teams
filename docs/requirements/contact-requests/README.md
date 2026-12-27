@@ -149,7 +149,7 @@ Apenas o Realtime Database (plano Spark, custo zero). Sem processos agendados. *
 | STEP-REQ-01 | Enviados e cancelar | FR-REQ-001 (exceto recusa < 7 dias e bloqueio), FR-REQ-002, FR-REQ-003, FR-REQ-004 (sem o intervalo), FR-REQ-005; BR-REQ-001 a 004, 006, 008, 010 (sem expiração); fecha G8; DM-7 (só `sentRequests`) | fase 1 concluída | UI, DADOS, MOB | **Pronto** (2026-12-17) |
 | STEP-REQ-02 | Expiração de 30 dias e intervalo de 7 dias após recusa | FR-REQ-006, FR-REQ-001 (recusa < 7 dias), BR-REQ-005, BR-REQ-007, BR-REQ-009, BR-REQ-010 (só não vencidos); `declinedRequests`; limpeza tardia | STEP-REQ-01, STEP-CON-02 | DADOS, MOB | **Adiado** (backlog, fora da fase 2; decisão de 2026-12-14) |
 | (STEP-CON-02) | Pedido para quem me bloqueou | FR-REQ-001 (critério do bloqueio) e a mensagem neutra "Não é possível enviar um pedido para esta pessoa agora." | STEP-REQ-01 | — | Entregue no [STEP-CON-02](../contact-management/README.md#13-ordem-de-implementação) |
-| (STEP-DEL) | Remetente excluiu a conta (§9) | §9, linha "Remetente excluiu a conta" | fase 4 | — | Entregue na fase 4 ([account-deletion](../account-deletion/README.md)) |
+| STEP-DEL-01 e 02 | Remetente excluiu a conta (§9) | §9, linha "Remetente excluiu a conta" | fase 4 | DADOS, UI, MOB | Fase 4, planejado em 2026-12-27 (exibição no STEP-DEL-01, remoção no STEP-DEL-02; [account-deletion §13](../account-deletion/README.md#13-ordem-de-implementação)) |
 
 Sem a expiração e o intervalo, não sobra nada da antiga parte 2 do DM-7 na fase 2: recusar já é feito no STEP-REQ-01 (apaga o recebido e o enviado) e a mensagem neutra passa para o STEP-CON-02, primeiro passo que a usa. O ID STEP-REQ-02 fica reservado para o trabalho adiado.
 

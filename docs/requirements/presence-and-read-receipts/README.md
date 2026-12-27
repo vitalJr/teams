@@ -95,7 +95,7 @@ O usuário abre o chat com B. O cabeçalho mostra "online", ou "visto por últim
 |---|---|
 | App com dois aparelhos abertos | Online enquanto ao menos um estiver em primeiro plano. |
 | Contato removido ou bloqueado | Deixa de ver minha presença na hora. |
-| Conta excluída | Sem presença. O cabeçalho mostra "Esta conta foi excluída." |
+| Conta excluída | Sem presença e sem subtítulo no cabeçalho, que mostra só "Usuário excluído"; "Esta conta foi excluída." aparece só no aviso no lugar do campo de envio (P-DEL-D2 = A, 2026-12-27; [account-deletion](../account-deletion/README.md) FR-DEL-002). |
 | Grupos | O "visto por último" não aparece em grupos. "Lida" em grupo = lida por todos os membros que contam (BR-PRS-008, S-PRS-2). |
 | Membro sai ou é removido enquanto digita | O nome dele some do "digitando" em até 5 s (BR-PRS-003). |
 | Chat somente leitura (bloqueio, contato removido, saí ou fui removido do grupo) | Minhas mensagens mostram só ✓; ninguém lê nem grava horário de leitura ali (BR-PRS-011). |
@@ -188,6 +188,7 @@ Realtime Database (detecção de desconexão pelo servidor).
 | 2026-12-26 | **STEP-PRS-02 concluído.** PR #70 mergeado no `master` (3e337b9 docs, b421ac1 feat, merge 7c91ac9); teste manual do dono aprovado; regras de `typing` conferidas no ar em `teams-fc3ac` (iguais ao `master`). Nenhuma regra de negócio alterada. |
 | 2026-12-26 | **Respostas da onda 16 (PRS).** Resposta do usuário: "aceito recomendadas". **P-PRS-D4 = Q-DM-11 = B:** confirmação de leitura só em chat em que se pode enviar; em chat somente leitura, só ✓ (nova BR-PRS-011, FR-PRS-003, §9). Suposições do DADOS confirmadas: S-PRS-7 (grava `lastReadAt` com as minhas confirmações desligadas), S-PRS-8 (no máximo 1 gravação por segundo por chat aberto), S-PRS-9 (religar percebido ao reabrir ou voltar ao primeiro plano), S-PRS-10 (membros do grupo podem descobrir tecnicamente quem desligou; o app não mostra). STEP-PRS-03 atualizado (ordem: merge depois do STEP-MSG-03; app só depois das regras de `chatReads` no ar). Sem perguntas em aberto. |
 | 2026-12-27 | **STEP-PRS-03 concluído.** PR #72 mergeado no `master` (007b09e feat, merge 2312fa6), depois do PR #71 (STEP-MSG-03), como pedia a ordem da onda 16; teste manual do dono aprovado; regras de `chatReads` publicadas em `teams-fc3ac` em 2026-12-27 e conferidas iguais ao `master`. Limitação aceita: L-PRS-1 (leitura feita pouco antes de o app perceber que está sem conexão pode ficar na fila e ser carimbada na sincronização; fechar exige mudança de regras, §9). Todos os passos de PRS concluídos. Nenhuma regra de negócio alterada. |
+| 2026-12-27 | **§9, linha "Conta excluída", corrigida (fase 4).** Pergunta P-DEL-D2 do `ui-designer-senior`: a linha dizia que o cabeçalho mostra "Esta conta foi excluída.", o que contradizia o STEP-DEL-01 ("cabeçalho sem presença"). Resposta do usuário: "todas recomendadas" (A): sem subtítulo; o texto fica só no aviso no lugar do campo de envio. |
 
 ## 15. Perguntas em aberto
 
