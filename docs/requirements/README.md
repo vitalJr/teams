@@ -1,7 +1,7 @@
 # Teams — índice de requisitos
 
 > Atualizado em 2026-12-27. Responsável: `business-analyst-senior`.
-> **Status: fases 1, 2 e 3 concluídas.** Fase 3 concluída em 2026-12-27: todos os passos de funcionalidade (ATT-01 a 03, PR #59 a #61; PSH-01, PR #62; PRS-01 a 03, PR #63, #70 e #72; MSG-01 a 05, PR #64 a #66, #70 e #71; GRP-03 a 05, PR #69 a #71) e a revisão visual do `ui-designer-senior` (STEP-DSG-10 e STEP-DSG-08 concluídos; 4 desvios menores corrigidos antes do fechamento (menu da mensagem de sistema só com "Apagar para mim"; texto do `SearchField` limitado a `maxFontScale.fixed`; texto dos `SelectedChips` limitado e área de toque de 48; balão com falha usando `stateOpacity.pressed`); 1654 testes passando; teste do dono no aparelho aprovado em 2026-12-27; commit das correções em preparação). Regras no ar em `teams-fc3ac` iguais ao `master`. Seletor de emojis cancelado (2026-12-18). Sem perguntas em aberto. **Próximo: fase 4 (exclusão de conta), não iniciada; a planejar com o aval do usuário (§4.4).**
+> **Status: fases 1, 2 e 3 concluídas.** Fase 3 concluída em 2026-12-27: todos os passos de funcionalidade (ATT-01 a 03, PR #59 a #61; PSH-01, PR #62; PRS-01 a 03, PR #63, #70 e #72; MSG-01 a 05, PR #64 a #66, #70 e #71; GRP-03 a 05, PR #69 a #71) e a revisão visual do `ui-designer-senior` (STEP-DSG-10 e STEP-DSG-08 concluídos; 4 desvios menores corrigidos antes do fechamento (menu da mensagem de sistema só com "Apagar para mim"; texto do `SearchField` limitado a `maxFontScale.fixed`; texto dos `SelectedChips` limitado e área de toque de 48; balão com falha usando `stateOpacity.pressed`); 1654 testes passando; teste do dono no aparelho aprovado em 2026-12-27; commit das correções em preparação). Regras no ar em `teams-fc3ac` iguais ao `master`. Seletor de emojis cancelado (2026-12-18). Sem perguntas em aberto. **Fase 4 (exclusão de conta): planejada em 2026-12-27 com o aval do usuário (§4.5); Q-DEL-1 a 7 respondidas no mesmo dia; modelo de dados e design feitos; Q-DM-14, Q-DM-15 e P-DEL-D1 a D4 respondidas ("todas recomendadas"); STEP-DEL-01 a 03 prontos para desenvolvimento; nenhum passo iniciado.**
 
 ## 1. Contexto e restrições
 
@@ -17,7 +17,7 @@
 
 ## 2. Como está organizado
 
-Cada funcionalidade tem seu documento em `docs/requirements/<funcionalidade>/README.md`. Os documentos das fases 1 e 2 têm 15 seções, com a §13 "Ordem de implementação"; os da fase 3 também têm a §13 (attachments, group-chats, presence-and-read-receipts, message-and-conversation-management, push-notifications); o da fase 4 (account-deletion) ainda tem 14 e ganha essa seção quando for planejado.
+Cada funcionalidade tem seu documento em `docs/requirements/<funcionalidade>/README.md`. Os documentos das fases 1 e 2 têm 15 seções, com a §13 "Ordem de implementação"; os da fase 3 também têm a §13 (attachments, group-chats, presence-and-read-receipts, message-and-conversation-management, push-notifications); o da fase 4 (account-deletion) também, desde 2026-12-27.
 Os IDs têm prefixo por funcionalidade (por exemplo, `FR-REQ-003`, `BR-DEL-002`), para serem citados por design e desenvolvimento.
 A linha de base do comportamento atual está em [`current/`](current/README.md) (as-is).
 
@@ -63,7 +63,7 @@ A linha de base do comportamento atual está em [`current/`](current/README.md) 
 | 3 | #6 | Notificações dentro do app (reduzida) | [push-notifications](push-notifications/README.md) | **Concluído** em 2026-12-21: STEP-PSH-01 (PR #62, merge c182ef7) |
 | 3 | #15 | Imagens comprimidas (reduzida) | [attachments](attachments/README.md) | **Concluído** em 2026-12-18: STEP-ATT-01 (PR #59), STEP-ATT-02 e 03 (PR #60, 7b64aeb) e correção do rótulo do visualizador (PR #61, b475811), no `master` |
 | 3 | novo (2026-12-18) | Seletor de emojis no chat, como no WhatsApp | [emoji-picker](emoji-picker/README.md) | **Cancelado** em 2026-12-18 (emojis já vêm do teclado do aparelho; achados em L-DLV-4) |
-| 4 | #1 | Exclusão de conta | [account-deletion](account-deletion/README.md) | Pronto |
+| 4 | #1 | Exclusão de conta | [account-deletion](account-deletion/README.md) | **Planejado** em 2026-12-27 (STEP-DEL-01 a 03, §4.5); perguntas respondidas; modelo de dados e design feitos; **pronto para desenvolvimento** |
 
 **Por que esta ordem:**
 - **Fase 1 — chat do dia a dia.** É o que mais aparece para quem avalia o portfólio. A estrutura de dados de grupos vem primeiro porque não lidas, presença e edição dependem da chave das conversas.
@@ -218,12 +218,44 @@ Sem dependência de grupos: PSH-01 · PRS-01 · MSG-01 · MSG-04 ── MSG-05
 
 **Fase 3 concluída em 2026-12-27.** A revisão do `ui-designer-senior` do STEP-DSG-10 e do STEP-DSG-08 (Q-DSG-1 = A) foi feita contra o `master` 2312fa6 (resultado em [design §9](../design/design-refresh/README.md), "Revisão do UI: STEP-DSG-08 e STEP-DSG-10"): veredito "pode fechar depois da verificação visual do dono", com 4 desvios menores. O dono escolheu corrigir os 4 antes de fechar: 4 desvios menores corrigidos antes do fechamento (menu da mensagem de sistema só com "Apagar para mim"; texto do `SearchField` limitado a `maxFontScale.fixed`; texto dos `SelectedChips` limitado e área de toque de 48; balão com falha usando `stateOpacity.pressed`); 1654 testes passando; teste do dono no aparelho aprovado em 2026-12-27; commit das correções em preparação. Fica para o STEP-DSG-12: o botão de limpar do `SearchField` só chega a 48 de área de toque pelo `hitSlop` no Android (o dono não pediu correção agora).
 
-**O que a fase 4 precisa (próxima fase; não iniciada nem planejada; planejar só com o aval do usuário):**
+**O que a fase 4 precisa** (aval do usuário em 2026-12-27; planejamento na §4.5, que diz onde fica cada item abaixo):
 - [account-deletion](account-deletion/README.md) ainda não tem a §13 "Ordem de implementação" (passos STEP-DEL-…), e o documento é de 2026-12-10: precisa ser revisto contra o que foi entregue nas fases 2 e 3 (pedidos, contatos, bloqueio, perfil, grupos, presença, `chatReads`, `hiddenMessages`, anexos, arquivamento), com uma rodada de perguntas se houver lacunas.
 - Itens adiados para a fase 4: FR-CON-004 "conta excluída" (faixa "Esta conta foi excluída.", [contact-management](contact-management/README.md)); perfil público apagado ([profile](profile/README.md)); pedido de quem excluiu a conta ([contact-requests](contact-requests/README.md) §9); exclusão de conta em grupos (BR-GRP-007, [group-chats](group-chats/README.md)); presença de conta excluída ([presence-and-read-receipts](presence-and-read-receipts/README.md) §9); item "Excluir conta" da tela Minha conta ([account-security](account-security/README.md)).
 - STEP-DSG-11 (partes visuais da exclusão de conta) e, depois da fase 4, o STEP-DSG-12 (limpeza final) em [design-refresh §13](design-refresh/README.md#13-ordem-de-implementação).
 - Modelo de dados da exclusão pelo `data-architect-nosql-senior` (o que é apagado e o que fica em cada coleção, só com app + regras, plano Spark).
 - Sem fase definida (backlog): STEP-REQ-02 (§4.2).
+
+### 4.5 Ordem de implementação da fase 4
+
+Pedido do usuário em 2026-12-27: "quero dar inicio a fase 4" (o aval pedido na §4.4). Planejado no mesmo dia; Q-DEL-1 a Q-DEL-7 respondidas no mesmo dia ("seguir todas as recomendados", [account-deletion §14](account-deletion/README.md#14-registro-de-decisões)); passos prontos para modelo de dados e design. Modelo de dados e design feitos no mesmo dia; as perguntas deles (Q-DM-14, Q-DM-15, P-DEL-D1 a D4) foram respondidas com "todas recomendadas": **passos prontos para desenvolvimento**. Mesmas regras da §4.1: cada passo deixa o app funcionando e pode ser publicado sozinho; regras do banco e app do mesmo passo são publicados juntos. Pré-requisito: fase 3 concluída. Detalhes de cada passo: [account-deletion §13](account-deletion/README.md#13-ordem-de-implementação) (DEL) e [design-refresh §13](design-refresh/README.md#step-dsg-11--partes-visuais-da-fase-4) (STEP-DSG-11).
+
+| Onda | Passos | Depende de | Dados (DM) | Bloqueado por |
+|---|---|---|---|---|
+| 17 | STEP-DEL-01 — conta excluída vista pelos outros (marcador legível, "Usuário excluído" em todas as telas, aviso no lugar do campo de envio, limpeza tardia de bloqueados) | fase 3 | DM-14 (parte: leitura de `deletedUsers`; leitura negada ao excluído, BR-DEL-011) | — |
+| 18 | STEP-DEL-02 — excluir a própria conta (Minha conta → informação → senha → operação única W30 → exclusão do login; "Concluir exclusão") | STEP-DEL-01 | DM-14 (W30 completo) | — |
+| 19 | STEP-DEL-03 — Baixar meus dados (código pode ser feito em paralelo ao DEL-02; merge depois dele) | STEP-DEL-02 | leituras atuais (DADOS confirma) | — |
+| — | STEP-DSG-11 (sem entrega isolada; revisão visual do UI no fim da fase 4) e, depois, STEP-DSG-12 (limpeza final) | ondas 17–19 | — | — |
+
+```
+fase 3 ── DEL-01 ── DEL-02 ── DEL-03 ── DSG-11 (revisão) ── DSG-12
+```
+
+**Por que esta ordem:**
+1. Primeiro o que os **outros** veem: é a base de que a exclusão precisa (regras que reconhecem o marcador e telas que o mostram) e não muda nada para quem usa o app hoje, porque ninguém consegue gravar um marcador pelo app antes do DEL-02. Testado com marcador gravado no emulador.
+2. Depois a exclusão em si, que é destrutiva e definitiva: só entra quando as telas dos outros já estão prontas para recebê-la.
+3. Por último a exportação, que só acrescenta um botão à tela informativa (Q-DEL-7 = A; S-DEL-11: publicar DEL-02 e DEL-03 em sequência).
+
+**Itens adiados para a fase 4 (onde ficam):** FR-CON-004 "conta excluída" ([contact-management](contact-management/README.md)) → STEP-DEL-01; pedido de quem excluiu a conta ([contact-requests](contact-requests/README.md) §9) → exibição no STEP-DEL-01, remoção no STEP-DEL-02; presença de conta excluída ([presence-and-read-receipts](presence-and-read-receipts/README.md) §9) → STEP-DEL-01; BR-GRP-007 ([group-chats](group-chats/README.md)) → exibição no STEP-DEL-01 (Q-DEL-1 = A: some da lista de membros; BR-GRP-007 reescrita), saída dos grupos no STEP-DEL-02; perfil público apagado ([profile](profile/README.md)) e item "Excluir conta" ([account-security](account-security/README.md)) → STEP-DEL-02; descarte do texto devolvido (BR-DLV-005) → STEP-DEL-02.
+
+**Mudanças de dados (para o `data-architect-nosql-senior`):** DM-14, em duas partes: no STEP-DEL-01, `deletedUsers` legível por logado e leitura negada ao uid marcado em todos os caminhos (BR-DEL-011); no STEP-DEL-02, abrir a gravação do marcador só junto com o W30, as exclusões nas listas dos outros, a anonimização, `leftAt`/promoção nos grupos e a leitura do próprio marcador (BR-DEL-012, 013). Notas técnicas a decidir pelo DADOS: N-DEL-1 (entradas de `typing` que o W30 não apaga) e N-DEL-2 (`deletedUsers` hoje com `.read: false`). STEP-DEL-03: confirmar que as leituras atuais bastam para a exportação.
+
+**Design (para o `ui-designer-senior`):** quase todo pronto (screens.md §16, D22, `ReadOnlyNotice`). Falta desenhar só a tela de resultado incerto (BR-DEL-013); a saída do outro aparelho reaproveita o Login com "Sua conta foi excluída."
+
+**Custo (Spark, Expo Go):** sem serviço pago nem build nativo. A exportação lê o histórico inteiro do usuário (cota de 10 GB/mês); a operação única fica bem abaixo do limite de tamanho (W30, ~2.500 caminhos com 500 contatos).
+
+**Cuidados:** STEP-DEL-01 e 02 mexem nas mesmas regras (`database.rules.json`, `rules-tests/`) e sempre são sequenciais. A exclusão apaga dados de verdade: testar só com contas de teste, no emulador ou no projeto real com confirmação do dono; o rollback do código não devolve contas apagadas.
+
+**Regressão em todo passo (RG):** a mesma da §4.1, mais o que cada passo lista em "O que deve continuar funcionando".
 
 ## 5. Funcionalidades reduzidas pelo custo zero
 
@@ -274,7 +306,9 @@ A Q-MSG-6, aberta e respondida em 2026-12-21 (A, seção 9), foi: "Apagar para m
 
 As perguntas da mudança de arquivamento (D-MSG-1), Q-MSG-7 a Q-MSG-10, foram abertas e respondidas em 2026-12-21 ("7A 8A 9A 10A", seção 9). **Não há perguntas em aberto.**
 
-Situação em 2026-12-27: onda 16 concluída e STEP-GRP-03 aprovado; **não há perguntas em aberto**. Revisão do STEP-DSG-10 concluída sem perguntas novas; fase 3 concluída.
+Situação em 2026-12-27: onda 16 concluída e STEP-GRP-03 aprovado. Revisão do STEP-DSG-10 concluída sem perguntas novas; fase 3 concluída.
+
+**Fase 4 (2026-12-27):** Q-DEL-1 a Q-DEL-7 abertas e respondidas no mesmo dia ("seguir todas as recomendados"); S-DEL-3 a S-DEL-11 confirmadas ([account-deletion §14](account-deletion/README.md#14-registro-de-decisões)). Perguntas do DADOS e do UI (Q-DM-14, Q-DM-15, P-DEL-D1 a D4) respondidas no mesmo dia ("todas recomendadas"). **Não há perguntas em aberto.**
 
 ## 8. Suposições (todas confirmadas em 2026-12-10, Q16 = A)
 
@@ -380,3 +414,6 @@ Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora d
 | 2026-12-27 | **STEP-GRP-03 concluído (GRP)** | Pergunta: "Você considera o STEP-GRP-03 testado e aprovado?" Resposta do dono: "sim". Teste manual aprovado; S-GRP-2 a S-GRP-4 aceitas ([group-chats §12](group-chats/README.md#12-suposições)). Todos os passos de funcionalidade da fase 3 concluídos. |
 | 2026-12-27 | **STEP-DSG-10 e STEP-DSG-08 em revisão (DSG)** | Revisão visual do `ui-designer-senior` em andamento (Q-DSG-1 = A); os dois só ficam concluídos com a confirmação do UI. Criada a §4.4 (o que falta para fechar a fase 3 e o que a fase 4 precisa, sem planejar a fase 4). Status da primeira linha e da §4 atualizados. |
 | 2026-12-27 | **Fase 3 concluída; STEP-DSG-10 e STEP-DSG-08 concluídos (DSG)** | Revisão do `ui-designer-senior` contra o `master` 2312fa6 (design §9): "pode fechar depois da verificação visual do dono", 4 desvios menores. Decisão do dono: "corrigir os 4 agora antes de fechar a fase"; 4 desvios menores corrigidos antes do fechamento (menu da mensagem de sistema só com "Apagar para mim"; texto do `SearchField` limitado a `maxFontScale.fixed`; texto dos `SelectedChips` limitado e área de toque de 48; balão com falha usando `stateOpacity.pressed`); 1654 testes passando; teste do dono no aparelho aprovado em 2026-12-27; commit das correções em preparação ("pode fazer o comit das alterações"). Botão de limpar do `SearchField` (48 só pelo `hitSlop` no Android) passa para o escopo do STEP-DSG-12. Próximo: fase 4, não iniciada. Nenhuma regra de negócio alterada. |
+| 2026-12-27 | **Planejamento da fase 4 (DEL, DSG)** | Pedido do usuário: "quero dar inicio a fase 4". Revisão do account-deletion contra as fases 1 a 3; criada a §13 de [account-deletion](account-deletion/README.md) (STEP-DEL-01 a 03), definido o STEP-DSG-11 em [design-refresh](design-refresh/README.md) e criada a §4.5 (ondas 17 a 19). Novas suposições S-DEL-3 a S-DEL-11 (a confirmar) e perguntas Q-DEL-1 a Q-DEL-7. Contradição da BR-GRP-007 (lista de membros) levada à Q-DEL-1, sem mudar a regra. Nenhuma regra de negócio alterada; nenhum passo iniciado. |
+| 2026-12-27 | **Respostas da fase 4 (DEL, GRP, DSG)** | Resposta do usuário: "seguir todas as recomendados". Q-DEL-1 = A (BR-GRP-007 reescrita: o excluído some da lista de membros) · Q-DEL-2 = A (BR-DEL-011) · Q-DEL-3 = A (BR-DEL-012) · Q-DEL-4 = A (BR-DEL-013) · Q-DEL-5 = B e Q-DEL-6 = A (BR-DEL-014) · Q-DEL-7 = A. S-DEL-3 a S-DEL-11 confirmadas. STEP-DEL-01 a 03 prontos para modelo de dados e design; nenhum iniciado. Notas N-DEL-1 e N-DEL-2 para o DADOS. |
+| 2026-12-27 | **Perguntas do modelo de dados e do design da fase 4 (DEL, PRS)** | Resposta do usuário: "todas recomendadas". Q-DM-14 = A (BR-DEL-007 estendida a sobras em contatos e pedidos) · Q-DM-15 = A (autor no arquivo só pelo nome exibido) · bloqueios contra a conta antiga não valem para a nova com o mesmo e-mail (BR-DEL-009) · P-DEL-D1 = A · P-DEL-D2 = A (presence §9 corrigida) · P-DEL-D3 = A · P-DEL-D4 = A (BR-DEL-013). STEP-DEL-01 a 03 prontos para desenvolvimento; nenhum iniciado. |

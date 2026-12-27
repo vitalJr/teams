@@ -499,6 +499,8 @@ Notas:
 
 O marcador só pode ser gravado na mesma operação que apaga perfil, perfil público e índice de e-mail; depois dele, `«ALIVE»` bloqueia qualquer criação ou alteração com esse uid (BR-DEL-003). Nunca é apagado.
 
+> **Fase 4 (2026-12-27):** o texto de `deletedUsers` acima foi substituído por §26 (leitura, STEP-DEL-01) e §27 (gravação e `.validate` com todas as listas próprias, STEP-DEL-02).
+
 ## 11. Profundidade para `«NR(n)»`
 
 | Nó onde a regra está | n |
@@ -510,6 +512,7 @@ O marcador só pode ser gravado na mesma operação que apaga perfil, perfil pú
 | `messages/$chatId/$messageId`, `attachments/$chatId/$messageId` | 3 |
 | `conversations/$uid/$chatId` | 3 (filhos: 4) |
 | `deletedUsers/$uid` | 2 |
+| `contacts/$uid`, `contactRequests/$toUid`, `sentRequests/$fromUid`, `blocks/$uid`, `conversations/$uid`, `hiddenMessages/$uid` (nó pai, W30) | 2 |
 
 ## 12. STEP-CON-02 (DM-8): mudanças exatas em `database.rules.json`
 
@@ -1083,3 +1086,112 @@ Conferido em 2026-12-26 contra o `database.rules.json` atual (onda 15) e repetid
 - Corridas (todas negadas pela regra; o app relê e decide a mensagem): ver write-sets W21–W25.
 - Limitações aceitas (G12): os limites 3–20 e "sempre um admin" ficam no app; a regra não exige que a mudança venha com a mensagem de sistema (o app grava as duas no mesmo `update`).
 - Se algum teste de §9.3 do rules-tests falhar, o passo passa a ter mudança de regra e volta ao DADOS.
+
+## 25. Fase 4 (DM-14): visão geral e validação
+
+Desenho de 2026-12-27 para STEP-DEL-01 a 03 (account-deletion §13; Q-DEL-1 a 7 = A, A, A, A, B, A, A). **Validado num rascunho fora do repositório** (cópia do `database.rules.json` do `master` 7ca5caa + as mudanças de §26 e §27, gerada por script; emulador do Database com JDK 21):
+- só com §26 (DEL-01): os testes atuais passam, exceto o único que deve mudar (`should deny reading or writing the deletedUsers marker from the app until phase 4`, que exige `.read` negado);
+- com §26 + §27 (DEL-02): os testes atuais (mesma exceção) + 22 testes de sonda do W30 passam (583 no total, 582 + o que muda); o W30 com 500 contatos (2.531 caminhos) passou em ~0,6 s no emulador;
+- premissas novas V8–V10 confirmadas numa sonda própria (README §10.1);
+- Q-DM-14 = A (sobras apagadas pelo dono da lista): 1 teste de sonda a mais, passa sem mudar regra (23 na sonda).
+
+| Passo | Nós de `database.rules.json` que mudam | Arquivo de testes (namespace) |
+|---|---|---|
+| STEP-DEL-01 | os 19 `.read` existentes (+ `«ALIVE»`) e `deletedUsers/$uid/.read` | `rules-tests/deleted.rules.test.mts` (`demo-teams-deleted`) + ajuste de 1 teste em `database.rules.test.mts` |
+| STEP-DEL-02 | `deletedUsers/$uid` (`.write`, `.validate`); `.write` novo no nó pai de `contacts/$uid`, `contactRequests/$toUid`, `sentRequests/$fromUid`, `blocks/$uid`, `conversations/$uid`; `conversations/$uid/$chatId/.write` (ramo 1:1 de quem não é o dono) | `rules-tests/account-deletion.rules.test.mts` (`demo-teams-account-deletion`) |
+| STEP-DEL-03 | **nenhum** (§28) | nenhum novo (as consultas já são cobertas) |
+
+Os dois primeiros são sequenciais (mesmo arquivo). O DEL-01 só **restringe** leituras de um uid com marcador, que ninguém consegue gravar até o DEL-02: publicar não muda nada para os usuários atuais. O DEL-02 só **acrescenta** permissões que exigem o marcador no estado novo.
+
+## 26. STEP-DEL-01: leitura do marcador e BR-DEL-011
+
+**1. `deletedUsers/$uid/.read`** (N-DEL-2; hoje `false`):
+```jsonc
+"deletedUsers": { "$uid": {
+  ".read":  "auth != null && (auth.uid === $uid || «ALIVE»)",   // qualquer logado vivo; o marcado só o próprio (BR-DEL-011, BR-DEL-012/013)
+  ".write": false,                                               // abre no DEL-02 (§27)
+  ".validate": "newData.hasChildren(['deletedAt'])",             // sem mudança neste passo
+  "deletedAt": { ".validate": "newData.val() === now" },
+  "$other": { ".validate": false }
+}}
+```
+Sem `.read` em `deletedUsers` (a lista não é legível: ninguém enumera contas excluídas). A cláusula `auth.uid === $uid` já entra aqui porque é a exceção da BR-DEL-011; só tem efeito a partir do DEL-02.
+
+**2. BR-DEL-011 (Q-DEL-2 = A):** em **todos** os 19 `.read` atuais, `«ALIVE»` logo depois de `auth != null`:
+```
+"<regra atual>"  →  "auth != null && «ALIVE» && <resto da regra atual>"
+userEmails/$emailKey: "auth != null"  →  "auth != null && «ALIVE»"
+```
+Lista fechada (conferida por script contra o `master`): `users/$uid`, `publicProfiles/$uid`, `userEmails/$emailKey`, `contactRequests/$toUid`, `sentRequests/$fromUid`, `contacts/$uid`, `blocks/$uid`, `conversations/$uid`, `chats/$chatId`, `chatMembers/$chatId`, `chatMembers/$chatId/$uid`, `messages/$chatId` (consulta), `messages/$chatId/$messageId`, `attachments/$chatId/$messageId`, `presence/$uid`, `typing/$chatId`, `chatReads/$chatId/$uid`, `hiddenMessages/$uid`, `privacySettings/$uid`. Raiz continua `false`. Nó novo em passo futuro: nasce com `«ALIVE»` no `.read`.
+
+- Para quem não tem marcador a cláusula é sempre verdadeira: nenhuma leitura atual muda (provado pela suíte atual no rascunho, §25). Nas consultas de `messages`, a cláusula não interfere em `query.*`.
+- **Efeito nos listeners (V10):** quando o marcador aparece, todo listener aberto pelo uid marcado é cancelado na hora com `permission_denied` (inclusive os de outro aparelho). O app trata isso (write-sets "Conta excluída no app").
+- **Gravações:** nada muda. `«ALIVE»` já está em toda criação/alteração; o marcado ainda pode **apagar** entradas próprias (exclusões do dono não exigem `«ALIVE»`), o que só serve à limpeza.
+- Rollback: publicar o `database.rules.json` anterior (sem perda de dados).
+
+## 27. STEP-DEL-02: W30 nas regras
+
+**1. Marcador** (só junto com a limpeza das listas próprias, na mesma operação):
+```jsonc
+"deletedUsers": { "$uid": {
+  ".read":  "(igual ao §26)",
+  ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists()",   // só o próprio, uma vez; nunca apagado nem regravado
+  ".validate": "newData.hasChildren(['deletedAt'])
+    && !«NR(2)».child('users').child($uid).exists()
+    && !«NR(2)».child('publicProfiles').child($uid).exists()
+    && !«NR(2)».child('userEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists()
+    && !«NR(2)».child('contacts').child($uid).exists()
+    && !«NR(2)».child('contactRequests').child($uid).exists()
+    && !«NR(2)».child('sentRequests').child($uid).exists()
+    && !«NR(2)».child('blocks').child($uid).exists()
+    && !«NR(2)».child('conversations').child($uid).exists()
+    && !«NR(2)».child('hiddenMessages').child($uid).exists()
+    && !«NR(2)».child('presence').child($uid).exists()
+    && !«NR(2)».child('privacySettings').child($uid).exists()",
+  "deletedAt": { ".validate": "newData.val() === now" },
+  "$other": { ".validate": false }
+}}
+```
+Garante que nenhuma lista própria sobra (as regras não enumeram, mas conseguem exigir o nó inteiro ausente). Consequência útil: depois do marcador, o "outro lado" de qualquer par que o W30 não alcançou (corrida) pode sempre ser apagado pelo dono da outra lista com as regras atuais (write-sets "Limpeza tardia"). É o que a Q-DM-14 = A (2026-12-27) usa: **nenhuma regra nova** para o dono apagar a sobra (confirmado no rascunho; terceiro continua negado). Terceiro (`auth.uid !== $uid`) nunca grava.
+
+**2. Listas próprias inteiras** (nó pai; hoje não existe `.write` nesses nós). Mesmo padrão de `hiddenMessages/$uid` (já em produção):
+```jsonc
+"contacts":        { "$uid":     { ".write": "auth != null && auth.uid === $uid && !newData.exists() && «NR(2)».child('deletedUsers').child(auth.uid).exists()", … } },
+"contactRequests": { "$toUid":   { ".write": "auth != null && auth.uid === $toUid && !newData.exists() && «NR(2)».child('deletedUsers').child(auth.uid).exists()", … } },
+"sentRequests":    { "$fromUid": { ".write": "auth != null && auth.uid === $fromUid && !newData.exists() && «NR(2)».child('deletedUsers').child(auth.uid).exists()", … } },
+"blocks":          { "$uid":     { ".write": "auth != null && auth.uid === $uid && !newData.exists() && «NR(2)».child('deletedUsers').child(auth.uid).exists()", … } },
+"conversations":   { "$uid":     { ".write": "auth != null && auth.uid === $uid && !newData.exists() && «NR(2)».child('deletedUsers').child(auth.uid).exists()", … } }
+```
+Só apagar a lista inteira e só com o marcador no estado novo (mesma operação; depois, "Concluir exclusão" não precisa). Fora da exclusão de conta, nada muda: as entradas continuam só pelos ramos de par de §4 e §5 (resolve as notas de §4 e §5 sobre "nó pai na fase 4"). Por que nó pai e não entrada por entrada: apaga também o que chegou entre a leitura das listas e o W30 (pedido novo, aceite cruzado), o que o validate do marcador exige.
+
+**3. Anonimização do resumo 1:1 do outro** (`conversations/$uid/$chatId/.write`, ramo `«DIRECT»` de quem não é o dono). Substitui a exceção prevista em §8 para `«NO_BLOCK_OWNER»`:
+```
+antes: (newData.exists() && «ALIVE» && «PEER» === $uid && «NO_BLOCK_OWNER»)
+depois: («PEER» === $uid && (
+          (newData.exists() && «ALIVE» && «NO_BLOCK_OWNER»)                                   // envio, como hoje
+          || («NR(3)».child('deletedUsers').child(auth.uid).exists()                          // W30
+              && (newData.exists() ? (!newData.child('name').exists() && !newData.child('email').exists())
+                                   : !data.exists()))))
+```
+- Com o marcador no estado novo, o excluído só pode **tirar** `name` e `email` do resumo do outro, inclusive com bloqueio em qualquer sentido. O `.validate` do nó continua valendo: prévia, contador, `archivedAt`, `clearedAt` e `hiddenLastMessageId` do dono não mudam (testado). Não pode apagar o resumo nem gravar um nome.
+- `!data.exists()`: gravar `null` num resumo que não existe (o outro já excluiu a conta, ou nunca teve resumo). Sem esse ramo o W30 inteiro seria negado (V8). É uma operação sem efeito.
+- O ramo de grupo não muda (o W30 não toca nos resumos de grupo dos outros).
+
+**4. Sem mudança (conferido no rascunho):**
+
+| Caminho do W30 | Regra que já aceita |
+|---|---|
+| `users/me`, `publicProfiles/me`, `userEmails/key`, `presence/me`, `privacySettings/me` `= null` | `.write` do dono, exclusão sem `«ALIVE»` |
+| `hiddenMessages/me = null` | nó pai com marcador no estado novo (STEP-MSG-01) |
+| `contacts/{c}/me`, `contactRequests/{t}/me`, `sentRequests/{r}/me` `= null` | ramos de par: o lado do excluído some na mesma operação (§4, §5) |
+| `chatReads/{c}/me`, `typing/{c}/me` `= null` | o dono apaga sempre |
+| `chatMembers/g/me/leftAt = now`, `chatMembers/g/me/name = null` | ramo "próprio" (`«ALIVE»` vale no estado antigo); `leftAt` **não exige** mensagem de sistema (BR-GRP-007) |
+| `chatMembers/g/y/role = 'admin'` | admin ativo no estado antigo promove membro sem `leftAt`; não exige `adminPromoted` (S-DEL-5) |
+
+`chats/g/createdBy`, `messages/*/senderUid`, `targetUid` e `lastSenderUid` ficam (só o uid, pseudônimo; necessários para o histórico, Q8).
+
+**Fora das regras (limitação aceita):** as regras não conseguem exigir que o W30 inclua as entradas nas listas dos outros, a saída de todos os grupos, a promoção nem a anonimização (não enumeram filhos). O app monta o mapa a partir das próprias listas; o que faltar é tratado pela limpeza tardia e pela exibição do marcador (write-sets).
+
+## 28. STEP-DEL-03: sem mudança de regras
+
+A exportação usa só leituras que o usuário vivo já tem (write-sets W31): listas próprias, `hiddenMessages/me` inteiro, `chats/g`, `chatMembers/g` (ativo: lista; quem saiu: por id), `publicProfiles` de contatos, `deletedUsers/{autor}` e as consultas paginadas de `messages` (1:1 a partir de `clearedAt + 1`; grupo ativo com `startAt === max(joinedAt, clearedAt + 1)`; grupo de que saiu só `endAt(leftAt).limitToLast(100)`, que coincide com a Q-DEL-6 = A). Nenhuma leitura de `attachments` (Q-DEL-5 = B). Rollback do passo: só o código.

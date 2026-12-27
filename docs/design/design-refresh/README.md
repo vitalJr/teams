@@ -1,6 +1,6 @@
 # Prosa: renovação de design (design-refresh)
 
-> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16; aviso "Confirme seu e-mail" revisado, STEP-ACS-02: §3.8; Trocar senha revisada, STEP-ACS-03: §3.9; Editar perfil só com o nome e nome do perfil público nas telas, STEP-PRF-01: §3.9; foto compacta, STEP-PRF-02, 2026-12-18: §3.9; Perfil do contato, STEP-PRF-03, 2026-12-18: §3.9; perfil aberto a partir de um pedido, STEP-PRF-04, 2026-12-18: §3.4 e §3.9; receber e ver imagens, STEP-ATT-01, 2026-12-18: §3.11; avisos dentro do app revisados, STEP-PSH-01, 2026-12-21: §3.13; presença, digitando e leitura (PRS) e menu da mensagem, edição, apagar e arquivadas (MSG), 2026-12-21: §3.17 e §3.18; chat do grupo e grupos em Conversas, STEP-GRP-03, 2026-12-25: §3.19; onda 15, 2026-12-26: criar grupo, Dados do grupo e sair (STEP-GRP-04) §3.20, editar mensagem (STEP-MSG-02) §3.21, digitando (STEP-PRS-02) §3.22; onda 16, 2026-12-26: administrar o grupo (STEP-GRP-05) §3.23, apagar para todos (STEP-MSG-03) §3.24, confirmação de leitura (STEP-PRS-03) §3.25). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
+> Responsável: `ui-designer-senior`. Atualizado em 2026-12-17 (bloquear e desbloquear, STEP-CON-02: §3.15; variações do aviso de somente leitura, STEP-CON-03: §3.16; aviso "Confirme seu e-mail" revisado, STEP-ACS-02: §3.8; Trocar senha revisada, STEP-ACS-03: §3.9; Editar perfil só com o nome e nome do perfil público nas telas, STEP-PRF-01: §3.9; foto compacta, STEP-PRF-02, 2026-12-18: §3.9; Perfil do contato, STEP-PRF-03, 2026-12-18: §3.9; perfil aberto a partir de um pedido, STEP-PRF-04, 2026-12-18: §3.4 e §3.9; receber e ver imagens, STEP-ATT-01, 2026-12-18: §3.11; avisos dentro do app revisados, STEP-PSH-01, 2026-12-21: §3.13; presença, digitando e leitura (PRS) e menu da mensagem, edição, apagar e arquivadas (MSG), 2026-12-21: §3.17 e §3.18; chat do grupo e grupos em Conversas, STEP-GRP-03, 2026-12-25: §3.19; onda 15, 2026-12-26: criar grupo, Dados do grupo e sair (STEP-GRP-04) §3.20, editar mensagem (STEP-MSG-02) §3.21, digitando (STEP-PRS-02) §3.22; onda 16, 2026-12-26: administrar o grupo (STEP-GRP-05) §3.23, apagar para todos (STEP-MSG-03) §3.24, confirmação de leitura (STEP-PRS-03) §3.25; fase 4, 2026-12-27: exclusão de conta e baixar meus dados (STEP-DSG-11 em STEP-DEL-01 a 03) §3.10). Rodada 3 (2026-12-11): tela "Complete seu cadastro", STEP-SEC-02. Rodada 2 (2026-12-10): REQ, CON e ACS resolvidos; perfil, conta, imagens, grupos e avisos acrescentados.
 > Requisitos: [`docs/requirements/design-refresh`](../../requirements/design-refresh/README.md) (DSG), mais as telas de UNR, DLV, HIS, SRC, REQ e ACS.
 > Detalhes: [decisões](decisions.md) · [componentes](components.md) · [telas](screens.md) · [tokens (`theme.ts`)](tokens/theme.ts) · [protótipo HTML](prototype/index.html)
 
@@ -29,7 +29,8 @@ Home (abas inferiores)
   ├─ Pedidos   Recebidos (Aceitar ─► Snackbar "Conversar") | Enviados (Cancelar)
   │     └─ toque no avatar, nome ou e-mail ─► Perfil (Aceitar · Recusar · Bloquear | Cancelar pedido)
   └─ Conta     ─► Editar perfil · Trocar senha · Usuários bloqueados
-                 · Sair (confirmação) · Excluir conta ─► Confirmar ─► Login
+                 · Sair (confirmação) · Excluir conta ─► Confirmar ─► Login ("Sua conta foi excluída.")
+                                          (sem resposta em 10 s ─► Resultado incerto · falha no fim ─► Exclusão incompleta)
   Aviso "Confirme seu e-mail" em Conversas e Conta (não bloqueia)
   Avisos dentro do app (faixa no topo) ─► Chat ou Pedidos
 ```
@@ -160,11 +161,37 @@ A especificação completa de cada tela (layout, componentes, estados e textos) 
 <img src="images/account-light-change-password-row.png" alt="Linha Trocar senha na aba Conta" width="200"> <img src="images/change-password-light-errors.png" alt="Erros nos campos" width="200"> <img src="images/change-password-light-wrong-current.png" alt="Senha atual incorreta" width="200"> <img src="images/account-light-password-changed.png" alt="Senha alterada" width="200">
 - **Usuários bloqueados:** "Desbloquear" com confirmação; desbloquear não volta a pessoa para os contatos.
 
-### 3.10 Excluir conta e baixar meus dados
+### 3.10 Excluir conta e baixar meus dados (fase 4: STEP-DEL-01 a 03)
 
-<img src="images/delete-account-light.png" alt="Excluir conta" width="200"> <img src="images/delete-account-dark.png" alt="Excluir conta, escuro" width="200"> <img src="images/delete-account-light-confirm.png" alt="Confirmar com senha" width="200"> <img src="images/login-light-account-deleted.png" alt="Login após excluir" width="200">
+Especificação completa: [screens.md §16](screens.md#16-exclusão-de-conta-del-fase-4-step-dsg-11-em-step-del-01-a-03), um passo por subseção.
 
-- Explica o que é apagado e o que continua. Oferece "Baixar meus dados" (Q12 = A) antes de continuar. A confirmação pede a senha, e o botão é vermelho.
+**Como os outros veem uma conta excluída (STEP-DEL-01)**
+
+<img src="images/del01-chat-light.png" alt="Conversa com conta excluída" width="200"> <img src="images/del01-chat-dark.png" alt="Conversa com conta excluída, escuro" width="200"> <img src="images/del01-list-light.png" alt="Usuário excluído em Conversas" width="200"> <img src="images/del01-group-light.png" alt="Usuário excluído no grupo" width="200">
+
+<img src="images/del01-live-light.png" alt="Exclusão com o chat aberto" width="200"> <img src="images/del01-group-dark.png" alt="Grupo, escuro" width="200"> <img src="images/del01-group-info-light.png" alt="Dados do grupo sem o excluído" width="200"> <img src="images/del01-profile-light.png" alt="Perfil aberto de conta excluída" width="200">
+
+- O nome vira "Usuário excluído" com um avatar cinza genérico em todo lugar: conversa, lista, grupo, avisos do grupo e busca.
+- A conversa continua legível, mas o campo de mensagem dá lugar a "Esta conta foi excluída.", sem botões. No grupo, a pessoa sai da lista de membros; as mensagens antigas dela continuam.
+
+**Excluir a própria conta (STEP-DEL-02)**
+
+<img src="images/del02-account-light.png" alt="Excluir conta na aba Conta" width="200"> <img src="images/del02-info-light.png" alt="O que acontece ao excluir" width="200"> <img src="images/del02-confirm-light.png" alt="Confirmar com a senha" width="200"> <img src="images/del02-deleting-light.png" alt="Excluindo" width="200">
+
+<img src="images/del02-info-dark.png" alt="Informação, escuro" width="200"> <img src="images/del02-confirm-wrong-dark.png" alt="Senha incorreta, escuro" width="200"> <img src="images/del02-uncertain-light.png" alt="Resultado incerto" width="200"> <img src="images/del02-uncertain-dark.png" alt="Resultado incerto, escuro" width="200">
+
+<img src="images/del02-incomplete-light.png" alt="Exclusão incompleta" width="200"> <img src="images/del02-incomplete-dark.png" alt="Exclusão incompleta, escuro" width="200"> <img src="images/del02-login-light.png" alt="Login depois da exclusão" width="200"> <img src="images/del02-login-dark.png" alt="Login, escuro" width="200">
+
+- "Excluir conta" fica sozinho no fim da aba Conta, em vermelho, longe de "Sair".
+- A primeira tela explica o que é apagado (inclusive a saída de todos os grupos), o que continua visível ("suas mensagens e imagens, para quem conversou com você") e que não dá para desfazer. A confirmação pede a senha, e o botão final é vermelho: "Excluir minha conta definitivamente".
+- Se a internet cair depois da senha e não houver resposta em 10 segundos, o app mostra só a tela "Não foi possível confirmar a exclusão da sua conta. Conecte-se à internet e abra o app de novo." até conseguir conferir. Se a exclusão parar no meio, a tela "A exclusão da sua conta não foi concluída." oferece só "Concluir exclusão".
+- No fim, e também em qualquer outro aparelho em que a conta estava aberta, aparece o Login com "Sua conta foi excluída.".
+
+**Baixar meus dados (STEP-DEL-03)**
+
+<img src="images/del03-info-light.png" alt="Baixar meus dados" width="200"> <img src="images/del03-generating-dark.png" alt="Gerando arquivo, escuro" width="200"> <img src="images/del03-error-light.png" alt="Erro ao gerar" width="200"> <img src="images/del03-large-light.png" alt="Fonte a 200%" width="200">
+
+- O botão fica só na tela de informação da exclusão. Gera um arquivo no aparelho e abre o menu de compartilhamento; enquanto gera, não dá para continuar a exclusão.
 
 ### 3.11 Imagens no chat (STEP-ATT-01 receber e ver; ATT-02 enviar; ATT-03 salvar)
 
@@ -517,6 +544,7 @@ Texto exige 4,5:1; componentes e ícones exigem 3:1. **Todos os pares passam.**
 | `ChatHeaderTitle`, `SettingsGroup`, `BubbleMeta`, `MessageBubble`, `ImageBubble`, `MessageComposer`, `ConversationListItem` | muda | Subtítulo de presença e digitando, rodapé, ✓✓ e "(editada)", menu e "Mensagem apagada", modo de edição, prévias novas (PRS, MSG) |
 | `SettingsSwitchRow`, `MessageActionsSheet`, `EditingBar`, `ArchivedRow`, `ConversationActionsSheet` | novo | Privacidade, menu da mensagem, edição, arquivadas (PRS, MSG) |
 | `Avatar` | muda (rodada 2) | + `photo`, `isDeleted`, tamanhos `xs` e `xl` |
+| `StateView`, `ReadOnlyNotice`, `ChatHeaderTitle`, `ConversationListItem`, Perfil do contato | muda (fase 4) | Tom `warning` com status "Verificando…"; conta excluída no topo das variações; "Usuário excluído" sem toque, subtítulo nem "…"; estado `deleted` do perfil (components.md §22) |
 
 Especificação completa: [components.md](components.md).
 
@@ -538,6 +566,7 @@ Registro completo, com o motivo de cada uma: [decisions.md](decisions.md).
 - **Grupos:** nome do autor só no início de cada sequência, avisos do grupo discretos e sem hora, "Você" no lugar do próprio nome, mesma linha de lista das conversas 1:1 (D44 a D47).
 - **Administrar o grupo** dentro de Dados do grupo, só para administradores, com confirmação para promover e remover (D53 a D55).
 - **Apagar para todos** dentro do mesmo "Apagar" e ✓✓ com os mesmos ícones do status de envio (D56, D57).
+- **Conta excluída:** uma regra só para "Usuário excluído" em todas as telas; exclusão em duas telas (informação e senha) com o botão final vermelho; telas próprias e sem saída para o resultado incerto e a exclusão incompleta (D58 a D63).
 
 ## 8. Acessibilidade
 
@@ -656,7 +685,11 @@ Cada passo é um commit, testado no Android e no iOS.
    - Recebidos/Enviados com "Cancelar" e "Bloquear" no pedido (REQ, CON).
 9. **Fase 2, rodada 2:** `ActionSheet`, `NoticeBanner` (verificação de e-mail), `SettingsGroup`, a aba Conta completa, Trocar senha, Editar perfil com foto (`Avatar` com `photo`), Perfil do contato, menu do chat, `ReadOnlyNotice`, Usuários bloqueados.
 10. **Fase 3:** imagens no chat (`ImageBubble`, `ImageSendPreview`, `ImageViewer`), grupos (Novo grupo, chat do grupo, Dados do grupo) e `InAppNotice`. **STEP-GRP-03:** `SystemMessage`, `SenderLabel`, funções puras `memberDisplayName` e `systemMessageText` em `src/lib/`, variantes de grupo em `ChatHeaderTitle`, `ConversationListItem`, `MessageBubble`/`ImageBubble`, `ReadOnlyNotice` e `HistoryEdge` (components.md §19, screens.md §25). Reusar `ActionSheet`, `Alert`, `ErrorState`, `ConnectionBanner`, `InAppNotice` e o menu da mensagem do MSG-01; sem token novo. Telas de referência no protótipo: `?s=grp03`, `?s=grp03conv`, `?s=grp03notice`. **Onda 15 (três passos em paralelo; components.md §20):** STEP-GRP-04 (`SelectableListItem`, `SelectedChips`, `MemberRow`, rotas Novo grupo, Nome do grupo e Dados do grupo; `?s=grp04`), STEP-MSG-02 (`EditingBar`, `MessageComposer` em modo de edição, "(editada)"; `?s=msg02`), STEP-PRS-02 (`typingLabel`, `typingText` no cabeçalho e na lista; `?s=prs02`). GRP-04 e PRS-02 mexem no `ChatHeaderTitle`; MSG-02 e PRS-02 mexem no `MessageComposer` (o sinal de digitando): combinar a ordem dos merges. **Onda 16 (components.md §21):** STEP-GRP-05 (`MemberRow` com folha do membro, `ProfileHeader onRename`, rotas Renomear grupo e Adicionar membros reusando o passo 1 do Novo grupo; `?s=grp05`), STEP-MSG-03 (`deleteOptions`, `DeletedBubble`, prévia `deleted`, fechar o `ImageViewer`; `?s=msg03`), STEP-PRS-03 (estado `read` no `BubbleMeta`, token `readReceipt` levado de `tokens/theme.ts` para o tema do app, `isReadByAll`, segunda chave de Privacidade; `?s=prs03`). MSG-03 e PRS-03 mexem no `MessageBubble`/`BubbleMeta`: combinar a ordem dos merges.
-11. **Fase 4:** Excluir conta + Baixar meus dados, "Usuário excluído", tela de exclusão incompleta.
+11. **Fase 4 (STEP-DSG-11, um passo de DEL por vez; screens.md §16, components.md §22; protótipo `?s=del01`, `?s=del02&v=…`, `?s=del03`):**
+    - **STEP-DEL-01:** hook único `useDeletedUser(s)` com cache da sessão; `memberDisplayName` com a regra do marcador em primeiro lugar; `Avatar isDeleted` em todos os tamanhos; `ChatHeaderTitle` sem `onPress`, subtítulo e "…"; linha 0 na função de variação do `ReadOnlyNotice`; motivo de falha `accountDeleted` sem "Tentar de novo"; prévia de grupo "Usuário excluído: "; perfil já aberto no estado `deleted`; Usuários bloqueados filtra e limpa (skeleton até os marcadores). Testar cada tela com e sem marcador (o requisito pede o marcador gravado no emulador ou nos testes).
+    - **STEP-DEL-02:** linha "Excluir conta" (grupo próprio); rotas `DeleteAccount` e `DeleteAccountConfirm`; telas raiz `DeletionUncertain` e `DeletionIncomplete` no portão da sessão; `StateView tone="warning"` com `status`; função pura `deletionScreen` com testes. Detalhes de lógica: conexão conferida no toque; limite de 10 s contado **depois** da reautenticação aceita (antes disso, tempo esgotado = "Sem conexão com a internet.", como no Trocar senha); `usePreventRemove` sem diálogo durante a exclusão; a pendência "incerto" é guardada no aparelho (sobrevive ao fechar o app) e apagada quando a conferência decide; conferir ao voltar a conexão (`useConnection`) e ao abrir o app; sucesso e outro aparelho = sair, limpar o aparelho (S-DEL-6) e `reset` para o Login com o aviso; fechar `Alert`, folhas, visualizador e `InAppNotice` antes do `reset`. Mapeamentos só desta tela: senha errada → "Senha incorreta." no campo; `auth/too-many-requests` → `toUserMessage` atual.
+    - **STEP-DEL-03:** `Button outline` "Baixar meus dados" com `isLoading`; "Continuar" desabilitado enquanto gera; cancelar a geração ao sair da tela; falha em Snackbar; `expo-file-system` + `expo-sharing` (já listados acima).
+    - Nenhum token novo. Revisão do UI no fim dos três passos (temas, 200%, destrutivo identificado).
 12. **Limpeza:** remover as imagens e dependências antigas; revisar o tema escuro e a fonte de 200% em todas as telas.
 
 ## 10. Pendências e perguntas
@@ -760,6 +793,11 @@ Perguntas em aberto para o `business-analyst-senior`:
     - **B (recomendada):** só ✓ em qualquer conversa somente leitura (sem listeners de `chatReads`), como a presença e o "digitando". Evita que quem bloqueei veja quando abro a conversa.
     - **C:** sem ícone de status em conversa somente leitura.
     - O design segue a B. Pede também a confirmação do `data-architect-nosql-senior` (regra de leitura de `chatReads` para quem saiu).
+
+48. ~~**P-DEL-D1. Perfil do contato aberto quando a conta é excluída (STEP-DEL-01).**~~ **Respondida (A, 2026-12-27, "todas recomendadas"):** passa a "Usuário excluído" + "Esta conta foi excluída.", sem e-mail e sem ações ([screens.md §16.5](screens.md#165-perguntas-respondidas-em-2026-12-27-todas-recomendadas)).
+49. ~~**P-DEL-D2. Subtítulo do cabeçalho da conversa com conta excluída (STEP-DEL-01).**~~ **Respondida (A):** sem subtítulo; o texto fica só no aviso. A presence §9 deve ser alinhada pelo `business-analyst-senior`.
+50. ~~**P-DEL-D3. Grupos no texto "Será apagado" (STEP-DEL-02).**~~ **Respondida (A):** "…, sua lista de conversas e sua participação nos grupos." Protótipo e imagens atualizados.
+51. ~~**P-DEL-D4. Conferência do resultado incerto que falha com internet (STEP-DEL-02).**~~ **Respondida (A):** continua na tela e tenta de novo na próxima volta da conexão ou abertura do app, sem botão.
 
 **Suposições da onda 16 (seguem o padrão existente; confirmar com o `business-analyst-senior`):**
 - Remover alguém que já saiu ou foi removido por outro administrador no mesmo instante: sem efeito e sem erro, como a S-GRP-1 e "adicionar quem já é membro" (§9).

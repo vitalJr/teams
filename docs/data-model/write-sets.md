@@ -502,29 +502,89 @@ parar (5 s sem tecla, campo vazio, sair do chat, segundo plano, sair da conta):
 
 ## Exclusão de conta
 
-**W30 — Excluir conta** (FR-DEL-001, BR-DEL-002). Antes: reautenticar; ler `contacts/me`, `contactRequests/me`, `sentRequests/me`, `conversations/me`, `chatMembers/g` de cada grupo (chaves sem `_`).
+> **Fase 4 (DM-14), desenho de 2026-12-27** (regras em [rules-design](rules-design.md) §25–§28; testes em [rules-tests](rules-tests.md) §11). Substitui o W30 anterior: listas próprias apagadas pelo nó pai **com o marcador obrigatório na mesma operação**; `typing` incluído (N-DEL-1); anonimização dos resumos 1:1 sem depender de saber se o resumo do outro existe.
+
+### STEP-DEL-01 — Conta excluída no app (só leituras e a limpeza tardia)
+
+**`isDeleted(uid)` (ponto único, A27).** `get(deletedUsers/uid)`, ~40 B. Positivo fica em cache para sempre (o marcador nunca é apagado); negativo vale para a sessão, renovado por:
+- listener `onValue(deletedUsers/{outro})` enquanto o chat 1:1 com ele estiver aberto (campo de envio some na hora, §9 dos requisitos);
+- gatilhos para conferir de novo: o resumo 1:1 `conversations/me/c` perde `name`/`email`; um contato ou pedido some da lista; envio, pedido, adicionar ao grupo ou bloquear negados (`permission_denied`, S-DEL-9: conferir o marcador para escolher a mensagem "Não foi possível enviar. Esta conta foi excluída.").
+- Grupo: o excluído já aparece com `leftAt` no listener de `chatMembers/g` (some da lista de membros, BR-GRP-007); autor e mensagens de sistema consultam `isDeleted` uma vez por uid e por sessão (S-DEL-4).
+- Custo: 1 leitura pequena por uid distinto por sessão + 1 listener por chat 1:1 aberto. Desprezível.
+
+**Limpeza tardia (BR-DEL-007).** Ao abrir "Usuários bloqueados": para cada `blocks/me/x` com `isDeleted(x)`, `blocks/me/x = null` (W10, sem mudança). Sem conexão ou negado: só esconder.
+
+**Sobras de corrida (Q-DM-14 = A, 2026-12-27; estende a BR-DEL-007).** Se uma entrada em `contacts/me`, `contactRequests/me` ou `sentRequests/me` aponta para um uid com marcador (pedido ou aceite que chegou depois que o excluído leu as listas), o app **esconde** sempre (FR-DEL-002) e o dono da lista **apaga** a entrada ao encontrar o marcador (ao abrir Contatos ou Pedidos; sem conexão ou negado: só esconder), com as regras atuais, que já aceitam porque o lado do excluído não existe mais (§27.1 do rules-design):
 ```
-// listas próprias
+contacts/me/x = null            // ramo de par: contacts/x/me já não existe
+contactRequests/me/x = null     // sentRequests/x/me já não existe
+sentRequests/me/x = null        // contactRequests/x/me já não existe
+```
+
+**Testes deste passo:** o marcador é gravado à mão no emulador (`withSecurityRulesDisabled`); o app não grava marcador até o DEL-02.
+
+### STEP-DEL-02 — W30 e o fluxo em volta
+
+**Ordem no app** (FR-DEL-001):
+1. Conferir `.info/connected === true` (senão "Sem conexão com a internet.", nada gravado). Reautenticar (BR-DEL-001, S-DEL-8).
+2. **Ler** (com `get`, servidor): `contacts/me`, `contactRequests/me`, `sentRequests/me`, `conversations/me`; para cada grupo `g` (chave sem `_`) em `conversations/me`: `chatMembers/g` (ativo: a lista) ou `chatMembers/g/me` (quem saiu: por id).
+3. Parar o "digitando" e a presença: W26b ou só `onDisconnect().cancel()` de `presence/me` e de `typing/c/me` (V5: depois do marcador eles não gravariam, mas não dependemos disso).
+4. Gravar o **W30** (um `update(ref(db), …)`), guardando a promessa.
+5. **Só quando a promessa resolver:** `deleteUser()` no Auth; depois limpeza local (S-DEL-6, BR-DLV-005) e Login com "Sua conta foi excluída.".
+
+**W30 — Excluir conta** (FR-DEL-001, BR-DEL-002, BR-GRP-007, S-DEL-5)
+```
+// listas próprias (nó inteiro; a regra exige o marcador nesta operação)
 users/me = null ; publicProfiles/me = null ; userEmails/key(auth.email) = null
-contacts/me = null ; conversations/me = null ; contactRequests/me = null ; sentRequests/me = null
-blocks/me = null ; hiddenMessages/me = null
-declinedRequests/me = null                   // só se o STEP-REQ-02 (adiado) tiver sido feito
-presence/me = null ; privacySettings/me = null
+contacts/me = null ; contactRequests/me = null ; sentRequests/me = null ; blocks/me = null
+conversations/me = null ; hiddenMessages/me = null ; presence/me = null ; privacySettings/me = null
 // minhas entradas nas listas dos outros
-contacts/{c}/me = null                       // para cada contato c
-sentRequests/{r}/me = null                   // para cada pedido recebido de r
-contactRequests/{t}/me = null                // para cada pedido enviado a t
-// anonimização das cópias
-conversations/{x}/{chatIdFor(me,x)}/name  = null    // para cada conversa 1:1
-conversations/{x}/{chatIdFor(me,x)}/email = null
-chatReads/{c}/me = null                       // para cada conversa
+contacts/{c}/me = null                       // cada c em contacts/me
+sentRequests/{r}/me = null                   // cada r em contactRequests/me (pedido recebido de r)
+contactRequests/{t}/me = null                // cada t em sentRequests/me (pedido enviado a t)
+// anonimização (cada conversa 1:1 c = chatIdFor(me, x) em conversations/me; vale também se x já foi excluído)
+conversations/{x}/{c}/name  = null
+conversations/{x}/{c}/email = null
+// comportamento (cada chat c em conversations/me, 1:1 e grupo)
+chatReads/{c}/me = null
+typing/{c}/me = null                         // N-DEL-1: o onDisconnect não basta (este aparelho continua conectado; outro aparelho pode estar digitando)
 // grupos
-chatMembers/g/me/leftAt = TS ; chatMembers/g/me/name = null      // para cada grupo ativo
-chatMembers/g/me/name = null                  // também nos grupos de que já saí (anonimização da cópia; revisado em 2026-12-25)
-chatMembers/g/y/role = 'admin'                // se eu era o último admin (BR-GRP-010)
+chatMembers/g/me/leftAt = TS ; chatMembers/g/me/name = null      // cada grupo em que estou ativo; sem mensagem de sistema (BR-GRP-007)
+chatMembers/g/me/name = null                                     // cada grupo de que já saí
+chatMembers/g/y/role = 'admin'               // só se sou admin ativo e não há outro admin ativo: y = membro ativo ≠ eu com menor joinedAt (empate: menor uid); grupo sem outro ativo: nada (S-DEL-5)
 // marcador
 deletedUsers/me = { deletedAt: TS }
 ```
-Antes do W30 também: W26b / `onDisconnect().cancel()` da presença (STEP-PRS-01).
-Depois: `deleteUser()` no Auth. Se falhar, o marcador faz o app oferecer só "Concluir exclusão" (BR-DEL-005), que não grava nada no banco.
-Tamanho: ~3 caminhos por contato + 2 por conversa; 500 contatos ≈ 2.500 caminhos, bem abaixo do limite de 16 MB por escrita.
+- Nada em `messages`, `attachments`, `chats`, nem nos resumos de grupo dos outros (mensagens e imagens ficam, Q8, BR-ATT-004).
+- Tamanho: ~2 + 5 caminhos por contato com conversa + 3–4 por grupo. **500 contatos = 2.531 caminhos (~250 KB), aceito em ~0,6 s no emulador**; o limite do SDK é 16 MB por escrita.
+- **Negado** (`permission_denied`): nada foi apagado (atômico). Causas esperadas: corrida no grupo (o `y` escolhido saiu ou foi removido no mesmo instante, ou eu deixei de ser admin). Reler o passo 2 e repetir **uma vez**; se negar de novo, "Não foi possível excluir sua conta. Tente novamente.".
+
+**Resultado incerto (BR-DEL-013).** O SDK JS não tem persistência: a gravação pendente vive só na memória do processo e é reenviada quando a conexão volta.
+- 10 s sem a promessa do W30 resolver → tela "Não foi possível confirmar a exclusão da sua conta. …".
+- **Mesmo processo:** decidir **só pela promessa** (resolve → passo 5; rejeita → tela de confirmação com "Não foi possível excluir sua conta. Tente novamente."). **Não** usar `get(deletedUsers/me)` enquanto a promessa estiver pendente: o cache local já mostra o marcador (escrita otimista) e o app chamaria `deleteUser()` com os dados ainda no banco, deixando dados sem dono que ninguém consegue limpar.
+- **App aberto de novo** (processo novo; a gravação pendente foi perdida ou já chegou): esperar `.info/connected === true` e `get(deletedUsers/me)`: marcador + login ativo → "Concluir exclusão" (BR-DEL-005); sem marcador → confirmação com a mensagem de erro.
+
+**Concluir exclusão (BR-DEL-005):** reautenticar + `deleteUser()`. Nada é gravado no banco (o W30 já está completo; regravar o marcador é negado).
+
+**Ao entrar (todo login e toda abertura com sessão):** `get(deletedUsers/me)` **antes** de qualquer outra leitura ou do W1b. Com marcador: só a tela "A exclusão da sua conta não foi concluída." (as outras leituras seriam negadas pela BR-DEL-011).
+
+**Outro aparelho (BR-DEL-012):** listener `onValue(deletedUsers/me)` aberto logo depois do login e mantido na sessão (~40 B). Quando o valor aparece: fechar listeners, limpeza local (S-DEL-6), `signOut()`, Login com "Sua conta foi excluída.". Reforço: qualquer listener cancelado com `permission_denied` → `get(deletedUsers/me)`; com marcador, o mesmo fluxo. Não mostrar erro desses cancelamentos (V10: todos os listeners do uid marcado caem juntos). O aparelho que está excluindo ignora o evento (já está no fluxo).
+
+**Novo cadastro com o mesmo e-mail (FR-DEL-004, BR-DEL-009):** o W30 libera `userEmails/key`; depois do `deleteUser()` o Auth libera o e-mail. O novo cadastro gera outro uid e grava W1 normalmente; nada aponta para o uid antigo. Enquanto o login antigo existir (passo 5 falhou), o Auth recusa o cadastro com o mesmo e-mail ("E-mail já em uso"), até "Concluir exclusão".
+
+### STEP-DEL-03 — W31: Baixar meus dados (só leituras, FR-DEL-003, BR-DEL-014)
+
+Tudo com `get` (nada de listener), na ordem, com `.info/connected` conferido antes:
+```
+users/me ; publicProfiles/me (photo)                          // perfil: nome, e-mail, foto compacta
+contacts/me ; blocks/me ; contactRequests/me ; sentRequests/me
+conversations/me                                              // lista de chats, clearedAt, leftAt via chatMembers
+hiddenMessages/me                                             // uma vez, inteiro; filtrar no aparelho
+por chat 1:1 c: messages/c orderByChild('createdAt') [startAt(clearedAt + 1)] limitToLast(100), depois endAt(cursorCreatedAt, cursorKey) limitToLast(100), descartando a repetida, até vir menos de 100
+por grupo ativo g: chats/g ; chatMembers/g ; messages/g startAt(max(joinedAt, clearedAt + 1)) limitToLast(100) + mesma paginação
+por grupo de que saí g: chats/g ; chatMembers/g/me ; messages/g startAt(início) endAt(leftAt) limitToLast(100)   // uma página só (Q-DEL-6 = A)
+nomes (Q-DM-15 = A: o arquivo traz só o nome exibido, "Você" ou "Usuário excluído"; nenhum uid): publicProfiles/x (contatos), conversations/me/c/name (1:1 não contato), chatMembers/g/x/name (grupo; quem saiu: por id), isDeleted(x) → "Usuário excluído"
+```
+- Filtros no aparelho: sem as de `hiddenMessages/me/c`; `deletedAt` → "Mensagem apagada" (sem conteúdo); imagem → `image.thumbnail` (data URL base64, ≤ 6.000 caracteres ≈ 4,4 KB) + legenda; nunca `attachments`.
+- Página máxima 100 (a regra nega mais). Não reler o que já foi lido na mesma geração; botão desabilitado durante a geração.
+- Erro de qualquer leitura → "Não foi possível gerar o arquivo. Tente novamente." (nada é gravado; o arquivo parcial é descartado).

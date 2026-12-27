@@ -19,6 +19,9 @@ Resultado de 2026-12-10 (V1–V4, V6): [README](README.md) §10.1. V6 só vale c
 | V5 | `onDisconnect().update({ lastSeenAt: TS })` registrado com a regra `=== now` (mais forte que o `<= now` previsto) | ✅ confirmada |
 | V6 | Consulta `orderByChild('createdAt').startAt(x).endAt(y, key).limitToLast(50)` expõe `query.startAt/endAt/limitToLast` às regras | ✅ |
 | V7 | Regra de exclusão que navega `newData.parent()` a partir de um nó apagado | ✅ **confirmada em rascunho (2026-12-26, STEP-MSG-03)**; o caso entra em `delete.rules.test.mts` (§7.2) com as regras reais |
+| V8 | Gravar `null` num caminho que não existe, com `.write` que exige `newData.exists()` | ❌ **confirmada em sonda (2026-12-27, fase 4)**: o W30 inteiro seria negado se o resumo do outro não existisse; por isso o ramo `!data.exists()` (rules-design §27.3) |
+| V9 | `.write` no nó pai que só apaga com o marcador no estado novo; `.write: false` nos filhos não impede; `.validate` do marcador exige o nó ausente | ✅ **confirmada em sonda (2026-12-27)** |
+| V10 | Listener aberto pelo uid é cancelado (`permission_denied`) quando o próprio marcador aparece, com `«ALIVE»` no `.read` | ✅ **confirmada em sonda (2026-12-27)** |
 
 ## 1. Geral
 
@@ -614,19 +617,66 @@ Arquivo novo, namespace `demo-teams-reads` (rules-design §21, §23). Variante *
 | Listener cancelado quando o contato é removido (W8) / quando o leitor sai do grupo | ✅ (cancelado) |
 | Regressão: W17 só com `unreadCount = 0` continua aceito; W28 e `presence` sem mudança | ✅ |
 
-## 11. Exclusão de conta
+## 11. Exclusão de conta (fase 4, DM-14)
+
+Desenho de 2026-12-27 (rules-design §25–§28). Casos marcados (s) já rodaram na sonda do rascunho; os demais são novos. Personagens extras: **Dave** (pediu contato a Alice), **Erin** (bloqueou Alice), **Frank** (bloqueado por Alice), **Gina** (já excluída), **Hank** (membro de grupo). Fixture "mundo de Alice": contato com Bob e conversa 1:1, pedido enviado a Carol, pedido recebido de Dave, bloqueios com Erin e Frank e conversas 1:1 com os dois, conversa 1:1 com Gina (sem o resumo de Gina), `chatReads`, `typing`, `hiddenMessages`, `presence`, `privacySettings`; grupo G1 (Alice única admin, Bob e Hank membros, Bob mais antigo), G3 (Alice e Bob admins), G4 (Alice única ativa) e G2 (Alice saiu).
+
+### 11.1 STEP-DEL-01: `rules-tests/deleted.rules.test.mts` (`demo-teams-deleted`)
+
+**Ajuste obrigatório:** `database.rules.test.mts`, teste `should deny reading or writing the deletedUsers marker from the app until phase 4`: manter as linhas de gravação (todas ❌ neste passo) e trocar as de leitura pelos casos abaixo.
 
 | Caso | Esperado |
 |---|---|
-| W30 completo | ✅ |
-| `deletedUsers/me` sem apagar `users`, `publicProfiles` ou `userEmails` na mesma operação | ❌ |
-| Eve grava `deletedUsers/alice` | ❌ |
-| Apagar ou sobrescrever `deletedUsers/me` | ❌ |
-| Após o marcador: gravar `users`, `publicProfiles`, pedido, mensagem, contato, bloqueio, presença | ❌ |
-| Após o marcador: outros enviam mensagem ou pedido para o excluído | ❌ |
-| Após o marcador: ex-participante lê o histórico | ✅ (Q8) |
-| Usuário excluído apaga a própria entrada em `contacts/{outro}`, `sentRequests/{outro}`, `contactRequests/{outro}` | ✅ |
-| Eve apaga entradas de Alice nas listas de Bob | ❌ |
+| (s) Logado vivo lê `deletedUsers/x` (existe e não existe) | ✅ |
+| Anônimo lê `deletedUsers/x`; qualquer um lê `deletedUsers` (lista) | ❌ |
+| (s) Marcado lê o próprio marcador / o marcador de outro | ✅ / ❌ |
+| Qualquer um (inclusive o próprio) grava, regrava ou apaga `deletedUsers/*` | ❌ (abre no DEL-02) |
+| **BR-DEL-011, caminho por caminho** (mundo de Alice + marcador semeado): Alice lê `users/alice`, `publicProfiles/alice`, `publicProfiles/bob`, `userEmails/bob@x,com`, `contactRequests/alice`, `sentRequests/alice`, `contacts/alice`, `blocks/alice`, `conversations/alice`, `chats/G1`, `chatMembers/G1`, `chatMembers/G2/alice`, `messages/{AB}` (consulta do app), `messages/G1` (consulta com `startAt(joinedAt)`), `messages/G2` (com `endAt(leftAt)`), `messages/{AB}/m1`, `attachments/{AB}/m1`, `presence/alice`, `presence/bob`, `typing/{AB}`, `chatReads/{AB}/alice`, `chatReads/{AB}/bob`, `hiddenMessages/alice`, `privacySettings/alice` | ❌ cada um (19 regras) |
+| **Controle:** as mesmas leituras, mesmo mundo, **sem** o marcador | ✅ cada uma (prova que a cláusula não quebra leitura atual) |
+| Toda a suíte atual (`npm run test:rules`), sem mudar nenhum teste além do ajuste acima | ✅ |
+| (s) Listener de Alice em `conversations/alice` aberto antes do marcador é cancelado quando o marcador aparece (V10) | ✅ |
+| Com o marcador de Alice: Bob lê o histórico 1:1 (consulta e por id) e o anexo de uma imagem de Alice | ✅ |
+| Com o marcador de Alice (com `leftAt` em G1): Bob e Hank leem `chatMembers/G1` (inclui a entrada de Alice), `messages/G1` e anexo de Alice | ✅ |
+| Com o marcador de Alice: Erin apaga `blocks/erin/alice` (limpeza tardia) / Eve apaga | ✅ / ❌ |
+| Com o marcador de Alice: Bob envia mensagem 1:1, envia pedido, adiciona Alice a um grupo | ❌ (já existem; manter) |
+| Marcado grava qualquer caminho (perfil, pedido, mensagem, contato, bloqueio, presença, typing, chatReads, `chatMembers/name`) | ❌ (já existem em "conta excluída («ALIVE»)") |
+
+### 11.2 STEP-DEL-02: `rules-tests/account-deletion.rules.test.mts` (`demo-teams-account-deletion`)
+
+Contexto de Alice com `{ email: 'alice@x.com' }` no token (o `.validate` do marcador usa `auth.token.email`).
+
+| Caso | Esperado |
+|---|---|
+| (s) W30 completo do mundo de Alice; depois: marcador existe, `users/alice` e listas próprias ausentes, `contacts/bob/alice` ausente, resumo de Bob sem `name`/`email` e com a prévia intacta, Bob admin de G1, Alice com `leftAt` em G1 e sem `name` em G1 e G2, `blocks/erin/alice` ainda existe | ✅ |
+| W30 em G3 (outro admin ativo) sem promoção; em G4 (única ativa) sem promoção | ✅ |
+| (s) W30 sem uma das listas próprias (`users`, `publicProfiles`, `userEmails`, `contacts`, `contactRequests`, `sentRequests`, `blocks`, `conversations`, `hiddenMessages`, `presence`, `privacySettings`) | ❌ cada um (11) |
+| Só o marcador, sem limpeza (com dados) | ❌ |
+| Marcador com campo extra / `deletedAt` ≠ `now` | ❌ |
+| (s) Eve grava `deletedUsers/alice`; Bob grava `deletedUsers/eve` | ❌ |
+| (s) Depois do W30: Alice apaga ou regrava o próprio marcador | ❌ |
+| (s) Apagar `contacts/alice`, `conversations/alice`, `contactRequests/alice`, `sentRequests/alice`, `blocks/alice` sem o marcador na operação | ❌ cada um |
+| (s) Anonimizar o resumo de Erin (bloqueio) sem o marcador / com o marcador | ❌ / ✅ |
+| Anonimizar o resumo de Frank (Alice bloqueou) com o marcador | ✅ |
+| (s) Resumo de Gina ausente: `name`/`email = null` com o marcador / sem (V8) | ✅ / ❌ |
+| (s) W30 que apaga o resumo de Bob inteiro / muda `unreadCount` dele | ❌ |
+| W30 que grava um `name` no resumo de Bob / muda `archivedAt` ou `clearedAt` dele | ❌ |
+| (s) Eve com o próprio marcador tira o `name` do resumo de Bob (Eve não é o outro do `chatId`) | ❌ |
+| W30 que promove quem já saiu de G1 / em que Alice não é admin e promove | ❌ |
+| W30 com `leftAt` de outro membro (Hank) | ❌ |
+| (s) W30 com 500 contatos e conversas (~2.500 caminhos) | ✅ |
+| (s) Depois do W30: Alice lê só o próprio marcador (histórico, por id, `chats`, `userEmails` ❌) | ✅ / ❌ |
+| (s) Depois do W30: Bob lê o histórico 1:1 e `chatMembers/G1`; Bob zera o próprio `unreadCount` (resumo sem `name`) | ✅ |
+| Depois do W30: Bob envia mensagem 1:1, pedido para Alice; Bob adiciona Alice a G3; Bob bloqueia Alice | ❌ cada um (S-DEL-9) |
+| Depois do W30: Alice grava `users/alice`, `publicProfiles/alice`, `userEmails`, `presence/alice/connections/x`, `typing`, `chatReads`, `chatMembers/G2/alice/name` | ❌ cada um |
+| (s) Q-DM-14 = A, sobras de corrida semeadas **depois** do W30 (o lado de Alice já não existe): Bob2 apaga `contacts/bob2/alice`; Carol2 apaga `sentRequests/carol2/alice`; Dave2 apaga `contactRequests/dave2/alice` | ✅ cada um |
+| Q-DM-14: Eve apaga a sobra `contacts/bob2/alice`, `sentRequests/carol2/alice` ou `contactRequests/dave2/alice` | ❌ cada um |
+| Q-DM-14: Bob2 apaga a sobra `contacts/bob2/alice` com Alice **sem** marcador e com `contacts/alice/bob2` existindo | ❌ (par atual, sem mudança) |
+| Novo cadastro: `alice2` com token `alice@x.com` grava o W1 (índice livre) e não lê `contacts/alice` nem `conversations/alice` | ✅ / ❌ |
+| Toda a suíte atual + §11.1 | ✅ |
+
+### 11.3 STEP-DEL-03
+
+Sem mudança de regras: nenhum arquivo novo. As consultas do W31 já são cobertas (§5, §9.1: 1:1 com `startAt`, grupo ativo paginado, quem saiu só `endAt(leftAt)` com `limitToLast <= 100`; `limitToLast` acima de 100 negado). Testar o formato do arquivo com testes unitários do app (MOB).
 
 ## 12. Backlog: STEP-REQ-02 (adiado em 2026-12-14)
 

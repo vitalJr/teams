@@ -168,7 +168,7 @@ Pedido do usuário (2026-12-18): "Preciso que ao clicar na imagem do pedido tamb
 | STEP-PRF-03 | Perfil do contato | FR-PRF-003 | STEP-PRF-01, STEP-CON-02 | UI, MOB | **Concluído** (2026-12-18) |
 | STEP-PRF-04 | Perfil a partir de um pedido | FR-PRF-004, BR-PRF-015, BR-PRF-016 | STEP-PRF-03 (commit feito) | UI, MOB (DADOS só para confirmar que não há mudança) | **Concluído** (2026-12-18) |
 | (fase 3) | Nome copiado em grupos | BR-PRF-006 | STEP-GRP-03 em diante | — | Entregue com os grupos ([group-chats](../group-chats/README.md)) |
-| (fase 4) | Perfil público apagado na exclusão | §9, linha "Exclusão de conta" | fase 4 | — | Entregue na fase 4 ([account-deletion](../account-deletion/README.md)) |
+| STEP-DEL-02 | Perfil público apagado na exclusão | §9, linha "Exclusão de conta" | fase 4 | DADOS, UI, MOB | Fase 4, planejado em 2026-12-27 ([account-deletion §13](../account-deletion/README.md#13-ordem-de-implementação)) |
 
 ### STEP-PRF-01 — Perfil público, nome atual nas telas e editar nome
 

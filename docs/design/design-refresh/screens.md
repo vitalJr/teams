@@ -210,7 +210,7 @@ Deslogado (stack)                Logado sem perfil (stack): só Complete seu cad
 
 - **Composer:** conforme o [MessageComposer](components.md#messagecomposer-muda). O campo é limpo ao enviar.
 - **Somente leitura** (CON, DEL, GRP; D19 e D20): o composer é trocado pelo `ReadOnlyNotice`. O histórico continua visível e rolável, e o menu "…" fica com "Ver perfil" e, em 1:1, "Bloquear" (§21.1).
-  - **Conta excluída** (Q13 = A): o cabeçalho mostra "Usuário excluído" com o avatar genérico e não abre perfil.
+  - **Conta excluída** (Q13 = A): o cabeçalho mostra "Usuário excluído" com o avatar genérico, sem subtítulo, sem "…" e não abre perfil; detalhes e mudança ao vivo no [§16.1](#161-step-del-01-conta-excluída-vista-pelos-outros).
   - **Envio rejeitado** porque o outro removeu ou bloqueou durante a conversa: o balão fica `failed` com o motivo "Não foi possível enviar. Vocês não são mais contatos." e sem "Tentar de novo" (FR-CON-002, FR-DLV-003). Em seguida, o composer vira o `ReadOnlyNotice`.
 
 <img src="images/chat-light-menu.png" width="240"> <img src="images/chat-light-readonly.png" width="240"> <img src="images/chat-dark-readonly.png" width="240"> <img src="images/chat-light-blocked.png" width="240"> <img src="images/chat-light-deleted-user.png" width="240">
@@ -934,29 +934,175 @@ Contatos (§5), Conversas (§4), Pedidos (§6) e o cabeçalho do chat (§8) **n�
 - **Carregando e erro:** como nas outras listas.
 - **Especificação completa do STEP-CON-02** (estados, erros, acessibilidade, entrada pela aba Conta): §21.6.
 
-## 16. Excluir conta e baixar meus dados (DEL)
+## 16. Exclusão de conta (DEL, fase 4: STEP-DSG-11 em STEP-DEL-01 a 03)
 
-<img src="images/delete-account-light.png" width="240"> <img src="images/delete-account-dark.png" width="240"> <img src="images/delete-account-light-confirm.png" width="240"> <img src="images/login-light-account-deleted.png" width="240">
+> 2026-12-27. Fecha o passo 11 do design (README §9). Requisitos: FR-DEL-001 a 004, BR-DEL-001 a 014, S-DEL-3 a 11 e §5, §9, §13 de [account-deletion](../../requirements/account-deletion/README.md); BR-GRP-007 (reescrita) de [group-chats](../../requirements/group-chats/README.md); FR-CON-004 (conta excluída). Decisões do usuário: Q-DEL-1 = A, Q-DEL-3 = A, Q-DEL-4 = A, Q-DEL-7 = A; S-DEL-3, S-DEL-4, S-DEL-10, S-DEL-11 confirmadas. Decisões de design: D22, D58 a D63. **Nenhum token novo.** Componentes: components.md §22. Perguntas: §16.5 (P-DEL-D1 a D4 respondidas em 2026-12-27, todas A).
+> Cada subseção é um passo: o desenvolvedor constrói o 16.1 no STEP-DEL-01, o 16.2 no STEP-DEL-02 e o 16.3 no STEP-DEL-03. Protótipo: `?s=del01`, `?s=del02&v=…`, `?s=del03`.
 
-- **Passo 1, informação** (header "Excluir conta"):
-  - círculo de 96 em `errorContainer` com `trash-outline`;
-  - título "Excluir sua conta" (`headline`);
-  - blocos com ícone:
-    - **"Será apagado:** seu perfil, contatos, pedidos, bloqueios e a sua lista de conversas.";
-    - **"Continua visível:** suas mensagens, para quem conversou com você.";
-    - **"Não dá para desfazer."**;
-  - `Button outline` "Baixar meus dados" (`download-outline`);
-  - `Button filled isDestructive` "Continuar";
-  - `Button text` "Cancelar".
-- **Baixar meus dados** (FR-DEL-003): spinner no botão + "Gerando arquivo…". Depois, abre o menu de compartilhamento do sistema. Em caso de falha: Snackbar "Não foi possível gerar o arquivo. Tente novamente.".
-- **Passo 2, confirmação** (header "Confirmar exclusão"):
-  - texto "Digite sua senha para excluir sua conta definitivamente.";
-  - `PasswordField` "Senha";
-  - `Button filled isDestructive` "Excluir minha conta definitivamente";
-  - `Button text` "Cancelar".
-  - Erros: "Senha incorreta." (no campo); "Sem conexão com a internet." e "Não foi possível excluir sua conta. Tente novamente." (`InlineMessage error`).
-- **Concluído:** o app vai para o Login com o `InlineMessage info` "Sua conta foi excluída.".
-- **Exclusão incompleta** (BR-DEL-005): no login, a tela "A exclusão da sua conta não foi concluída." mostra só o campo de senha e o botão destrutivo "Concluir exclusão". É o mesmo layout do Passo 2, com outro título.
+### 16.1 STEP-DEL-01: conta excluída vista pelos outros
+
+<img src="images/del01-chat-light.png" width="200"> <img src="images/del01-chat-dark.png" width="200"> <img src="images/del01-live-light.png" width="200"> <img src="images/del01-menu-light.png" width="200">
+
+<img src="images/del01-list-light.png" width="200"> <img src="images/del01-list-dark.png" width="200"> <img src="images/del01-group-light.png" width="200"> <img src="images/del01-group-dark.png" width="200">
+
+<img src="images/del01-group-info-light.png" width="200"> <img src="images/del01-profile-light.png" width="200"> <img src="images/del01-profile-dark.png" width="200"> <img src="images/del01-large-light.png" width="200">
+
+**Regra única (S-DEL-4, D58):** se existe `deletedUsers/{uid}`, o nome exibido é **"Usuário excluído"** e o avatar é o `Avatar isDeleted` (ícone `person` branco sobre `avatarDeleted`, D22), sem foto e sem e-mail, em **toda** tela. O marcador vence o perfil público, a cópia do resumo, `chatMembers/{g}/{uid}/name` e "Membro do grupo". Enquanto o marcador de um uid ainda não foi lido, vale o nome atual (sem skeleton); a troca acontece sem animação.
+
+**Conversa 1:1 com conta excluída**
+
+| Parte | Como fica |
+|---|---|
+| Cabeçalho | `ChatHeaderTitle` com `Avatar sm isDeleted` + "Usuário excluído"; **sem subtítulo** (presença, "digitando"), **sem toque** (não abre perfil) e **sem "…"** (`headerRight` vazio; o título não se desloca: mesmo espaço de 48 à direita). Rótulo: "Usuário excluído", sem dica. |
+| Histórico | Todo visível e rolável, igual a hoje: balões dele à esquerda, imagens (visualizador com autor "Usuário excluído", §17.7), "Mensagem apagada", `HistoryEdge`. |
+| Minhas mensagens | Só ✓ (BR-PRS-011, §31.4). |
+| Lugar do composer | `ReadOnlyNotice` "Esta conta foi excluída." (`person-outline`, **sem ação nem status**). Vem **antes** de todas as variações do §22.1 (S-DEL-3): eu bloqueei → não aparece "Desbloquear"; contato removido → não aparece "Enviar pedido"; pedido pendente → não aparece "Ver pedido" nem "Pedido enviado". |
+| Menu da mensagem (toque longo) | Dele: "Copiar" e "Apagar" (abre a confirmação "só para mim", §24.1). Minhas: "Copiar" e "Apagar" (só para mim; sem "Editar" nem "Apagar para todos", BR-MSG-006, P-MSG-D2). Sistema não existe em 1:1. |
+| Arquivar e apagar a conversa | Pelo toque longo no item de Conversas (§24.5, §24.6), como em qualquer conversa. No chat não há "…", então "Apagar conversa" fica só lá. |
+
+**Ao vivo, com o chat aberto quando a conta é excluída** (§9 dos requisitos):
+- o composer vira o aviso, anunciado uma vez (`announcesChanges`, como D46); o teclado fecha; o cabeçalho perde subtítulo, toque e "…" sem animação;
+- se eu estava editando uma mensagem, a edição termina sem gravar (D51); `ImageSendPreview` aberta: o envio é recusado como abaixo;
+- mensagem minha em "enviando" ou enviada no instante: balão `failed` com a linha "Não foi possível enviar. Esta conta foi excluída." e **sem "Tentar de novo"** (mesmo padrão do contato removido, §8). O menu do balão com falha fica só com "Apagar".
+- `ActionSheet` ou `Alert` aberto sobre o chat ("…", Bloquear, Remover): fecham sozinhos quando o aviso entra; se a ação já tiver sido tocada, vale a falha que ela já tem (S-DEL-9).
+
+**Aba Conversas e busca**
+- Item 1:1: `Avatar md isDeleted`, nome "Usuário excluído" (estilo normal, não itálico), prévia, hora e não lidas **como hoje** (a última mensagem continua). Rótulo: "Usuário excluído, {prévia}, {hora}…" (o mesmo formato atual).
+- Item de grupo cuja última mensagem é dele: prévia "Usuário excluído: {texto}" (nome inteiro, não o primeiro nome, S-DEL-4). Prévia de sistema: "Você adicionou Usuário excluído".
+- Busca (SRC): procura pelo **nome exibido** (regra do STEP-PRF-01). "excluído" encontra a conversa; o nome antigo não encontra (S-DEL-4).
+- Aviso dentro do app (PSH): sem caso novo (o excluído não grava nada). Se um aviso de grupo citar o uid (mensagem de sistema antiga lida agora), usa o mesmo `memberDisplayName`.
+
+**Grupos** (BR-GRP-007, Q-DEL-1 = A)
+- Chat do grupo: `SenderLabel` "Usuário excluído" e `Avatar xs isDeleted` nas sequências dele; rótulo do balão "Usuário excluído, 10:16: …". Mensagens de sistema com o nome trocado: "Você adicionou **Usuário excluído**", "**Usuário excluído** saiu", "Ana Souza tornou **Usuário excluído** administrador" (mesmo negrito do `SystemMessage`).
+- A saída dele **não gera** mensagem de sistema; o subtítulo do cabeçalho passa de "4 membros" para "3 membros" ao vivo.
+- Dados do grupo: ele **some** da lista de membros e da contagem, como quem saiu (nada novo, §26.5). Se era o único administrador e eu sou o membro ativo mais antigo, passo a ver as opções de administrador (§29.1) sem aviso e sem mensagem de sistema (S-DEL-5).
+- Novo grupo / Adicionar membros: ele já não aparece (saiu dos contatos). Ação feita numa tela antiga: falha existente, ex. "Não foi possível adicionar os membros. Tente de novo." (S-DEL-9).
+
+**Listas que perdem a pessoa** (sem tela nova)
+- Contatos, Pedidos (Recebidos e Enviados): a linha some ao vivo, sem Snackbar (os dados são apagados pela exclusão). Contagem de Pedidos e badge da aba atualizam sozinhos.
+- **Usuários bloqueados** (limpeza tardia, BR-DEL-007): ao abrir a tela, as linhas com marcador **não são mostradas** e o app apaga a entrada. O skeleton fica até a lista e os marcadores chegarem (leitura pequena, com cache da sessão); se a leitura do marcador falhar, a linha aparece como hoje (BR-DEL-007 aceita). Lista que fica vazia: `EmptyState` atual. O número na linha da aba Conta pode contar o excluído até a tela ser aberta (aceito).
+- **Perfil do contato já aberto** quando a conta é excluída (P-DEL-D1 = A): a tela troca para `Avatar xl isDeleted`, "Usuário excluído" e a linha `person-outline` + "Esta conta foi excluída." (`bodySmall`, `onSurfaceVariant`), **sem e-mail e sem ações** (sem "Enviar mensagem", "Remover", "Bloquear"). Ação já tocada: falha existente (S-DEL-9).
+
+### 16.2 STEP-DEL-02: excluir a própria conta
+
+<img src="images/del02-account-light.png" width="200"> <img src="images/del02-account-dark.png" width="200"> <img src="images/del02-info-light.png" width="200"> <img src="images/del02-info-dark.png" width="200">
+
+<img src="images/del02-confirm-light.png" width="200"> <img src="images/del02-confirm-dark.png" width="200"> <img src="images/del02-deleting-light.png" width="200"> <img src="images/del02-deleting-dark.png" width="200">
+
+<img src="images/del02-confirm-empty-light.png" width="200"> <img src="images/del02-confirm-wrong-light.png" width="200"> <img src="images/del02-confirm-wrong-dark.png" width="200"> <img src="images/del02-confirm-offline-light.png" width="200">
+
+<img src="images/del02-confirm-failed-light.png" width="200"> <img src="images/del02-confirm-toomany-light.png" width="200"> <img src="images/del02-uncertain-light.png" width="200"> <img src="images/del02-uncertain-dark.png" width="200">
+
+<img src="images/del02-uncertain-checking-light.png" width="200"> <img src="images/del02-incomplete-light.png" width="200"> <img src="images/del02-incomplete-dark.png" width="200"> <img src="images/del02-incomplete-busy-light.png" width="200">
+
+<img src="images/del02-login-light.png" width="200"> <img src="images/del02-login-dark.png" width="200"> <img src="images/del02-info-large-light.png" width="200"> <img src="images/del02-confirm-large-light.png" width="200"> <img src="images/del02-uncertain-large-light.png" width="200">
+
+```
+Conta ─► [Excluir conta] ─► Excluir conta (informação) ─► Continuar ─► Confirmar exclusão ─► Excluir minha conta definitivamente
+                                   │ Cancelar / voltar                     │ Cancelar: volta para a aba Conta; voltar: informação
+                                   ▼                                       ▼ (senha aceita)
+                                 Conta                       ┌── resposta ok ──► Login + "Sua conta foi excluída."
+                                                             ├── falha no passo 4c ──► Exclusão incompleta ─► Concluir exclusão ─► Login + aviso
+                                                             └── 10 s sem resposta ──► Resultado incerto ──(confere ao reconectar ou ao abrir o app)──►
+                                                                    marcador + login apagado → Login + aviso · marcador + login ativo → Exclusão incompleta
+                                                                    sem marcador → Confirmar exclusão + "Não foi possível excluir sua conta. Tente novamente."
+Outro aparelho logado (BR-DEL-012) ──(marcador aparece, até 10 s com conexão)──► Login + "Sua conta foi excluída."
+```
+
+**Entrada: aba Conta** (S-DEL-7)
+- `SettingsGroup` final, **sem rótulo e separado de "Sessão"**: `SettingsRow` destrutiva "Excluir conta" (`trash-outline`, ícone e texto `error`, sem chevron, como "Sair"). Toque → rota de pilha "Excluir conta". Não pede conexão. Rótulo: "Excluir conta, botão", dica "Abre as informações sobre a exclusão.".
+- Não existe em "Complete seu cadastro" nem nas telas de erro de perfil (só "Sair", S-DEL-7).
+
+**Passo 1: Excluir conta (informação)**, rota de pilha, cabeçalho "Excluir conta", conteúdo num `ScrollView` (`FormScreen`):
+- círculo de 96 `errorContainer` com `trash-outline` (`iconSize.hero`, `onErrorContainer`), decorativo;
+- título "Excluir sua conta" (`headline`, centralizado, `accessibilityRole="header"`);
+- três blocos (ícone `iconSize.md` alinhado ao topo + `bodySmall`, gap `spacing.ms`):
+  - `trash-outline` **"Será apagado:"** seu perfil, contatos, pedidos, bloqueios, sua lista de conversas e sua participação nos grupos. (P-DEL-D3 = A)
+  - `chatbubble-outline` **"Continua visível:"** suas mensagens e imagens, para quem conversou com você. (S-DEL-10)
+  - `alert-circle-outline` **"Não dá para desfazer."** em `error` (ícone + negrito, não só a cor);
+- no STEP-DEL-02 **sem** "Baixar meus dados" (S-DEL-11; entra no §16.3);
+- `Button filled isDestructive` "Continuar" → "Confirmar exclusão";
+- `Button text` "Cancelar" → volta para a aba Conta (como o voltar).
+
+**Passo 2: Confirmar exclusão**, rota de pilha, cabeçalho "Confirmar exclusão", `FormScreen`:
+- texto "Digite sua senha para excluir sua conta definitivamente." (`body`);
+- `PasswordField` "Senha" (`visibilityLabel` padrão, `autoFocus`, `returnKeyType="done"` dispara o botão, `textContentType="password"`);
+- `InlineMessage` (erros que não são do campo), acima do botão;
+- `Button filled isDestructive` **"Excluir minha conta definitivamente"** (`isLoading`, rótulo de progresso "Excluindo conta…");
+- `Button text` "Cancelar" → volta para a aba Conta (sai do fluxo; nada muda); o voltar do cabeçalho volta para o passo 1.
+
+| Estado | Como fica |
+|---|---|
+| Campo vazio ao tocar | Erro no campo "Digite sua senha." (`PasswordSchema`, D12: o botão não fica desabilitado). |
+| Senha errada | Erro no campo "Senha incorreta." (mapeamento só desta tela, como no Trocar senha); campo mantém o valor e ganha foco. |
+| Sem internet (conferido no toque) ou tempo esgotado **antes** de a senha ser aceita | `InlineMessage error` "Sem conexão com a internet." |
+| Muitas tentativas (S-DEL-8) | `InlineMessage error` "Muitas tentativas. Tente novamente em alguns minutos." |
+| A operação de dados falhou (4b recusado) | `InlineMessage error` "Não foi possível excluir sua conta. Tente novamente." Campo limpo. |
+| Excluindo (do toque até a resposta) | Botão com spinner `onError` e "Excluindo conta…"; campo e "Cancelar" desabilitados (`stateOpacity.disabled`); voltar e gesto de voltar bloqueados sem diálogo (`usePreventRemove`); toque duplo ignorado. Leitor: "Excluindo conta…" (estado `busy`). |
+| Senha aceita e 10 s sem resposta do 4b (BR-DEL-013) | Vai para a tela **Resultado incerto** (abaixo), trocando a pilha inteira. |
+| Falha no 4c (login não excluído) | Vai para **Exclusão incompleta** (BR-DEL-005), trocando a pilha. |
+| Sucesso | Sai da conta, limpa o aparelho (S-DEL-6) e mostra o **Login com o aviso** (abaixo). |
+| Volta do Resultado incerto sem marcador | A pilha é refeita como Conta → Excluir conta → Confirmar exclusão, com "Não foi possível excluir sua conta. Tente novamente." e o campo vazio. |
+
+**Tela nova: Resultado incerto** (BR-DEL-013, Q-DEL-4 = A, D60)
+- Tela raiz, **sem cabeçalho, sem abas, sem botões**: o app fica só nela (o voltar do Android fecha o app, como em qualquer tela raiz).
+- `StateView` com `tone="warning"` (components.md §22): círculo de 96 `warningContainer` com `cloud-offline-outline` (`onWarningContainer`); título **"Não foi possível confirmar a exclusão da sua conta."** (`title`, centralizado); descrição **"Conecte-se à internet e abra o app de novo."** (`bodySmall`, `onSurfaceVariant`). O texto da BR-DEL-013 fica inteiro, dividido em título + descrição.
+- **Verificando:** quando a conexão volta (ou ao abrir o app com a tela pendente), aparece abaixo da descrição a linha de status spinner + "Verificando…" (`labelSmall`, `onSurfaceVariant`, `accessibilityLiveRegion="polite"`). O resultado leva direto ao destino do diagrama. Se a conferência não conseguir ler (erro do servidor), a linha some e a tela continua, tentando de novo na próxima volta da conexão ou abertura do app (P-DEL-D4 = A).
+- Fundo `background`; conteúdo centralizado com `spacing.lg` lateral; a 200% o texto quebra e a tela rola.
+- Leitor de tela: ao entrar, o foco vai para o título e ele é anunciado (`accessibilityRole="alert"` no título); "Verificando…" anunciado uma vez.
+- O estado "incerto" sobrevive ao fechamento do app (nota para desenvolvedores, README §9).
+
+**Exclusão incompleta** (BR-DEL-005; fecha o desenho anterior, D61)
+- Tela raiz, sem cabeçalho e sem abas, mostrada sempre que o usuário logado tem marcador (no login, ao abrir o app ou depois da falha do 4c). **Único botão: "Concluir exclusão"**; não há "Sair" nem outra navegação.
+- Layout `FormScreen`: círculo de 96 `errorContainer` com `trash-outline`; título "A exclusão da sua conta não foi concluída." (`headline`, centralizado); texto "Digite sua senha para concluir." e, na linha de baixo, "Conta: {e-mail}" (`bodySmall`, `onSurfaceVariant`; e-mail do login, `AccountEmail`); `PasswordField` "Senha"; `InlineMessage`; `Button filled isDestructive` **"Concluir exclusão"** (`isLoading` "Concluindo exclusão…").
+- Erros e estados: os mesmos do passo 2 ("Digite sua senha.", "Senha incorreta.", "Sem conexão com a internet.", "Muitas tentativas…"; falha da exclusão do login → "Não foi possível excluir sua conta. Tente novamente."). Sucesso → Login com o aviso.
+
+**Login com "Sua conta foi excluída."** (passo 5 do fluxo e BR-DEL-012)
+- Tela de Login normal com `InlineMessage info` "Sua conta foi excluída." acima do campo de e-mail; campos vazios (S-DEL-6 limpou tudo). Anunciado ao aparecer (`polite`).
+- O aviso some quando a pessoa toca em "Entrar" (é trocado pelo erro, se houver) ou sai do Login (Criar conta, Esqueceu a senha); não some ao digitar.
+- **Outro aparelho** (Q-DEL-3 = A): ao perceber o próprio marcador, fecha qualquer `Alert`, `ActionSheet`, visualizador, teclado e aviso dentro do app, descarta envios pendentes e vai para este mesmo Login com o aviso, sem animação de transição especial. Sem conexão, acontece quando ela voltar.
+
+### 16.3 STEP-DEL-03: Baixar meus dados
+
+<img src="images/del03-info-light.png" width="200"> <img src="images/del03-info-dark.png" width="200"> <img src="images/del03-generating-light.png" width="200"> <img src="images/del03-generating-dark.png" width="200"> <img src="images/del03-error-light.png" width="200"> <img src="images/del03-large-light.png" width="200">
+
+- Só na tela informativa (Q-DEL-7 = A): `Button outline` "Baixar meus dados" (`download-outline`) **entre os blocos e "Continuar"**. Nada mais muda no passo 1 nem nos passos seguintes.
+- **Gerando:** o botão mostra spinner + "Gerando arquivo…" (`isLoading`) e "Continuar" fica desabilitado (D62); "Cancelar" e o voltar continuam ativos e **cancelam a geração em silêncio**. Leitor: "Gerando arquivo…" (`busy`). Pode levar até 30 s.
+- **Pronto:** abre o menu de compartilhamento do sistema com o arquivo `.json`. Fechar o menu sem escolher nada não mostra mensagem; o botão volta ao normal.
+- **Falha** (inclui sem internet no toque): Snackbar "Não foi possível gerar o arquivo. Tente novamente." (ícone `alert-circle-outline`), botão volta ao normal.
+- Rótulo: "Baixar meus dados", dica "Gera um arquivo com seus dados para guardar.".
+
+### 16.4 Fonte a 200%, temas e leitor de tela (todas as telas da fase 4)
+
+- **200%:** informação, confirmação, incompleta e incerto ficam em `ScrollView`; textos quebram, botões crescem em altura (rótulo em até 2 linhas), nada é cortado; os botões **não** ficam presos no rodapé. Cabeçalho do chat: nome limitado como hoje (`maxFontScale.header`). `ReadOnlyNotice` quebra linha. Avatares e o círculo de 96 têm tamanho fixo.
+- **Temas:** só pares existentes (§16.6); "Usuário excluído" usa o mesmo `avatarDeleted` nos dois temas.
+- **Destrutivo identificado** (BR-DSG-004): "Excluir conta" (linha), "Continuar", "Excluir minha conta definitivamente" e "Concluir exclusão" usam `error`; a irreversibilidade é dita em texto ("Não dá para desfazer.", "definitivamente"), não só pela cor.
+- **Leitor de tela:** rótulos acima; erros com `role="alert"`; aviso do Login e "Verificando…" com `liveRegion`; mudanças ao vivo do chat anunciadas uma vez; "Usuário excluído" é lido como qualquer nome.
+
+### 16.5 Perguntas (respondidas em 2026-12-27: "todas recomendadas")
+
+1. **P-DEL-D1. Perfil do contato aberto quando a conta é excluída.** **Resposta: A.** A tela passa a "Usuário excluído" + "Esta conta foi excluída.", sem e-mail e sem ações (§16.1). Alternativa não escolhida: fechar a tela.
+2. **P-DEL-D2. Subtítulo do cabeçalho.** **Resposta: A.** Sem subtítulo; "Esta conta foi excluída." aparece só no aviso no lugar do composer (a presence §9 deve ser alinhada pelo `business-analyst-senior`). Alternativa não escolhida: subtítulo com o texto.
+3. **P-DEL-D3. Grupos na tela informativa.** **Resposta: A.** "Será apagado: seu perfil, contatos, pedidos, bloqueios, sua lista de conversas e sua participação nos grupos." (§16.2; protótipo e imagens atualizados).
+4. **P-DEL-D4. Conferência do resultado incerto que falha com internet.** **Resposta: A.** Continua na tela e tenta de novo na próxima volta da conexão ou abertura do app, sem botão (§16.2).
+
+### 16.6 Contraste (WCAG 2.2 AA; só pares do README §4, nenhum novo)
+
+| Par | Claro | Escuro |
+|---|---|---|
+| Botão destrutivo `onError` / `error` | 5,80 | 7,66 |
+| Linha "Excluir conta" e "Não dá para desfazer." `error` / `surface` · `background` | 5,80 · 5,37 | 10,03 · 10,94 |
+| Ícone do círculo `onErrorContainer` / `errorContainer` | 7,74 | 10,23 |
+| Ícone do incerto `onWarningContainer` / `warningContainer` | 9,22 | 10,77 |
+| Títulos e blocos `onSurface` / `background` | 15,87 | 16,00 |
+| Descrição, "Verificando…", aviso do chat `onSurfaceVariant` / `background` · `surface` | 5,92 · 6,38 | 10,69 · 9,81 |
+| Aviso do Login `onPrimaryContainer` / `primaryContainer` | 10,34 | 8,17 |
+| Erros `onErrorContainer` / `errorContainer`; erro no campo `error` / `background` | 7,74 · 5,37 | 10,23 · 10,94 |
+| "Baixar meus dados" `primary` / `background`; borda `outline` / `background` (3:1) | 5,74 · 4,15 | 8,29 · 5,63 |
+| Ícone de "Usuário excluído" branco / `avatarDeleted` | 6,38 | 6,38 |
+| Snackbar `inverseOnSurface` / `inverseSurface` | 12,46 | 14,67 |
+
+Todos passam AA.
 
 ## 17. Imagens no chat (ATT)
 
@@ -1376,7 +1522,7 @@ A primeira linha que vale decide o aviso:
 
 | # | Situação (leituras) | Ícone | Texto | Ação |
 |---|---|---|---|---|
-| — | Conta excluída (fase 4, FR-DEL-002) | `person-outline` | "Esta conta foi excluída." | — (fora deste passo; quando entrar, fica acima de todas) |
+| 0 | Conta excluída (`deletedUsers/{outro}` existe; STEP-DEL-01, FR-DEL-002, S-DEL-3) | `person-outline` | "Esta conta foi excluída." | — (vence todas as linhas abaixo; §16.1) |
 | 1 | **Eu bloqueei** (`blocks/{eu}/{outro}` existe). Vale também quando os dois se bloquearam. | `ban-outline` | "Você bloqueou {nome}." | `Button text sm` "Desbloquear" (§21.5) |
 | 2 | **Pedido pendente dele para mim** (`contactRequests/{eu}/{outro}`) | `person-remove-outline` | "Vocês não são mais contatos." | `Button text sm` "Ver pedido": abre a aba Pedidos no segmento Recebidos |
 | 3 | **Pedido pendente meu para ele** (`sentRequests/{eu}/{outro}`) | `person-remove-outline` | "Vocês não são mais contatos." | **Status, não botão**: ícone `time-outline` (`iconSize.sm`) + "Pedido enviado" em `labelSmall`, `onSurfaceVariant` |

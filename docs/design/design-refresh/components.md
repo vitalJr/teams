@@ -595,3 +595,34 @@ Nenhum token novo no design. O `readReceipt` já está em `tokens/theme.ts` (202
 - **`DeliveryStatus` / `BubbleMeta` [muda]:** novo estado `read` → `checkmark-done` na cor `readReceipt`; `STATUS_ICON` ganha `read`. O rótulo acessível do balão termina com "Lida.".
 - **Função pura `isReadByAll(message, members, reads, privacy)`** em `src/lib/` (1:1 e grupo; BR-PRS-006, BR-PRS-008, S-PRS-5; somente leitura → `false`), com teste.
 - **`SettingsSwitchRow` [reuso]:** segunda linha "Confirmações de leitura" no grupo PRIVACIDADE (já desenhada no §23.2).
+
+## 22. Componentes da fase 4 (STEP-DEL-01 a 03; STEP-DSG-11, 2026-12-27)
+
+Nenhum token novo (`avatarDeleted` já existe). Nenhum componente visual novo: só variantes e uma função de decisão. Specs: [screens.md §16](screens.md#16-exclusão-de-conta-del-fase-4-step-dsg-11-em-step-del-01-a-03).
+
+### STEP-DEL-01
+
+- **Ponto único "conta excluída?" [novo, lógica]:** hook `useDeletedUser(uid)` / `useDeletedUsers(uids)` com cache da sessão (pedido do requisito). Toda tela que mostra uma pessoa passa por ele; nenhuma tela lê `deletedUsers` por conta própria.
+- **`memberDisplayName` [muda]:** nova primeira regra: uid com marcador → `{ name: 'Usuário excluído', isDeleted: true }` (vence perfil público, cópia, `chatMembers.name` e "Membro do grupo"). Usada por `SenderLabel`, `systemMessageText`, prévia de Conversas, `InAppNotice`, autor do `ImageViewer` e rótulos acessíveis. Teste com cada fonte de nome.
+- **`Avatar` [reuso]:** `isDeleted` já existe (components.md §5); passar em todos os tamanhos (`xs` no grupo, `sm` no cabeçalho, `md` na lista, `xl` no perfil).
+- **`ChatHeaderTitle` [muda]:** com `isDeleted`: sem `onPress`, sem `subtitle`, `Avatar isDeleted`, rótulo "Usuário excluído". A tela do chat não passa `headerRight` (sem "…"), mas reserva os 48 da direita para o título não pular.
+- **`ReadOnlyNotice` [muda]:** a variante "Conta excluída" entra no topo da função que escolhe a variação (§22.1 das telas, linha 0): entrada nova `isDeleted`, que ignora bloqueio, pedidos e e-mail. Sem ação, sem status. Mudança com o chat aberto: `announcesChanges`.
+- **Falha de envio [muda]:** novo motivo `accountDeleted` → "Não foi possível enviar. Esta conta foi excluída.", sem "Tentar de novo" (mesmo caminho do motivo "Vocês não são mais contatos.").
+- **`MessageActionsSheet` [reuso]:** a função de opções já recebe "conta excluída" (§18): sem `edit`, `deleteForMeOnly`.
+- **`ConversationListItem` [muda]:** 1:1 com marcador → nome e avatar do excluído; grupo → prefixo "Usuário excluído: " inteiro (não o primeiro nome).
+- **Perfil do contato [muda]:** estado `deleted` (P-DEL-D1): `ProfileHeader` com `Avatar xl isDeleted`, nome "Usuário excluído", sem e-mail; no lugar das ações, uma linha informativa `person-outline` + "Esta conta foi excluída."; nenhum `SettingsRow`.
+- **Usuários bloqueados [muda]:** filtra os uids com marcador antes de mostrar e dispara a limpeza; skeleton até a lista e os marcadores chegarem.
+
+### STEP-DEL-02
+
+- **`SettingsRow` [reuso]:** "Excluir conta" destrutiva, grupo próprio sem rótulo, depois de "Sessão".
+- **Rotas novas:** `DeleteAccount` (informação), `DeleteAccountConfirm` (senha) na pilha de Home; `DeletionIncomplete` e `DeletionUncertain` como **telas raiz** decididas pelo portão da sessão (o mesmo lugar que hoje escolhe Login / Complete seu cadastro / Home). O Login ganha o aviso `accountDeleted` (param ou estado da sessão).
+- **`Button` [reuso]:** `filled` + `isDestructive` + `isLoading` (spinner `onError`, rótulos "Excluindo conta…" e "Concluindo exclusão…").
+- **`PasswordField`, `InlineMessage`, `FormScreen`, `AccountEmail` [reuso].**
+- **`StateView` [muda]:** prop `tone`: `neutral` (padrão, `primaryContainer`), `error` (`errorContainer`, já usado pelo `ErrorState`) e **`warning`** (`warningContainer` / `onWarningContainer`, novo); slot opcional `status` (spinner `iconSize.md` + `labelSmall` `onSurfaceVariant`, `liveRegion`) no lugar da ação. Uso: Resultado incerto.
+- **Função pura `deletionScreen(state)` [nova, lógica]:** decide a tela pelo estado (marcador, login, pendência "incerto" guardada no aparelho, resposta da operação, tempo) → `confirm` | `confirmFailed` | `uncertain` | `incomplete` | `login`. Com testes para cada linha do diagrama do §16.2.
+
+### STEP-DEL-03
+
+- **`Button outline` [reuso]** "Baixar meus dados" com `isLoading` ("Gerando arquivo…"); "Continuar" recebe `disabled` enquanto gera.
+- **`Snackbar` [reuso]** para a falha. Menu de compartilhamento do sistema (`expo-sharing`).

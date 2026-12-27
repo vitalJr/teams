@@ -129,7 +129,7 @@ Apenas o Realtime Database.
 | STEP-CON-01 | Remover contato e conversa somente leitura | FR-CON-001, BR-CON-001; §9 ("Remover enquanto o outro digita", "Sem internet"); fecha G9 (remover) e a L-DLV-3; sem DM novo (W8 já permitido desde o STEP-SEC-01) | fase 1 concluída | UI, DADOS, MOB | **Pronto** (2026-12-14) |
 | STEP-CON-02 | Bloquear e desbloquear | FR-CON-002, FR-CON-003, BR-CON-002 a 005, BR-CON-007 a 009; §9 ("Os dois se bloqueiam", "Pedido pendente no momento do bloqueio", "Eu bloqueei e tento enviar pedido", "Pedido some com a confirmação aberta"); FR-REQ-001 (critério do bloqueio); fecha G3 e G9; DM-8 | STEP-CON-01, STEP-REQ-01 | UI, DADOS, MOB | **Pronto** (2026-12-17) |
 | STEP-CON-03 | Atalho "Enviar pedido" na conversa somente leitura | FR-CON-004 (exceto conta excluída), BR-CON-006 | STEP-CON-02 (e STEP-REQ-01) | UI, MOB | **Pronto** (2026-12-17) |
-| (STEP-DEL) | Faixa "Esta conta foi excluída." | FR-CON-004 (critério da conta excluída) | fase 4 | — | Entregue na fase 4 ([account-deletion](../account-deletion/README.md), FR-DEL-002) |
+| STEP-DEL-01 | Faixa "Esta conta foi excluída." | FR-CON-004 (critério da conta excluída) | fase 4 | DADOS, UI, MOB | Fase 4, planejado em 2026-12-27 ([account-deletion §13](../account-deletion/README.md#13-ordem-de-implementação), FR-DEL-002) |
 
 ### STEP-CON-01 — Remover contato e conversa somente leitura
 
