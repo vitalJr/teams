@@ -7,6 +7,9 @@ import {
   resetMocks,
 } from '../test-utils/firebaseMocks';
 import { onValue, push } from 'firebase/database';
+import { ACCOUNT_DELETED_SEND_REJECTED } from '../src/lib/deleted-users';
+import { toUserMessage } from '../src/lib/errors';
+import { DIRECT_SEND_REJECTED } from '../src/lib/message-edit';
 import { TimeoutError } from '../src/lib/timeout';
 import { signOut } from '../src/modules/auth/auth.service';
 import type { Conversation } from '../src/modules/chat/chat.schema';
@@ -685,6 +688,30 @@ describe('writeMessage', () => {
       );
       expect(isSendNotAllowed(error)).toBe(true);
       expect(databaseMock.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('should fail with "Esta conta foi excluída." when the partner has the deletion marker (FR-DEL-002)', async () => {
+      mockData['users/ana'] = { ...profile, createdAt: 1 };
+      mockData['deletedUsers/bia'] = { deletedAt: 1 };
+      databaseMock.update.mockRejectedValueOnce(denied());
+
+      const error = await writeMessage(message, profile).catch(
+        (writeError: unknown) => writeError,
+      );
+      expect(isSendNotAllowed(error)).toBe(true);
+      expect(toUserMessage(error)).toBe(ACCOUNT_DELETED_SEND_REJECTED);
+    });
+
+    it('should keep the neutral reason when the partner has no deletion marker', async () => {
+      mockData['users/ana'] = { ...profile, createdAt: 1 };
+      databaseMock.update.mockRejectedValueOnce(denied());
+
+      // Outro contato: o positivo de "bia" vale para a sessão inteira (A27).
+      const toCaio = { ...message, chatId: 'ana_caio', partnerUid: 'caio' };
+      const error = await writeMessage(toCaio, profile).catch(
+        (writeError: unknown) => writeError,
+      );
+      expect(toUserMessage(error)).toBe(DIRECT_SEND_REJECTED);
     });
 
     it('should not lock the chat when the re-read fails', async () => {

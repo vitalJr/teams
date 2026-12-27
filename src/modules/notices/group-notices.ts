@@ -95,7 +95,7 @@ export async function resolveGroupNotice(
  */
 export async function noticeMemberName(
   readEntry: () => Promise<{ name?: string } | null>,
-  known: { contactName?: string; publicName?: string },
+  known: { contactName?: string; publicName?: string; isDeleted?: boolean },
 ): Promise<string> {
   const entry = await readEntry().catch(() => null);
   return memberDisplayName({ copiedName: entry?.name, ...known });

@@ -12,6 +12,8 @@ import {
   membersSubtitle,
   membershipOf,
 } from '../src/lib/group-chat';
+import { DELETED_USER_NAME } from '../src/lib/deleted-users';
+import { systemMessageText } from '../src/lib/system-messages';
 
 describe('memberDisplayName (BR-PRF-006, screens.md §25.1)', () => {
   it('should prefer the public profile name of a contact', () => {
@@ -288,5 +290,71 @@ describe('groupConversationPreview of a message deleted for everyone (§30.4)', 
         { authorName: 'Bruno Alves' },
       ).text,
     ).toBe('Mensagem apagada');
+  });
+});
+
+describe('a deleted account in the group (STEP-DEL-01, S-DEL-4)', () => {
+  it('should name a contact with the marker "Usuário excluído" over the public profile', () => {
+    expect(
+      memberDisplayName({
+        isDeleted: true,
+        contactName: 'Ana',
+        publicName: 'Ana Souza',
+        copiedName: 'Ana S.',
+      }),
+    ).toBe(DELETED_USER_NAME);
+  });
+
+  it('should name a non-contact with the marker "Usuário excluído" over the copied name', () => {
+    expect(memberDisplayName({ isDeleted: true, copiedName: 'Bia' })).toBe(
+      DELETED_USER_NAME,
+    );
+  });
+
+  it('should name a member with the marker and no source "Usuário excluído", not "Membro do grupo"', () => {
+    expect(memberDisplayName({ isDeleted: true })).toBe(DELETED_USER_NAME);
+  });
+
+  it('should keep the current name when there is no marker', () => {
+    expect(memberDisplayName({ isDeleted: false, copiedName: 'Bia' })).toBe(
+      'Bia',
+    );
+  });
+
+  it('should drop the photo of a contact with the marker', () => {
+    expect(
+      memberPhoto({
+        isDeleted: true,
+        contactName: 'Ana',
+        publicPhoto: 'data:image/jpeg;base64,AAAA',
+      }),
+    ).toBeUndefined();
+  });
+
+  it('should prefix the group preview with the whole "Usuário excluído", not the first name', () => {
+    const preview = groupConversationPreview(
+      { type: 'text', text: 'oi', senderUid: 'ana' },
+      'me',
+      { authorName: DELETED_USER_NAME },
+    );
+    expect(preview.text).toBe('Usuário excluído: oi');
+  });
+
+  it('should use "Usuário excluído" in the system messages', () => {
+    const nameOf = (uid: string) => (uid === 'ana' ? DELETED_USER_NAME : 'Bia');
+    expect(
+      systemMessageText(
+        { senderUid: 'me', event: 'memberAdded', targetUid: 'ana' },
+        'me',
+        nameOf,
+      ).text,
+    ).toBe('Você adicionou Usuário excluído');
+    expect(
+      systemMessageText(
+        { senderUid: 'ana', event: 'memberLeft', targetUid: 'ana' },
+        'me',
+        nameOf,
+      ).text,
+    ).toBe('Usuário excluído saiu');
   });
 });

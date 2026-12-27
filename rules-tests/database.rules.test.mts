@@ -697,17 +697,25 @@ describe('conta excluída («ALIVE»)', () => {
     );
   });
 
-  it('should deny reading or writing the deletedUsers marker from the app until phase 4', async () => {
+  // STEP-DEL-01 (rules-design §26, rules-tests §11.1): the marker is readable by
+  // signed-in users; writing stays closed until STEP-DEL-02.
+  it('should deny writing the deletedUsers marker from the app until STEP-DEL-02', async () => {
     await markDeleted(BOB);
     await assertFails(db(EVE).ref(`deletedUsers/${ALICE.uid}`).set({ deletedAt: NOW }));
     await assertFails(db(ALICE).ref(`deletedUsers/${ALICE.uid}`).set({ deletedAt: NOW }));
     await assertFails(
       db(ALICE).ref(`deletedUsers/${ALICE.uid}`).set({ deletedAt: NOW, extra: 1 }),
     );
-    await assertFails(db(ALICE).ref(`deletedUsers/${ALICE.uid}`).get());
-    await assertFails(db(ALICE).ref(`deletedUsers/${BOB.uid}`).get());
     await assertFails(db(BOB).ref(`deletedUsers/${BOB.uid}`).remove());
+  });
+
+  it('should let a signed-in user read one marker but never the list or anonymously', async () => {
+    await markDeleted(BOB);
+    await assertSucceeds(db(ALICE).ref(`deletedUsers/${ALICE.uid}`).get());
+    await assertSucceeds(db(ALICE).ref(`deletedUsers/${BOB.uid}`).get());
+    await assertSucceeds(db(BOB).ref(`deletedUsers/${BOB.uid}`).get());
     await assertFails(db(ALICE).ref('deletedUsers').get());
+    await assertFails(anonDb().ref(`deletedUsers/${BOB.uid}`).get());
     await assertFails(anonDb().ref('deletedUsers').get());
   });
 });

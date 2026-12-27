@@ -13,6 +13,7 @@ import {
   resolveGroupNotice,
 } from '../modules/notices/group-notices';
 import { subscribeConnection } from '../modules/connection/connection.service';
+import { isKnownDeleted } from '../modules/users/deleted-users.service';
 import {
   noticeContentFor,
   shouldShowNotice,
@@ -190,6 +191,7 @@ export function useInAppNotices({
               contact => contact.id === memberUid,
             )?.name,
             publicName: latest.current.publicProfiles.get(memberUid)?.name,
+            isDeleted: isKnownDeleted(memberUid),
           }),
         readMessage: readGroupMessage,
       })

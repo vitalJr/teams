@@ -1,6 +1,12 @@
 import { useHeaderHeight } from '@react-navigation/elements';
-import React, { useCallback, useLayoutEffect, useMemo } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo } from 'react';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { ChatFooter } from '../../components/chat/ChatFooter';
 import { ChatHeaderTitle } from '../../components/chat/ChatHeaderTitle';
 import { ChatOptionsButton } from '../../components/chat/ChatOptionsButton';
@@ -9,7 +15,7 @@ import { ContactActionsSheet } from '../../components/contacts/ContactActionsShe
 import { FailedMessageSheet } from '../../components/chat/FailedMessageSheet';
 import { ImageSendPreview } from '../../components/chat/ImageSendPreview';
 import { MessageList } from '../../components/chat/MessageList';
-import type { ColorTokens } from '../../components/theme';
+import { sizes, type ColorTokens } from '../../components/theme';
 import {
   ActionSheet,
   ConnectionBanner,
@@ -23,6 +29,7 @@ import { useChatContactMenu } from '../../hooks/useChatContactMenu';
 import { useChatImages } from '../../hooks/useChatImages';
 import { useComposerDraft } from '../../hooks/useComposerDraft';
 import { useContactPresence } from '../../hooks/useContactPresence';
+import { useDeletedUser } from '../../hooks/useDeletedUsers';
 import { useContactPrivacySettings } from '../../hooks/useContactPrivacySettings';
 import { useChatMessages } from '../../hooks/useChatMessages';
 import { useChatPartnerCopy } from '../../hooks/useChatPartnerCopy';
@@ -44,6 +51,7 @@ import { useReadReceipts } from '../../hooks/useReadReceipts';
 import { useReturnedText } from '../../hooks/useReturnedText';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { useChatTypers, useTypingSender } from '../../hooks/useTyping';
+import { DELETED_USER_NAME } from '../../lib/deleted-users';
 import { chatIdFor } from '../../lib/keys';
 import { presenceSubtitle } from '../../lib/presence';
 import { newestIncomingId } from '../../lib/read-receipts';
@@ -75,7 +83,10 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   // Só o "somente leitura" confirmado troca o campo pelo aviso (FR-CON-001):
   // carregando ou sem conexão, o campo continua e as regras decidem o envio.
   const access = useChatAccess(contactId);
-  const isReadOnly = access === 'readOnly';
+  // Conta excluída (FR-DEL-002): escuta o marcador com o chat aberto, para o
+  // campo virar o aviso na hora. Sem marcador, nada muda.
+  const isPartnerDeleted = useDeletedUser(contactId, { isLive: true });
+  const isReadOnly = access === 'readOnly' || isPartnerDeleted;
   const summary = useChatPartnerCopy(contactId);
   // Só com a conversa aberta confirmada: enquanto carrega, uma conversa
   // somente leitura não pode mostrar o nome do perfil (BR-PRF-005).
@@ -83,29 +94,28 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
     access === 'open' ? [contactId] : [],
   );
   const publicPerson = publicProfiles.get(contactId);
-  const name = chatDisplayName({
-    isReadOnly,
-    openedWith,
-    summaryName: summary.status === 'ready' ? summary.data?.name : undefined,
-    publicName: publicPerson?.name,
-  });
+  const name = isPartnerDeleted
+    ? DELETED_USER_NAME
+    : chatDisplayName({
+        isReadOnly,
+        openedWith,
+        summaryName:
+          summary.status === 'ready' ? summary.data?.name : undefined,
+        publicName: publicPerson?.name,
+      });
   useReturnedText(chatId, access, draft.restore);
   const blockedUsers = useBlockedUsers();
   const isBlocked = isInBlockedList(blockedUsers, contactId);
-  // Presença só com contato e sem bloqueio; some sem a minha conexão (§23.1, D37).
-  const presence = useContactPresence(
-    contactId,
-    access === 'open' && !isBlocked,
-  );
-  const contactPrivacy = useContactPrivacySettings(
-    contactId,
-    access === 'open' && !isBlocked,
-  );
+  // Presença só com contato, sem bloqueio e sem conta excluída; some sem a
+  // minha conexão (§23.1, D37, §16.1).
+  const canSeePartner = access === 'open' && !isBlocked && !isPartnerDeleted;
+  const presence = useContactPresence(contactId, canSeePartner);
+  const contactPrivacy = useContactPrivacySettings(contactId, canSeePartner);
   // A cada minuto: "hoje às 23:50" vira "ontem às 23:50" na meia-noite (BR-PRS-009).
   const now = useNow(60_000);
   const subtitle = presenceSubtitle({ presence, isOffline, now }) ?? undefined;
   // "digitando…" só onde posso enviar: somente leitura e bloqueio não mostram (§28).
-  const canType = access === 'open' && !isBlocked;
+  const canType = canSeePartner;
   const typers = useChatTypers(chatId, canType && !isOffline);
   const typingText = typingLabel(typers, false) ?? undefined;
   // As três entradas abrem a mesma rota (screens.md §12.1).
@@ -162,14 +172,22 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   // (W16); "Editar" e "Apagar para todos", não (BR-MSG-013).
   const messageMenu = useMessageMenu(chatId, summaryLastMessageId, {
     // Enquanto os contatos carregam, também sem "Editar" (D51).
-    isReadOnly: access !== 'open',
+    isReadOnly: access !== 'open' || isPartnerDeleted,
     onEdit: edit.start,
     recipients,
   });
   const readOnlyNotice = useReadOnlyNotice(
     { id: contactId, name },
     blockedUsers,
+    isPartnerDeleted,
   );
+
+  // A conta foi excluída com o chat aberto: o teclado fecha com o campo (§16.1).
+  useEffect(() => {
+    if (isPartnerDeleted) {
+      Keyboard.dismiss();
+    }
+  }, [isPartnerDeleted]);
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -181,8 +199,12 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
         subtitle,
         typingText,
         onPress: openProfile,
+        isDeleted: isPartnerDeleted,
       }),
-      headerRight: optionsButtonFor(contactMenu.open),
+      // Sem "…" na conta excluída, com o mesmo espaço para o título não pular.
+      headerRight: isPartnerDeleted
+        ? headerSpacer
+        : optionsButtonFor(contactMenu.open),
     });
   }, [
     navigation,
@@ -193,6 +215,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
     typingText,
     openProfile,
     contactMenu.open,
+    isPartnerDeleted,
   ]);
 
   const isNewChat = live.status === 'ready' && isEmpty;
@@ -284,7 +307,11 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
           onSend={imageSend.send}
         />
       )}
-      <ContactActionsSheet {...contactMenu.sheet} />
+      <ContactActionsSheet
+        {...contactMenu.sheet}
+        // Fecha sozinho quando a conta é excluída com ele aberto (§16.1).
+        contactName={isPartnerDeleted ? null : contactMenu.sheet.contactName}
+      />
       <ActionSheet {...messageMenu.sheet} />
       <FailedMessageSheet
         isVisible={failedMenu.selected !== null}
@@ -305,6 +332,13 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
 function headerTitleFor(props: React.ComponentProps<typeof ChatHeaderTitle>) {
   return () => <ChatHeaderTitle {...props} />;
 }
+
+/** Lugar vazio do "…" (conta excluída): o título fica onde estava. */
+function headerSpacer() {
+  return <View style={headerSpacerStyle} />;
+}
+
+const headerSpacerStyle = { width: sizes.touchTarget };
 
 /** "Mais opções": sempre presente no 1:1, com pelo menos "Ver perfil" (§12.1). */
 function optionsButtonFor(onPress: () => void) {

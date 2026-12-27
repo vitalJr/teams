@@ -41,6 +41,8 @@ type ConversationListItemProps = {
   spokenName?: string;
   /** "digitando…" no lugar da prévia (screens.md §28); data, badge e negrito ficam. */
   typingText?: string;
+  /** Conta excluída: avatar genérico (D22, §16.1). */
+  isDeleted?: boolean;
 };
 
 const EMPTY_PREVIEW = '\u00A0';
@@ -61,6 +63,7 @@ export function ConversationListItem({
   preview: givenPreview,
   spokenName = name,
   typingText,
+  isDeleted = false,
 }: ConversationListItemProps) {
   const preview =
     typingText === undefined
@@ -75,7 +78,9 @@ export function ConversationListItem({
 
   return (
     <ListItem
-      leading={<Avatar name={name} uid={peerUid} photo={photo} />}
+      leading={
+        <Avatar name={name} uid={peerUid} photo={photo} isDeleted={isDeleted} />
+      }
       title={name}
       meta={formatListDate(updatedAt, now)}
       // Espaço sem quebra: a linha vazia mantém a altura do item.

@@ -2,7 +2,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { avatarColorIndex, initials } from '../../lib/avatar';
-import { avatarColors, avatarText, radius, sizes } from '../theme';
+import {
+  avatarColors,
+  avatarDeleted,
+  avatarText,
+  radius,
+  sizes,
+} from '../theme';
 import type { IconName } from './icons';
 
 export type AvatarSize = keyof typeof sizes.avatar;
@@ -20,6 +26,11 @@ type AvatarProps = {
   photo?: string;
   /** Ícone sem nenhuma letra no nome (padrão: pessoa; grupo sem nome: `people-outline`). */
   emptyIcon?: IconName;
+  /**
+   * Conta excluída (D22): ícone `person` sobre `avatarDeleted`, sem foto nem
+   * iniciais. Vence `photo` e `name`.
+   */
+  isDeleted?: boolean;
 };
 
 const PHOTO_PREFIX = 'data:image/jpeg;base64,';
@@ -39,10 +50,12 @@ export function Avatar({
   size = 'md',
   photo,
   emptyIcon = 'person',
+  isDeleted = false,
 }: AvatarProps) {
   // Guarda a foto que falhou: uma foto nova tenta de novo.
   const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
   const shownPhoto =
+    !isDeleted &&
     photo !== undefined &&
     photo.startsWith(PHOTO_PREFIX) &&
     photo !== failedPhoto
@@ -50,9 +63,10 @@ export function Avatar({
       : null;
   const diameter = sizes.avatar[size];
   const fontSize = FONT_SIZES[size];
-  const letters = initials(name);
-  const backgroundColor =
-    avatarColors[avatarColorIndex(uid, avatarColors.length)];
+  const letters = isDeleted ? null : initials(name);
+  const backgroundColor = isDeleted
+    ? avatarDeleted
+    : avatarColors[avatarColorIndex(uid, avatarColors.length)];
 
   return (
     <View
@@ -64,7 +78,11 @@ export function Avatar({
       ]}
     >
       {letters === null ? (
-        <Ionicons name={emptyIcon} size={fontSize * 1.2} color={avatarText} />
+        <Ionicons
+          name={isDeleted ? 'person' : emptyIcon}
+          size={fontSize * 1.2}
+          color={avatarText}
+        />
       ) : (
         // O círculo tem tamanho fixo: a fonte não acompanha a ampliação do sistema.
         <Text maxFontSizeMultiplier={1} style={[styles.text, { fontSize }]}>

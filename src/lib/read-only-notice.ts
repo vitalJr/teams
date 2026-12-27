@@ -5,6 +5,7 @@
  * botão: leituras ainda chegando, uma delas falhou, ou o resumo não tem e-mail.
  */
 export type ReadOnlyNoticeVariant =
+  | 'accountDeleted'
   | 'blockedByMe'
   | 'viewRequest'
   | 'requestSent'
@@ -13,6 +14,11 @@ export type ReadOnlyNoticeVariant =
 
 /** Cada leitura vale `undefined` enquanto não chegou ou se falhou. */
 export type ReadOnlyNoticeReads = {
+  /**
+   * Existe `deletedUsers/{outro}` (linha 0 do §22.1, S-DEL-3). Só `true` com o
+   * marcador lido; enquanto não se sabe, `false` (nada muda sem marcador).
+   */
+  isAccountDeleted?: boolean;
   /** Existe `blocks/{eu}/{outro}`. */
   isBlockedByMe: boolean | undefined;
   /** Existe `contactRequests/{eu}/{outro}` (pedido dele para mim). */
@@ -24,16 +30,21 @@ export type ReadOnlyNoticeReads = {
 };
 
 /**
- * A primeira situação que vale decide o aviso (D29): eu bloqueei → pedido
+ * A primeira situação que vale decide o aviso (D29): conta excluída (vence
+ * tudo e não espera as outras leituras, S-DEL-3) → eu bloqueei → pedido
  * dele → pedido meu → "Enviar pedido". Enquanto alguma leitura não chegou (ou
  * falhou), nenhuma ação: nunca mostrar uma ação errada (D30).
  */
 export function readOnlyNoticeVariant({
+  isAccountDeleted = false,
   isBlockedByMe,
   hasReceivedRequest,
   hasSentRequest,
   summaryEmail,
 }: ReadOnlyNoticeReads): ReadOnlyNoticeVariant {
+  if (isAccountDeleted) {
+    return 'accountDeleted';
+  }
   if (
     isBlockedByMe === undefined ||
     hasReceivedRequest === undefined ||

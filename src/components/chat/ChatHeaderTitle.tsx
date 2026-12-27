@@ -30,10 +30,24 @@ type ChatHeaderTitleProps = {
   accessibilityHint?: string;
   /** "digitando…" (screens.md §28): no lugar do subtítulo, em `primary`, sem transição. */
   typingText?: string;
+  /**
+   * Conta excluída (§16.1): avatar genérico, sem subtítulo, sem "digitando…"
+   * e sem toque; o rótulo é só o nome.
+   */
+  isDeleted?: boolean;
 };
 
 /** Título do chat: avatar + nome em 1 linha e, se houver, o subtítulo (o texto completo vai no rótulo acessível). */
-export function ChatHeaderTitle({
+export function ChatHeaderTitle(props: ChatHeaderTitleProps) {
+  const { isDeleted = false } = props;
+  return isDeleted ? (
+    <HeaderTitleContent name={props.name} uid={props.uid} isDeleted />
+  ) : (
+    <HeaderTitleContent {...props} />
+  );
+}
+
+function HeaderTitleContent({
   name,
   uid,
   photo,
@@ -42,6 +56,7 @@ export function ChatHeaderTitle({
   accessibilityLabel,
   accessibilityHint = OPEN_PROFILE_HINT,
   typingText,
+  isDeleted = false,
 }: ChatHeaderTitleProps) {
   const styles = useThemedStyles(createStyles);
   const isTyping = typingText !== undefined;
@@ -54,7 +69,13 @@ export function ChatHeaderTitle({
     (spokenSubtitle === undefined ? name : `${name}, ${spokenSubtitle}`);
   const content = (
     <>
-      <Avatar name={name} uid={uid} size="sm" photo={photo} />
+      <Avatar
+        name={name}
+        uid={uid}
+        size="sm"
+        photo={photo}
+        isDeleted={isDeleted}
+      />
       <View style={styles.texts}>
         <Text
           numberOfLines={1}

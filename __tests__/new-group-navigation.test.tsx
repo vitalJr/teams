@@ -89,7 +89,13 @@ jest.mock('firebase/database', () => {
   };
 });
 jest.mock('firebase/auth', () => ({}));
-jest.mock('../src/modules/auth/auth.service', () => ({ getMyProfile: jest.fn(), retryIfMyNameWasStale: jest.fn() }));
+jest.mock('../src/modules/auth/auth.service', () => ({
+  getMyProfile: jest.fn(),
+  retryIfMyNameWasStale: jest.fn(),
+  // Usado pelo ponto único de contas excluídas (STEP-DEL-01).
+  subscribeAuthState: () => () => undefined,
+  requireUser: () => ({ uid: 'ana' }),
+}));
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
 jest.mock('../src/config/firebase', () => ({ db: {}, auth: { currentUser: { uid: 'ana' } } }));
 jest.mock('../src/hooks/useAuth', () => ({

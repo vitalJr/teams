@@ -17,6 +17,7 @@ import {
 } from '../../components/ui';
 import { useBlockUser } from '../../hooks/useBlockUser';
 import { useContacts } from '../../hooks/useContacts';
+import { useWithoutDeletedUsers } from '../../hooks/useWithoutDeletedUsers';
 import { useOpenChat } from '../../hooks/useOpenChat';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useRemoveContact } from '../../hooks/useRemoveContact';
@@ -30,7 +31,11 @@ const contactUid = (contact: Contact) => contact.id;
 
 export function ContactsTab() {
   const styles = useThemedStyles(createStyles);
-  const contacts = useContacts();
+  // Sobra de uma conta excluída: escondida e apagada (BR-DEL-007, Q-DM-14 = A).
+  const contacts = useWithoutDeletedUsers(useContacts(), {
+    list: 'contacts',
+    removesLeftovers: true,
+  });
   const publicProfiles = usePublicProfiles(
     contacts.status === 'ready' ? contacts.data.map(contactUid) : [],
   );

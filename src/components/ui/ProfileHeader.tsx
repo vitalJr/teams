@@ -42,6 +42,8 @@ type ProfileHeaderProps = {
    * "Renomear grupo, {nome}". Sem a prop, igual a antes.
    */
   onRename?: () => void;
+  /** Conta excluída: avatar genérico (D22, P-DEL-D1). */
+  isDeleted?: boolean;
 };
 
 /** Bloco centralizado com avatar `xl`, nome e e-mail, sem limite de linhas (components.md §17). */
@@ -53,6 +55,7 @@ export function ProfileHeader({
   action,
   avatarSize = 'xl',
   onRename,
+  isDeleted = false,
 }: ProfileHeaderProps) {
   const styles = useThemedStyles(createStyles);
   const hasSubtitle = subtitle !== undefined && subtitle !== '';
@@ -77,7 +80,13 @@ export function ProfileHeader({
         accessibilityLabel={hasSubtitle ? `${name}, ${subtitle}` : name}
         style={styles.identity}
       >
-        <Avatar name={name} uid={uid} size={avatarSize} photo={photo} />
+        <Avatar
+          name={name}
+          uid={uid}
+          size={avatarSize}
+          photo={photo}
+          isDeleted={isDeleted}
+        />
         <Text style={styles.name}>{name}</Text>
         {hasSubtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
       </View>
@@ -87,7 +96,13 @@ export function ProfileHeader({
 }
 
 /** Nome + `create-outline` em `primary`, com 48 de toque (components.md §21). */
-function RenameButton({ name, onPress }: { name: string; onPress: () => void }) {
+function RenameButton({
+  name,
+  onPress,
+}: {
+  name: string;
+  onPress: () => void;
+}) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   return (
@@ -100,7 +115,11 @@ function RenameButton({ name, onPress }: { name: string; onPress: () => void }) 
     >
       <Text style={[styles.name, styles.renameName]}>{name}</Text>
       <View style={styles.renameIcon}>
-        <Ionicons name="create-outline" size={iconSize.md} color={colors.primary} />
+        <Ionicons
+          name="create-outline"
+          size={iconSize.md}
+          color={colors.primary}
+        />
       </View>
     </Pressable>
   );

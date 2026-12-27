@@ -6,7 +6,11 @@ import type { ListItemAccessibilityAction } from '../ui';
 import { ConversationListItem } from './ConversationListItem';
 
 type DirectConversationItemProps = {
-  conversation: DirectConversation & { photo?: string; isContact: boolean };
+  conversation: DirectConversation & {
+    photo?: string;
+    isContact: boolean;
+    isDeleted?: boolean;
+  };
   myUid: string;
   now: number;
   onPress: () => void;
@@ -32,6 +36,7 @@ export function DirectConversationItem({
       name={conversation.name}
       peerUid={conversation.peerUid}
       photo={conversation.photo}
+      isDeleted={conversation.isDeleted}
       lastMessage={{
         type: conversation.lastMessageType,
         text: conversation.lastMessage,

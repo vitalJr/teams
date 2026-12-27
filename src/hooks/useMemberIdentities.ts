@@ -5,9 +5,15 @@ import {
   type MemberSources,
 } from '../lib/group-chat';
 import { useContacts } from './useContacts';
+import { useDeletedUsers } from './useDeletedUsers';
 import { usePublicProfiles } from './usePublicProfiles';
 
-export type MemberIdentity = { name: string; photo?: string };
+export type MemberIdentity = {
+  name: string;
+  photo?: string;
+  /** Conta excluída: avatar genérico (D22). */
+  isDeleted?: boolean;
+};
 
 /** Nome e foto de um membro, dada a cópia do nome lida no grupo. */
 export type MemberLookup = (
@@ -18,7 +24,8 @@ export type MemberLookup = (
 /**
  * Nome e foto de cada membro (BR-PRF-006, screens.md §25.1): perfil público e
  * dados de contato para os meus contatos; a cópia de `chatMembers` para os
- * demais; "Membro do grupo" sem nada legível (Q-GRP-3 = A).
+ * demais; "Membro do grupo" sem nada legível (Q-GRP-3 = A); "Usuário excluído"
+ * com o marcador, lido uma vez por uid e por sessão (S-DEL-4).
  * `memberUids`: quem pode aparecer (os contatos entre eles têm o perfil escutado).
  */
 export function useMemberLookup(memberUids: readonly string[]): MemberLookup {
@@ -32,6 +39,7 @@ export function useMemberLookup(memberUids: readonly string[]): MemberLookup {
       ),
     [contacts],
   );
+  const deletedUids = useDeletedUsers(memberUids);
   const publicProfiles = usePublicProfiles(
     memberUids.filter(memberUid => contactsById.has(memberUid)),
   );
@@ -44,10 +52,15 @@ export function useMemberLookup(memberUids: readonly string[]): MemberLookup {
         contactName: contactsById.get(memberUid)?.name,
         publicName: person?.name,
         publicPhoto: person?.photo,
+        isDeleted: deletedUids.has(memberUid),
       };
-      return { name: memberDisplayName(sources), photo: memberPhoto(sources) };
+      return {
+        name: memberDisplayName(sources),
+        photo: memberPhoto(sources),
+        isDeleted: sources.isDeleted,
+      };
     },
-    [publicProfiles, contactsById],
+    [publicProfiles, contactsById, deletedUids],
   );
 }
 

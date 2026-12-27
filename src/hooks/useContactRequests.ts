@@ -8,6 +8,7 @@ import {
   subscribeSentRequests,
 } from '../modules/contacts/contacts.service';
 import { useCurrentUser } from './useAuth';
+import { useWithoutDeletedUsers } from './useWithoutDeletedUsers';
 import {
   useSubscription,
   type Subscribe,
@@ -41,6 +42,8 @@ export function useSentRequests(): SubscriptionResult<SentRequest[]> {
 
 /** Badge da aba Pedidos: igual a "Recebidos (n)" (0 enquanto carrega ou com erro). */
 export function usePendingRequestsCount(): number {
-  const requests = useContactRequests();
+  const requests = useWithoutDeletedUsers(useContactRequests(), {
+    list: 'contactRequests',
+  });
   return requests.status === 'ready' ? requests.data.length : 0;
 }

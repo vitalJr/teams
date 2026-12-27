@@ -115,3 +115,45 @@ describe('readOnlyNoticeVariant', () => {
     });
   });
 });
+
+describe('readOnlyNoticeVariant with a deleted account (STEP-DEL-01, S-DEL-3)', () => {
+  it('should show the deleted account notice for a removed contact', () => {
+    expect(variantFor({ isAccountDeleted: true })).toBe('accountDeleted');
+  });
+
+  it('should put the deleted account above my block, without "Desbloquear"', () => {
+    expect(variantFor({ isAccountDeleted: true, isBlockedByMe: true })).toBe(
+      'accountDeleted',
+    );
+  });
+
+  it('should put the deleted account above a received request', () => {
+    expect(
+      variantFor({ isAccountDeleted: true, hasReceivedRequest: true }),
+    ).toBe('accountDeleted');
+  });
+
+  it('should put the deleted account above a sent request', () => {
+    expect(variantFor({ isAccountDeleted: true, hasSentRequest: true })).toBe(
+      'accountDeleted',
+    );
+  });
+
+  it('should not wait for the other reads when the marker is known', () => {
+    expect(
+      variantFor({
+        isAccountDeleted: true,
+        isBlockedByMe: undefined,
+        hasReceivedRequest: undefined,
+        hasSentRequest: undefined,
+        summaryEmail: undefined,
+      }),
+    ).toBe('accountDeleted');
+  });
+
+  it('should keep the current variants when there is no marker', () => {
+    expect(variantFor({ isAccountDeleted: false, isBlockedByMe: true })).toBe(
+      'blockedByMe',
+    );
+  });
+});
