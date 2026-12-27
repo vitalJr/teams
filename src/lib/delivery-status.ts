@@ -1,5 +1,5 @@
 /** Estado de envio de uma mensagem minha (glossário de message-delivery-status). */
-export type DeliveryStatus = 'sending' | 'sent' | 'failed';
+export type DeliveryStatus = 'sending' | 'sent' | 'read' | 'failed';
 
 /** Minha mensagem ainda sem confirmação do servidor, com o que a falha permite. */
 export type PendingDelivery = {
@@ -10,15 +10,28 @@ export type PendingDelivery = {
   canDelete: boolean;
 };
 
-/** Só as minhas mensagens têm estado; confirmada pelo servidor = "enviada". */
+/**
+ * Só as minhas mensagens têm estado; confirmada pelo servidor = "enviada" e,
+ * quando `isRead` diz que quem conta já a leu, "lida" (FR-PRS-003). Apagada
+ * para todos não tem estado (screens.md §30.3).
+ */
 export function deliveryStatusOf(
-  message: { senderUid: string; delivery?: PendingDelivery },
+  message: {
+    senderUid: string;
+    createdAt: number;
+    delivery?: PendingDelivery;
+    deletedAt?: number;
+  },
   myUid: string,
+  isRead: (createdAt: number) => boolean = () => false,
 ): DeliveryStatus | undefined {
-  if (message.senderUid !== myUid) {
+  if (message.senderUid !== myUid || message.deletedAt !== undefined) {
     return undefined;
   }
-  return message.delivery?.status ?? 'sent';
+  if (message.delivery !== undefined) {
+    return message.delivery.status;
+  }
+  return isRead(message.createdAt) ? 'read' : 'sent';
 }
 
 /** Linha abaixo do balão com falha (components.md, MessageBubble). */
@@ -33,6 +46,7 @@ export function failureLineText(failureReason: string | null): string {
 export const DELIVERY_STATUS_LABEL: Record<DeliveryStatus, string> = {
   sending: 'Enviando',
   sent: 'Enviada',
+  read: 'Lida',
   failed: 'Falha no envio, toque para tentar de novo',
 };
 

@@ -73,6 +73,8 @@ type MessageListProps = {
   /** "Editar" para esta mensagem agora (prazo, autor, tipo, somente leitura). */
   canEdit?: (message: ListMessage) => boolean;
   myUid: string;
+  /** A minha mensagem de `createdAt` foi lida por todos que contam (✓✓, FR-PRS-003). */
+  isReadByOthers?: (createdAt: number) => boolean;
   /** No 1:1, o nome do contato; no grupo vale o de cada autor (`group`). */
   partnerName: string;
   /** Chat do grupo: nomes, avatares e mensagens de sistema. */
@@ -116,6 +118,7 @@ export function MessageList({
   canDelete,
   canEdit,
   myUid,
+  isReadByOthers,
   partnerName,
   group,
   historyEdge,
@@ -184,7 +187,7 @@ export function MessageList({
           partnerName={authorName}
           leading={leading}
           position={item.position}
-          status={deliveryStatusOf(item.message, myUid)}
+          status={deliveryStatusOf(item.message, myUid, isReadByOthers)}
           failureReason={delivery?.failureReason}
           onPressFailed={onPressMessageFailed}
           onPress={onPressImage}
@@ -200,7 +203,7 @@ export function MessageList({
         authorName={authorName}
         leading={leading}
         position={item.position}
-        status={deliveryStatusOf(item.message, myUid)}
+        status={deliveryStatusOf(item.message, myUid, isReadByOthers)}
         failureReason={delivery?.failureReason}
         onPressFailed={onPressMessageFailed}
         isEdited={!isDeleted && message.editedAt !== undefined}

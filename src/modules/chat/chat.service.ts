@@ -21,6 +21,7 @@ import { AppError, isPermissionDenied } from '../../lib/errors';
 import { UNKNOWN_CONTACT_NAME } from '../../lib/format';
 import { chatIdFor, isGroupChatId, peerUid } from '../../lib/keys';
 import { DELETED_PREVIEW_TYPE } from '../../lib/message-delete';
+import { buildMarkAsReadUpdate } from '../../lib/read-receipts';
 import { DIRECT_SEND_REJECTED } from '../../lib/message-edit';
 import { toOlderPage } from '../../lib/message-history';
 import {
@@ -60,6 +61,7 @@ import {
 import { typingPath } from '../presence/typing.service';
 import {
   AttachmentSchema,
+  ChatReadSchema,
   ConversationSchema,
   MessageCaptionSchema,
   MessageImageSchema,
@@ -1010,11 +1012,52 @@ export async function markChatAsRead(partnerUid: string): Promise<void> {
 }
 
 /** W17 sem `chatReads`, pelo id da conversa (também grupos). */
-export async function markConversationAsRead(chatId: string): Promise<void> {
+export async function markConversationAsRead(
+  chatId: string,
+  withReadReceipt = false,
+): Promise<void> {
   const user = requireUser();
-  await update(ref(db), {
-    [`conversations/${user.uid}/${chatId}/unreadCount`]: 0,
-  });
+  const write = (includesRead: boolean) =>
+    update(
+      ref(db),
+      buildMarkAsReadUpdate({
+        uid: user.uid,
+        chatId,
+        withReadReceipt: includesRead,
+        serverTimestamp: serverTimestamp(),
+      }),
+    );
+  try {
+    await write(withReadReceipt);
+  } catch (error) {
+    // A minha visão estava defasada (o chat ficou somente leitura): o
+    // contador ainda zera, sem o horário de leitura (W17, BR-PRS-011).
+    if (!withReadReceipt || !isPermissionDenied(error)) {
+      throw error;
+    }
+    await write(false);
+  }
+}
+
+/**
+ * `lastReadAt` de `readerUid` na conversa (A24), em tempo real; `undefined`
+ * quando ainda não leu nada (ou o valor é inválido). Negado = o leitor ou eu
+ * desligamos as confirmações, ou o chat ficou somente leitura.
+ */
+export function subscribeChatRead(
+  chatId: string,
+  readerUid: string,
+  onData: (lastReadAt: number | undefined) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  return onValue(
+    ref(db, `chatReads/${chatId}/${readerUid}`),
+    snapshot => {
+      const parsed = ChatReadSchema.safeParse(snapshot.val());
+      onData(parsed.success ? parsed.data.lastReadAt : undefined);
+    },
+    onError,
+  );
 }
 
 /**

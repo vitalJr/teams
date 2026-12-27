@@ -123,6 +123,9 @@ export type DirectConversation = Conversation & {
 /** Conversa de grupo pronta para a lista: o `id` é o do grupo e `name` o nome dele. */
 export type GroupConversation = Conversation & { name: string };
 
+/** `chatReads/{chatId}/{uid}` (W17, A24): até quando a pessoa leu, horário do servidor. */
+export const ChatReadSchema = z.object({ lastReadAt: z.number() });
+
 /** `hiddenMessages/{uid}/{chatId}`: ids das mensagens que apaguei para mim (W16). */
 export const HiddenMessagesSchema = z.record(z.string(), z.literal(true));
 

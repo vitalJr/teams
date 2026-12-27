@@ -62,6 +62,10 @@ export const palette = {
     900: '#0D5223',
     950: '#0F3D1E',
   },
+  /** Só para o ✓✓ lida (`readReceipt`). */
+  cyan: {
+    200: '#9BE7FF',
+  },
   amber: {
     50: '#FEF3D6',
     300: '#FDD663',
@@ -121,6 +125,8 @@ export type ColorTokens = {
   bubbleTheirs: string;
   onBubbleTheirs: string;
   onBubbleTheirsMuted: string;
+  /** Só o ✓✓ lida (D57). */
+  readReceipt: string;
 
   /** Contador (abas e conversas não lidas). */
   badge: string;
@@ -132,7 +138,7 @@ export type ColorTokens = {
   pressedOverlay: string;
 };
 
-const { iris, neutral, red, green, amber } = palette;
+const { iris, neutral, red, green, amber, cyan } = palette;
 
 export const lightColors: ColorTokens = {
   background: neutral[50],
@@ -170,6 +176,7 @@ export const lightColors: ColorTokens = {
   bubbleTheirs: neutral[100],
   onBubbleTheirs: neutral[900],
   onBubbleTheirsMuted: neutral[600],
+  readReceipt: cyan[200],
 
   badge: red[600],
   onBadge: neutral[0],
@@ -214,6 +221,7 @@ export const darkColors: ColorTokens = {
   bubbleTheirs: neutral[800],
   onBubbleTheirs: neutral[100],
   onBubbleTheirsMuted: neutral[300],
+  readReceipt: cyan[200],
 
   badge: red[200],
   onBadge: red[900],

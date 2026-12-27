@@ -1,13 +1,7 @@
 import { useEffect, useState } from 'react';
-import {
-  canWatchPresence,
-  type PresenceState,
-  type PrivacySettings,
-} from '../lib/presence';
-import {
-  subscribePresence,
-  subscribePrivacySettings,
-} from '../modules/presence/presence.service';
+import { canWatchPresence, type PresenceState } from '../lib/presence';
+import { subscribePresence } from '../modules/presence/presence.service';
+import { useContactPrivacySettings } from './useContactPrivacySettings';
 import { useMyPrivacySettings } from './usePrivacySettings';
 
 /**
@@ -22,20 +16,8 @@ export function useContactPresence(
 ): PresenceState | null {
   const myResult = useMyPrivacySettings();
   const mySettings = myResult.status === 'ready' ? myResult.data : null;
-  const [theirSettings, setTheirSettings] = useState<PrivacySettings | null>(
-    null,
-  );
+  const theirSettings = useContactPrivacySettings(contactId, isChatOpen);
   const [presence, setPresence] = useState<PresenceState | null>(null);
-
-  useEffect(() => {
-    setTheirSettings(null);
-    if (!isChatOpen) {
-      return undefined;
-    }
-    return subscribePrivacySettings(contactId, setTheirSettings, () =>
-      setTheirSettings(null),
-    );
-  }, [contactId, isChatOpen]);
 
   const isWatching = canWatchPresence({
     isChatOpen,
