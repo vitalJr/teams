@@ -1,7 +1,7 @@
 # Online, visto por último, digitando e confirmação de leitura
 
 > Proposta aprovada: **#13**. Prefixo de IDs: `PRS`. Fase: **3**.
-> Status: **pronto para design e desenvolvimento**. **2026-12-18:** passos definidos (STEP-PRS-01 a 03, §13). **2026-12-21:** Q-PRS-1 = A (BR-PRS-007) e Q-PRS-2 = A (BR-PRS-008, S-PRS-2 reescrita); nenhum passo bloqueado. Q-PRS-3 = A (S-PRS-3 a S-PRS-5 confirmadas). Sem perguntas em aberto. **STEP-PRS-01 concluído em 2026-12-21 (PR #63).** **2026-12-26:** STEP-PRS-02 concluído (onda 15, PR #70, merge 7c91ac9; regras publicadas em `teams-fc3ac`). Decisões da onda 16 registradas (P-PRS-D4 = Q-DM-11 = B; BR-PRS-011 nova; S-PRS-7 a S-PRS-10 confirmadas): STEP-PRS-03 pronto para desenvolvimento. Sem perguntas em aberto.
+> Status: **pronto para design e desenvolvimento**. **2026-12-18:** passos definidos (STEP-PRS-01 a 03, §13). **2026-12-21:** Q-PRS-1 = A (BR-PRS-007) e Q-PRS-2 = A (BR-PRS-008, S-PRS-2 reescrita); nenhum passo bloqueado. Q-PRS-3 = A (S-PRS-3 a S-PRS-5 confirmadas). Sem perguntas em aberto. **STEP-PRS-01 concluído em 2026-12-21 (PR #63).** **2026-12-26:** STEP-PRS-02 concluído (onda 15, PR #70, merge 7c91ac9; regras publicadas em `teams-fc3ac`). Decisões da onda 16 registradas (P-PRS-D4 = Q-DM-11 = B; BR-PRS-011 nova; S-PRS-7 a S-PRS-10 confirmadas): STEP-PRS-03 pronto para desenvolvimento. Sem perguntas em aberto. **2026-12-27:** STEP-PRS-03 concluído (onda 16, PR #72: 007b09e feat, merge 2312fa6; teste manual do dono aprovado; regras de `chatReads` publicadas em `teams-fc3ac` em 2026-12-27 e conferidas iguais ao `master`). Limitação aceita: L-PRS-1 (§9). **Todos os passos de PRS (STEP-PRS-01 a 03) concluídos.** Sem perguntas em aberto.
 
 ## 1. Visão geral
 
@@ -101,6 +101,7 @@ O usuário abre o chat com B. O cabeçalho mostra "online", ou "visto por últim
 | Chat somente leitura (bloqueio, contato removido, saí ou fui removido do grupo) | Minhas mensagens mostram só ✓; ninguém lê nem grava horário de leitura ali (BR-PRS-011). |
 | Desligo "Confirmações de leitura" | Meu horário de leitura continua gravado, mas ninguém o lê e eu não leio o dos outros (S-PRS-7, BR-PRS-005). |
 | Outro religa as confirmações com meu chat aberto | As ✓✓ voltam ao reabrir o chat ou ao voltar ao primeiro plano (S-PRS-9). |
+| Leio uma mensagem nos poucos segundos antes de o app perceber que ficou sem conexão (L-PRS-1) | A gravação do horário de leitura pode ficar na fila do Firebase e ser aplicada quando a conexão volta, com o horário do servidor dessa volta; o outro vê ✓✓ só a partir daí. Limitação aceita pelo dono com o STEP-PRS-03 (2026-12-27); fechar exige mudança nas regras do banco. |
 
 ## 10. Integrações
 
@@ -135,7 +136,7 @@ Realtime Database (detecção de desconexão pelo servidor).
 |---|---|---|---|---|---|
 | STEP-PRS-01 | Online, visto por último e privacidade da presença | FR-PRS-001, FR-PRS-004 (1ª opção), BR-PRS-001, BR-PRS-002, BR-PRS-005, BR-PRS-009, BR-PRS-010; BR-ACS-005 (presença offline ao sair); DM-10 (`presence`, `privacySettings`, premissa V5) | Fase 2 concluída | DADOS, UI, MOB | **Concluído** em 2026-12-21 (PR #63: 997331d docs, 1404f90 feat, merge a69a0fb; regras de `presence` e `privacySettings` publicadas em `teams-fc3ac`) |
 | STEP-PRS-02 | Digitando (1:1 e grupo) | FR-PRS-002, BR-PRS-003, BR-PRS-007, S-PRS-3, S-PRS-4, §11 (1 gravação a cada 3 s); DM-10 (`typing`, W27) | STEP-GRP-03 | DADOS, UI, MOB | **Concluído** em 2026-12-26 (PR #70: 3e337b9 docs, b421ac1 feat, merge 7c91ac9; teste manual do dono aprovado; regras publicadas em `teams-fc3ac`) |
-| STEP-PRS-03 | Confirmação de leitura (1:1 e grupo) | FR-PRS-003, FR-PRS-004 (2ª opção), BR-PRS-004, BR-PRS-006, BR-PRS-008, BR-PRS-010, BR-PRS-011, S-PRS-2, S-PRS-5, S-PRS-7 a S-PRS-10; DM-10 (`chatReads`, W17 completo) | STEP-PRS-01; STEP-GRP-03; merge depois do STEP-MSG-03 | DADOS, UI, MOB | A fazer (onda 16; decisões registradas em 2026-12-26; pronto para desenvolvimento) |
+| STEP-PRS-03 | Confirmação de leitura (1:1 e grupo) | FR-PRS-003, FR-PRS-004 (2ª opção), BR-PRS-004, BR-PRS-006, BR-PRS-008, BR-PRS-010, BR-PRS-011, S-PRS-2, S-PRS-5, S-PRS-7 a S-PRS-10; DM-10 (`chatReads`, W17 completo) | STEP-PRS-01; STEP-GRP-03; merge depois do STEP-MSG-03 | DADOS, UI, MOB | **Concluído** em 2026-12-27 (onda 16, PR #72: 007b09e feat, merge 2312fa6, depois do PR #71 do STEP-MSG-03; teste manual do dono aprovado; regras de `chatReads` publicadas em `teams-fc3ac` em 2026-12-27) |
 
 ### STEP-PRS-01 — Online, visto por último e privacidade da presença
 
@@ -186,6 +187,7 @@ Realtime Database (detecção de desconexão pelo servidor).
 | 2026-12-26 | **STEP-PRS-02 implementado e testado.** Resposta do usuário: "testei tudo, pode fazer o commit e abrir o PR das alterações" (teste conjunto da onda 15 no emulador). Situação: Implementado; teste manual do dono aprovado em 2026-12-26; regras ainda não publicadas no projeto real; PR em preparação. Suposição aceita: S-PRS-6 ("digitando" a partir do rascunho, inclusive texto devolvido, por até 5 s). Nenhuma regra de negócio alterada. |
 | 2026-12-26 | **STEP-PRS-02 concluído.** PR #70 mergeado no `master` (3e337b9 docs, b421ac1 feat, merge 7c91ac9); teste manual do dono aprovado; regras de `typing` conferidas no ar em `teams-fc3ac` (iguais ao `master`). Nenhuma regra de negócio alterada. |
 | 2026-12-26 | **Respostas da onda 16 (PRS).** Resposta do usuário: "aceito recomendadas". **P-PRS-D4 = Q-DM-11 = B:** confirmação de leitura só em chat em que se pode enviar; em chat somente leitura, só ✓ (nova BR-PRS-011, FR-PRS-003, §9). Suposições do DADOS confirmadas: S-PRS-7 (grava `lastReadAt` com as minhas confirmações desligadas), S-PRS-8 (no máximo 1 gravação por segundo por chat aberto), S-PRS-9 (religar percebido ao reabrir ou voltar ao primeiro plano), S-PRS-10 (membros do grupo podem descobrir tecnicamente quem desligou; o app não mostra). STEP-PRS-03 atualizado (ordem: merge depois do STEP-MSG-03; app só depois das regras de `chatReads` no ar). Sem perguntas em aberto. |
+| 2026-12-27 | **STEP-PRS-03 concluído.** PR #72 mergeado no `master` (007b09e feat, merge 2312fa6), depois do PR #71 (STEP-MSG-03), como pedia a ordem da onda 16; teste manual do dono aprovado; regras de `chatReads` publicadas em `teams-fc3ac` em 2026-12-27 e conferidas iguais ao `master`. Limitação aceita: L-PRS-1 (leitura feita pouco antes de o app perceber que está sem conexão pode ficar na fila e ser carimbada na sincronização; fechar exige mudança de regras, §9). Todos os passos de PRS concluídos. Nenhuma regra de negócio alterada. |
 
 ## 15. Perguntas em aberto
 

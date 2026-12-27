@@ -47,7 +47,7 @@ export function SystemMessage({
         accessibilityRole="text"
         accessibilityLabel={systemMessageAccessibilityLabel(text, time)}
         accessibilityHint={hasMenu ? MESSAGE_ACTIONS_HINT : undefined}
-        accessibilityActions={menuAccessibilityActions(menuOptions)}
+        accessibilityActions={menuAccessibilityActions(menuOptions, 'system')}
         onAccessibilityAction={event => {
           const option = menuOptionFromAction(
             event.nativeEvent.actionName,

@@ -623,6 +623,20 @@ Registro completo, com o motivo de cada uma: [decisions.md](decisions.md).
 - **STEP-PSH-01 (avisos dentro do app):** tokens novos `surfaceRaised` e `motion.inAppNoticeMs` (copiar de [`tokens/theme.ts`](tokens/theme.ts)). Novos: `InAppNoticeProvider` + `InAppNotice` em `src/components/ui/` ([components.md](components.md), InAppNotice; [screens.md §19](screens.md#19-avisos-dentro-do-app-psh-step-psh-01)). Reusar `Avatar`, `messagePreview` (`src/lib/format.ts`), `useOpenChat`, `useReduceMotion`, `useScreenReaderEnabled`, `useConnection`; gesto com `PanResponder` + `Animated` (sem dependência nova). A camada fica acima das telas, com `pointerEvents="box-none"`. Regras de convivência: D36.
 - **Imagens do documento:** geradas a partir de `prototype/index.html?s=<tela>&v=<estado>&t=<light|dark>`. A galeria completa abre sem parâmetros.
 
+### Revisão do UI: STEP-DSG-08 e STEP-DSG-10 (2026-12-27, leitura do código no `master` 2312fa6)
+
+Revisão feita lendo o código (sem rodar o app, regra do projeto). Falta a verificação visual do dono no aparelho (temas, fonte 200%, leitor de tela).
+
+- **Tokens:** `src/components/theme.ts` igual a `tokens/theme.ts` (inclui `readReceipt`, `surfaceRaised`, `maxFontScale.header`, `motion.inAppNoticeMs`). Nenhuma cor fora dos tokens nas telas. Pares de contraste recalculados: todos AA (valores do §4 e de screens.md §24.7, §25.9, §26.8, §29.7).
+- **DSG-08 (fase 1):** datas e "Você:", contador e badges, estados de envio, `HistoryEdge`, `NewMessagesButton`, `SearchField`: seguem o design.
+- **DSG-10 (fase 3):** imagens, `InAppNotice`, presença, digitando, ✓✓, menu da mensagem, edição, "Mensagem apagada", arquivar, apagar conversa, grupos (chat, criar, Dados do grupo, sair, administrar): seguem o design. Toda ação destrutiva nova tem `Alert` com o botão destrutivo (BR-DSG-004).
+- **Desvios pequenos (nenhum bloqueia):**
+  1. Menu da mensagem de sistema mostra "Apagar" em vez de "Apagar para mim" (folha e ação do leitor de tela). A confirmação está certa.
+  2. `SearchField` com altura fixa de 40 e fonte sem limite: conferir corte do texto a 200%.
+  3. `SelectedChips`: chip com altura fixa de 36 e texto sem limite (pode vazar a 200%); no Android o "x" só recebe toque dentro dos 36 de altura.
+  4. Balão com falha usa opacidade 0,7 no toque em vez de `stateOpacity.pressed` (0,6).
+- **Aceitos:** a data do item de Conversas fica na linha do nome a 200% (o nome encurta; a data nunca corta); nome em Dados do grupo sem limite de 2 linhas; botão destrutivo do `Alert` sem cor no Android (limitação do sistema, D10).
+
 ### Ordem de implementação sugerida
 
 Cada passo é um commit, testado no Android e no iOS.

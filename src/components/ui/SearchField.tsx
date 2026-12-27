@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import {
   iconSize,
+  maxFontScale,
   radius,
   sizes,
   spacing,
@@ -47,6 +48,8 @@ export function SearchField({
         returnKeyType="search"
         autoCapitalize="none"
         autoCorrect={false}
+        // Altura fixa de 40 (components.md §8): o texto cresce até 150%.
+        maxFontSizeMultiplier={maxFontScale.fixed}
         style={styles.input}
       />
       {value !== '' && (

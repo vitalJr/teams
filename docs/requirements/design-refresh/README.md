@@ -1,7 +1,7 @@
 # Renovação de design: requisitos de negócio
 
 > Proposta aprovada: **#11**, junto com as 14 propostas do `ui-designer-senior`, todas aprovadas. Prefixo de IDs: `DSG`. Fase: **1** (pode começar já).
-> Status: **pronto**. As decisões visuais (marca, cor roxa, logo, tema escuro, tipografia, ícones) foram **delegadas pelo usuário ao `ui-designer-senior`** e não são definidas aqui.
+> Status: **pronto**. As decisões visuais (marca, cor roxa, logo, tema escuro, tipografia, ícones) foram **delegadas pelo usuário ao `ui-designer-senior`** e não são definidas aqui. **2026-12-27:** todos os passos de funcionalidade da fase 3 estão concluídos; STEP-DSG-10 e STEP-DSG-08 **concluídos** (revisão do UI; 4 desvios menores corrigidos). Fase 3 concluída. Próximos: STEP-DSG-11 (fase 4) e STEP-DSG-12.
 
 ## 1. Visão geral
 
@@ -94,11 +94,11 @@ Os passos seguem a numeração da "Ordem de implementação sugerida" do design 
 | STEP-DSG-05 | Estados de lista, avatares, faixa sem internet, snackbar | FR-DSG-001, FR-DSG-002, BR-DSG-001, BR-DSG-002 | DSG-04 | UI, MOB | **Concluído** (16b3c8a) |
 | STEP-DSG-06 | Chat: bolhas agrupadas, hora e separadores de data | FR-DSG-002; parte visual de FR-UNR-003 (hora na mensagem e separadores) | DSG-05 | UI, MOB | **Concluído** (16a8c3a) |
 | STEP-DSG-07 | Adicionar contato: erro no campo e snackbar | FR-DSG-002, BR-DSG-003 | DSG-05 | UI, MOB | **Concluído** (f80effc) |
-| STEP-DSG-08 | Partes visuais que dependem de outros requisitos da fase 1 | ver detalhe | passos de UNR, DLV, HIS, SRC | UI, MOB | Passos da tabela concluídos; falta a verificação visual do UI, feita junto com a do STEP-DSG-10, no fim da fase 3 (Q-DSG-1 = A) |
+| STEP-DSG-08 | Partes visuais que dependem de outros requisitos da fase 1 | ver detalhe | passos de UNR, DLV, HIS, SRC | UI, MOB | **Concluído** em 2026-12-27 (verificação visual feita com a do STEP-DSG-10, Q-DSG-1 = A) |
 | STEP-DSG-09 | Partes visuais da fase 2 (rodada 2) | ver detalhe; BR-DSG-004 | passos de ACS, REQ, CON, PRF | UI, MOB | **Concluído** (2026-12-18, com os passos originais de ACS, REQ, CON e PRF; o STEP-PRF-04 fica fora) |
-| STEP-DSG-10 | Partes visuais da fase 3 (e verificação do STEP-DSG-08) | ver detalhe; BR-DSG-004, BR-DSG-005 | passos de ATT, PSH, PRS, MSG, GRP | UI, MOB | Em andamento (itens de ATT concluídos) |
+| STEP-DSG-10 | Partes visuais da fase 3 (e verificação do STEP-DSG-08) | ver detalhe; BR-DSG-004, BR-DSG-005 | passos de ATT, PSH, PRS, MSG, GRP | UI, MOB | **Concluído** em 2026-12-27 (revisão do UI no `master` 2312fa6; 4 desvios menores corrigidos e aprovados pelo dono no aparelho) |
 | STEP-DSG-11 | Partes visuais da fase 4 (exclusão de conta) | — | passos de DEL | UI, MOB | A definir quando a fase 4 for planejada |
-| STEP-DSG-12 | Limpeza final: imagens e dependências antigas; revisão do tema escuro e da fonte de 200% em todas as telas | §11 | STEP-DSG-10 e STEP-DSG-11 | UI, MOB | A fazer, depois da fase 4 (design §9, passo 12) |
+| STEP-DSG-12 | Limpeza final: imagens e dependências antigas; revisão do tema escuro e da fonte de 200% em todas as telas; botão de limpar do `SearchField` com área de toque de 48 sem depender do `hitSlop` no Android (achado da revisão do STEP-DSG-10, 2026-12-27) | §11 | STEP-DSG-10 e STEP-DSG-11 | UI, MOB | A fazer, depois da fase 4 (design §9, passo 12) |
 
 ### Passos concluídos (STEP-DSG-01 a 07)
 
@@ -157,20 +157,21 @@ Observação: o commit 0cf8b66 (anterior ao design) bloqueia o pedido cruzado **
   | `ImageBubble`, `ImageViewer`, prévia "Foto" | Pronto (screens.md §17) | STEP-ATT-01 (**concluído**) |
   | Clipe, `ImageSendPreview` | Pronto | STEP-ATT-02 (**concluído**) |
   | "Salvar no aparelho" | Pronto | STEP-ATT-03 (**concluído**) |
-  | `InAppNotice` | Pronto (screens.md §19) | STEP-PSH-01 |
-  | Subtítulo "online"/"visto por último" e Privacidade na aba Conta | **A desenhar** | STEP-PRS-01 |
-  | "digitando…" no chat e em Conversas; em grupo "Ana está digitando…", "Ana e Bruno estão digitando…", "3 pessoas estão digitando…" (BR-PRS-007) | **A desenhar** | STEP-PRS-02 |
-  | ✓✓ lida e a segunda opção de Privacidade | **A desenhar** | STEP-PRS-03 |
-  | Menu da mensagem (Copiar, Apagar para mim; menu por tipo, BR-MSG-007) e prévia sem texto (BR-MSG-009) | **A desenhar** | STEP-MSG-01 |
-  | Modo de edição e "(editada)" | **A desenhar** | STEP-MSG-02 |
-  | Balão e prévia "Mensagem apagada" | **A desenhar** | STEP-MSG-03 |
-  | Arquivar, linha "Arquivadas" com o nº de conversas arquivadas com não lidas (BR-MSG-010, D-MSG-1; só "Arquivadas" + contador, Q-MSG-8 = A) e lista de arquivadas | Desenhado em 2026-12-21; **a revisar** pela D-MSG-1 | STEP-MSG-04 |
-  | Apagar conversa | **A desenhar** (confirmação já definida em FR-MSG-006) | STEP-MSG-05 |
-  | Conversas e chat de grupo, `SenderLabel`, `SystemMessage`, "Você não faz mais parte deste grupo." | Pronto, menos o aviso de quem saiu (screens.md §18) | STEP-GRP-03 |
-  | Novo grupo, entrada na aba Conversas, Dados do grupo (ver), Sair | Pronto, menos a entrada (screens.md §18) | STEP-GRP-04 |
-  | Adicionar, remover, renomear, tornar administrador | Pronto, menos renomear e a mensagem de sistema da promoção (texto definido na FR-GRP-007) | STEP-GRP-05 |
+  | `InAppNotice` | Pronto (screens.md §19) | STEP-PSH-01 (**concluído**) |
+  | Subtítulo "online"/"visto por último" e Privacidade na aba Conta | **A desenhar** | STEP-PRS-01 (**concluído**) |
+  | "digitando…" no chat e em Conversas; em grupo "Ana está digitando…", "Ana e Bruno estão digitando…", "3 pessoas estão digitando…" (BR-PRS-007) | **A desenhar** | STEP-PRS-02 (**concluído**) |
+  | ✓✓ lida e a segunda opção de Privacidade | **A desenhar** | STEP-PRS-03 (**concluído**) |
+  | Menu da mensagem (Copiar, Apagar para mim; menu por tipo, BR-MSG-007) e prévia sem texto (BR-MSG-009) | **A desenhar** | STEP-MSG-01 (**concluído**) |
+  | Modo de edição e "(editada)" | **A desenhar** | STEP-MSG-02 (**concluído**) |
+  | Balão e prévia "Mensagem apagada" | **A desenhar** | STEP-MSG-03 (**concluído**) |
+  | Arquivar, linha "Arquivadas" com o nº de conversas arquivadas com não lidas (BR-MSG-010, D-MSG-1; só "Arquivadas" + contador, Q-MSG-8 = A) e lista de arquivadas | Desenhado em 2026-12-21; **a revisar** pela D-MSG-1 | STEP-MSG-04 (**concluído**) |
+  | Apagar conversa | **A desenhar** (confirmação já definida em FR-MSG-006) | STEP-MSG-05 (**concluído**) |
+  | Conversas e chat de grupo, `SenderLabel`, `SystemMessage`, "Você não faz mais parte deste grupo." | Pronto, menos o aviso de quem saiu (screens.md §18) | STEP-GRP-03 (**concluído**) |
+  | Novo grupo, entrada na aba Conversas, Dados do grupo (ver), Sair | Pronto, menos a entrada (screens.md §18) | STEP-GRP-04 (**concluído**) |
+  | Adicionar, remover, renomear, tornar administrador | Pronto, menos renomear e a mensagem de sistema da promoção (texto definido na FR-GRP-007) | STEP-GRP-05 (**concluído**) |
 
-- **Recomendação (mantida em 2026-12-21):** o UI desenha os itens de PRS e MSG numa só rodada antes da onda 13 (antes do STEP-PRS-01 e do STEP-MSG-01), para manter o menu e os subtítulos coerentes entre si. O STEP-PSH-01 já tem design e não depende dessa rodada.
+- **Situação em 2026-12-27:** todos os passos da tabela estão concluídos e o passo está **concluído** (revisão do UI em `docs/design/design-refresh/README.md` §9). A coluna "Situação do design" mostra o estado do planejamento (2026-12-18/21); o que foi desenhado depois está em `docs/design/design-refresh/`. 
+- **Recomendação (mantida em 2026-12-21; já cumprida):** o UI desenha os itens de PRS e MSG numa só rodada antes da onda 13 (antes do STEP-PRS-01 e do STEP-MSG-01), para manter o menu e os subtítulos coerentes entre si. O STEP-PSH-01 já tem design e não depende dessa rodada.
 - **Depende de:** os passos listados na tabela.
 - **Agentes:** UI (desenha o que falta e revisa a tela de cada passo contra `docs/design/design-refresh/`), MOB.
 - **O que deve continuar funcionando:** RG e tudo o que foi listado nos passos concluídos (DSG-01 a 09).
@@ -188,6 +189,8 @@ Observação: o commit 0cf8b66 (anterior ao design) bloqueia o pedido cruzado **
 | 2026-12-18 | **STEP-DSG-09 concluído** com o STEP-PRF-03, último dos 10 passos originais da fase 2 (ACS, REQ, CON, PRF). O STEP-PRF-04 (FR-PRF-004), criado depois, faz a própria revisão visual e não reabre este passo. Nenhuma regra de negócio alterada. |
 | 2026-12-18 | Planejamento da fase 3: definido o STEP-DSG-10, distribuído pelos passos de ATT (concluídos), PSH, PRS, MSG e GRP, como os STEP-DSG-08 e 09. STEP-DSG-11 fica com a fase 4 e STEP-DSG-12 (limpeza) depois dela. Aberta a Q-DSG-1 (verificação visual pendente do STEP-DSG-08). Nenhuma regra de negócio alterada. |
 | 2026-12-21 | Resposta do usuário: "todas as recomendadas". **Q-DSG-1 = A:** a verificação visual do STEP-DSG-08 é feita junto com a do STEP-DSG-10, no fim da fase 3; os dois passos fecham juntos. Tabela do STEP-DSG-10 atualizada com os textos decididos (BR-PRS-007, BR-MSG-007 a 009, FR-GRP-007). Mantida a recomendação de uma rodada do UI para PRS e MSG antes da onda 13. Nenhuma regra de negócio de design alterada. |
+| 2026-12-27 | Onda 16 concluída (STEP-GRP-05 e STEP-MSG-03 no PR #71; STEP-PRS-03 no PR #72) e STEP-GRP-03 aprovado pelo dono: todos os passos da tabela do STEP-DSG-10 concluídos. STEP-DSG-10 e STEP-DSG-08 passam a **em revisão** pelo `ui-designer-senior` (Q-DSG-1 = A); só ficam concluídos com a confirmação do "Pronto quando". Nenhuma regra de negócio alterada. |
+| 2026-12-27 | **STEP-DSG-10 e STEP-DSG-08 concluídos; fase 3 concluída.** Revisão do `ui-designer-senior` contra o `master` 2312fa6 (design §9, "Revisão do UI: STEP-DSG-08 e STEP-DSG-10"): "pode fechar depois da verificação visual do dono", 4 desvios menores. O dono pediu corrigir os 4 antes de fechar: menu da mensagem de sistema só com "Apagar para mim"; texto do `SearchField` limitado a `maxFontScale.fixed`; texto dos `SelectedChips` limitado e área de toque de 48; balão com falha com `stateOpacity.pressed`. 1654 testes passando; teste do dono no aparelho aprovado; commit em preparação. Não corrigido, incluído no STEP-DSG-12: botão de limpar do `SearchField` (48 só pelo `hitSlop` no Android). Nenhuma regra de negócio alterada. |
 
 ## 15. Perguntas em aberto
 

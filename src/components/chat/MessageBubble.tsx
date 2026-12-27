@@ -25,6 +25,7 @@ import {
   radius,
   sizes,
   spacing,
+  stateOpacity,
   typography,
   type ColorTokens,
 } from '../theme';
@@ -195,8 +196,6 @@ export function MessageBubble({
   );
 }
 
-const PRESSED_OPACITY = 0.7;
-
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
     row: { width: '100%' },
@@ -226,7 +225,7 @@ const createStyles = (c: ColorTokens) =>
     deletedText: { fontStyle: 'italic' },
     deletedMine: { color: c.onBubbleMineMuted },
     deletedTheirs: { color: c.onBubbleTheirsMuted },
-    pressed: { opacity: PRESSED_OPACITY },
+    pressed: { opacity: stateOpacity.pressed },
     // Véu do toque longo sobre o balão, não sobre a linha (screens.md §24.1).
     overlay: { ...StyleSheet.absoluteFill, backgroundColor: c.pressedOverlay },
   });

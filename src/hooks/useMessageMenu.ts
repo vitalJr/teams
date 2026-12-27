@@ -12,7 +12,7 @@ import {
 } from '../lib/message-edit';
 import {
   copyableText,
-  MESSAGE_MENU_LABELS,
+  menuOptionLabel,
   messageMenuOptions,
   type MenuMessage,
   type MessageMenuOption,
@@ -237,7 +237,7 @@ export function useMessageMenu(
     target === null
       ? []
       : items.map(option => ({
-          label: MESSAGE_MENU_LABELS[option],
+          label: menuOptionLabel(option, target.type),
           icon: ICONS[option],
           isDestructive: option === 'delete',
           onPress: () => run(target, option),
