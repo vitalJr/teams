@@ -82,7 +82,8 @@ const createStyles = (c: ColorTokens) =>
     banner: {
       gap: spacing.xs,
       paddingTop: spacing.ms,
-      paddingBottom: spacing.xs,
+      // A área de toque das ações (36 + hitSlop 6) cabe inteira no banner.
+      paddingBottom: spacing.sm,
       paddingHorizontal: spacing.md,
       backgroundColor: c.primaryContainer,
     },

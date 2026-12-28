@@ -38,7 +38,7 @@ export function SubscriptionList<T extends { id: string }>({
       // Com o teclado da busca aberto, o primeiro toque já abre o item.
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={ListHeaderComponent}
-      ListEmptyComponent={<EmptyState {...empty} />}
+      ListEmptyComponent={<EmptyState {...empty} isScrollable={false} />}
     />
   );
 }

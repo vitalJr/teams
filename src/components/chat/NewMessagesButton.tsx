@@ -65,11 +65,13 @@ const createStyles = (c: ColorTokens) =>
       justifyContent: 'center',
     },
     pill: {
-      height: PILL_HEIGHT,
+      // Altura mínima: acima de 200% (iOS) o texto quebra sem ser cortado.
+      minHeight: PILL_HEIGHT,
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
       paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
       borderRadius: radius.pill,
       backgroundColor: c.primary,
       ...elevation.level2,

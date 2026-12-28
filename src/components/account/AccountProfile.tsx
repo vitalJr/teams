@@ -32,7 +32,13 @@ export function AccountProfile({
     );
   }
   if (profile.status === 'error') {
-    return <ErrorState message={profile.message} onRetry={profile.retry} />;
+    return (
+      <ErrorState
+        isScrollable={false}
+        message={profile.message}
+        onRetry={profile.retry}
+      />
+    );
   }
   return (
     <ProfileHeader

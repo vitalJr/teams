@@ -4,6 +4,7 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -41,6 +42,11 @@ type StateViewProps = {
   titleRole?: 'header' | 'alert';
   /** Margem lateral; padrão `spacing.xl` (Resultado incerto usa `spacing.lg`, §16.2). */
   sidePadding?: number;
+  /**
+   * Rola quando não cabe (fonte grande, teclado aberto). `false` quando já
+   * está dentro de algo que rola (lista vazia, tela com `ScrollView`).
+   */
+  isScrollable?: boolean;
 };
 
 type StateTone = 'primary' | 'error' | 'warning';
@@ -73,13 +79,15 @@ export function StateView({
   status,
   titleRole = 'header',
   sidePadding = spacing.xl,
+  isScrollable = true,
 }: StateViewProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const circle = circleColors(colors, tone);
+  const contentStyle = [styles.content, { paddingHorizontal: sidePadding }];
 
-  return (
-    <View style={[styles.container, { paddingHorizontal: sidePadding }]}>
+  const content = (
+    <>
       <View style={[styles.circle, { backgroundColor: circle.background }]}>
         <Ionicons name={icon} size={iconSize.hero} color={circle.icon} />
       </View>
@@ -110,7 +118,19 @@ export function StateView({
           onPress={secondaryAction.onPress}
         />
       )}
-    </View>
+    </>
+  );
+
+  return isScrollable ? (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[contentStyle, styles.scrollContent]}
+      keyboardShouldPersistTaps="handled"
+    >
+      {content}
+    </ScrollView>
+  ) : (
+    <View style={[styles.screen, contentStyle]}>{content}</View>
   );
 }
 
@@ -145,8 +165,9 @@ const CIRCLE_SIZE = 96;
 
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
-    container: {
-      flex: 1,
+    screen: { flex: 1 },
+    scrollContent: { flexGrow: 1 },
+    content: {
       alignItems: 'center',
       justifyContent: 'center',
       gap: spacing.sm,

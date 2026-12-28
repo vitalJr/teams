@@ -130,6 +130,7 @@ export function GroupInfoScreen({
         {info.view === 'loading' && <SkeletonList />}
         {info.view === 'error' && info.loadError !== null && (
           <ErrorState
+            isScrollable={false}
             message={info.loadError.message}
             onRetry={info.loadError.retry}
           />
