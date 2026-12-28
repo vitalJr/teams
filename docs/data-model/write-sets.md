@@ -106,7 +106,7 @@ publicProfiles/me/updatedAt = TS
 
 ## Pedidos
 
-**W3 — Enviar pedido** (FR-REQ-001). Antes: `userEmails/key(e)` → `to`; `contacts/me/to`, `contactRequests/me/to` (cruzado), `sentRequests/me/to` (duplicado) para escolher a mensagem. Bloqueio e conta excluída só aparecem como rejeição da regra → "Não é possível enviar um pedido para esta pessoa agora." (mensagem criada no STEP-CON-02). **STEP-CON-02, no app:** hoje `explainDeniedRequest()` (`src/modules/contacts/contacts.service.ts`) devolve `request-not-allowed` com "Não foi possível enviar o pedido para este usuário."; o texto passa a ser o neutro acima, para **toda** rejeição que a releitura não explica (ele me bloqueou, contato antigo só do lado dele, conta excluída), sem tentar distinguir o bloqueio (o app nem consegue ler `blocks/to`). Quando **eu** bloqueei `to`, a regra também nega: o app lê `blocks/me/to` (antes de gravar, junto das outras leituras de `assertCanRequest`, e de novo na releitura após uma negação) e, se existe, mostra "Você bloqueou esta pessoa. Desbloqueie para enviar um pedido." sem gravar (BR-CON-008, Q-CON-3 = A). Essa leitura só revela o meu próprio bloqueio; a mensagem neutra continua para todo o resto. A recusa há menos de 7 dias entra com o STEP-REQ-02 (adiado em 2026-12-14). Pedido meu pendente para `to`, **com qualquer idade**, não pode ser sobrescrito (BR-REQ-001/003): a regra nega e a data original não muda.
+**W3 — Enviar pedido** (FR-REQ-001). Antes: `userEmails/key(e)` → `to`; `contacts/me/to`, `contactRequests/me/to` (cruzado), `sentRequests/me/to` (duplicado) para escolher a mensagem. Bloqueio e conta excluída só aparecem como rejeição da regra → "Não é possível enviar um pedido para esta pessoa agora." (mensagem criada no STEP-CON-02). **STEP-CON-02, no app:** hoje `explainDeniedRequest()` (`src/modules/contacts/contacts.service.ts`) devolve `request-not-allowed` com "Não foi possível enviar o pedido para este usuário."; o texto passa a ser o neutro acima, para **toda** rejeição que a releitura não explica (ele me bloqueou, contato antigo só do lado dele, conta excluída), sem tentar distinguir o bloqueio (o app nem consegue ler `blocks/to`). Quando **eu** bloqueei `to`, a regra também nega: o app lê `blocks/me/to` (antes de gravar, junto das outras leituras de `assertCanRequest`, e de novo na releitura após uma negação) e, se existe, mostra "Você bloqueou esta pessoa. Desbloqueie para enviar um pedido." sem gravar (BR-CON-008, Q-CON-3 = A). Essa leitura só revela o meu próprio bloqueio; a mensagem neutra continua para todo o resto. Não há intervalo após a recusa (STEP-REQ-02 cancelado em 2026-12-28). Pedido meu pendente para `to`, **com qualquer idade**, não pode ser sobrescrito (BR-REQ-001/003): a regra nega e a data original não muda.
 ```
 contactRequests/to/me    = { name: myName, email: auth.email, createdAt: TS }
 sentRequests/me/to       = { email: e, createdAt: TS }
@@ -124,9 +124,9 @@ sentRequests/me/to    = null
 contactRequests/me/from     = null
 sentRequests/from/me        = null     // obrigatório: o destinatário só apaga o enviado do remetente junto com o próprio recebido
 ```
-**[Adiado em 2026-12-14, STEP-REQ-02]** Quando o intervalo de 7 dias voltar, acrescentar `declinedRequests/me/from = { declinedAt: TS }` nesta mesma operação.
+A recusa não deixa registro: o intervalo de 7 dias e o `declinedRequests` foram cancelados em 2026-12-28 (STEP-REQ-02).
 
-**W6 — Aceitar** (FR-REQ-005). Sem verificação de idade (expiração adiada em 2026-12-14): um pedido pendente com qualquer idade pode ser aceito. Se o remetente cancelou antes, a regra nega (o contato exige o pedido no estado antigo); o app deve confirmar com uma leitura de `contactRequests/me/from` antes de mostrar "Este pedido não está mais pendente.", para não confundir com outra negação. Na recusa (W5) a corrida não é negada (sem efeito); o app pode fazer a mesma leitura antes.
+**W6 — Aceitar** (FR-REQ-005). Sem verificação de idade (expiração cancelada em 2026-12-28): um pedido pendente com qualquer idade pode ser aceito. Se o remetente cancelou antes, a regra nega (o contato exige o pedido no estado antigo); o app deve confirmar com uma leitura de `contactRequests/me/from` antes de mostrar "Este pedido não está mais pendente.", para não confundir com outra negação. Na recusa (W5) a corrida não é negada (sem efeito); o app pode fazer a mesma leitura antes.
 ```
 contacts/me/from            = { name: req.name, email: req.email, createdAt: TS }
 contacts/from/me            = { name: myName, email: auth.email, createdAt: TS }
@@ -135,13 +135,9 @@ sentRequests/from/me        = null
 ```
 Nada é criado para o chat 1:1 (D1). Não há pedido meu para ele a apagar: o pedido cruzado é negado com qualquer idade, então os dois sentidos nunca coexistem.
 
-**W7 — Limpeza tardia** (dono, ao carregar listas). Na fase 2 não há limpeza de pedidos (expiração e intervalo adiados em 2026-12-14); sobra só a linha de `blocks`, que entra na fase 4.
+**W7 — Limpeza tardia** (dono, ao carregar listas). Não há limpeza de pedidos por idade (expiração e intervalo cancelados em 2026-12-28, STEP-REQ-02); só as limpezas de contas excluídas da fase 4 ("Exclusão de conta").
 ```
 blocks/me/x           = null   // deletedUsers/x existe (BR-DEL-007), fase 4
-// [Adiado em 2026-12-14, STEP-REQ-02] quando a expiração e o intervalo voltarem:
-// contactRequests/me/x  = null + sentRequests/x/me = null   // createdAt <= agora − 30 dias (o par sai junto)
-// sentRequests/me/x     = null + contactRequests/x/me = null // idem
-// declinedRequests/me/x = null   // declinedAt <= agora − 7 dias
 // conversations/me/k = null  (formato antigo): OBSOLETO desde 2026-12-10. Os dados antigos são apagados no deploy do STEP-GRP-02 e a regra nova nega escrita em chave sem '_' (README §9).
 ```
 
