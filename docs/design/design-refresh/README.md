@@ -613,7 +613,7 @@ Registro completo, com o motivo de cada uma: [decisions.md](decisions.md).
 - `@react-navigation/material-top-tabs`, `react-native-tab-view` e `react-native-pager-view` saem.
 
 **Imagens**
-- Os PNGs e GIFs em `img/` deixam de ser usados (`teams.png`, `teamsBV.png`, `usuario*.png`, `add.png`, `sair.png`, `send.png`, `*.gif`, `teams_background.jpg`).
+- Os PNGs e GIFs em `img/` deixam de ser usados (apagados no STEP-DSG-12, item 1) (`teams.png`, `teamsBV.png`, `usuario*.png`, `add.png`, `sair.png`, `send.png`, `*.gif`, `teams_background.jpg`).
 - `images.ts` fica só com o logo novo (PNG exportado do SVG) ou é removido.
 
 **Dependências da rodada 2** (instalar com `npx expo install`; todas rodam no Expo Go, mas confirmar as permissões no Android):
@@ -678,6 +678,70 @@ Revisão feita lendo o código (sem rodar o app), contra screens.md §16.1 a §1
   4. `src/components/contacts/ContactProfileContent.tsx:32-50` e `src/screens/contacts/ContactProfileScreen.tsx:33`: a troca para o perfil excluído monta outra árvore, então a região viva pode não anunciar a mudança no Android (o comentário diz "mesmo contêiner"). Nit. **Corrigido:** `useAnnounceDeletedWhileOpen` anuncia "Esta conta foi excluída." nos dois sistemas só quando a exclusão acontece com o perfil aberto.
 - **Verificação do dono no aparelho (feita e aprovada em 2026-12-28):** as quatro telas de exclusão nos temas claro e escuro e com fonte a 200% (texto do Resultado incerto, botões de 2 linhas); cor do botão destrutivo no Android; chat 1:1 com conta excluída (cabeçalho sem "…" e título sem pular, aviso, falha de envio); grupo com autor "Usuário excluído"; Conversas com o item e a prévia; leitor de tela no Resultado incerto e no aviso do Login.
 
+### Passo 12 (STEP-DSG-12): limpeza final, especificação (2026-12-28, leitura do código no `master` 5ce4696)
+
+Auditoria feita lendo o código, sem rodar o app. Nenhum token novo e nenhuma decisão de negócio. **Escopo do tamanho esperado:** um passo, em dois commits sugeridos: **12a** (itens 1 a 3: arquivos e documentação, sem mudança visual) e **12b** (itens 4 a 7: interface). Os itens marcados "(aparelho)" pedem a verificação do dono no aparelho.
+
+| # | Item | Onde | Gravidade |
+|---|---|---|---|
+| 1 | Apagar as imagens antigas | `img/` | menor |
+| 2 | Foto de exemplo do script de desenvolvimento | `scripts/dev/seed-image-message.mjs:24,49` | menor |
+| 3 | Instruções antigas de imagens no AGENTS.md | `AGENTS.md:69,110,154` | nit |
+| 4 (aparelho) | Botão de limpar do `SearchField` com 48 de toque sem `hitSlop` | `src/components/ui/SearchField.tsx` | **maior** (área de toque no Android) |
+| 5 (aparelho) | `StateView` com rolagem | `src/components/ui/StateView.tsx` e usos | menor |
+| 6 (aparelho) | Pílula "Novas mensagens" com altura mínima | `src/components/chat/NewMessagesButton.tsx:68` | nit |
+| 7 (aparelho) | Espaço de toque das ações do `NoticeBanner` | `src/components/ui/NoticeBanner.tsx:85` | nit |
+
+**1. Imagens antigas.** Os 11 arquivos de `img/` (`add.png`, `sair.png`, `send.png`, `teams.png`, `teamsBV.png`, `usuario.png`, `usuario2.png`, `enviando-pedido.gif`, `loading-cadastro.gif`, `loading-login.gif`, `teams_background.jpg`; 2,6 MB) não são usados pelo app: nenhuma referência em `src/`, `App.tsx`, `index.ts`, `app.json`, `__tests__/` nem `test-utils/`; não existe `src/components/images.ts`. Apagar a pasta `img/` inteira (depois do item 2). **Fica:** `assets/icon.png` (ícone novo do Prosa, usado em `app.json`).
+- Teste: `npx tsc`, `npm test`, `npx expo export` sem erro de asset; o app abre com o ícone novo.
+
+**2. Foto do script de desenvolvimento.** `scripts/dev/seed-image-message.mjs` usa `img/teams_background.jpg` como foto padrão (linhas 24 e 49). Mover a foto para `scripts/dev/fixtures/sample-photo.jpg` e trocar o padrão e o comentário. Não faz parte do app.
+- Teste: rodar o script contra o emulador com o padrão.
+
+**3. AGENTS.md.** Trocar as três instruções antigas: linha 69 (`images.ts` "create it when needed") e linha 154 ("Local images come from `src/components/images.ts`") por "O app não usa imagens locais: ícones são Ionicons, o logo é o componente `src/components/brand/Logo.tsx` e o ícone do app é `assets/icon.png`"; linha 110 (exemplo `require('../../img/usuario.png')`): remover.
+
+**Dependências: nenhuma para remover.** As que o design tornou obsoletas (`@react-navigation/material-top-tabs`, `react-native-tab-view`, `react-native-pager-view`) já saíram do `package.json` e do `package-lock.json`. Todas as que ficaram têm uso:
+
+| Dependência | Evidência de uso |
+|---|---|
+| `expo-font` | sem `import` no `src/`, mas é dependência do `@expo/vector-icons` (carrega as fontes dos ícones) e plugin em `app.json`: **manter** |
+| `react-native-screens` | sem `import`, mas é dependência obrigatória do `@react-navigation/native-stack`: **manter** |
+| `@react-navigation/elements` | `useHeaderHeight` em `ChatScreen`, `GroupChatScreen` e `FormScreen` |
+| `expo-constants`, `@react-native-async-storage/async-storage` | `src/config/firebase.ts` (e a pendência da exclusão) |
+| `expo-clipboard`, `expo-media-library`, `expo-file-system`, `expo-sharing`, `expo-image-manipulator`, `expo-image-picker`, `expo-status-bar`, `react-native-safe-area-context` | importadas em `src/` (copiar, salvar imagem, exportar dados, fotos, barra de status, áreas seguras) |
+
+**4. (aparelho) `SearchField`: botão de limpar com 48 de toque.** Hoje o botão tem 40 × 40 dentro do campo de 40 e chega a 48 só pelo `hitSlop`; no Android o toque fora dos limites do pai (o campo) não é entregue, então a área real é 40 de altura.
+- **Visual igual:** a pílula continua com 40 de altura, fundo `surfaceVariant`, raio `pill`.
+- **Estrutura:** um contêiner externo transparente com `minHeight: sizes.touchTarget` (48), `justifyContent: 'center'` e `marginVertical: -(sizes.touchTarget - 40) / 2` (−4), para a posição e o espaço em volta não mudarem nas telas. A pílula de 40 fica dentro dele. O botão de limpar sai da pílula e vira filho do contêiner externo: `Pressable` de 48 × 48, `position: 'absolute'`, `right: 0`, `top: 0`, ícone `close-circle` `iconSize.md` `onSurfaceVariant` centrado, pressionado com o `pressedOverlay` num círculo de 40 centrado (o mesmo visual de hoje). A pílula reserva o espaço do botão com `paddingRight: sizes.touchTarget` quando há texto (`spacing.xs` sem texto, como hoje). **Sem `hitSlop`.**
+- O centro do ícone continua a 24 da borda direita da pílula (hoje: `spacing.xs` + 20). Conferir no aparelho que o ícone não se mexe.
+- Rótulo ("Limpar busca"), papel e comportamento sem mudança. Texto do campo continua com `maxFontScale.fixed`.
+- Telas: todas as que usam o `SearchField` (Conversas, Contatos, Novo grupo passo 1, Adicionar membros).
+- Teste: teste de componente com a área do botão ≥ 48 × 48 e sem `hitSlop`; no Android, tocar na borda de cima e de baixo do ícone limpa o campo.
+
+**5. (aparelho) `StateView` com rolagem.** O `StateView` (base do `EmptyState` e do `ErrorState`) é uma `View` com `flex: 1` e conteúdo centralizado; fora de uma lista ou `ScrollView`, a 200% o texto e o botão podem ser cortados em cima e embaixo. O caso mais provável é o chat novo ("Início da conversa" / "Diga olá para {nome}!") com o teclado aberto, e o `ErrorState` em espaço curto (Dados do grupo, Perfil do contato, Editar perfil, Novo grupo, Adicionar membros, Conta).
+- Nova prop `isScrollable` (padrão `true`): a raiz vira `ScrollView` com `contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}`, `keyboardShouldPersistTaps="handled"`, mesmos paddings. Sem diferença visual quando cabe.
+- Passam `isScrollable={false}` os usos que já estão dentro de algo que rola: `ListEmptyComponent` do `SubscriptionList` e o Resultado incerto (`DeletionUncertainScreen`, que já tem `ScrollView`; ou ela remove o próprio `ScrollView` e usa o padrão).
+- Teste: teste de componente das duas variantes.
+
+**6. (aparelho) Pílula "Novas mensagens".** `height: PILL_HEIGHT` (40) com texto `labelSmall` sem limite: a 200% cabe (36), mas nos tamanhos de acessibilidade do iOS acima de 200% o texto é cortado. Trocar `height` por `minHeight: PILL_HEIGHT` com `paddingVertical: spacing.xs`. Sem mudança visual até 200%.
+
+**7. (aparelho) Ações do `NoticeBanner` ("Já confirmei", "Reenviar e-mail").** Os `Button text sm` (36 + `hitSlop` 6) ficam encostados no fim do banner, que tem `paddingBottom: spacing.xs` (4): no Android a parte de baixo da área de toque perde 2 (fica 46). Trocar para `paddingBottom: spacing.sm` (8). Muda o banner em +4 de altura.
+
+**Revisão do tema escuro (sem item de código).** Nenhuma cor fora dos tokens no `src/` (busca por hex, `rgb`/`rgba` e nomes de cor: só `transparent` no logo); `StatusBar style="auto"` e `light` só nas telas de mídia (fundo preto, de propósito); tema da navegação claro/escuro; `placeholderTextColor` e cores dos `ActivityIndicator` definidos; teclado do iOS segue o sistema. Todos os pares de contraste já conferidos (§4 e revisões anteriores).
+
+**Revisão da fonte de 200% (além dos itens 4 a 7).** Todas as telas de formulário usam `FormScreen` (rola); listas rolam; títulos de lista em 1 linha com "…" e badges, abas, pílula da hora e chips limitados a `maxFontScale.fixed`; cabeçalho do chat com `maxFontScale.header` quando há subtítulo; legenda do visualizador em até 4 linhas. **Acima de 200%** (tamanhos de acessibilidade do iOS) o app não limita a fonte de propósito: a WCAG pede 200%, e limitar prejudicaria quem usa esses tamanhos. Não é desvio.
+
+**Verificação do dono no aparelho (Android e iOS, claro e escuro, fonte do sistema no máximo de 200%):**
+- itens 4 a 7: busca em Conversas e Contatos (ícone de limpar no mesmo lugar; tocar perto da borda limpa no Android), chat novo com o teclado aberto, um erro de carregamento (modo avião em Dados do grupo), "Novas mensagens", banner "Confirme seu e-mail";
+- passada rápida em todas as telas: Login, Criar conta, Recuperar senha, Complete seu cadastro, as quatro abas, Chat 1:1 e de grupo, visualizador de imagem, Perfil do contato, Editar perfil, Trocar senha, Usuários bloqueados, Arquivadas, Novo grupo (2 passos), Dados do grupo, Renomear grupo, Adicionar membros, Adicionar contato, as quatro telas de exclusão. Procurar texto cortado, botão fora da tela sem rolagem e cor clara sobre clara.
+
+Perguntas para o `business-analyst-senior`: nenhuma.
+
+**Situação (2026-12-28): concluído, falta a verificação do dono no aparelho.** Implementado pelo `dev-mobile-senior` (1855 testes, tsc e lint limpos) e conferido no diff contra esta especificação. Escolhas do desenvolvedor aceitas pelo UI:
+- item 5: `isScrollable={false}` também no vazio do `ContactPicker` (dentro de uma `FlatList`), no `ErrorState` de Dados do grupo e no da aba Conta (os dois já dentro de `ScrollView`): essas telas já rolam, então o objetivo do item está cumprido sem rolagem dentro de rolagem;
+- item 3: a linha do AGENTS.md em inglês, como o resto do arquivo;
+- item 4: com texto, a pílula reserva 48 à direita para o botão; o fim do campo muda 4 em relação a antes e o centro do ícone continua a 24 da borda. Diferença imperceptível, aceita.
+
 ### Ordem de implementação sugerida
 
 Cada passo é um commit, testado no Android e no iOS.
@@ -702,7 +766,7 @@ Cada passo é um commit, testado no Android e no iOS.
     - **STEP-DEL-02:** linha "Excluir conta" (grupo próprio); rotas `DeleteAccount` e `DeleteAccountConfirm`; telas raiz `DeletionUncertain` e `DeletionIncomplete` no portão da sessão; `StateView tone="warning"` com `status`; função pura `deletionScreen` com testes. Detalhes de lógica: conexão conferida no toque; limite de 10 s contado **depois** da reautenticação aceita (antes disso, tempo esgotado = "Sem conexão com a internet.", como no Trocar senha); `usePreventRemove` sem diálogo durante a exclusão; a pendência "incerto" é guardada no aparelho (sobrevive ao fechar o app) e apagada quando a conferência decide; conferir ao voltar a conexão (`useConnection`) e ao abrir o app; sucesso e outro aparelho = sair, limpar o aparelho (S-DEL-6) e `reset` para o Login com o aviso; fechar `Alert`, folhas, visualizador e `InAppNotice` antes do `reset`. Mapeamentos só desta tela: senha errada → "Senha incorreta." no campo; `auth/too-many-requests` → `toUserMessage` atual.
     - **STEP-DEL-03:** `Button outline` "Baixar meus dados" com `isLoading`; "Continuar" desabilitado enquanto gera; cancelar a geração ao sair da tela; falha em Snackbar; `expo-file-system` + `expo-sharing` (já listados acima).
     - Nenhum token novo. Revisão do UI no fim dos três passos (temas, 200%, destrutivo identificado).
-12. **Limpeza:** remover as imagens e dependências antigas; revisar o tema escuro e a fonte de 200% em todas as telas.
+12. **Limpeza (STEP-DSG-12):** remover as imagens antigas (dependências: nenhuma sobrou); revisar o tema escuro e a fonte de 200% em todas as telas; botão de limpar do `SearchField` com 48 de toque. Especificação: "Passo 12 (STEP-DSG-12): limpeza final" acima.
 
 ## 10. Pendências e perguntas
 

@@ -37,6 +37,7 @@ export function DeletionUncertainScreen() {
         description="Conecte-se à internet e abra o app de novo."
         status={isChecking ? 'Verificando…' : undefined}
         sidePadding={spacing.lg}
+        isScrollable={false}
       />
     </ScrollView>
   );

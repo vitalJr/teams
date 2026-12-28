@@ -1,4 +1,5 @@
-// StateView: linha de status "Verificando…" (Resultado incerto, §16.2).
+// StateView: linha de status "Verificando…" (Resultado incerto, §16.2) e
+// rolagem (STEP-DSG-12, item 5).
 import React, { act } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
@@ -73,5 +74,28 @@ describe('StateView status', () => {
     await renderStatus('Verificando…');
 
     expect(announce).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('StateView scrolling', () => {
+  const scrollViews = () =>
+    root.container.queryAll(
+      node => node.props?.keyboardShouldPersistTaps === 'handled',
+    );
+
+  it('should scroll by default, so large text and the keyboard do not cut it', async () => {
+    await renderStatus();
+
+    expect(scrollViews()).toHaveLength(1);
+  });
+
+  it('should not add a scroll when it is already inside something that scrolls', async () => {
+    await act(async () => {
+      root.render(
+        <StateView icon="search-outline" title="Vazio" isScrollable={false} />,
+      );
+    });
+
+    expect(scrollViews()).toHaveLength(0);
   });
 });

@@ -85,6 +85,7 @@ export function ContactPicker({
         )}
         ListEmptyComponent={
           <EmptyState
+            isScrollable={false}
             icon="search-outline"
             title={`Nenhum contato encontrado para "${searchTerm}".`}
           />

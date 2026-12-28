@@ -30,41 +30,51 @@ export function SearchField({
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
 
+  const hasText = value !== '';
+
+  // Contêiner de 48 (área de toque) com margem de −4: a pílula de 40 fica no
+  // mesmo lugar, e o botão de limpar tem 48 × 48 sem `hitSlop` (no Android o
+  // toque fora do pai não chega ao botão).
   return (
-    <View style={styles.field}>
-      <Ionicons
-        name="search-outline"
-        size={iconSize.md}
-        color={colors.onSurfaceVariant}
-      />
-      <TextInput
-        accessibilityLabel={label}
-        accessibilityRole="search"
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={colors.onSurfaceVariant}
-        selectionColor={colors.primary}
-        returnKeyType="search"
-        autoCapitalize="none"
-        autoCorrect={false}
-        // Altura fixa de 40 (components.md §8): o texto cresce até 150%.
-        maxFontSizeMultiplier={maxFontScale.fixed}
-        style={styles.input}
-      />
-      {value !== '' && (
+    <View style={styles.touchArea}>
+      <View style={[styles.field, hasText && styles.fieldWithClear]}>
+        <Ionicons
+          name="search-outline"
+          size={iconSize.md}
+          color={colors.onSurfaceVariant}
+        />
+        <TextInput
+          accessibilityLabel={label}
+          accessibilityRole="search"
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={colors.onSurfaceVariant}
+          selectionColor={colors.primary}
+          returnKeyType="search"
+          autoCapitalize="none"
+          autoCorrect={false}
+          // Altura fixa de 40 (components.md §8): o texto cresce até 150%.
+          maxFontSizeMultiplier={maxFontScale.fixed}
+          style={styles.input}
+        />
+      </View>
+      {hasText && (
         <Pressable
           accessibilityLabel="Limpar busca"
           accessibilityRole="button"
-          hitSlop={CLEAR_HIT_SLOP}
           onPress={() => onChangeText('')}
-          style={({ pressed }) => [styles.clear, pressed && styles.pressed]}
+          style={styles.clear}
         >
-          <Ionicons
-            name="close-circle"
-            size={iconSize.md}
-            color={colors.onSurfaceVariant}
-          />
+          {({ pressed }) => (
+            <View style={[styles.clearCircle, pressed && styles.pressed]}>
+              <Ionicons
+                name="close-circle"
+                size={iconSize.md}
+                color={colors.onSurfaceVariant}
+              />
+            </View>
+          )}
         </Pressable>
       )}
     </View>
@@ -72,11 +82,14 @@ export function SearchField({
 }
 
 const FIELD_HEIGHT = 40;
-// O botão tem a altura do campo; o hitSlop completa a área de toque de 48.
-const CLEAR_HIT_SLOP = (sizes.touchTarget - FIELD_HEIGHT) / 2;
 
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
+    touchArea: {
+      minHeight: sizes.touchTarget,
+      justifyContent: 'center',
+      marginVertical: -(sizes.touchTarget - FIELD_HEIGHT) / 2,
+    },
     field: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -87,6 +100,8 @@ const createStyles = (c: ColorTokens) =>
       paddingLeft: spacing.ms,
       paddingRight: spacing.xs,
     },
+    // Reserva o espaço do botão: o ícone fica a 24 da borda, como antes.
+    fieldWithClear: { paddingRight: sizes.touchTarget },
     input: {
       flex: 1,
       height: FIELD_HEIGHT,
@@ -95,6 +110,15 @@ const createStyles = (c: ColorTokens) =>
       color: c.onSurface,
     },
     clear: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      width: sizes.touchTarget,
+      height: sizes.touchTarget,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    clearCircle: {
       width: FIELD_HEIGHT,
       height: FIELD_HEIGHT,
       alignItems: 'center',
