@@ -37,14 +37,12 @@ export function DeletedProfileContent({ uid }: { uid: string }) {
         name={DELETED_USER_NAME}
         uid={uid}
         isDeleted
+        // A troca com a tela aberta é anunciada pela tela (P-DEL-D1).
         action={
-          // Mesmo contêiner vivo: a troca com a tela aberta é lida no Android.
-          <View accessibilityLiveRegion="polite">
-            <ProfileNote
-              icon="person-outline"
-              message={ACCOUNT_DELETED_MESSAGE}
-            />
-          </View>
+          <ProfileNote
+            icon="person-outline"
+            message={ACCOUNT_DELETED_MESSAGE}
+          />
         }
       />
     </ScrollView>

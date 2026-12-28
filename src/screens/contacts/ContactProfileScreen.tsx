@@ -10,8 +10,15 @@ import { ConnectionBanner, ErrorState, LoadingView } from '../../components/ui';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useContactProfile } from '../../hooks/useContactProfile';
 import { useDelayedVisibility } from '../../hooks/useDelayedVisibility';
-import { useDeletedUser } from '../../hooks/useDeletedUsers';
+import {
+  useAnnounceDeletedWhileOpen,
+  useDeletedUser,
+} from '../../hooks/useDeletedUsers';
 import { useRequestProfile } from '../../hooks/useRequestProfile';
+import {
+  ACCOUNT_DELETED_MESSAGE,
+  DELETED_USER_NAME,
+} from '../../lib/deleted-users';
 import { useThemedStyles } from '../../hooks/useTheme';
 import type { RootScreenProps } from '../../navigation/types';
 
@@ -26,6 +33,11 @@ export function ContactProfileScreen({ navigation, route }: ScreenProps) {
   const isOffline = useIsOffline();
   // Conta excluída com a tela aberta ou antes (P-DEL-D1 = A): escuta o marcador.
   const isDeleted = useDeletedUser(route.params.contactId, { isLive: true });
+  // A troca monta outra árvore: anunciada nos dois sistemas (P-DEL-D1).
+  useAnnounceDeletedWhileOpen(
+    route.params.contactId,
+    `${DELETED_USER_NAME}. ${ACCOUNT_DELETED_MESSAGE}`,
+  );
 
   return (
     <View style={styles.screen}>

@@ -1,6 +1,14 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { AccessibilityInfo } from 'react-native';
 import {
   isMarkedDeleted,
+  type DeletedStatus,
   type DeletedUsersSnapshot,
 } from '../lib/deleted-users';
 import {
@@ -66,6 +74,36 @@ export function useDeletedUser(
     return watchDeletedMarker(uid);
   }, [uid, isLive]);
   return isMarkedDeleted(snapshot, uid);
+}
+
+/**
+ * A conta de `uid` foi excluída com a tela aberta: o primeiro estado conhecido
+ * era "sem marcador" e agora há marcador. Abrir a tela de uma conta já
+ * excluída não conta como mudança (§16.1, §22.2).
+ */
+export function useWasDeletedWhileOpen(uid: string): boolean {
+  const status = useDeletedUserStatuses(uid === '' ? [] : [uid]).get(uid);
+  const knownStatus =
+    status === 'alive' || status === 'deleted' ? status : undefined;
+  const [firstStatus, setFirstStatus] = useState<DeletedStatus | undefined>();
+  if (knownStatus !== undefined && firstStatus === undefined) {
+    setFirstStatus(knownStatus);
+  }
+  return firstStatus === 'alive' && status === 'deleted';
+}
+
+/**
+ * Anuncia `message` nos dois sistemas quando a conta é excluída com a tela
+ * aberta: a troca monta outra árvore, e a região viva do Android não a lê
+ * (perfil do contato, P-DEL-D1).
+ */
+export function useAnnounceDeletedWhileOpen(uid: string, message: string) {
+  const wasDeletedWhileOpen = useWasDeletedWhileOpen(uid);
+  useEffect(() => {
+    if (wasDeletedWhileOpen) {
+      AccessibilityInfo.announceForAccessibility(message);
+    }
+  }, [wasDeletedWhileOpen, message]);
 }
 
 /**

@@ -1,6 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect } from 'react';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import {
   iconSize,
@@ -32,6 +39,8 @@ type StateViewProps = {
   status?: string;
   /** `alert`: o título é anunciado ao aparecer (ex.: Resultado incerto). */
   titleRole?: 'header' | 'alert';
+  /** Margem lateral; padrão `spacing.xl` (Resultado incerto usa `spacing.lg`, §16.2). */
+  sidePadding?: number;
 };
 
 type StateTone = 'primary' | 'error' | 'warning';
@@ -63,13 +72,14 @@ export function StateView({
   actionVariant = 'filled',
   status,
   titleRole = 'header',
+  sidePadding = spacing.xl,
 }: StateViewProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const circle = circleColors(colors, tone);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { paddingHorizontal: sidePadding }]}>
       <View style={[styles.circle, { backgroundColor: circle.background }]}>
         <Ionicons name={icon} size={iconSize.hero} color={circle.icon} />
       </View>
@@ -79,17 +89,7 @@ export function StateView({
       {description !== undefined && (
         <Text style={styles.description}>{description}</Text>
       )}
-      {status !== undefined && (
-        <View
-          style={styles.status}
-          accessible
-          accessibilityLabel={status}
-          accessibilityLiveRegion="polite"
-        >
-          <ActivityIndicator size="small" color={colors.onSurfaceVariant} />
-          <Text style={styles.statusText}>{status}</Text>
-        </View>
-      )}
+      {status !== undefined && <StateStatus status={status} />}
       {action !== undefined && (
         <View style={styles.action}>
           <Button
@@ -114,6 +114,33 @@ export function StateView({
   );
 }
 
+/**
+ * Linha de status (spinner + texto). Região viva para o Android; no iOS ela
+ * não é lida, e o texto é anunciado ao aparecer (como no Trocar senha).
+ */
+function StateStatus({ status }: { status: string }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+
+  useEffect(() => {
+    if (Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(status);
+    }
+  }, [status]);
+
+  return (
+    <View
+      style={styles.status}
+      accessible
+      accessibilityLabel={status}
+      accessibilityLiveRegion="polite"
+    >
+      <ActivityIndicator size="small" color={colors.onSurfaceVariant} />
+      <Text style={styles.statusText}>{status}</Text>
+    </View>
+  );
+}
+
 const CIRCLE_SIZE = 96;
 
 const createStyles = (c: ColorTokens) =>
@@ -123,7 +150,7 @@ const createStyles = (c: ColorTokens) =>
       alignItems: 'center',
       justifyContent: 'center',
       gap: spacing.sm,
-      padding: spacing.xl,
+      paddingVertical: spacing.xl,
     },
     circle: {
       width: CIRCLE_SIZE,
