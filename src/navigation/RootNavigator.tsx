@@ -6,12 +6,17 @@ import {
 import React, { useMemo } from 'react';
 import { ChatHeaderTitle } from '../components/chat/ChatHeaderTitle';
 import { LoadingView } from '../components/ui';
+import { useAccountDeletionState } from '../hooks/useAccountDeletion';
 import { useAuthState } from '../hooks/useAuth';
 import { useProfile } from '../hooks/useProfile';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useTheme } from '../hooks/useTheme';
 import { AddContactScreen } from '../screens/contacts/AddContactScreen';
 import { ChangePasswordScreen } from '../screens/account/ChangePasswordScreen';
+import { DeleteAccountConfirmScreen } from '../screens/account/DeleteAccountConfirmScreen';
+import { DeleteAccountScreen } from '../screens/account/DeleteAccountScreen';
+import { DeletionIncompleteScreen } from '../screens/account/DeletionIncompleteScreen';
+import { DeletionUncertainScreen } from '../screens/account/DeletionUncertainScreen';
 import { EditProfileScreen } from '../screens/account/EditProfileScreen';
 import { BlockedUsersScreen } from '../screens/contacts/BlockedUsersScreen';
 import { ArchivedConversationsScreen } from '../screens/chat/ArchivedConversationsScreen';
@@ -31,6 +36,7 @@ import { LoginScreen } from '../screens/auth/LoginScreen';
 import { ProfileErrorScreen } from '../screens/auth/ProfileErrorScreen';
 import { SignUpScreen } from '../screens/auth/SignUpScreen';
 import { groupHeaderAccessibilityLabel } from '../lib/group-chat';
+import { AccountDeletionWatcher } from './AccountDeletionWatcher';
 import { InAppNoticeWatcher } from './InAppNoticeWatcher';
 import { navigationRef } from './navigationRef';
 import { PresenceWatcher } from './PresenceWatcher';
@@ -43,9 +49,12 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 // e o botão "voltar" não leva de volta ao login depois de entrar.
 // Logado, o perfil decide: sem perfil válido só existe "Complete seu cadastro",
 // e se a leitura falhou só existe a tela de erro (BR-SEC-004 / BR-SEC-004a).
+// Antes de tudo, a exclusão da conta: resultado incerto (BR-DEL-013) ou
+// exclusão incompleta (BR-DEL-005) são as únicas telas da sessão.
 export function RootNavigator() {
   const user = useAuthState();
   const profile = useProfile();
+  const deletionPhase = useAccountDeletionState().phase;
   const theme = useTheme();
   const navigationTheme = useMemo(() => navigationThemeFor(theme), [theme]);
   const screenOptions = useMemo(
@@ -58,7 +67,13 @@ export function RootNavigator() {
     [isReducedMotion],
   );
 
-  if (user === undefined || (user !== null && profile.status === 'loading')) {
+  const sessionDeletion = user === null ? 'none' : deletionPhase;
+  const isProfilePending =
+    profile.status === 'loading' || profile.status === 'accountDeletion';
+  if (
+    user === undefined ||
+    (user !== null && sessionDeletion === 'none' && isProfilePending)
+  ) {
     return <LoadingView />;
   }
 
@@ -83,6 +98,18 @@ export function RootNavigator() {
               options={{ title: 'Recuperar senha' }}
             />
           </>
+        ) : sessionDeletion === 'uncertain' ? (
+          <Stack.Screen
+            name="DeletionUncertain"
+            component={DeletionUncertainScreen}
+            options={{ headerShown: false }}
+          />
+        ) : sessionDeletion === 'incomplete' ? (
+          <Stack.Screen
+            name="DeletionIncomplete"
+            component={DeletionIncompleteScreen}
+            options={{ headerShown: false }}
+          />
         ) : profile.status === 'error' ? (
           <Stack.Screen
             name="ProfileError"
@@ -126,6 +153,16 @@ export function RootNavigator() {
               name="ChangePassword"
               component={ChangePasswordScreen}
               options={{ title: 'Trocar senha' }}
+            />
+            <Stack.Screen
+              name="DeleteAccount"
+              component={DeleteAccountScreen}
+              options={{ title: 'Excluir conta' }}
+            />
+            <Stack.Screen
+              name="DeleteAccountConfirm"
+              component={DeleteAccountConfirmScreen}
+              options={{ title: 'Confirmar exclusão' }}
             />
             <Stack.Screen
               name="Chat"
@@ -176,12 +213,15 @@ export function RootNavigator() {
           </>
         )}
       </Stack.Navigator>
-      {user !== null && profile.status === 'complete' && (
-        <>
-          <InAppNoticeWatcher />
-          <PresenceWatcher uid={user.uid} />
-        </>
-      )}
+      {user !== null &&
+        sessionDeletion === 'none' &&
+        profile.status === 'complete' && (
+          <>
+            <AccountDeletionWatcher uid={user.uid} />
+            <InAppNoticeWatcher />
+            <PresenceWatcher uid={user.uid} />
+          </>
+        )}
     </NavigationContainer>
   );
 }

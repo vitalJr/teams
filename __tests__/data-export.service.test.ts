@@ -1,0 +1,481 @@
+// W31 — "Baixar meus dados" (STEP-DEL-03): leituras e conteúdo do arquivo
+// contra um banco em memória que respeita startAt/endAt/limitToLast.
+import { collectMyData } from '../src/modules/export/data-export.service';
+import {
+  createExportCancellation,
+  ExportCancelledError,
+  type DataExport,
+} from '../src/lib/data-export';
+
+type Constraint = { kind: string; value: unknown; key?: string };
+type Target = { path: string; constraints: Constraint[] };
+type ReadLog = { path: string; constraints: Constraint[] };
+
+const mockTree: Record<string, any> = {};
+const mockReads: ReadLog[] = [];
+const mockFailingPaths = new Set<string>();
+const mockDeniedPaths = new Set<string>();
+let mockOnRead: ((path: string) => void) | undefined;
+
+function mockValueAt(path: string): any {
+  return path
+    .split('/')
+    .filter(Boolean)
+    .reduce(
+      (node: any, part: string) => (node == null ? null : node[part] ?? null),
+      mockTree,
+    );
+}
+
+/** Aplica a consulta de mensagens como o Realtime Database (por createdAt e chave). */
+function mockApplyQuery(
+  value: Record<string, any> | null,
+  constraints: Constraint[],
+): [string, any][] {
+  let entries = Object.entries(value ?? {}).sort(
+    ([firstKey, first], [secondKey, second]) =>
+      first.createdAt - second.createdAt ||
+      (firstKey < secondKey ? -1 : firstKey > secondKey ? 1 : 0),
+  );
+  for (const constraint of constraints) {
+    if (constraint.kind === 'startAt') {
+      entries = entries.filter(
+        ([, item]) => item.createdAt >= (constraint.value as number),
+      );
+    }
+    if (constraint.kind === 'endAt') {
+      const end = constraint.value as number;
+      entries = entries.filter(
+        ([itemKey, item]) =>
+          item.createdAt < end ||
+          (item.createdAt === end &&
+            (constraint.key === undefined || itemKey <= constraint.key)),
+      );
+    }
+  }
+  const limit = constraints.find(constraint => constraint.kind === 'limitToLast');
+  return limit === undefined
+    ? entries
+    : entries.slice(Math.max(entries.length - (limit.value as number), 0));
+}
+
+function mockSnapshot(path: string, entries: [string, any][] | null) {
+  const value =
+    entries === null ? mockValueAt(path) : Object.fromEntries(entries);
+  const children = entries ?? Object.entries(value ?? {});
+  return {
+    key: path.split('/').pop() ?? null,
+    val: () => value,
+    exists: () => value !== null,
+    size: children.length,
+    forEach: (visit: (child: any) => boolean | void) => {
+      for (const [childKey, childValue] of children) {
+        if (
+          visit({
+            key: childKey,
+            val: () => childValue,
+            ref: { toString: () => `${path}/${childKey}` },
+          })
+        ) {
+          return true;
+        }
+      }
+      return false;
+    },
+  };
+}
+
+jest.mock('firebase/database', () => ({
+  ref: (_db: unknown, path = '') => ({ path, constraints: [] }),
+  query: (target: Target, ...constraints: Constraint[]) => ({
+    path: target.path,
+    constraints,
+  }),
+  orderByChild: (value: string) => ({ kind: 'orderByChild', value }),
+  startAt: (value: number) => ({ kind: 'startAt', value }),
+  endAt: (value: number, key?: string) => ({ kind: 'endAt', value, key }),
+  limitToLast: (value: number) => ({ kind: 'limitToLast', value }),
+  get: async (target: Target) => {
+    mockReads.push({ path: target.path, constraints: target.constraints });
+    mockOnRead?.(target.path);
+    if (mockFailingPaths.has(target.path)) {
+      throw new Error('network');
+    }
+    if (mockDeniedPaths.has(target.path)) {
+      throw Object.assign(new Error('denied'), { code: 'PERMISSION_DENIED' });
+    }
+    return target.constraints.length === 0
+      ? mockSnapshot(target.path, null)
+      : mockSnapshot(
+          target.path,
+          mockApplyQuery(mockValueAt(target.path), target.constraints),
+        );
+  },
+}));
+jest.mock('../src/config/firebase', () => ({ db: {} }));
+
+const PHOTO = 'data:image/jpeg;base64,PHOTO';
+const THUMBNAIL = 'data:image/jpeg;base64,THUMB';
+const ACTIVE_GROUP = 'G1234567890123456789';
+const LEFT_GROUP = 'H1234567890123456789';
+const NOW = new Date(Date.UTC(2026, 11, 27, 12, 0, 0));
+
+const summary = (updatedAt: number, extra: Record<string, unknown> = {}) => ({
+  lastMessageId: 'x',
+  lastMessage: '',
+  lastMessageType: 'text',
+  lastSenderUid: 'me',
+  updatedAt,
+  unreadCount: 0,
+  ...extra,
+});
+
+const text = (senderUid: string, createdAt: number, body = 'oi') => ({
+  type: 'text',
+  senderUid,
+  text: body,
+  createdAt,
+});
+
+function manyMessages(
+  count: number,
+  firstCreatedAt: number,
+  senderOf: (messageIndex: number) => string,
+): Record<string, unknown> {
+  const messages: Record<string, unknown> = {};
+  for (let messageIndex = 0; messageIndex < count; messageIndex += 1) {
+    const id = `n${String(messageIndex).padStart(4, '0')}`;
+    messages[id] = text(senderOf(messageIndex), firstCreatedAt + messageIndex);
+  }
+  return messages;
+}
+
+function seedTree() {
+  Object.assign(mockTree, {
+    users: { me: { name: 'Eu', email: 'eu@x.com', createdAt: 1 } },
+    publicProfiles: {
+      me: { name: 'Eu', photo: PHOTO, updatedAt: 1 },
+      ana: { name: 'Ana Nova', updatedAt: 1 },
+    },
+    deletedUsers: { gone: { deletedAt: 5 } },
+    contacts: {
+      me: {
+        ana: { name: 'Ana Antiga', email: 'ana@x.com', createdAt: 10 },
+        gone: { name: 'Gone', email: 'gone@x.com', createdAt: 11 },
+      },
+    },
+    blocks: { me: { bob: { name: 'Bob', email: 'bob@x.com', createdAt: 20 } } },
+    contactRequests: {
+      me: { caio: { name: 'Caio', email: 'caio@x.com', createdAt: 25 } },
+    },
+    sentRequests: { me: { dani: { email: 'dani@x.com', createdAt: 30 } } },
+    conversations: {
+      me: {
+        ana_me: summary(500, { clearedAt: 1050, archivedAt: 1 }),
+        me_zed: summary(400, { name: 'Zed Copia' }),
+        [ACTIVE_GROUP]: summary(600, { name: 'Projeto' }),
+        [LEFT_GROUP]: summary(300, { name: 'Antigo' }),
+      },
+    },
+    hiddenMessages: { me: { ana_me: { a3: true } } },
+    messages: {
+      ana_me: {
+        a1: text('ana', 1000, 'antes de apagar a conversa'),
+        a2: text('ana', 1100, 'olá'),
+        a3: text('ana', 1200, 'escondida'),
+        a4: {
+          type: 'image',
+          senderUid: 'me',
+          text: 'Praia',
+          image: { thumbnail: THUMBNAIL, width: 800, height: 600 },
+          createdAt: 1300,
+        },
+        a5: { type: 'text', senderUid: 'ana', createdAt: 1400, deletedAt: 1500 },
+      },
+      me_zed: manyMessages(250, 1000, messageIndex =>
+        messageIndex % 2 === 0 ? 'zed' : 'me',
+      ),
+      [ACTIVE_GROUP]: {
+        g0: text('ana', 1500, 'antes de eu entrar'),
+        g1: {
+          type: 'system',
+          senderUid: 'ana',
+          event: 'memberAdded',
+          targetUid: 'me',
+          createdAt: 2100,
+        },
+        g2: text('gone', 2200),
+        g3: text('xavi', 2300),
+        g4: text('ana', 2400),
+      },
+      [LEFT_GROUP]: {
+        ...manyMessages(130, 1000, () => 'yan'),
+        late: text('yan', 6000, 'depois da saída'),
+      },
+    },
+    attachments: { ana_me: { a4: 'data:image/jpeg;base64,FULL' } },
+    chats: {
+      [ACTIVE_GROUP]: { name: 'Projeto Atual', createdAt: 1000, createdBy: 'ana' },
+      [LEFT_GROUP]: { name: 'Antigo Atual', createdAt: 100, createdBy: 'yan' },
+    },
+    chatMembers: {
+      [ACTIVE_GROUP]: {
+        me: { role: 'member', joinedAt: 2000 },
+        ana: { role: 'admin', joinedAt: 1000, name: 'Ana Copia' },
+        gone: { role: 'member', joinedAt: 1000, name: 'Gone Copia' },
+        xavi: { role: 'member', joinedAt: 1000, name: 'Xavi' },
+      },
+      [LEFT_GROUP]: {
+        me: { role: 'member', joinedAt: 100, leftAt: 5000 },
+        yan: { role: 'admin', joinedAt: 100, name: 'Yan' },
+      },
+    },
+  });
+}
+
+beforeEach(() => {
+  for (const key of Object.keys(mockTree)) {
+    delete mockTree[key];
+  }
+  mockReads.length = 0;
+  mockFailingPaths.clear();
+  mockDeniedPaths.clear();
+  // Quem saiu não lê a lista inteira de membros (regra).
+  mockDeniedPaths.add(`chatMembers/${LEFT_GROUP}`);
+  mockOnRead = undefined;
+  seedTree();
+});
+
+const collect = (): Promise<DataExport> =>
+  collectMyData('me', createExportCancellation(), NOW);
+
+const conversationNamed = (data: DataExport, name: string) => {
+  const conversation = data.conversations.find(item => item.name === name);
+  if (conversation === undefined) {
+    throw new Error(`Conversa ${name} não exportada`);
+  }
+  return conversation;
+};
+
+describe('collectMyData — profile and lists', () => {
+  it('should identify the format and the generation time', async () => {
+    const data = await collect();
+    expect(data.format).toBe('prosa-meus-dados');
+    expect(data.version).toBe(1);
+    expect(data.exportedAt).toBe('2026-12-27T12:00:00.000Z');
+  });
+
+  it('should export my name, e-mail and compact photo', async () => {
+    const data = await collect();
+    expect(data.profile).toEqual({
+      name: 'Eu',
+      email: 'eu@x.com',
+      photo: PHOTO,
+    });
+  });
+
+  it('should export contacts with the current name and without deleted accounts', async () => {
+    const data = await collect();
+    expect(data.contacts).toEqual([
+      {
+        name: 'Ana Nova',
+        email: 'ana@x.com',
+        addedAt: new Date(10).toISOString(),
+      },
+    ]);
+  });
+
+  it('should export blocked users and received and sent requests', async () => {
+    const data = await collect();
+    expect(data.blockedUsers).toEqual([
+      { name: 'Bob', email: 'bob@x.com', blockedAt: new Date(20).toISOString() },
+    ]);
+    expect(data.requests.received).toEqual([
+      {
+        name: 'Caio',
+        email: 'caio@x.com',
+        receivedAt: new Date(25).toISOString(),
+      },
+    ]);
+    expect(data.requests.sent).toEqual([
+      { name: '', email: 'dani@x.com', sentAt: new Date(30).toISOString() },
+    ]);
+  });
+});
+
+describe('collectMyData — conversations', () => {
+  it('should list the conversations from the most recent', async () => {
+    const data = await collect();
+    expect(data.conversations.map(item => item.name)).toEqual([
+      'Projeto Atual',
+      'Ana Nova',
+      'Zed Copia',
+      'Antigo Atual',
+    ]);
+  });
+
+  it('should leave out hidden messages and those up to "Apagar conversa" in a 1:1 chat', async () => {
+    const data = await collect();
+    const chat = conversationNamed(data, 'Ana Nova');
+    expect(chat.type).toBe('direct');
+    expect(chat.archived).toBe(true);
+    expect(chat.messages.map(message => message.text)).toEqual([
+      'olá',
+      'Praia',
+      'Mensagem apagada',
+    ]);
+  });
+
+  it('should start the 1:1 query right after clearedAt', async () => {
+    await collect();
+    const chatRead = mockReads.find(read => read.path === 'messages/ana_me');
+    expect(chatRead?.constraints).toContainEqual({
+      kind: 'startAt',
+      value: 1051,
+    });
+  });
+
+  it('should export images with the thumbnail and the caption and never read attachments', async () => {
+    const data = await collect();
+    const image = conversationNamed(data, 'Ana Nova').messages[1];
+    expect(image).toMatchObject({
+      author: 'Você',
+      type: 'image',
+      text: 'Praia',
+      thumbnail: THUMBNAIL,
+    });
+    expect(mockReads.some(read => read.path.startsWith('attachments'))).toBe(
+      false,
+    );
+  });
+
+  it('should export a message deleted for everyone without its content', async () => {
+    const data = await collect();
+    const deleted = conversationNamed(data, 'Ana Nova').messages[2];
+    expect(deleted).toEqual({
+      author: 'Ana Nova',
+      sentAt: new Date(1400).toISOString(),
+      type: 'deleted',
+      text: 'Mensagem apagada',
+    });
+  });
+
+  it('should read a long chat in pages of at most 100 and export all of it', async () => {
+    const data = await collect();
+    const chat = conversationNamed(data, 'Zed Copia');
+    expect(chat.messages).toHaveLength(250);
+    const pages = mockReads.filter(read => read.path === 'messages/me_zed');
+    expect(pages.length).toBeGreaterThan(1);
+    for (const page of pages) {
+      const limit = page.constraints.find(
+        constraint => constraint.kind === 'limitToLast',
+      );
+      expect(limit?.value).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it('should name a non-contact 1:1 partner by the summary copy', async () => {
+    const data = await collect();
+    const chat = conversationNamed(data, 'Zed Copia');
+    expect(chat.messages[0]?.author).toBe('Zed Copia');
+    expect(chat.messages[1]?.author).toBe('Você');
+  });
+
+  it('should export an active group only from my joining, with the displayed names', async () => {
+    const data = await collect();
+    const group = conversationNamed(data, 'Projeto Atual');
+    expect(group.left).toBe(false);
+    expect(group.messages).toEqual([
+      {
+        sentAt: new Date(2100).toISOString(),
+        type: 'system',
+        text: 'Ana Nova adicionou você',
+      },
+      {
+        author: 'Usuário excluído',
+        sentAt: new Date(2200).toISOString(),
+        type: 'text',
+        text: 'oi',
+      },
+      {
+        author: 'Xavi',
+        sentAt: new Date(2300).toISOString(),
+        type: 'text',
+        text: 'oi',
+      },
+      {
+        author: 'Ana Nova',
+        sentAt: new Date(2400).toISOString(),
+        type: 'text',
+        text: 'oi',
+      },
+    ]);
+  });
+
+  it('should query the active group from max(joinedAt, clearedAt + 1)', async () => {
+    await collect();
+    const groupRead = mockReads.find(
+      read => read.path === `messages/${ACTIVE_GROUP}`,
+    );
+    expect(groupRead?.constraints).toContainEqual({
+      kind: 'startAt',
+      value: 2000,
+    });
+  });
+
+  it('should export only the last 100 messages up to the exit of a group I left', async () => {
+    const data = await collect();
+    const group = conversationNamed(data, 'Antigo Atual');
+    expect(group.left).toBe(true);
+    expect(group.messages).toHaveLength(100);
+    expect(group.messages[0]?.sentAt).toBe(new Date(1030).toISOString());
+    expect(group.messages[99]?.sentAt).toBe(new Date(1129).toISOString());
+    expect(group.messages[0]?.author).toBe('Yan');
+    const reads = mockReads.filter(read => read.path === `messages/${LEFT_GROUP}`);
+    expect(reads).toHaveLength(1);
+    expect(reads[0]?.constraints).toContainEqual({
+      kind: 'endAt',
+      value: 5000,
+      key: undefined,
+    });
+  });
+
+  it('should leave out hidden messages in groups too', async () => {
+    mockTree.hiddenMessages.me[ACTIVE_GROUP] = { g3: true };
+    const data = await collect();
+    const group = conversationNamed(data, 'Projeto Atual');
+    expect(group.messages.map(message => message.author)).not.toContain('Xavi');
+  });
+
+  it('should never put uids in the file nor e-mails in the messages', async () => {
+    const data = await collect();
+    const messagesJson = JSON.stringify(data.conversations);
+    for (const uid of ['me', 'ana', 'gone', 'xavi', 'yan', 'zed', 'bob']) {
+      expect(JSON.stringify(data)).not.toContain(`"${uid}"`);
+    }
+    expect(messagesJson).not.toContain('@');
+  });
+});
+
+describe('collectMyData — failures and cancellation', () => {
+  it('should reject when any read fails', async () => {
+    mockFailingPaths.add('messages/me_zed');
+    await expect(collect()).rejects.toThrow('network');
+  });
+
+  it('should stop reading messages once cancelled', async () => {
+    const cancellation = createExportCancellation();
+    mockOnRead = path => {
+      if (path === 'hiddenMessages/me') {
+        cancellation.cancel();
+      }
+    };
+
+    await expect(collectMyData('me', cancellation, NOW)).rejects.toThrow(
+      ExportCancelledError,
+    );
+    expect(mockReads.some(read => read.path.startsWith('messages/'))).toBe(
+      false,
+    );
+  });
+});

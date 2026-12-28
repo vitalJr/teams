@@ -1,0 +1,294 @@
+// W30 e a escolha da tela da exclusão (STEP-DEL-02, write-sets, screens.md §16.2).
+import {
+  buildAccountDeletionUpdate,
+  deletionScreen,
+  type AccountDeletionInput,
+  type DeletionFacts,
+} from '../src/lib/account-deletion';
+
+const TIMESTAMP = { '.sv': 'timestamp' };
+
+const baseInput = (
+  changes: Partial<AccountDeletionInput> = {},
+): AccountDeletionInput => ({
+  myUid: 'alice',
+  myEmail: 'Alice.Silva@Example.com',
+  contactUids: [],
+  receivedFromUids: [],
+  sentToUids: [],
+  chatIds: [],
+  groups: [],
+  timestamp: TIMESTAMP,
+  ...changes,
+});
+
+describe('buildAccountDeletionUpdate', () => {
+  it('should delete every own node, the e-mail index and write the marker', () => {
+    const changes = buildAccountDeletionUpdate(baseInput());
+
+    expect(changes).toEqual({
+      'users/alice': null,
+      'publicProfiles/alice': null,
+      'contacts/alice': null,
+      'contactRequests/alice': null,
+      'sentRequests/alice': null,
+      'blocks/alice': null,
+      'conversations/alice': null,
+      'hiddenMessages/alice': null,
+      'presence/alice': null,
+      'privacySettings/alice': null,
+      'userEmails/alice,silva@example,com': null,
+      'deletedUsers/alice': { deletedAt: TIMESTAMP },
+    });
+  });
+
+  it('should remove my entries from contacts and from both request lists', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({
+        contactUids: ['bob'],
+        receivedFromUids: ['dave'],
+        sentToUids: ['carol'],
+      }),
+    );
+
+    expect(changes['contacts/bob/alice']).toBeNull();
+    expect(changes['sentRequests/dave/alice']).toBeNull();
+    expect(changes['contactRequests/carol/alice']).toBeNull();
+  });
+
+  it('should anonymize the partner summary of each 1:1 chat and clear reads and typing', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({ chatIds: ['alice_bob'] }),
+    );
+
+    expect(changes).toMatchObject({
+      'conversations/bob/alice_bob/name': null,
+      'conversations/bob/alice_bob/email': null,
+      'chatReads/alice_bob/alice': null,
+      'typing/alice_bob/alice': null,
+    });
+  });
+
+  it('should clear reads and typing in groups without touching the summaries of others', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({ chatIds: ['groupOne'] }),
+    );
+
+    expect(changes['chatReads/groupOne/alice']).toBeNull();
+    expect(changes['typing/groupOne/alice']).toBeNull();
+    const summaryPaths = Object.keys(changes).filter(
+      path =>
+        path.startsWith('conversations/') && path !== 'conversations/alice',
+    );
+    expect(summaryPaths).toEqual([]);
+  });
+
+  it('should skip the anonymization of a malformed 1:1 chat id', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({ chatIds: ['bob_alice'] }),
+    );
+
+    expect(changes['conversations/bob/bob_alice/name']).toBeUndefined();
+    expect(changes['chatReads/bob_alice/alice']).toBeNull();
+  });
+
+  it('should leave an active group with leftAt and drop my name there', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({
+        groups: [
+          {
+            groupId: 'groupOne',
+            status: 'active',
+            members: [
+              { id: 'alice', role: 'member', joinedAt: 1 },
+              { id: 'bob', role: 'admin', joinedAt: 2 },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(changes['chatMembers/groupOne/alice/leftAt']).toBe(TIMESTAMP);
+    expect(changes['chatMembers/groupOne/alice/name']).toBeNull();
+    expect(changes['chatMembers/groupOne/bob/role']).toBeUndefined();
+  });
+
+  it('should only drop my name in a group I had already left', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({ groups: [{ groupId: 'groupTwo', status: 'left' }] }),
+    );
+
+    expect(changes['chatMembers/groupTwo/alice/name']).toBeNull();
+    expect(changes['chatMembers/groupTwo/alice/leftAt']).toBeUndefined();
+  });
+
+  it('should promote the oldest active member when I am the only active admin', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({
+        groups: [
+          {
+            groupId: 'groupOne',
+            status: 'active',
+            members: [
+              { id: 'alice', role: 'admin', joinedAt: 3 },
+              { id: 'hank', role: 'member', joinedAt: 2 },
+              { id: 'bob', role: 'member', joinedAt: 1 },
+              { id: 'erin', role: 'member', joinedAt: 0, leftAt: 5 },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(changes['chatMembers/groupOne/bob/role']).toBe('admin');
+    expect(changes['chatMembers/groupOne/hank/role']).toBeUndefined();
+    expect(changes['chatMembers/groupOne/erin/role']).toBeUndefined();
+  });
+
+  it('should break a joinedAt tie by the lowest uid when promoting', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({
+        groups: [
+          {
+            groupId: 'groupOne',
+            status: 'active',
+            members: [
+              { id: 'alice', role: 'admin', joinedAt: 1 },
+              { id: 'dave', role: 'member', joinedAt: 2 },
+              { id: 'carol', role: 'member', joinedAt: 2 },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(changes['chatMembers/groupOne/carol/role']).toBe('admin');
+    expect(changes['chatMembers/groupOne/dave/role']).toBeUndefined();
+  });
+
+  it('should not promote anyone when another active admin remains', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({
+        groups: [
+          {
+            groupId: 'groupThree',
+            status: 'active',
+            members: [
+              { id: 'alice', role: 'admin', joinedAt: 1 },
+              { id: 'bob', role: 'admin', joinedAt: 2 },
+              { id: 'carol', role: 'member', joinedAt: 0 },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(changes['chatMembers/groupThree/carol/role']).toBeUndefined();
+  });
+
+  it('should not promote anyone in a group where I am the only active member', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({
+        groups: [
+          {
+            groupId: 'groupFour',
+            status: 'active',
+            members: [
+              { id: 'alice', role: 'admin', joinedAt: 1 },
+              { id: 'bob', role: 'member', joinedAt: 0, leftAt: 2 },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(changes['chatMembers/groupFour/bob/role']).toBeUndefined();
+    expect(changes['chatMembers/groupFour/alice/leftAt']).toBe(TIMESTAMP);
+  });
+
+  it('should never write messages, attachments or chats', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({ chatIds: ['alice_bob', 'groupOne'] }),
+    );
+
+    const forbidden = Object.keys(changes).filter(path =>
+      /^(messages|attachments|chats)\//.test(path),
+    );
+    expect(forbidden).toEqual([]);
+  });
+});
+
+const facts = (changes: Partial<DeletionFacts> = {}): DeletionFacts => ({
+  write: 'none',
+  hasTimedOut: false,
+  isUncertainStored: false,
+  marker: 'unknown',
+  loginDeletion: 'none',
+  ...changes,
+});
+
+describe('deletionScreen', () => {
+  it('should stay on the confirmation while the write is pending under 10 s', () => {
+    expect(deletionScreen(facts({ write: 'pending' }))).toBe('confirm');
+  });
+
+  it('should show the uncertain result when the write is pending after 10 s', () => {
+    expect(deletionScreen(facts({ write: 'pending', hasTimedOut: true }))).toBe(
+      'uncertain',
+    );
+  });
+
+  it('should ignore a cached marker while the write of this process is pending', () => {
+    expect(
+      deletionScreen(
+        facts({ write: 'pending', hasTimedOut: true, marker: 'present' }),
+      ),
+    ).toBe('uncertain');
+  });
+
+  it('should go back to the confirmation with the error when the write is rejected', () => {
+    expect(deletionScreen(facts({ write: 'rejected' }))).toBe('confirmFailed');
+  });
+
+  it('should go to the login when the write resolved and the login was deleted', () => {
+    expect(
+      deletionScreen(facts({ write: 'resolved', loginDeletion: 'done' })),
+    ).toBe('login');
+  });
+
+  it('should show the incomplete deletion when the login deletion failed', () => {
+    expect(
+      deletionScreen(facts({ write: 'resolved', loginDeletion: 'failed' })),
+    ).toBe('incomplete');
+  });
+
+  it('should go to the login after "Concluir exclusão" succeeds', () => {
+    expect(deletionScreen(facts({ loginDeletion: 'done' }))).toBe('login');
+  });
+
+  it('should keep the uncertain result on a new process until the marker is read', () => {
+    expect(deletionScreen(facts({ isUncertainStored: true }))).toBe(
+      'uncertain',
+    );
+  });
+
+  it('should show the incomplete deletion on a new process with the marker', () => {
+    expect(
+      deletionScreen(facts({ isUncertainStored: true, marker: 'present' })),
+    ).toBe('incomplete');
+  });
+
+  it('should go back to the confirmation on a new process without the marker', () => {
+    expect(
+      deletionScreen(facts({ isUncertainStored: true, marker: 'absent' })),
+    ).toBe('confirmFailed');
+  });
+
+  it('should show the incomplete deletion at sign-in when the marker exists', () => {
+    expect(deletionScreen(facts({ marker: 'present' }))).toBe('incomplete');
+  });
+
+  it('should leave the normal session at sign-in without the marker', () => {
+    expect(deletionScreen(facts({ marker: 'absent' }))).toBe('confirm');
+  });
+});

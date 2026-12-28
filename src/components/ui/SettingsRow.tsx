@@ -29,6 +29,8 @@ type SettingsRowProps = {
   disabled?: boolean;
   /** Rótulo lido quando o título não basta (ex.: "Cancelar pedido para Ana"). */
   accessibilityLabel?: string;
+  /** O que o toque faz, quando o título não diz (ex.: "Excluir conta"). */
+  accessibilityHint?: string;
 };
 
 /** Linha tocável de um `SettingsGroup`. */
@@ -43,6 +45,7 @@ export function SettingsRow({
   hasDivider = false,
   disabled = false,
   accessibilityLabel = title,
+  accessibilityHint,
 }: SettingsRowProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -59,6 +62,7 @@ export function SettingsRow({
       accessibilityLabel={
         hasValue ? `${accessibilityLabel}, ${value}` : accessibilityLabel
       }
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

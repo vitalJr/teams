@@ -360,7 +360,9 @@ describe('deletedUsers marker: reading (N-DEL-2)', () => {
     await assertFails(db(ALICE).ref(`deletedUsers/${BOB.uid}`).get());
   });
 
-  it('should deny anyone, the owner included, writing, rewriting or deleting a marker', async () => {
+  // Since STEP-DEL-02 the owner writes it only together with the clean-up (W30).
+  it('should deny anyone, the owner included, writing a marker without the clean-up, rewriting or deleting it', async () => {
+    await seed({ [`users/${ALICE.uid}`]: profile(ALICE) });
     await markDeleted(GINA);
     await assertFails(
       db(ALICE).ref(`deletedUsers/${ALICE.uid}`).set({ deletedAt: NOW }),

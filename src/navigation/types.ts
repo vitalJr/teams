@@ -18,6 +18,16 @@ export type RootStackParamList = {
   /** Conversas arquivadas (screens.md §24.5). */
   ArchivedConversations: undefined;
   ChangePassword: undefined;
+  /** Excluir conta, passo 1: informação (screens.md §16.2). */
+  DeleteAccount: undefined;
+  /**
+   * Excluir conta, passo 2: senha. `failed`: a pilha foi refeita depois do
+   * resultado incerto sem marcador (BR-DEL-013), com a mensagem de erro.
+   */
+  DeleteAccountConfirm: { failed?: boolean } | undefined;
+  /** Telas raiz da exclusão, decididas pelo portão da sessão (§16.2). */
+  DeletionUncertain: undefined;
+  DeletionIncomplete: undefined;
   EditProfile: undefined;
   Chat: { contactId: string; name: string };
   /** Chat do grupo (screens.md §25.2). `name`: o do resumo, até `chats/{g}` chegar. */

@@ -20,6 +20,7 @@ import {
   isPermissionDenied,
 } from '../../lib/errors';
 import type { Unsubscribe } from '../../lib/realtime';
+import { deleteExportFiles } from '../export/export-file.service';
 import { endPresenceBeforeSignOut } from '../presence/presence.service';
 import { signUpProfileWrite } from '../profile/profile.writes';
 import { TimeoutError, withTimeout } from '../../lib/timeout';
@@ -176,6 +177,8 @@ export async function signOut(): Promise<void> {
     throw error;
   }
   profileCache = null;
+  // O arquivo de "Baixar meus dados" não fica para a próxima conta (Q-DEL-8 = B).
+  deleteExportFiles();
 }
 
 export async function requestPasswordReset(email: unknown): Promise<void> {
@@ -214,7 +217,12 @@ export async function changePassword(input: unknown): Promise<void> {
   await updatePasswordOf(user, newPassword);
 }
 
-async function reauthenticate(user: User, email: string, password: string) {
+async function reauthenticate(
+  user: User,
+  email: string,
+  password: string,
+  wrongPasswordMessage = 'Senha atual incorreta.',
+) {
   try {
     await withTimeout(
       reauthenticateWithCredential(
@@ -229,10 +237,47 @@ async function reauthenticate(user: User, email: string, password: string) {
     // tempo esgotado seguem como "Sem conexão com a internet." (BR-ACS-008).
     const code = firebaseErrorCode(error);
     if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
-      throw new AppError('wrong-current-password', 'Senha atual incorreta.');
+      throw new AppError('wrong-current-password', wrongPasswordMessage);
     }
     throw error;
   }
+}
+
+/**
+ * Reautenticação da exclusão de conta (BR-DEL-001, S-DEL-8): senha errada vira
+ * "Senha incorreta." (só nesta tela); sem internet e tempo esgotado seguem
+ * como "Sem conexão com a internet.". Devolve o usuário reautenticado.
+ */
+export async function reauthenticateForDeletion(
+  password: string,
+): Promise<User> {
+  const user = requireUser();
+  if (user.email === null) {
+    throw new AppError(
+      'unexpected',
+      'Ocorreu um erro inesperado. Tente novamente.',
+    );
+  }
+  await reauthenticate(user, user.email, password, 'Senha incorreta.');
+  return user;
+}
+
+/** Tempo máximo do `deleteUser()` (passo 5); sem resposta conta como falha. */
+export const LOGIN_DELETION_TIMEOUT_MS = 10000;
+
+/** Passo 5 da exclusão: apaga o login. O Auth encerra a sessão sozinho. */
+export async function deleteLogin(user: User): Promise<void> {
+  await withTimeout(deleteUser(user), LOGIN_DELETION_TIMEOUT_MS);
+  profileCache = null;
+}
+
+/**
+ * Sai da conta excluída em outro aparelho (BR-DEL-012): sem gravar presença
+ * (as regras já negam tudo do uid marcado).
+ */
+export async function signOutDeletedAccount(): Promise<void> {
+  profileCache = null;
+  await firebaseSignOut(auth);
 }
 
 async function updatePasswordOf(user: User, newPassword: string) {

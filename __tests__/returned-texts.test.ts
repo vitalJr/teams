@@ -52,6 +52,19 @@ describe('createReturnedTexts', () => {
 
     expect(returnedTexts.take('ana', 'ana_bia')?.text).toBe('oi');
   });
+
+  it('should discard every kept text when cleared (account deletion, BR-DLV-005)', () => {
+    const returnedTexts = createReturnedTexts();
+    returnedTexts.keep([
+      pending('m1', 'ana_bia', 'oi'),
+      pending('m2', 'ana_caio', 'olá'),
+    ]);
+
+    returnedTexts.clear();
+
+    expect(returnedTexts.take('ana', 'ana_bia')).toBeUndefined();
+    expect(returnedTexts.take('ana', 'ana_caio')).toBeUndefined();
+  });
 });
 
 describe('resolveReturnedText', () => {

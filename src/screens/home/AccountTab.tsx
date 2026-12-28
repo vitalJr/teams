@@ -15,6 +15,10 @@ import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useSnackbar } from '../../hooks/useSnackbar';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { showAlert } from '../../lib/blocking-overlays';
+import {
+  DELETE_ACCOUNT_HINT,
+  DELETE_ACCOUNT_TITLE,
+} from '../../lib/account-deletion';
 import { confirmDestructive } from '../../lib/confirm';
 import { toUserMessage } from '../../lib/errors';
 import { signOut } from '../../modules/auth/auth.service';
@@ -23,9 +27,8 @@ import type {
   HomeTabScreenProps,
 } from '../../navigation/types';
 
-// Minha conta (FR-ACS-005): cabeçalho com nome e e-mail, conta, privacidade e
-// sessão. Os outros itens (ex.: excluir conta) aparecem quando cada
-// funcionalidade for entregue (screens.md §7).
+// Minha conta (FR-ACS-005): cabeçalho com nome e e-mail, conta, privacidade,
+// sessão e, sozinho no fim, "Excluir conta" (S-DEL-7, screens.md §16.2).
 export function AccountTab({
   navigation,
   route,
@@ -122,6 +125,15 @@ export function AccountTab({
           title="Sair"
           isDestructive
           onPress={confirmSignOut}
+        />
+      </SettingsGroup>
+      <SettingsGroup>
+        <SettingsRow
+          icon="trash-outline"
+          title={DELETE_ACCOUNT_TITLE}
+          accessibilityHint={DELETE_ACCOUNT_HINT}
+          isDestructive
+          onPress={() => navigation.navigate('DeleteAccount')}
         />
       </SettingsGroup>
     </ScrollView>

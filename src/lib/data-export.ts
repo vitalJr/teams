@@ -1,0 +1,280 @@
+// "Baixar meus dados" (STEP-DEL-03, FR-DEL-003, BR-DEL-014, W31): regras puras
+// do arquivo exportado. As leituras ficam em modules/export.
+
+import { DELETED_USER_NAME } from './deleted-users';
+import { UNKNOWN_CONTACT_NAME, UNSUPPORTED_MESSAGE_TEXT } from './format';
+import { compareMessages, mergeMessages } from './message-history';
+import { DELETED_MESSAGE_TEXT } from './message-delete';
+
+/** Identifica o arquivo e a versão do formato, para quem for lê-lo depois. */
+export const EXPORT_FORMAT = 'prosa-meus-dados';
+export const EXPORT_FORMAT_VERSION = 1;
+
+/** Página das leituras de mensagens: o máximo que a regra aceita (W31). */
+export const EXPORT_PAGE_SIZE = 100;
+
+/** Num grupo de que saí, só as últimas 100 até a saída (Q-DEL-6 = A). */
+export const LEFT_GROUP_MESSAGE_LIMIT = 100;
+
+/** Autor das minhas mensagens no arquivo (Q-DM-15 = A). */
+export const OWN_AUTHOR_NAME = 'Você';
+
+export const EXPORT_BUTTON_LABEL = 'Baixar meus dados';
+export const EXPORT_GENERATING_LABEL = 'Gerando arquivo…';
+export const EXPORT_BUTTON_HINT = 'Gera um arquivo com seus dados para guardar.';
+export const EXPORT_FAILED_MESSAGE =
+  'Não foi possível gerar o arquivo. Tente novamente.';
+
+export type ExportedMessageType =
+  | 'text'
+  | 'image'
+  | 'deleted'
+  | 'system'
+  | 'unsupported';
+
+/**
+ * Uma mensagem como o app a mostra: o autor só pelo nome exibido (sem uid nem
+ * e-mail), a data e hora, o texto ou a legenda e, na imagem, só a miniatura.
+ * Mensagens de sistema não têm autor: o texto já traz os nomes.
+ */
+export type ExportedMessage = {
+  author?: string;
+  sentAt: string;
+  type: ExportedMessageType;
+  text: string;
+  thumbnail?: string;
+  edited?: true;
+};
+
+export type ExportedConversation = {
+  type: 'direct' | 'group';
+  name: string;
+  archived: boolean;
+  /** Só em grupos: saí ou fui removido (o arquivo traz só as últimas 100). */
+  left?: boolean;
+  messages: ExportedMessage[];
+};
+
+export type ExportedContact = { name: string; email: string; addedAt: string };
+export type ExportedBlock = { name: string; email: string; blockedAt: string };
+export type ExportedReceivedRequest = {
+  name: string;
+  email: string;
+  receivedAt: string;
+};
+export type ExportedSentRequest = {
+  name: string;
+  email: string;
+  sentAt: string;
+};
+
+export type DataExport = {
+  format: typeof EXPORT_FORMAT;
+  version: typeof EXPORT_FORMAT_VERSION;
+  exportedAt: string;
+  profile: { name: string; email: string; photo: string | null };
+  contacts: ExportedContact[];
+  blockedUsers: ExportedBlock[];
+  requests: {
+    received: ExportedReceivedRequest[];
+    sent: ExportedSentRequest[];
+  };
+  conversations: ExportedConversation[];
+};
+
+/** Data e hora no arquivo: ISO 8601 em UTC, sem ambiguidade de fuso. */
+export const toExportDate = (timestamp: number): string =>
+  new Date(timestamp).toISOString();
+
+/** Nome do arquivo com a data local da geração, ex.: `prosa-meus-dados-2026-12-27.json`. */
+export function exportFileName(now: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(
+    now.getDate(),
+  )}`;
+  return `${EXPORT_FORMAT}-${day}.json`;
+}
+
+/** Erro interno da geração cancelada (saída da tela): não vira mensagem. */
+export class ExportCancelledError extends Error {
+  constructor() {
+    super('A geração do arquivo foi cancelada.');
+    this.name = 'ExportCancelledError';
+  }
+}
+
+export type ExportCancellation = {
+  cancel: () => void;
+  isCancelled: () => boolean;
+  /** Chamado entre as leituras: interrompe a geração cancelada. */
+  throwIfCancelled: () => void;
+};
+
+export function createExportCancellation(): ExportCancellation {
+  let isCancelled = false;
+  return {
+    cancel: () => {
+      isCancelled = true;
+    },
+    isCancelled: () => isCancelled,
+    throwIfCancelled: () => {
+      if (isCancelled) {
+        throw new ExportCancelledError();
+      }
+    },
+  };
+}
+
+type PagedMessage = { id: string; createdAt: number };
+
+/** Uma página lida: as mensagens válidas e quantos registros vieram (inclusive os descartados). */
+export type FetchedPage<M> = { messages: readonly M[]; fetchedCount: number };
+
+/**
+ * Lê o histórico inteiro de trás para a frente em páginas de `pageSize`
+ * (W31): a primeira sem cursor; as seguintes terminam na mais antiga já lida
+ * (que volta repetida e é descartada). Para quando vem menos que uma página
+ * ou nenhuma mensagem nova.
+ */
+export async function readAllPages<M extends PagedMessage>(
+  fetchPage: (cursor: M | undefined) => Promise<FetchedPage<M>>,
+  pageSize: number,
+  cancellation: ExportCancellation,
+): Promise<M[]> {
+  let collected: M[] = [];
+  let cursor: M | undefined;
+  for (;;) {
+    cancellation.throwIfCancelled();
+    const page = await fetchPage(cursor);
+    cancellation.throwIfCancelled();
+    const knownCount = collected.length;
+    collected = mergeMessages(collected, page.messages);
+    const hasNewMessages = collected.length > knownCount;
+    if (page.fetchedCount < pageSize || !hasNewMessages) {
+      return collected;
+    }
+    cursor = collected[0];
+  }
+}
+
+/**
+ * O que o usuário vê no app (Q-DEL-6 = A): sem as escondidas "para mim" e sem
+ * as de até `clearedAt` ("Apagar conversa"), em ordem cronológica.
+ */
+export function visibleMessages<M extends PagedMessage>(
+  messages: readonly M[],
+  hiddenIds: ReadonlySet<string>,
+  clearedAt: number | undefined,
+): M[] {
+  return messages
+    .filter(
+      message =>
+        !hiddenIds.has(message.id) &&
+        (clearedAt === undefined || message.createdAt > clearedAt),
+    )
+    .sort(compareMessages);
+}
+
+/** As últimas `limit` mensagens, em ordem cronológica (grupo de que saí). */
+export function lastMessages<M extends PagedMessage>(
+  messages: readonly M[],
+  limit: number,
+): M[] {
+  const sorted = [...messages].sort(compareMessages);
+  return sorted.slice(Math.max(sorted.length - limit, 0));
+}
+
+/** Autor no arquivo: "Você" para mim; para os outros, o nome que o app mostra. */
+export const exportAuthorName = (
+  senderUid: string,
+  myUid: string,
+  nameOf: (uid: string) => string,
+): string => (senderUid === myUid ? OWN_AUTHOR_NAME : nameOf(senderUid));
+
+/**
+ * Nome do outro numa conversa 1:1, como o app mostra: conta excluída →
+ * "Usuário excluído"; contato → perfil público, senão a cópia do contato;
+ * senão a cópia do meu resumo; por fim, "Contato".
+ */
+export function directPartnerName(sources: {
+  isDeleted: boolean;
+  publicName?: string;
+  contactName?: string;
+  summaryName?: string;
+}): string {
+  if (sources.isDeleted) {
+    return DELETED_USER_NAME;
+  }
+  const candidates = [
+    sources.publicName,
+    sources.contactName,
+    sources.summaryName,
+  ];
+  return (
+    candidates.find(name => name !== undefined && name.trim() !== '') ??
+    UNKNOWN_CONTACT_NAME
+  );
+}
+
+/** O mínimo de uma mensagem lida (`MessageSchema`) que o arquivo usa. */
+export type ExportSourceMessage = {
+  id: string;
+  type: string;
+  senderUid: string;
+  text: string;
+  createdAt: number;
+  image?: { thumbnail: string };
+  editedAt?: number;
+  deletedAt?: number;
+};
+
+/**
+ * Uma mensagem no formato do arquivo (BR-DEL-014): apagada para todos só como
+ * "Mensagem apagada"; imagem com a miniatura e a legenda (nunca o anexo);
+ * sistema com o texto montado pelo app (`systemText`); tipo desconhecido com o
+ * mesmo aviso da tela.
+ */
+export function toExportedMessage<M extends ExportSourceMessage>(
+  message: M,
+  context: {
+    myUid: string;
+    nameOf: (uid: string) => string;
+    systemText: (message: M) => string;
+  },
+): ExportedMessage {
+  const sentAt = toExportDate(message.createdAt);
+  if (message.type === 'system') {
+    return { sentAt, type: 'system', text: context.systemText(message) };
+  }
+  const author = exportAuthorName(
+    message.senderUid,
+    context.myUid,
+    context.nameOf,
+  );
+  if (message.deletedAt !== undefined) {
+    return { author, sentAt, type: 'deleted', text: DELETED_MESSAGE_TEXT };
+  }
+  const edited = message.editedAt === undefined ? {} : { edited: true as const };
+  if (message.type === 'text') {
+    return { author, sentAt, type: 'text', text: message.text, ...edited };
+  }
+  if (message.type === 'image') {
+    const thumbnail =
+      message.image === undefined ? {} : { thumbnail: message.image.thumbnail };
+    return {
+      author,
+      sentAt,
+      type: 'image',
+      text: message.text,
+      ...thumbnail,
+      ...edited,
+    };
+  }
+  return { author, sentAt, type: 'unsupported', text: UNSUPPORTED_MESSAGE_TEXT };
+}
+
+/** Conversas da mais recente para a mais antiga, como na aba Conversas. */
+export const byMostRecent = (
+  first: { updatedAt: number },
+  second: { updatedAt: number },
+): number => second.updatedAt - first.updatedAt;

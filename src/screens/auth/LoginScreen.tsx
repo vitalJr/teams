@@ -10,10 +10,13 @@ import {
   PasswordField,
   type TextFieldRef,
 } from '../../components/ui';
+import { useAccountDeletionState } from '../../hooks/useAccountDeletion';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { useField } from '../../hooks/useField';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { EmailSchema, PasswordSchema } from '../../modules/auth/auth.schema';
+import { ACCOUNT_DELETED_NOTICE } from '../../lib/account-deletion';
+import { dismissDeletedNotice } from '../../modules/account/account-deletion.service';
 import { signIn } from '../../modules/auth/auth.service';
 import type { RootScreenProps } from '../../navigation/types';
 
@@ -24,8 +27,16 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
   const password = useField(PasswordSchema);
   const passwordRef = useRef<TextFieldRef>(null);
   const { run, isRunning, error } = useAsyncAction(signIn);
+  // "Sua conta foi excluída." (FR-DEL-001, BR-DEL-012): some ao tocar em
+  // "Entrar" ou ao sair do Login; não some ao digitar.
+  const { hasDeletedNotice } = useAccountDeletionState();
+  const leaveTo = (screen: 'SignUp' | 'ForgotPassword') => {
+    dismissDeletedNotice();
+    navigation.navigate(screen);
+  };
 
   const handleSubmit = async () => {
+    dismissDeletedNotice();
     const isEmailValid = email.validate();
     const isPasswordValid = password.validate();
     if (!isEmailValid || !isPasswordValid) {
@@ -45,6 +56,10 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
   return (
     <FormScreen isCentered>
       <AuthBrand />
+      <InlineMessage
+        tone="info"
+        message={hasDeletedNotice ? ACCOUNT_DELETED_NOTICE : null}
+      />
       <InlineMessage tone="error" message={error} />
       <EmailField
         value={email.value}
@@ -71,7 +86,7 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
           title="Esqueceu a senha?"
           variant="text"
           size="sm"
-          onPress={() => navigation.navigate('ForgotPassword')}
+          onPress={() => leaveTo('ForgotPassword')}
         />
       </View>
       <Button
@@ -86,7 +101,7 @@ export function LoginScreen({ navigation }: RootScreenProps<'Login'>) {
           title="Criar conta"
           variant="text"
           size="sm"
-          onPress={() => navigation.navigate('SignUp')}
+          onPress={() => leaveTo('SignUp')}
         />
       </View>
     </FormScreen>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { toUserMessage } from '../lib/errors';
+import { isPermissionDenied, toUserMessage } from '../lib/errors';
+import { reportListenerDenied } from '../lib/listener-denials';
 import type { Unsubscribe } from '../lib/realtime';
 
 export type SubscriptionState<T> =
@@ -34,7 +35,12 @@ export function useSubscription<T>(
     setState({ status: 'loading' });
     return subscribe(
       data => setState({ status: 'ready', data }),
-      error => setState({ status: 'error', message: toUserMessage(error) }),
+      error => {
+        if (isPermissionDenied(error)) {
+          reportListenerDenied();
+        }
+        setState({ status: 'error', message: toUserMessage(error) });
+      },
     );
   }, [subscribe, attempt]);
 

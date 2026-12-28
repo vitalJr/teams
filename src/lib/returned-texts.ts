@@ -20,6 +20,8 @@ export type ReturnedTexts<T extends ReturnedMessage> = {
   keep: (pending: readonly T[]) => void;
   /** Tira o texto devolvido da conversa: só pode ser usado uma vez (BR-DLV-006). */
   take: (uid: string, chatId: string) => T | undefined;
+  /** Descarta todos (exclusão da conta, BR-DLV-005, S-DEL-6). */
+  clear: () => void;
 };
 
 const keyFor = (uid: string, chatId: string) => `${uid}/${chatId}`;
@@ -41,6 +43,7 @@ export function createReturnedTexts<
       byConversation.delete(key);
       return message;
     },
+    clear: () => byConversation.clear(),
   };
 }
 
