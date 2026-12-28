@@ -21,7 +21,7 @@
 //   node scripts/dev/seed-image-message.mjs --from <uid> --to <uid> [opções]
 //
 // Opções:
-//   --photo <arquivo>   foto de origem (padrão: img/teams_background.jpg)
+//   --photo <arquivo>   foto de origem (padrão: scripts/dev/fixtures/sample-photo.jpg)
 //   --caption <texto>   legenda (padrão: sem legenda)
 //   --no-attachment     não grava a imagem completa (testa o erro de download)
 //   --invalid-image     miniatura fora do formato ("Mensagem não suportada…")
@@ -46,7 +46,7 @@ const { values: options } = parseArgs({
   options: {
     from: { type: 'string' },
     to: { type: 'string' },
-    photo: { type: 'string', default: 'img/teams_background.jpg' },
+    photo: { type: 'string', default: 'scripts/dev/fixtures/sample-photo.jpg' },
     caption: { type: 'string', default: '' },
     'no-attachment': { type: 'boolean', default: false },
     'invalid-image': { type: 'boolean', default: false },
