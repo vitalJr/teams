@@ -8,15 +8,23 @@ import React, {
   type ReactNode,
 } from 'react';
 import { isPermissionDenied } from '../lib/errors';
+import { checkOwnDeletionAtSignIn } from '../modules/account/account-deletion.service';
 import { checkProfile } from '../modules/auth/auth.service';
 import { ensurePublicProfile } from '../modules/profile/profile.service';
+import { useAccountDeletionState } from './useAccountDeletion';
 import { useAuthState } from './useAuth';
 
 /**
  * Situação do perfil da conta logada (BR-SEC-004 / BR-SEC-004a):
- * `incomplete` = perfil ausente ou inválido; `error` = a leitura falhou.
+ * `incomplete` = perfil ausente ou inválido; `error` = a leitura falhou;
+ * `accountDeletion` = a exclusão da conta é dona da sessão (STEP-DEL-02).
  */
-export type ProfileStatus = 'loading' | 'complete' | 'incomplete' | 'error';
+export type ProfileStatus =
+  | 'loading'
+  | 'complete'
+  | 'incomplete'
+  | 'error'
+  | 'accountDeletion';
 
 type ProfileContextValue = {
   status: ProfileStatus;
@@ -37,6 +45,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   // e nada da conta anterior aparece por um instante.
   const [checked, setChecked] = useState<CheckedStatus | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const deletionPhase = useAccountDeletionState().phase;
 
   useEffect(() => {
     if (uid === undefined) {
@@ -44,9 +53,20 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       setChecked(null);
       return undefined;
     }
+    if (deletionPhase !== 'none') {
+      // A exclusão decide a tela; ao voltar para `none`, confere tudo de novo.
+      return undefined;
+    }
     let isActive = true;
     const check = async () => {
       try {
+        // Antes de qualquer outra leitura (write-sets, STEP-DEL-02).
+        if (await checkOwnDeletionAtSignIn(uid)) {
+          if (isActive) {
+            setChecked({ uid, status: 'accountDeletion' });
+          }
+          return;
+        }
         const result = await checkProfile(uid);
         const status = result.status === 'valid' ? 'complete' : 'incomplete';
         if (isActive) {
@@ -70,7 +90,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     return () => {
       isActive = false;
     };
-  }, [uid, attempt]);
+  }, [uid, attempt, deletionPhase]);
 
   const retry = useCallback(() => {
     setChecked(null);

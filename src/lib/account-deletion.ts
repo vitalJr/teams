@@ -1,0 +1,157 @@
+// Excluir a própria conta (STEP-DEL-02, FR-DEL-001, write-sets W30, screens.md §16.2).
+import { leaveOutcome, type MemberRecord } from './group-info';
+import { emailKey, peerUid } from './keys';
+
+export const DELETE_ACCOUNT_TITLE = 'Excluir conta';
+export const DELETE_ACCOUNT_HINT = 'Abre as informações sobre a exclusão.';
+export const WRONG_PASSWORD_MESSAGE = 'Senha incorreta.';
+export const DELETION_FAILED_MESSAGE =
+  'Não foi possível excluir sua conta. Tente novamente.';
+export const ACCOUNT_DELETED_NOTICE = 'Sua conta foi excluída.';
+
+/** Grupo em `conversations/me`, como estava no momento da leitura (passo 2). */
+export type DeletionGroup =
+  | { groupId: string; status: 'active'; members: readonly MemberRecord[] }
+  | { groupId: string; status: 'left' };
+
+/** O que o W30 precisa saber, lido logo antes (write-sets, STEP-DEL-02, passo 2). */
+export type AccountDeletionInput = {
+  myUid: string;
+  myEmail: string;
+  contactUids: readonly string[];
+  /** Quem me enviou pedido (`contactRequests/me`). */
+  receivedFromUids: readonly string[];
+  /** A quem enviei pedido (`sentRequests/me`). */
+  sentToUids: readonly string[];
+  /** Todas as chaves de `conversations/me` (1:1 e grupo). */
+  chatIds: readonly string[];
+  groups: readonly DeletionGroup[];
+  /** `serverTimestamp()`: recebido de fora para a função continuar pura. */
+  timestamp: object;
+};
+
+/** Listas próprias apagadas pelo nó inteiro (a regra exige o marcador junto). */
+const OWN_NODES = [
+  'users',
+  'publicProfiles',
+  'contacts',
+  'contactRequests',
+  'sentRequests',
+  'blocks',
+  'conversations',
+  'hiddenMessages',
+  'presence',
+  'privacySettings',
+] as const;
+
+/**
+ * W30: uma única gravação que apaga tudo o que é meu, tira minhas entradas
+ * das listas dos outros, anonimiza os resumos 1:1 deles, sai dos grupos
+ * (promovendo o mais antigo quando sou o último administrador, S-DEL-5) e
+ * grava o marcador. Nada em `messages`, `attachments` nem `chats` (Q8).
+ */
+export function buildAccountDeletionUpdate(
+  input: AccountDeletionInput,
+): Record<string, unknown> {
+  const { myUid, timestamp } = input;
+  const changes: Record<string, unknown> = {};
+  OWN_NODES.forEach(node => {
+    changes[`${node}/${myUid}`] = null;
+  });
+  changes[`userEmails/${emailKey(input.myEmail)}`] = null;
+  input.contactUids.forEach(contactUid => {
+    changes[`contacts/${contactUid}/${myUid}`] = null;
+  });
+  input.receivedFromUids.forEach(senderUid => {
+    changes[`sentRequests/${senderUid}/${myUid}`] = null;
+  });
+  input.sentToUids.forEach(targetUid => {
+    changes[`contactRequests/${targetUid}/${myUid}`] = null;
+  });
+  input.chatIds.forEach(chatId => {
+    const partnerUid = peerUid(chatId, myUid);
+    if (partnerUid !== undefined) {
+      changes[`conversations/${partnerUid}/${chatId}/name`] = null;
+      changes[`conversations/${partnerUid}/${chatId}/email`] = null;
+    }
+    changes[`chatReads/${chatId}/${myUid}`] = null;
+    // N-DEL-1: outro aparelho meu pode estar digitando.
+    changes[`typing/${chatId}/${myUid}`] = null;
+  });
+  input.groups.forEach(group => {
+    Object.assign(changes, groupExitChanges(group, myUid, timestamp));
+  });
+  changes[`deletedUsers/${myUid}`] = { deletedAt: timestamp };
+  return changes;
+}
+
+/** Saída de um grupo na exclusão: sem mensagem de sistema (BR-GRP-007). */
+function groupExitChanges(
+  group: DeletionGroup,
+  myUid: string,
+  timestamp: object,
+): Record<string, unknown> {
+  const myEntry = `chatMembers/${group.groupId}/${myUid}`;
+  if (group.status === 'left') {
+    return { [`${myEntry}/name`]: null };
+  }
+  const changes: Record<string, unknown> = {
+    [`${myEntry}/leftAt`]: timestamp,
+    [`${myEntry}/name`]: null,
+  };
+  // Mesma escolha da saída (BR-GRP-005): o ativo mais antigo, empate pelo uid.
+  const outcome = leaveOutcome(group.members, myUid);
+  if (outcome.kind === 'lastAdmin') {
+    changes[`chatMembers/${group.groupId}/${outcome.nextAdminUid}/role`] =
+      'admin';
+  }
+  return changes;
+}
+
+/** Telas do fluxo (diagrama do screens.md §16.2). */
+export type DeletionScreen =
+  | 'confirm'
+  | 'confirmFailed'
+  | 'uncertain'
+  | 'incomplete'
+  | 'login';
+
+/** O que se sabe agora sobre a exclusão, neste aparelho. */
+export type DeletionFacts = {
+  /** O W30 deste processo: `none` quando o app foi aberto de novo. */
+  write: 'none' | 'pending' | 'resolved' | 'rejected';
+  /** Passaram 10 s sem a promessa do W30 resolver (BR-DEL-013). */
+  hasTimedOut: boolean;
+  /** Pendência "incerto" guardada no aparelho (sobrevive ao fechar o app). */
+  isUncertainStored: boolean;
+  /** `deletedUsers/me` lido no servidor; `unknown` enquanto não foi lido. */
+  marker: 'unknown' | 'present' | 'absent';
+  /** Resultado do `deleteUser()` (passo 5). */
+  loginDeletion: 'none' | 'failed' | 'done';
+};
+
+/**
+ * Decide a tela pelo estado. No mesmo processo vale só a promessa do W30:
+ * o marcador lido com a gravação pendente vem do cache local (write-sets).
+ */
+export function deletionScreen(facts: DeletionFacts): DeletionScreen {
+  if (facts.loginDeletion === 'done') {
+    return 'login';
+  }
+  if (facts.write === 'resolved') {
+    return facts.loginDeletion === 'failed' ? 'incomplete' : 'confirm';
+  }
+  if (facts.write === 'rejected') {
+    return 'confirmFailed';
+  }
+  if (facts.write === 'pending') {
+    return facts.hasTimedOut ? 'uncertain' : 'confirm';
+  }
+  if (facts.marker === 'present') {
+    return 'incomplete';
+  }
+  if (facts.isUncertainStored) {
+    return facts.marker === 'absent' ? 'confirmFailed' : 'uncertain';
+  }
+  return 'confirm';
+}

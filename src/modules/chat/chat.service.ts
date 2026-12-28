@@ -642,6 +642,19 @@ function clearWhenSessionChanges(uid: string) {
 }
 
 /**
+ * Exclusão da conta (S-DEL-6, BR-DLV-005): apaga do aparelho tudo o que foi
+ * guardado do usuário, sem devolver texto: envios pendentes e com falha,
+ * textos devolvidos, mensagens guardadas para a busca e imagens da sessão.
+ */
+export function discardSessionData(): void {
+  outbox.clear();
+  returnedTexts.clear();
+  loadedMessages.clear();
+  sendRejections.clear();
+  sessionImages.clear();
+}
+
+/**
  * Guarda para a busca o que o chat com `partnerUid` mostra agora (BR-SRC-006,
  * BR-SRC-010). Ignorado se a sessão já não é de `uid` (chat ainda fechando
  * depois de sair da conta).

@@ -1,0 +1,351 @@
+// W31 — "Baixar meus dados" (FR-DEL-003, BR-DEL-014): monta no aparelho o
+// conteúdo do arquivo com o que o usuário vê no app. Só leituras.
+
+import { isArchived } from '../../lib/archive';
+import {
+  byMostRecent,
+  directPartnerName,
+  EXPORT_FORMAT,
+  EXPORT_FORMAT_VERSION,
+  LEFT_GROUP_MESSAGE_LIMIT,
+  lastMessages,
+  toExportDate,
+  toExportedMessage,
+  visibleMessages,
+  type DataExport,
+  type ExportCancellation,
+  type ExportedConversation,
+} from '../../lib/data-export';
+import { UNSUPPORTED_MESSAGE_TEXT } from '../../lib/format';
+import {
+  groupPeopleUids,
+  groupQueryStart,
+  memberDisplayName,
+} from '../../lib/group-chat';
+import { isGroupChatId, peerUid } from '../../lib/keys';
+import { systemMessageText } from '../../lib/system-messages';
+import { UserProfileSchema } from '../auth/auth.schema';
+import {
+  ConversationSchema,
+  HiddenMessagesSchema,
+  type Conversation,
+  type Message,
+} from '../chat/chat.schema';
+import {
+  BlockSchema,
+  ContactRequestSchema,
+  ContactSchema,
+  SentRequestSchema,
+  type Contact,
+} from '../contacts/contacts.schema';
+import { ChatMemberSchema, GroupSchema } from '../groups/group.schema';
+import { PublicProfileSchema } from '../profile/profile.schema';
+import {
+  createPeopleReader,
+  readActiveGroupHistory,
+  readDirectHistory,
+  readLeftGroupWindow,
+  readValue,
+  readValueIfAllowed,
+  toEntries,
+  type PeopleReader,
+} from './export-reads';
+
+/** Nome do grupo quando nem `chats` nem o resumo o trazem (caso anômalo). */
+const UNNAMED_GROUP_NAME = 'Grupo';
+
+type ExportContext = {
+  myUid: string;
+  contactsById: ReadonlyMap<string, Contact>;
+  hiddenByChat: ReadonlyMap<string, ReadonlySet<string>>;
+  people: PeopleReader;
+  cancellation: ExportCancellation;
+};
+
+/** `hiddenMessages/me` lido uma vez, inteiro, e separado por conversa. */
+function toHiddenByChat(value: unknown): Map<string, ReadonlySet<string>> {
+  const hiddenByChat = new Map<string, ReadonlySet<string>>();
+  if (value === null || typeof value !== 'object') {
+    return hiddenByChat;
+  }
+  for (const [chatId, ids] of Object.entries(value)) {
+    const parsed = HiddenMessagesSchema.safeParse(ids);
+    if (parsed.success) {
+      hiddenByChat.set(chatId, new Set(Object.keys(parsed.data)));
+    }
+  }
+  return hiddenByChat;
+}
+
+const NO_HIDDEN: ReadonlySet<string> = new Set();
+
+/** Tira das listas as pessoas com marcador de exclusão (as telas também não as mostram). */
+async function withoutDeletedPeople<T extends { id: string }>(
+  items: readonly T[],
+  people: PeopleReader,
+): Promise<T[]> {
+  const markers = await Promise.all(
+    items.map(item => people.isDeleted(item.id)),
+  );
+  return items.filter((_item, itemIndex) => !markers[itemIndex]);
+}
+
+async function exportDirectConversation(
+  conversation: Conversation,
+  partnerUid: string,
+  context: ExportContext,
+): Promise<ExportedConversation> {
+  const history = await readDirectHistory(
+    conversation.id,
+    conversation.clearedAt,
+    context.cancellation,
+  );
+  const contact = context.contactsById.get(partnerUid);
+  const [isDeleted, publicName] = await Promise.all([
+    context.people.isDeleted(partnerUid),
+    contact === undefined
+      ? Promise.resolve(undefined)
+      : context.people.publicName(partnerUid),
+  ]);
+  const name = directPartnerName({
+    isDeleted,
+    publicName,
+    contactName: contact?.name,
+    summaryName: conversation.name,
+  });
+  const messages = visibleMessages(
+    history,
+    context.hiddenByChat.get(conversation.id) ?? NO_HIDDEN,
+    conversation.clearedAt,
+  ).map(message =>
+    toExportedMessage(message, {
+      myUid: context.myUid,
+      nameOf: () => name,
+      systemText: () => UNSUPPORTED_MESSAGE_TEXT,
+    }),
+  );
+  return {
+    type: 'direct',
+    name,
+    archived: isArchived(conversation),
+    messages,
+  };
+}
+
+/** Nome exibido de cada pessoa citada no grupo, resolvido antes de montar as mensagens. */
+async function groupNames(
+  groupId: string,
+  messages: readonly Message[],
+  activeMembers: ReadonlyMap<string, { name?: string }> | null,
+  context: ExportContext,
+): Promise<Map<string, string>> {
+  const uids = groupPeopleUids(messages).filter(uid => uid !== context.myUid);
+  const entries = await Promise.all(
+    uids.map(async (uid): Promise<[string, string]> => {
+      const contact = context.contactsById.get(uid);
+      const [isDeleted, publicName, member] = await Promise.all([
+        context.people.isDeleted(uid),
+        contact === undefined
+          ? Promise.resolve(undefined)
+          : context.people.publicName(uid),
+        // Quem saiu não lê a lista inteira: cada entrada por id (W31).
+        activeMembers === null
+          ? readValueIfAllowed(`chatMembers/${groupId}/${uid}`).then(value => {
+              const parsed = ChatMemberSchema.safeParse(value);
+              return parsed.success ? parsed.data : undefined;
+            })
+          : Promise.resolve(activeMembers.get(uid)),
+      ]);
+      const name = memberDisplayName({
+        copiedName: member?.name,
+        contactName: contact?.name,
+        publicName,
+        isDeleted,
+      });
+      return [uid, name];
+    }),
+  );
+  return new Map(entries);
+}
+
+async function exportGroupConversation(
+  conversation: Conversation,
+  context: ExportContext,
+): Promise<ExportedConversation | null> {
+  const groupId = conversation.id;
+  const membership = ChatMemberSchema.safeParse(
+    await readValue(`chatMembers/${groupId}/${context.myUid}`),
+  );
+  // Sem a minha entrada a regra não deixa ler nada do grupo.
+  if (!membership.success) {
+    return null;
+  }
+  const { joinedAt, leftAt } = membership.data;
+  const start = groupQueryStart(joinedAt, conversation.clearedAt);
+  const group = GroupSchema.safeParse(await readValue(`chats/${groupId}`));
+  const hasLeft = leftAt !== undefined;
+
+  const history = hasLeft
+    ? lastMessages(
+        await readLeftGroupWindow(groupId, start, leftAt),
+        LEFT_GROUP_MESSAGE_LIMIT,
+      )
+    : await readActiveGroupHistory(groupId, start, context.cancellation);
+  context.cancellation.throwIfCancelled();
+  const visible = visibleMessages(
+    history,
+    context.hiddenByChat.get(groupId) ?? NO_HIDDEN,
+    conversation.clearedAt,
+  );
+  const activeMembers = hasLeft
+    ? null
+    : new Map(
+        toEntries(await readValue(`chatMembers/${groupId}`), ChatMemberSchema).map(
+          member => [member.id, member],
+        ),
+      );
+  const names = await groupNames(groupId, visible, activeMembers, context);
+  const nameOf = (uid: string) => names.get(uid) ?? '';
+  return {
+    type: 'group',
+    name: group.success
+      ? group.data.name
+      : conversation.name ?? UNNAMED_GROUP_NAME,
+    archived: isArchived(conversation),
+    left: hasLeft,
+    messages: visible.map(message =>
+      toExportedMessage(message, {
+        myUid: context.myUid,
+        nameOf,
+        systemText: system =>
+          systemMessageText(system, context.myUid, nameOf).text,
+      }),
+    ),
+  };
+}
+
+async function exportConversations(
+  conversations: readonly Conversation[],
+  context: ExportContext,
+): Promise<ExportedConversation[]> {
+  const exported: ExportedConversation[] = [];
+  // Uma conversa por vez: o histórico de cada uma já é lido em sequência e
+  // a geração cancelada para logo.
+  for (const conversation of [...conversations].sort(byMostRecent)) {
+    context.cancellation.throwIfCancelled();
+    const partnerUid = peerUid(conversation.id, context.myUid);
+    if (partnerUid !== undefined) {
+      exported.push(
+        await exportDirectConversation(conversation, partnerUid, context),
+      );
+    } else if (isGroupChatId(conversation.id)) {
+      const group = await exportGroupConversation(conversation, context);
+      if (group !== null) {
+        exported.push(group);
+      }
+    }
+  }
+  return exported;
+}
+
+/**
+ * Lê tudo o que entra no arquivo (BR-DEL-014). Qualquer leitura que falha
+ * rejeita a geração inteira; nada é gravado no banco.
+ */
+export async function collectMyData(
+  myUid: string,
+  cancellation: ExportCancellation,
+  now: Date = new Date(),
+): Promise<DataExport> {
+  const [
+    userValue,
+    publicProfileValue,
+    contactsValue,
+    blocksValue,
+    receivedValue,
+    sentValue,
+    conversationsValue,
+    hiddenValue,
+  ] = await Promise.all([
+    readValue(`users/${myUid}`),
+    readValue(`publicProfiles/${myUid}`),
+    readValue(`contacts/${myUid}`),
+    readValue(`blocks/${myUid}`),
+    readValue(`contactRequests/${myUid}`),
+    readValue(`sentRequests/${myUid}`),
+    readValue(`conversations/${myUid}`),
+    readValue(`hiddenMessages/${myUid}`),
+  ]);
+  cancellation.throwIfCancelled();
+
+  const people = createPeopleReader();
+  const user = UserProfileSchema.safeParse(userValue);
+  const publicProfile = PublicProfileSchema.safeParse(publicProfileValue);
+  const [contacts, blocks, received, sent] = await Promise.all([
+    withoutDeletedPeople(toEntries(contactsValue, ContactSchema), people),
+    withoutDeletedPeople(toEntries(blocksValue, BlockSchema), people),
+    withoutDeletedPeople(toEntries(receivedValue, ContactRequestSchema), people),
+    withoutDeletedPeople(toEntries(sentValue, SentRequestSchema), people),
+  ]);
+  const contactNames = await Promise.all(
+    contacts.map(contact => people.publicName(contact.id)),
+  );
+  const receivedNames = await Promise.all(
+    received.map(request => people.publicName(request.id)),
+  );
+  const sentNames = await Promise.all(
+    sent.map(request => people.publicName(request.id)),
+  );
+  cancellation.throwIfCancelled();
+
+  const conversations = await exportConversations(
+    toEntries(conversationsValue, ConversationSchema),
+    {
+      myUid,
+      contactsById: new Map(contacts.map(contact => [contact.id, contact])),
+      hiddenByChat: toHiddenByChat(hiddenValue),
+      people,
+      cancellation,
+    },
+  );
+
+  return {
+    format: EXPORT_FORMAT,
+    version: EXPORT_FORMAT_VERSION,
+    exportedAt: now.toISOString(),
+    profile: {
+      name: publicProfile.success
+        ? publicProfile.data.name
+        : user.success
+        ? user.data.name
+        : '',
+      email: user.success ? user.data.email : '',
+      photo: publicProfile.success ? publicProfile.data.photo ?? null : null,
+    },
+    contacts: contacts
+      .map((contact, contactIndex) => ({
+        name: contactNames[contactIndex] ?? contact.name,
+        email: contact.email,
+        addedAt: toExportDate(contact.createdAt),
+      }))
+      .sort((first, second) => first.name.localeCompare(second.name)),
+    blockedUsers: blocks.map(block => ({
+      name: block.name,
+      email: block.email,
+      blockedAt: toExportDate(block.createdAt),
+    })),
+    requests: {
+      received: received.map((request, requestIndex) => ({
+        name: receivedNames[requestIndex] ?? request.name,
+        email: request.email,
+        receivedAt: toExportDate(request.createdAt),
+      })),
+      sent: sent.map((request, requestIndex) => ({
+        name: sentNames[requestIndex] ?? request.name ?? '',
+        email: request.email,
+        sentAt: toExportDate(request.createdAt),
+      })),
+    },
+    conversations,
+  };
+}

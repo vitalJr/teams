@@ -78,6 +78,10 @@ jest.mock('firebase/auth', () => ({
     },
   ),
 }));
+const mockDeleteExportFiles = jest.fn();
+jest.mock('../src/modules/export/export-file.service', () => ({
+  deleteExportFiles: () => mockDeleteExportFiles(),
+}));
 jest.mock('../src/config/firebase', () => ({
   auth: require('../test-utils/firebaseMocks').mockAuth,
   db: {},
@@ -366,6 +370,23 @@ describe('subscribeMyProfile', () => {
     });
     subscribeMyProfile('ana', jest.fn(), onError);
     expect(onError).toHaveBeenCalledWith(readError);
+  });
+});
+
+describe('signOut (Q-DEL-8 = B)', () => {
+  it('should delete the exported data file after signing out', async () => {
+    mockDeleteExportFiles.mockClear();
+    await signOut();
+    expect(mockDeleteExportFiles).toHaveBeenCalledTimes(1);
+  });
+
+  it('should keep the file when the sign-out fails', async () => {
+    mockDeleteExportFiles.mockClear();
+    const { signOut: firebaseSignOut } = jest.requireMock('firebase/auth');
+    firebaseSignOut.mockRejectedValueOnce(new Error('network'));
+
+    await expect(signOut()).rejects.toThrow('network');
+    expect(mockDeleteExportFiles).not.toHaveBeenCalled();
   });
 });
 

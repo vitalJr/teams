@@ -697,9 +697,11 @@ describe('conta excluída («ALIVE»)', () => {
     );
   });
 
-  // STEP-DEL-01 (rules-design §26, rules-tests §11.1): the marker is readable by
-  // signed-in users; writing stays closed until STEP-DEL-02.
-  it('should deny writing the deletedUsers marker from the app until STEP-DEL-02', async () => {
+  // STEP-DEL-01/02 (rules-design §26 and §27): the marker is readable by
+  // signed-in users; only the owner writes it, once, together with the
+  // clean-up (W30, rules-tests §11.2).
+  it('should deny writing the deletedUsers marker for someone else or without the clean-up', async () => {
+    await seedUsers();
     await markDeleted(BOB);
     await assertFails(db(EVE).ref(`deletedUsers/${ALICE.uid}`).set({ deletedAt: NOW }));
     await assertFails(db(ALICE).ref(`deletedUsers/${ALICE.uid}`).set({ deletedAt: NOW }));

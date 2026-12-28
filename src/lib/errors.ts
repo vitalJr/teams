@@ -25,6 +25,7 @@ export type AppErrorCode =
   | 'photo-unusable'
   | 'image-unavailable'
   | 'image-unusable'
+  | 'account-deletion-failed'
   | 'validation'
   | 'unexpected';
 

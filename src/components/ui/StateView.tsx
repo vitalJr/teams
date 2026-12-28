@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import {
   iconSize,
@@ -25,9 +25,31 @@ type StateViewProps = {
   action?: StateAction;
   /** Ação de texto abaixo da principal (ex.: "Sair"). */
   secondaryAction?: StateAction;
-  /** `error` usa as cores de erro no círculo do ícone. */
-  tone?: 'primary' | 'error';
+  /** Cores do círculo do ícone: `error` e `warning` usam os pares de cada tom. */
+  tone?: StateTone;
   actionVariant?: ButtonVariant;
+  /** Linha de status no lugar da ação: spinner + texto (ex.: "Verificando…"). */
+  status?: string;
+  /** `alert`: o título é anunciado ao aparecer (ex.: Resultado incerto). */
+  titleRole?: 'header' | 'alert';
+};
+
+type StateTone = 'primary' | 'error' | 'warning';
+
+const circleColors = (colors: ColorTokens, tone: StateTone) => {
+  if (tone === 'error') {
+    return { background: colors.errorContainer, icon: colors.onErrorContainer };
+  }
+  if (tone === 'warning') {
+    return {
+      background: colors.warningContainer,
+      icon: colors.onWarningContainer,
+    };
+  }
+  return {
+    background: colors.primaryContainer,
+    icon: colors.onPrimaryContainer,
+  };
 };
 
 /** Base do `EmptyState` e do `ErrorState`: ícone, título, descrição e ação. */
@@ -39,25 +61,34 @@ export function StateView({
   secondaryAction,
   tone = 'primary',
   actionVariant = 'filled',
+  status,
+  titleRole = 'header',
 }: StateViewProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
-  const isError = tone === 'error';
+  const circle = circleColors(colors, tone);
 
   return (
     <View style={styles.container}>
-      <View style={[styles.circle, isError && styles.circleError]}>
-        <Ionicons
-          name={icon}
-          size={iconSize.hero}
-          color={isError ? colors.onErrorContainer : colors.onPrimaryContainer}
-        />
+      <View style={[styles.circle, { backgroundColor: circle.background }]}>
+        <Ionicons name={icon} size={iconSize.hero} color={circle.icon} />
       </View>
-      <Text accessibilityRole="header" style={styles.title}>
+      <Text accessibilityRole={titleRole} style={styles.title}>
         {title}
       </Text>
       {description !== undefined && (
         <Text style={styles.description}>{description}</Text>
+      )}
+      {status !== undefined && (
+        <View
+          style={styles.status}
+          accessible
+          accessibilityLabel={status}
+          accessibilityLiveRegion="polite"
+        >
+          <ActivityIndicator size="small" color={colors.onSurfaceVariant} />
+          <Text style={styles.statusText}>{status}</Text>
+        </View>
       )}
       {action !== undefined && (
         <View style={styles.action}>
@@ -100,10 +131,8 @@ const createStyles = (c: ColorTokens) =>
       borderRadius: radius.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: c.primaryContainer,
       marginBottom: spacing.sm,
     },
-    circleError: { backgroundColor: c.errorContainer },
     title: { ...typography.title, color: c.onSurface, textAlign: 'center' },
     description: {
       ...typography.bodySmall,
@@ -111,4 +140,11 @@ const createStyles = (c: ColorTokens) =>
       textAlign: 'center',
     },
     action: { marginTop: spacing.sm },
+    status: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      marginTop: spacing.sm,
+    },
+    statusText: { ...typography.labelSmall, color: c.onSurfaceVariant },
   });

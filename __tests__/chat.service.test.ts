@@ -27,6 +27,7 @@ import {
   getSessionImage,
   getLoadedMessagesSnapshot,
   getSendRejectionsSnapshot,
+  discardSessionData,
   getOutboxState,
   isMessageBy,
   isMessageOnServer,
@@ -221,6 +222,19 @@ describe('sendMessage', () => {
 
       await expect(takeReturnedText('bia', true)).resolves.toBeNull();
       await expect(takeReturnedText('bia', false)).resolves.toBeNull();
+    });
+
+    it('should discard pending and returned texts for good when the account is deleted', async () => {
+      await sendPending('bia', ['pendente']);
+      signOutAndBackIn('ana');
+      await sendPending('caio', ['outra']);
+
+      discardSessionData();
+      signOutAndBackIn('ana');
+
+      expect(outboxMessages()).toEqual([]);
+      await expect(takeReturnedText('bia', false)).resolves.toBeNull();
+      await expect(takeReturnedText('caio', false)).resolves.toBeNull();
     });
 
     it('should not return a message that reached the server before signing out', async () => {
