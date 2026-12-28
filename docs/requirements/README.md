@@ -1,7 +1,7 @@
 # Teams — índice de requisitos
 
-> Atualizado em 2026-12-27. Responsável: `business-analyst-senior`.
-> **Status: fases 1 a 4 concluídas e renovação de design completa (STEP-DSG-01 a 12)**: STEP-DSG-12 concluído em 2026-12-28 (PR #78 mergeado, `master` f32555b; 1855 testes). Fase 4: STEP-DEL-01 (PR #75), STEP-DEL-02 e 03 (PR #76, merge e42598e), STEP-DSG-11 (concluído em 2026-12-28); regras no ar em `teams-fc3ac` iguais ao `master`. Sem perguntas em aberto. **Nada resta a fazer nos documentos:** o STEP-REQ-02 (expiração de 30 dias e intervalo de 7 dias após recusa) foi **cancelado** em 2026-12-28 por decisão do usuário. Limitações aceitas continuam registradas (por exemplo L-PRS-1, L-MSG-2, L-DEL-1 a 4).
+> Atualizado em 2026-12-28. Responsável: `business-analyst-senior`.
+> **Status (2026-12-28): fase 5 planejada.** Fases 1 a 4 e renovação de design (STEP-DSG-01 a 12) concluídas (`master` 37739fa, PR #79). Nova fase 5: [portfolio-and-ci](portfolio-and-ci/README.md) (STEP-QLT-01 e 02, P-01 e P-02, pronto para desenvolvimento) e depois a [área social](social/README.md) inspirada no Orkut (STEP-SOC-00 a 10). **Perguntas em aberto:** Q-SOC-2 (confirmar S-SOC-1 a 14; bloqueia o STEP-SOC-01) e Q-SOC-1 (bloqueia só o STEP-SOC-09). Propostas P-03 a P-10 não decididas ([proposals](proposals/2026-12-28-pos-fase-4.md)). STEP-REQ-02 cancelado em 2026-12-28. Limitações aceitas continuam registradas (por exemplo L-PRS-1, L-MSG-2, L-DEL-1 a 4).
 
 ## 1. Contexto e restrições
 
@@ -64,12 +64,15 @@ A linha de base do comportamento atual está em [`current/`](current/README.md) 
 | 3 | #15 | Imagens comprimidas (reduzida) | [attachments](attachments/README.md) | **Concluído** em 2026-12-18: STEP-ATT-01 (PR #59), STEP-ATT-02 e 03 (PR #60, 7b64aeb) e correção do rótulo do visualizador (PR #61, b475811), no `master` |
 | 3 | novo (2026-12-18) | Seletor de emojis no chat, como no WhatsApp | [emoji-picker](emoji-picker/README.md) | **Cancelado** em 2026-12-18 (emojis já vêm do teclado do aparelho; achados em L-DLV-4) |
 | 4 | #1 | Exclusão de conta | [account-deletion](account-deletion/README.md) | **Concluído** em 2026-12-28: STEP-DEL-01 (PR #75, f5f9154), STEP-DEL-02 e 03 (PR #76, e42598e), STEP-DSG-11 (revisão visual); regras publicadas |
+| 5 | P-01, P-02 | README do portfólio e CI | [portfolio-and-ci](portfolio-and-ci/README.md) | Pronto para desenvolvimento (2026-12-28) |
+| 5 | novo (2026-12-28) | Área social inspirada no Orkut | [social](social/README.md) | Requisitos escritos; aguarda Q-SOC-2 (e Q-SOC-1 para o SOC-09) |
 
 **Por que esta ordem:**
 - **Fase 1 — chat do dia a dia.** É o que mais aparece para quem avalia o portfólio. A estrutura de dados de grupos vem primeiro porque não lidas, presença e edição dependem da chave das conversas.
 - **Fase 2 — contatos, conta e perfil.** A tela Minha conta (ACS) reúne perfil, bloqueados e, mais tarde, a exclusão.
 - **Fase 3 — recursos avançados.**
 - **Fase 4 — exclusão de conta.** Depende de pedidos, contatos, grupos e perfil, porque precisa limpar todos eles.
+- **Fase 5 — portfólio, CI e área social.** Primeiro README e CI (13A), que protegem a grande mudança de regras da área social.
 
 **O que ficou fora do escopo por custo:** push com o app fechado (iOS e Android); foto de perfil em alta resolução; anexos que não sejam imagem (documentos, áudio, vídeo); prazo de 30 dias para desistir da exclusão.
 
@@ -257,6 +260,31 @@ fase 3 ── DEL-01 ── DEL-02 ── DEL-03 ── DSG-11 (revisão) ──
 
 **Regressão em todo passo (RG):** a mesma da §4.1, mais o que cada passo lista em "O que deve continuar funcionando".
 
+### 4.6 Ordem de implementação da fase 5
+
+Pedidos do usuário em 2026-12-28: "o que tem para ser feito mais neste projeto do que foi planejado" (propostas P-01 a P-10, [proposals](proposals/2026-12-28-pos-fase-4.md)) e a área social inspirada no Orkut. Decisões em [social §14](social/README.md#14-registro-de-decisões) e [portfolio-and-ci §14](portfolio-and-ci/README.md#14-registro-de-decisões). Mesmas regras da §4.1. Pré-requisito: fase 4 concluída. **Cada passo SOC inclui a sua parte da exclusão de conta e da exportação (BR-SOC-014, 015).**
+
+| Onda | Passos (paralelos dentro da onda) | Depende de | Dados (DM) | Bloqueado por |
+|---|---|---|---|---|
+| 20 | STEP-QLT-01 (README e as-is) · STEP-QLT-02 (CI) | fase 4 | — | — |
+| 21 | STEP-SOC-00 (modelo de dados DM-15 e direção visual; só documentos) | onda 20 | DM-15 (desenho) | Q-SOC-2 |
+| 22 | STEP-SOC-01 (perfil rico e perfil social) | SOC-00 | DM-15 | — |
+| 23 | STEP-SOC-02 (recados) · STEP-SOC-03 (depoimentos) · STEP-SOC-08 (visitantes) | SOC-01 | DM-15 | — |
+| 24 | STEP-SOC-04 (postagens, Novidades, aba nova) | SOC-01 | DM-15 | — |
+| 25 | STEP-SOC-05 (curtidas) · STEP-SOC-06 (comentários) · STEP-SOC-07 (Fotos) | SOC-04 | DM-15 (SOC-07 sem dado novo) | — |
+| 26 | STEP-SOC-09 (denúncia) | SOC-02, 03, 04, 06 | DM-15 | Q-SOC-1 |
+| 27 | STEP-SOC-10 (revisão visual final e README) | SOC-01 a 09 | — | — |
+
+**Ordem sequencial recomendada:** QLT-01 → QLT-02 → SOC-00 → SOC-01 → SOC-02 → SOC-03 → SOC-04 → SOC-05 → SOC-06 → SOC-07 → SOC-08 → SOC-09 → SOC-10. Motivo: CI antes da maior mudança de regras desde a fase 3; perfil como base; textos antes de fotos; feed e fotos (cota) antes do que se apoia neles; visitas e denúncia, mais sensíveis, no fim.
+
+**Para o `data-architect-nosql-senior` (DM-15, no STEP-SOC-00):** caminhos e regras de todas as entidades de [social §8](social/README.md#8-dados) com a leitura da BR-SOC-001 (contato mútuo, bloqueio nos dois sentidos, BR-DEL-011); estratégia das Novidades (gravar uma entrada por contato na postagem ou ler sob demanda; confirma ou derruba a S-SOC-4); contadores conferidos pelas regras (curtidas, comentários, fotos ≤ 50); intervalos mínimos com `now` (S-SOC-7); nome do autor copiado; visitas recíprocas (as duas configurações conferidas na gravação) e apagamento ao desligar; denúncia sem leitura e gravada junto com o bloqueio; aprovação de depoimento só se o texto não mudou; índices para exclusão e exportação; W30 ampliado (tamanho com 500 contatos e 50 postagens); estimativa de cota (1 GB e 10 GB/mês) com a prévia de 480 px / 40 KB (S-SOC-5); plano de testes de regras por passo.
+
+**Para o `ui-designer-senior` (no STEP-SOC-00, revisão no STEP-SOC-10):** direção visual inspirada no Orkut e diferente do Instagram (perfil como página com seções, lista de Novidades em vez de grade de fotos), dentro do design system atual (temas claro e escuro, acessibilidade); nome, ícone e posição da aba nova (14A); telas: perfil social (meu e do contato), edição do perfil rico, recados, depoimentos (escrever, editar, pendentes, aprovar), nova postagem, Novidades com "Novas postagens", postagem com curtidas e comentários, lista de quem curtiu, Fotos e visualizador, Visitantes recentes e a chave em Privacidade com o texto de consentimento, Denunciar (motivos e confirmação), estados vazios, erros e textos das faixas de aviso.
+
+**Custo (Spark, Expo Go):** sem serviço pago nem build nativo. Pontos a acompanhar: fotos de postagens (até 50 por pessoa, ≈ 9,5 MB), escrita por postagem (até ~500 caminhos com 500 contatos) e download das Novidades (só prévias).
+
+**Regressão em todo passo (RG):** a da §4.1, mais o que cada passo lista em "O que deve continuar funcionando".
+
 ## 5. Funcionalidades reduzidas pelo custo zero
 
 | Prop. | Como ficou |
@@ -312,7 +340,9 @@ Situação em 2026-12-27: onda 16 concluída e STEP-GRP-03 aprovado. Revisão do
 
 **STEP-DEL-03 (2026-12-27):** Q-DEL-8 = B (arquivo exportado apagado na próxima exportação, ao sair ou na exclusão) e S-DEL-12 confirmada ("seguir as recomendações"). **Não há perguntas em aberto.**
 
-**2026-12-28:** STEP-REQ-02 cancelado pelo usuário; não há perguntas em aberto nem trabalho pendente nos requisitos.
+**2026-12-28:** STEP-REQ-02 cancelado pelo usuário.
+
+**Fase 5 (2026-12-28):** abertas **Q-SOC-1** (denúncias na exclusão de conta; bloqueia só o STEP-SOC-09) e **Q-SOC-2** (confirmar S-SOC-1 a 14; bloqueia o STEP-SOC-01) em [social §15](social/README.md#15-perguntas-em-aberto). STEP-QLT-01 e 02 sem perguntas. P-03 a P-10 aguardam decisão do usuário (não bloqueiam nada).
 
 ## 8. Suposições (todas confirmadas em 2026-12-10, Q16 = A)
 
@@ -429,3 +459,5 @@ Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora d
 | 2026-12-28 | **STEP-DSG-11 implementado (DSG)** | Revisão do `ui-designer-senior`: 3 desvios menores e 1 detalhe; decisão do dono: "sim , pode corrigir". Corrigidos; 1848 testes, tsc e lint limpos; teste do dono aprovado ("testei pode fazer o commit e abrir o pr"). Fase 4 concluída com o merge do PR. Próximo: STEP-DSG-12, com o aval do usuário. Nenhuma regra alterada. |
 | 2026-12-28 | **Fase 4 concluída; STEP-DSG-12 implementado (DSG)** | STEP-DSG-11 concluído (PR mergeado). STEP-DSG-12 (limpeza final) implementado: imagens antigas apagadas, `SearchField` com 48 sem `hitSlop`, `StateView`, `NewMessagesButton`, `NoticeBanner`; 1855 testes; confirmado pelo UI; teste do dono aprovado ("testei pode fazer o commit"). Com o merge do PR, fases 1 a 4 e STEP-DSG-01 a 12 completos. Fica só o STEP-REQ-02 no backlog (adiado em 2026-12-14). Nenhuma regra alterada. |
 | 2026-12-28 | **STEP-DSG-12 concluído; STEP-REQ-02 cancelado (DSG, REQ)** | PR #78 mergeado (`master` f32555b): STEP-DSG-12 e a renovação de design concluídos. Decisão do usuário sobre o STEP-REQ-02: "não vou fazer essas alterações", "poe cancelar nos requistos". Cancelados FR-REQ-006, BR-REQ-005, BR-REQ-007, BR-REQ-009 e `declinedRequests` ([contact-requests](contact-requests/README.md)). Nada resta a fazer nos requisitos. |
+| 2026-12-28 | **Propostas pós-fase 4 (P-01 a P-10)** | Pedido do usuário: "o que tem para ser feito mais neste projeto do que foi planejado". Propostas em [proposals/2026-12-28-pos-fase-4.md](proposals/2026-12-28-pos-fase-4.md). Aprovadas P-01 e P-02 (13A), README em inglês; P-03 a P-10 não decididas. Criado [portfolio-and-ci](portfolio-and-ci/README.md) (STEP-QLT-01 e 02). |
+| 2026-12-28 | **Fase 5 — área social inspirada no Orkut (SOC)** | Respostas do usuário: "1A 2A 3A 4A 5B 6A 7A 8A 9B 10A 12A 13A 14A", "6 limite por pessoa 50 fotos.", "11A". Só contatos; perfil + Novidades; sem comunidades, avaliações e fã; visitantes opt-in e recíprocos; 1 foto por postagem e 50 por pessoa; álbum automático; não contato com nome e iniciais; denúncia que esconde, bloqueia e grava para o console; exclusão apaga todo o conteúdo social; 1 depoimento por autor com nova aprovação ao editar; curtidas só em postagens; README e CI antes; aba nova. Criado [social](social/README.md) (FR-SOC-001 a 017, BR-SOC-001 a 016, STEP-SOC-00 a 10) e a §4.6 (ondas 20 a 27). Abertas Q-SOC-1 e Q-SOC-2. |
