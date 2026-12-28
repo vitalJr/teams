@@ -2,7 +2,7 @@
 
 > Para `rules-tests/database.rules.test.mts` (emulador, projeto `demo-teams`). Personagens: **Alice** e **Bob** (contatos), **Eve** (atacante, logada), **Carol** (contato de Alice, não de Bob), **anônimo** (sem login). `NOW = { '.sv': 'timestamp' }`.
 > ✅ = deve passar (`assertSucceeds`), ❌ = deve falhar (`assertFails`). Cada linha é um teste com nome descritivo em inglês (AGENTS.md §12).
-> Datas antigas são semeadas com `withSecurityRulesDisabled` (ex.: `createdAt: Date.now() - 31 dias`). Na fase 2 elas servem para provar que **não há expiração** (expiração e intervalo após recusa adiados em 2026-12-14; casos no §12).
+> Datas antigas são semeadas com `withSecurityRulesDisabled` (ex.: `createdAt: Date.now() - 31 dias`). Na fase 2 elas servem para provar que **não há expiração** (expiração e intervalo após recusa cancelados em 2026-12-28; §12).
 
 ## 0. Premissas da plataforma (fazer primeiro)
 
@@ -678,18 +678,6 @@ Contexto de Alice com `{ email: 'alice@x.com' }` no token (o `.validate` do marc
 
 Sem mudança de regras: nenhum arquivo novo. As consultas do W31 já são cobertas (§5, §9.1: 1:1 com `startAt`, grupo ativo paginado, quem saiu só `endAt(leftAt)` com `limitToLast <= 100`; `limitToLast` acima de 100 negado). Testar o formato do arquivo com testes unitários do app (MOB).
 
-## 12. Backlog: STEP-REQ-02 (adiado em 2026-12-14)
+## 12. STEP-REQ-02: **Cancelado em 2026-12-28** (decisão do usuário; contact-requests: FR-REQ-006, BR-REQ-005, 007 e 009 canceladas)
 
-Fora da fase 2. Não implementar até o STEP-REQ-02 ser retomado; nessa hora, alguns casos da §3 mudam (ex.: sobrescrever o próprio pedido passa a ser permitido quando vencido).
-
-| Caso | Esperado |
-|---|---|
-| Remetente com `sentRequests` vencido (> 30 dias) lê o perfil | ❌ |
-| Pedido cruzado com o inverso vencido | ✅ |
-| Sobrescrever pedido próprio pendente (< 30 dias) / vencido | ❌ / ✅ |
-| Pedido com recusa há 6 dias / há 7 dias e 1 min | ❌ / ✅ |
-| Destinatário recusa (W5) gravando `declinedAt = now` | ✅ |
-| Remetente lê ou grava `declinedRequests/{destinatário}` | ❌ |
-| Aceitar pedido vencido | ❌ |
-| Bloqueado tenta novo pedido sobrescrevendo o próprio vencido | ❌ |
-| Limpeza tardia (W7) de pedido vencido apaga os dois lados do par | ✅ |
+Os casos de expiração de 30 dias, intervalo de 7 dias após a recusa e `declinedRequests` foram retirados. Nada a implementar. Os casos da §3 continuam valendo como estão (pedido pendente nunca é sobrescrito, com qualquer idade). Os comentários que citam `declinedRequests` em `rules-tests/database.rules.test.mts` (:727, :1234) são só registro e não precisam de mudança.

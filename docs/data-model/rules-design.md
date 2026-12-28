@@ -5,7 +5,7 @@
 
 ## 1. Macros
 
-Constantes: 60 min = `3600000`, 15 min = `900000`. Reservadas para o STEP-REQ-02 (adiado em 2026-12-14, §4.1): 30 dias = `2592000000`, 7 dias = `604800000`.
+Constantes: 60 min = `3600000`, 15 min = `900000`. (As constantes de 30 e 7 dias do STEP-REQ-02 saíram: passo cancelado em 2026-12-28, §4.1.)
 
 | Macro | Expressão | Uso |
 |---|---|---|
@@ -54,7 +54,7 @@ Toda regra de nó termina com `"$other": { ".validate": false }`.
 }},
 
 "publicProfiles": { "$uid": {             // implementado no STEP-PRF-01 (§13)
-  ".read": "auth != null && (auth.uid === $uid || (root.child('contacts').child(auth.uid).child($uid).exists() && root.child('contacts').child($uid).child(auth.uid).exists()) || root.child('contactRequests').child(auth.uid).child($uid).exists() || root.child('sentRequests').child(auth.uid).child($uid).exists())",   // contato nos dois lados; sem limite de idade (expiração adiada, STEP-REQ-02)
+  ".read": "auth != null && (auth.uid === $uid || (root.child('contacts').child(auth.uid).child($uid).exists() && root.child('contacts').child($uid).child(auth.uid).exists()) || root.child('contactRequests').child(auth.uid).child($uid).exists() || root.child('sentRequests').child(auth.uid).child($uid).exists())",   // contato nos dois lados; sem limite de idade (expiração cancelada em 2026-12-28)
   ".write": "auth != null && auth.uid === $uid && (!newData.exists() || «ALIVE»)",
   ".validate": "newData.hasChildren(['name','updatedAt']) && newData.child('updatedAt').val() === now",   // toda alteração do nó renova updatedAt
   "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60 && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ') && newData.val() === «NR(3)».child('users').child($uid).child('name').val()" },
@@ -85,7 +85,7 @@ Notas: o remetente lê o perfil do destinatário enquanto o próprio `sentReques
 
 > **Fase 1 (STEP-SEC-01, implementado em `database.rules.json`):** só as linhas de remetente, `«ALIVE»`, destinatário existe, `deletedUsers` do destinatário e contatos (nos dois sentidos), mais `!root.child('contactRequests').child($fromUid).child($toUid).exists()` **sem prazo**. Sem `sentRequests` no `.validate` e **sem** `!data.exists()`: hoje o remetente consegue sobrescrever o próprio pedido pendente (que ganha `createdAt = now`). Isso passa a ser negado no STEP-REQ-01.
 >
-> **Fase 2 (revisado em 2026-12-14):** STEP-REQ-01 acrescenta `!data.exists()`, o par com `sentRequests` (criação e exclusão) e a regra de `sentRequests`; STEP-CON-02 acrescenta as duas linhas de `blocks` (texto exato em §12). Prazos e `declinedRequests` ficam para o STEP-REQ-02 (§4.1).
+> **Fase 2 (revisado em 2026-12-14):** STEP-REQ-01 acrescenta `!data.exists()`, o par com `sentRequests` (criação e exclusão) e a regra de `sentRequests`; STEP-CON-02 acrescenta as duas linhas de `blocks` (texto exato em §12). Prazos e `declinedRequests` não existem: STEP-REQ-02 cancelado em 2026-12-28 (§4.1).
 >
 > **STEP-REQ-01 implementado em `database.rules.json` (2026-12-14):** `«REQ_CREATE_OK»` sem as linhas de `blocks`, o par nos dois `.validate` e nas duas exclusões, e `«SENT_DELETE_OK»` como abaixo. **Não** entraram os `.write` dos nós pai (`contactRequests/$toUid` e `sentRequests/$fromUid`, "limpar tudo"): são da exclusão de conta (fase 4). Limite conhecido: apagar um caminho que não existe é sempre aceito (`!data.exists()`, necessário para o W9), então cancelar depois de um aceite passa sem efeito; quem mostra "Este pedido não está mais pendente." é o app (write-sets W4/W5).
 
@@ -134,33 +134,9 @@ Par `contactRequests` ⇄ `sentRequests`:
 - **Exclusão:** apagar um lado exige o outro ausente no estado novo. Por isso o destinatário só apaga o `sentRequests` do remetente junto com o próprio recebido (W5 recusar, W6 aceitar, W9 bloquear), e um W9 que apaga o recebido mas deixa o `sentRequests` do bloqueado é negado (BR-CON-007). A regra de `sentRequests` não exige `blocks`: a recusa (W5) usa o mesmo caminho sem bloquear. Terceiros não passam em nenhum ramo.
 - **Exclusão de conta (W30, fase 4):** `contactRequests/me = null` e `sentRequests/me = null` usam a regra do nó pai (dono apaga a lista inteira), que não passa pelos ramos acima; as entradas nas listas dos outros (`sentRequests/{r}/me`, `contactRequests/{t}/me`) saem junto, então o par continua fechado. Esses ramos do nó pai **não** entram no STEP-REQ-01 (não existem hoje em `database.rules.json`); na fase 4, exigir também o marcador no estado novo (`«NR(2)».child('deletedUsers').child(auth.uid).exists()`), para o atalho não servir para apagar recebidos sem apagar o par fora da exclusão de conta.
 
-```jsonc
-// [Adiado em 2026-12-14, STEP-REQ-02] Desenho mantido para quando o intervalo após recusa voltar. Não implementar na fase 2.
-"declinedRequests": { "$toUid": {
-  ".read":  "auth != null && auth.uid === $toUid",
-  ".write": "auth != null && auth.uid === $toUid && (!newData.exists() || «ALIVE»)",
-  "$fromUid": {
-    ".validate": "newData.hasChildren(['declinedAt']) && $fromUid !== $toUid",
-    "declinedAt": { ".validate": "newData.val() === now" },
-    "$other": { ".validate": false }
-  }
-}}
-```
+### 4.1 STEP-REQ-02: **Cancelado em 2026-12-28** (decisão do usuário; contact-requests: FR-REQ-006, BR-REQ-005, 007 e 009 canceladas)
 
-### 4.1 STEP-REQ-02 (adiado em 2026-12-14): cláusulas a acrescentar quando for retomado
-
-Não fazem parte da fase 2. Ficam aqui para não refazer o desenho:
-
-| Onde | Cláusula | Regra de negócio |
-|---|---|---|
-| `«REQ_CREATE_OK»` | `!data.exists()` vira `(!data.exists() \|\| data.child('createdAt').val() <= now - 2592000000)` (só sobrescreve vencido; o `sentRequests` é regravado junto) | BR-REQ-007 |
-| `«REQ_CREATE_OK»` | cruzado: `(!root…contactRequests/$from/$to.exists() \|\| …createdAt <= now - 2592000000)` | BR-REQ-007 |
-| `«REQ_CREATE_OK»` | `(!root.child('declinedRequests').child($toUid).child($fromUid).exists() \|\| …declinedAt <= now - 604800000)` | BR-REQ-005, BR-REQ-009 |
-| `«CONTACT_CREATE_OK»` | `root…contactRequests…createdAt > now - 2592000000` nos dois ramos (aceitar vencido nega) | BR-REQ-007 |
-| `publicProfiles/.read` | `sentRequests…createdAt > now - 2592000000` | BR-REQ-007 |
-| W5 / W7 | gravar `declinedRequests` na recusa; limpeza tardia dos vencidos ([write-sets](write-sets.md)) | BR-REQ-005, BR-REQ-007 |
-
-Ao retomar, rever o par na exclusão: a limpeza tardia de um pedido vencido precisa apagar os dois lados (o dono de um lado apaga o outro), o que pede um ramo novo em `«SENT_DELETE_OK»` e na exclusão de `contactRequests`.
+Expiração de pedidos em 30 dias, intervalo de 7 dias após a recusa e o nó `declinedRequests` não serão feitos. O desenho que estava aqui (regra de `declinedRequests`, cláusulas de prazo em `«REQ_CREATE_OK»`, `«CONTACT_CREATE_OK»` e na leitura de `publicProfiles`, gravação na recusa e limpeza tardia W7) foi retirado. Pedidos continuam sem prazo, a recusa apaga o par sem registro (Q-REQ-2 = B) e o remetente pode reenviar na hora. `database.rules.json` não tem `declinedRequests` (conferido em 2026-12-28).
 
 ## 5. Contatos e bloqueios
 
@@ -179,7 +155,7 @@ Ao retomar, rever o par na exclusão: a limpeza tardia de um pedido vencido prec
 }},
 ```
 
-> **Fase 1 (STEP-SEC-01, implementado):** sem a condição de prazo (`> now - 2592000000`, adiada para o STEP-REQ-02 em 2026-12-14; a fase 2 não a acrescenta) e sem `!data.exists()`; em troca, a criação exige o lado oposto no estado novo: `«NR(3)».child('contacts').child($contactUid).child($uid).exists()`. A exclusão também é simétrica: `(auth.uid === $uid || auth.uid === $contactUid) && !«NR(3)».child('contacts').child($contactUid).child($uid).exists()` (W8 apaga os dois lados; um lado só é negado).
+> **Fase 1 (STEP-SEC-01, implementado):** sem a condição de prazo (`> now - 2592000000`, adiada para o STEP-REQ-02 em 2026-12-14 e cancelada em 2026-12-28) e sem `!data.exists()`; em troca, a criação exige o lado oposto no estado novo: `«NR(3)».child('contacts').child($contactUid).child($uid).exists()`. A exclusão também é simétrica: `(auth.uid === $uid || auth.uid === $contactUid) && !«NR(3)».child('contacts').child($contactUid).child($uid).exists()` (W8 apaga os dois lados; um lado só é negado).
 
 `«CONTACT_CREATE_OK»` (aceite, sem verificação de idade; o pedido precisa ser consumido na mesma operação, e com o par de §4 o `sentRequests` do remetente também):
 
@@ -222,12 +198,12 @@ Ao retomar, rever o par na exclusão: a limpeza tardia de um pedido vencido prec
 
 Decisões (revisão de 2026-12-17, STEP-CON-02):
 - **Entrada imutável**: só criação (`!data.exists()`) e exclusão. Sem `«CREATED_NOW»`: regravar um bloqueio existente é negado, para a data da lista (FR-CON-003) não mudar. BR-CON-005 ("bloquear quem já está bloqueado não tem efeito e não gera erro") é feito pelo app: se `blocks/me/x` existe, não grava; se a gravação for negada e a releitura mostrar o bloqueio (outro aparelho), trata como sucesso (write-sets W9).
-- **`«BLOCK_CLEAN»` na criação**: sem ele, um `blocks/me/x` sozinho passaria e deixaria o contato e o pedido do bloqueado pendentes (BR-CON-007 violada, e o bloqueado veria o bloqueador em Contatos com envio recusado, o que denunciaria o bloqueio). As linhas de `sentRequests` repetem o que o par de §4 já garante; ficam explícitas para a BR-CON-007 não depender de mudanças futuras no par (STEP-REQ-02).
+- **`«BLOCK_CLEAN»` na criação**: sem ele, um `blocks/me/x` sozinho passaria e deixaria o contato e o pedido do bloqueado pendentes (BR-CON-007 violada, e o bloqueado veria o bloqueador em Contatos com envio recusado, o que denunciaria o bloqueio). As linhas de `sentRequests` repetem o que o par de §4 já garante; ficam explícitas para a BR-CON-007 não depender de mudanças futuras no par.
 - **Alvo precisa existir** (`users/$blockedUid`): evita chaves lixo; conta excluída (fase 4) não é bloqueável, e a UI não oferece o bloqueio nesse caso (FR-DEL-002).
 - `name`/`email` são cópias **livres** (só tipo e tamanho; `name` pode ser `''` quando a fonte não tem nome): só o próprio bloqueador lê a lista, então um valor falso só o prejudica. Fonte: `contacts/me/x`, `contactRequests/me/x` ou `conversations/me/{c}` (qualquer conversa 1:1, inclusive somente leitura, Q-CON-4 = A; write-sets W9).
 - Exclusão (W10) só pelo dono, sem `«ALIVE»` (a fase 4 e a limpeza tardia precisam apagar).
 
-Bloqueio e "Enviados" do bloqueado (BR-CON-007, Q-CON-2 = B, 2026-12-14; substitui a BA-7 = A): o bloqueio (W9) grava `blocks/me/x` e apaga `contactRequests/me/x` e `sentRequests/x/me` na mesma operação, como uma recusa. A garantia vem de `«BLOCK_CLEAN»` e do par de §4: o bloqueador só apaga `sentRequests/x/me` junto com o próprio recebido (`«SENT_DELETE_OK»`), e apagar o recebido deixando o `sentRequests` do bloqueado é negado. A regra **não** depende de `declinedRequests` (adiado). Depois do W9, o reenvio do bloqueado é negado pelas linhas de `blocks` de `«REQ_CREATE_OK»`.
+Bloqueio e "Enviados" do bloqueado (BR-CON-007, Q-CON-2 = B, 2026-12-14; substitui a BA-7 = A): o bloqueio (W9) grava `blocks/me/x` e apaga `contactRequests/me/x` e `sentRequests/x/me` na mesma operação, como uma recusa. A garantia vem de `«BLOCK_CLEAN»` e do par de §4: o bloqueador só apaga `sentRequests/x/me` junto com o próprio recebido (`«SENT_DELETE_OK»`), e apagar o recebido deixando o `sentRequests` do bloqueado é negado. A regra **não** depende de `declinedRequests` (cancelado em 2026-12-28). Depois do W9, o reenvio do bloqueado é negado pelas linhas de `blocks` de `«REQ_CREATE_OK»`.
 
 **Privacidade do bloqueio (S-CON-1, FR-REQ-001, §11 dos requisitos).** O que o bloqueado observa depois do W9 é idêntico ao de uma recusa (W5) seguida de uma remoção (W8): o pedido some dos "Enviados", o contato some, a conversa fica somente leitura e o envio falha com "Vocês não são mais contatos.". Para isso:
 - `messages/.read` e `$messageId/.read` **não** checam `blocks` (BR-CON-002): o bloqueado continua lendo o histórico, como um ex-contato. Acrescentar `blocks` na leitura denunciaria o bloqueio.

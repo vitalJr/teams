@@ -1,7 +1,7 @@
 # Teams — índice de requisitos
 
 > Atualizado em 2026-12-27. Responsável: `business-analyst-senior`.
-> **Status: fases 1 a 4 concluídas e renovação de design completa (STEP-DSG-01 a 12)**, valendo com o merge do PR do STEP-DSG-12 (implementado em 2026-12-28; teste do dono aprovado; 1855 testes). Fase 4: STEP-DEL-01 (PR #75), STEP-DEL-02 e 03 (PR #76, merge e42598e), STEP-DSG-11 (concluído em 2026-12-28); regras no ar em `teams-fc3ac` iguais ao `master`. Sem perguntas em aberto. **O que resta nos documentos:** só o STEP-REQ-02 (expiração de 30 dias e intervalo de 7 dias após recusa de pedidos), adiado em 2026-12-14 e sem fase definida (§4.2, backlog); começa só se o usuário pedir. Limitações aceitas continuam registradas (por exemplo L-PRS-1, L-MSG-2, L-DEL-1 a 4).
+> **Status: fases 1 a 4 concluídas e renovação de design completa (STEP-DSG-01 a 12)**: STEP-DSG-12 concluído em 2026-12-28 (PR #78 mergeado, `master` f32555b; 1855 testes). Fase 4: STEP-DEL-01 (PR #75), STEP-DEL-02 e 03 (PR #76, merge e42598e), STEP-DSG-11 (concluído em 2026-12-28); regras no ar em `teams-fc3ac` iguais ao `master`. Sem perguntas em aberto. **Nada resta a fazer nos documentos:** o STEP-REQ-02 (expiração de 30 dias e intervalo de 7 dias após recusa) foi **cancelado** em 2026-12-28 por decisão do usuário. Limitações aceitas continuam registradas (por exemplo L-PRS-1, L-MSG-2, L-DEL-1 a 4).
 
 ## 1. Contexto e restrições
 
@@ -125,7 +125,7 @@ Cada documento da fase 2 tem a §13 com os passos em detalhe: [contact-requests]
 | 9 | ~~STEP-PRF-02~~ (concluído) · ~~STEP-CON-03~~ (concluído) · ~~STEP-PRF-03~~ (concluído) | STEP-PRF-01 (PRF-02); STEP-CON-02 (CON-03); STEP-CON-02 e STEP-PRF-01 (PRF-03) | — |
 | 10 | ~~STEP-PRF-04~~ (concluído; perfil a partir de um pedido, FR-PRF-004) | STEP-PRF-03 | — (sem mudança de dados) |
 | — | ~~STEP-DSG-09~~ (concluído em 2026-12-18 com os 10 passos originais de ACS, REQ, CON e PRF; o STEP-PRF-04, criado depois, faz a própria revisão visual e não reabre o DSG-09) | ondas 7–9 | — |
-| backlog | STEP-REQ-02 (expiração e intervalo após recusa, **adiado**) | STEP-REQ-01, STEP-CON-02 | `declinedRequests` e regras de prazo |
+| — | ~~STEP-REQ-02~~ (expiração e intervalo após recusa; adiado em 2026-12-14, **cancelado** em 2026-12-28 por decisão do usuário) | STEP-REQ-01, STEP-CON-02 | `declinedRequests` e regras de prazo |
 
 Ficam para outras fases: FR-CON-004 "conta excluída", o perfil público apagado e o pedido de quem excluiu a conta (fase 4); BR-PRF-006, nome copiado em grupos (fase 3, STEP-GRP-04); presença offline ao sair, parte da BR-ACS-005 (fase 3, STEP-PRS-01). Sem fase definida: STEP-REQ-02.
 
@@ -136,7 +136,7 @@ ACS-01 (concluído) ─┬─ ACS-02 (concluído)
                                            └─ PRF-03 (concluído; também depende de CON-02) ── PRF-04 (concluído)
 REQ-01 ─┐
 CON-01 ─┴─ CON-02 ── CON-03   (REQ-01, CON-01, CON-02 e CON-03 concluídos)
-Backlog: REQ-02 (depois de REQ-01 e CON-02)
+REQ-02: cancelado em 2026-12-28
 ```
 
 **Ordem sequencial recomendada** (um passo por vez, para quem trabalha sozinho): ~~ACS-01~~ → ~~REQ-01~~ → ~~CON-01~~ → ~~CON-02~~ → ~~CON-03~~ → ~~ACS-02~~ → ~~ACS-03~~ → ~~PRF-01~~ → ~~PRF-02~~ → ~~PRF-03~~ → ~~PRF-04~~ (**fase 2 concluída**, 11/11; PRF-04 adicionado em 2026-12-18, depois do teste e do commit do PRF-03, Q-PRF-10 = B). Motivo: primeiro as regras do banco de pedidos e contatos (G8, G9 e, pelo bloqueio, G3), na ordem em que uma depende da outra; depois o que só usa o Firebase Auth (ACS-02, ACS-03); por último o perfil, a maior mudança de telas, cujo PRF-03 precisa de remover e bloquear prontos. Até o PRF-01, "Enviados" mostra só o e-mail, como permite a FR-REQ-002.
@@ -223,7 +223,7 @@ Sem dependência de grupos: PSH-01 · PRS-01 · MSG-01 · MSG-04 ── MSG-05
 - Itens adiados para a fase 4: FR-CON-004 "conta excluída" (faixa "Esta conta foi excluída.", [contact-management](contact-management/README.md)); perfil público apagado ([profile](profile/README.md)); pedido de quem excluiu a conta ([contact-requests](contact-requests/README.md) §9); exclusão de conta em grupos (BR-GRP-007, [group-chats](group-chats/README.md)); presença de conta excluída ([presence-and-read-receipts](presence-and-read-receipts/README.md) §9); item "Excluir conta" da tela Minha conta ([account-security](account-security/README.md)).
 - STEP-DSG-11 (partes visuais da exclusão de conta) e, depois da fase 4, o STEP-DSG-12 (limpeza final) em [design-refresh §13](design-refresh/README.md#13-ordem-de-implementação).
 - Modelo de dados da exclusão pelo `data-architect-nosql-senior` (o que é apagado e o que fica em cada coleção, só com app + regras, plano Spark).
-- Sem fase definida (backlog): STEP-REQ-02 (§4.2).
+- ~~Sem fase definida (backlog): STEP-REQ-02 (§4.2).~~ Cancelado em 2026-12-28 por decisão do usuário.
 
 ### 4.5 Ordem de implementação da fase 4
 
@@ -234,7 +234,7 @@ Pedido do usuário em 2026-12-27: "quero dar inicio a fase 4" (o aval pedido na 
 | 17 | ~~STEP-DEL-01~~ (**concluído** em 2026-12-27; PR #75, merge f5f9154; regras 917fd52 publicadas em `teams-fc3ac`) — conta excluída vista pelos outros (marcador legível, "Usuário excluído" em todas as telas, aviso no lugar do campo de envio, limpeza tardia de bloqueados) | fase 3 | DM-14 (parte: leitura de `deletedUsers`; leitura negada ao excluído, BR-DEL-011) | — |
 | 18 | ~~STEP-DEL-02~~ (**concluído** em 2026-12-28; PR #76, merge e42598e; regras publicadas em `teams-fc3ac`) — excluir a própria conta (Minha conta → informação → senha → operação única W30 → exclusão do login; "Concluir exclusão") | STEP-DEL-01 | DM-14 (W30 completo) | — |
 | 19 | ~~STEP-DEL-03~~ (**concluído** em 2026-12-28; PR #76) — Baixar meus dados (código pode ser feito em paralelo ao DEL-02; merge depois dele) | STEP-DEL-02 | leituras atuais (DADOS confirma) | — |
-| — | ~~STEP-DSG-11~~ (**concluído** em 2026-12-28: revisão do UI, 3 desvios menores e 1 detalhe corrigidos, teste do dono aprovado, PR mergeado); STEP-DSG-12 implementado em 2026-12-28, concluído com o merge do PR e, depois, STEP-DSG-12 (limpeza final) | ondas 17–19 | — | — |
+| — | ~~STEP-DSG-11~~ (**concluído** em 2026-12-28: revisão do UI, 3 desvios menores e 1 detalhe corrigidos, teste do dono aprovado, PR mergeado); ~~STEP-DSG-12~~ concluído em 2026-12-28 (PR #78, `master` f32555b) e, depois, STEP-DSG-12 (limpeza final) | ondas 17–19 | — | — |
 
 ```
 fase 3 ── DEL-01 ── DEL-02 ── DEL-03 ── DSG-11 (revisão) ── DSG-12
@@ -265,7 +265,7 @@ fase 3 ── DEL-01 ── DEL-02 ── DEL-03 ── DSG-11 (revisão) ──
 | #10 PRF | Nome lido de `publicProfiles`; foto compacta de 128 px / até 15 KB no banco. |
 | #15 ATT | Só imagens: completa até 1024 px / 150 KB num caminho separado, baixada ao tocar; miniatura de 4 KB na mensagem. |
 | #1 DEL | Exclusão feita pelo app numa única operação + marcador `deletedUsers` + limpeza tardia. Sempre imediata. |
-| #2 REQ | Expiração (30 dias) e intervalo após recusa (7 dias) verificados pelas regras; limpeza tardia. **Adiados em 2026-12-14** (STEP-REQ-02, backlog). |
+| #2 REQ | Expiração (30 dias) e intervalo após recusa (7 dias) verificados pelas regras; limpeza tardia. Adiados em 2026-12-14 e **cancelados em 2026-12-28** por decisão do usuário (STEP-REQ-02). |
 
 ## 6. Modelo de dados
 
@@ -311,6 +311,8 @@ Situação em 2026-12-27: onda 16 concluída e STEP-GRP-03 aprovado. Revisão do
 **Fase 4 (2026-12-27):** Q-DEL-1 a Q-DEL-7 abertas e respondidas no mesmo dia ("seguir todas as recomendados"); S-DEL-3 a S-DEL-11 confirmadas ([account-deletion §14](account-deletion/README.md#14-registro-de-decisões)). Perguntas do DADOS e do UI (Q-DM-14, Q-DM-15, P-DEL-D1 a D4) respondidas no mesmo dia ("todas recomendadas"). **Não há perguntas em aberto.**
 
 **STEP-DEL-03 (2026-12-27):** Q-DEL-8 = B (arquivo exportado apagado na próxima exportação, ao sair ou na exclusão) e S-DEL-12 confirmada ("seguir as recomendações"). **Não há perguntas em aberto.**
+
+**2026-12-28:** STEP-REQ-02 cancelado pelo usuário; não há perguntas em aberto nem trabalho pendente nos requisitos.
 
 ## 8. Suposições (todas confirmadas em 2026-12-10, Q16 = A)
 
@@ -426,3 +428,4 @@ Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora d
 | 2026-12-28 | **STEP-DEL-02 e 03 concluídos; início do STEP-DSG-11 (DEL, DSG)** | PR #76 mergeado (4e25a39, merge e42598e); regras publicadas em `teams-fc3ac` com a autorização do usuário, iguais ao `master`. Todos os passos de DEL concluídos. STEP-DSG-11 iniciado com o aval do usuário ("sim"). Nenhuma regra alterada. |
 | 2026-12-28 | **STEP-DSG-11 implementado (DSG)** | Revisão do `ui-designer-senior`: 3 desvios menores e 1 detalhe; decisão do dono: "sim , pode corrigir". Corrigidos; 1848 testes, tsc e lint limpos; teste do dono aprovado ("testei pode fazer o commit e abrir o pr"). Fase 4 concluída com o merge do PR. Próximo: STEP-DSG-12, com o aval do usuário. Nenhuma regra alterada. |
 | 2026-12-28 | **Fase 4 concluída; STEP-DSG-12 implementado (DSG)** | STEP-DSG-11 concluído (PR mergeado). STEP-DSG-12 (limpeza final) implementado: imagens antigas apagadas, `SearchField` com 48 sem `hitSlop`, `StateView`, `NewMessagesButton`, `NoticeBanner`; 1855 testes; confirmado pelo UI; teste do dono aprovado ("testei pode fazer o commit"). Com o merge do PR, fases 1 a 4 e STEP-DSG-01 a 12 completos. Fica só o STEP-REQ-02 no backlog (adiado em 2026-12-14). Nenhuma regra alterada. |
+| 2026-12-28 | **STEP-DSG-12 concluído; STEP-REQ-02 cancelado (DSG, REQ)** | PR #78 mergeado (`master` f32555b): STEP-DSG-12 e a renovação de design concluídos. Decisão do usuário sobre o STEP-REQ-02: "não vou fazer essas alterações", "poe cancelar nos requistos". Cancelados FR-REQ-006, BR-REQ-005, BR-REQ-007, BR-REQ-009 e `declinedRequests` ([contact-requests](contact-requests/README.md)). Nada resta a fazer nos requisitos. |
