@@ -1,0 +1,62 @@
+# CI (STEP-QLT-02, FR-QLT-003; BR-QLT-003, BR-QLT-004).
+# Runs the 4 project checks on every PR to master and every push to master.
+# No secrets: the Security Rules tests use only the Firebase Emulator with the
+# demo project "demo-teams" (never the real project).
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      # The Firebase Emulator needs JDK 21+.
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        id: install
+        run: npm ci
+
+      # Each check runs even if an earlier one failed, so the run shows every
+      # failing check by name with its own log. Any failure fails the run.
+      - name: Typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run typecheck
+
+      - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run lint
+
+      - name: Unit tests (Jest)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm test -- --ci
+
+      - name: Security Rules tests (Firebase Emulator, demo-teams)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:rules
