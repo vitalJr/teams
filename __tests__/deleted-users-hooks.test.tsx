@@ -2,11 +2,14 @@
 // os gatilhos. O store do módulo vale para o arquivo todo: cada teste usa
 // pessoas próprias.
 import React, { act } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import {
+  useAnnounceDeletedWhileOpen,
   useDeletedUser,
   useDeletedUsers,
   useRecheckDeletedWhenRemoved,
+  useWasDeletedWhileOpen,
 } from '../src/hooks/useDeletedUsers';
 import type { SubscriptionResult } from '../src/hooks/useSubscription';
 import { useWithoutDeletedUsers } from '../src/hooks/useWithoutDeletedUsers';
@@ -119,6 +122,51 @@ describe('useDeletedUser', () => {
   it('should not listen without isLive', async () => {
     await render(<DeletedUserProbe uid="quiet1" />);
     expect(mockListeners['deletedUsers/quiet1']).toBeUndefined();
+  });
+});
+
+function DeletedWhileOpenProbe({ uid }: { uid: string }) {
+  useDeletedUser(uid, { isLive: true });
+  latest = useWasDeletedWhileOpen(uid);
+  useAnnounceDeletedWhileOpen(uid, 'Esta conta foi excluída.');
+  return null;
+}
+
+describe('useWasDeletedWhileOpen and useAnnounceDeletedWhileOpen', () => {
+  let announce: jest.SpyInstance;
+  beforeEach(() => {
+    announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => undefined);
+  });
+  afterEach(() => announce.mockRestore());
+
+  it('should be false and silent when the account was already deleted on opening', async () => {
+    mockMarkers['deletedUsers/before1'] = true;
+    await render(<DeletedWhileOpenProbe uid="before1" />);
+
+    expect(latest).toBe(false);
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('should be true and announce once when the marker appears with the screen open', async () => {
+    await render(<DeletedWhileOpenProbe uid="during1" />);
+    expect(latest).toBe(false);
+
+    await act(async () => {
+      mockListeners['deletedUsers/during1']?.({ exists: () => true });
+    });
+
+    expect(latest).toBe(true);
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith('Esta conta foi excluída.');
+  });
+
+  it('should stay silent while the account has no marker', async () => {
+    await render(<DeletedWhileOpenProbe uid="alive9" />);
+
+    expect(latest).toBe(false);
+    expect(announce).not.toHaveBeenCalled();
   });
 });
 

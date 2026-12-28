@@ -29,7 +29,10 @@ import { useChatContactMenu } from '../../hooks/useChatContactMenu';
 import { useChatImages } from '../../hooks/useChatImages';
 import { useComposerDraft } from '../../hooks/useComposerDraft';
 import { useContactPresence } from '../../hooks/useContactPresence';
-import { useDeletedUser } from '../../hooks/useDeletedUsers';
+import {
+  useDeletedUser,
+  useWasDeletedWhileOpen,
+} from '../../hooks/useDeletedUsers';
 import { useContactPrivacySettings } from '../../hooks/useContactPrivacySettings';
 import { useChatMessages } from '../../hooks/useChatMessages';
 import { useChatPartnerCopy } from '../../hooks/useChatPartnerCopy';
@@ -86,6 +89,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   // Conta excluída (FR-DEL-002): escuta o marcador com o chat aberto, para o
   // campo virar o aviso na hora. Sem marcador, nada muda.
   const isPartnerDeleted = useDeletedUser(contactId, { isLive: true });
+  const isPartnerDeletedWhileOpen = useWasDeletedWhileOpen(contactId);
   const isReadOnly = access === 'readOnly' || isPartnerDeleted;
   const summary = useChatPartnerCopy(contactId);
   // Só com a conversa aberta confirmada: enquanto carrega, uma conversa
@@ -180,6 +184,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
     { id: contactId, name },
     blockedUsers,
     isPartnerDeleted,
+    isPartnerDeletedWhileOpen,
   );
 
   // A conta foi excluída com o chat aberto: o teclado fecha com o campo (§16.1).

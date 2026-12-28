@@ -36,6 +36,7 @@ export function DeletionUncertainScreen() {
         titleRole="alert"
         description="Conecte-se à internet e abra o app de novo."
         status={isChecking ? 'Verificando…' : undefined}
+        sidePadding={spacing.lg}
       />
     </ScrollView>
   );
@@ -44,5 +45,5 @@ export function DeletionUncertainScreen() {
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
-    content: { flexGrow: 1, paddingHorizontal: spacing.lg },
+    content: { flexGrow: 1 },
   });

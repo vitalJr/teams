@@ -28,12 +28,14 @@ function hasItem(
  * screens.md §22). As leituras são escutas: o aviso muda sozinho quando um
  * pedido é enviado, aceito, recusado ou cancelado, ou quando eu (des)bloqueio.
  * `blockedUsers` é a lista que o chat já escuta. `isAccountDeleted`: o outro
- * tem marcador de exclusão (vence as outras variações, S-DEL-3).
+ * tem marcador de exclusão (vence as outras variações, S-DEL-3);
+ * `announcesDeletion`: ele foi excluído com o chat aberto (§16.1, §22.2).
  */
 export function useReadOnlyNotice(
   contact: { id: string; name: string },
   blockedUsers: SubscriptionResult<BlockedUser[]>,
   isAccountDeleted = false,
+  announcesDeletion = false,
 ): ReadOnlyNoticeProps {
   const navigation = useNavigation();
   const receivedRequests = useContactRequests();
@@ -61,11 +63,11 @@ export function useReadOnlyNotice(
   }, [isResolved]);
 
   if (variant === 'accountDeleted') {
-    // Sem ação nem status (§16.1); anunciado quando entra com o chat aberto.
+    // Sem ação nem status (§16.1); anunciado só quando entra com o chat aberto.
     return {
       icon: 'person-outline',
       message: ACCOUNT_DELETED_MESSAGE,
-      announcesChanges: true,
+      announcesChanges: announcesDeletion,
     };
   }
 
