@@ -681,3 +681,174 @@ Sem mudança de regras: nenhum arquivo novo. As consultas do W31 já são cobert
 ## 12. STEP-REQ-02: **Cancelado em 2026-12-28** (decisão do usuário; contact-requests: FR-REQ-006, BR-REQ-005, 007 e 009 canceladas)
 
 Os casos de expiração de 30 dias, intervalo de 7 dias após a recusa e `declinedRequests` foram retirados. Nada a implementar. Os casos da §3 continuam valendo como estão (pedido pendente nunca é sobrescrito, com qualquer idade). Os comentários que citam `declinedRequests` em `rules-tests/database.rules.test.mts` (:727, :1234) são só registro e não precisam de mudança.
+
+## 13. Área social (fase 5, DM-15)
+
+Desenho de 2026-12-28 (rules-design §29–§39). Um arquivo e um namespace por passo (tabela do §29). Personagens: **Alice** (dona do perfil/postagem), **Bob** (contato de Alice), **Carol** (contato de Alice, não de Bob), **Eve** (logada, não contato), **Dave** (pedido pendente com Alice), **Frank** (Alice bloqueou), **Erin** (bloqueou Alice), **Gina** (marcador `deletedUsers`), **anônimo**. "Ex-Bob" = Bob depois do W8. Em todo passo: a suíte atual inteira continua passando, e o W30 completo do passo (mundo da §11 + o conteúdo do passo) passa e deixa o marcador.
+
+**Matriz de leitura BR-SOC-001** (vale para cada nó legível por contatos: `socialProfiles/alice`, `scraps/alice` (consulta), `testimonialsApproved/alice`, `posts/alice` (consulta e por id), `postPreviews/alice` (consulta e por id), `postPhotos/alice/p`, `likes/alice/p`, `comments/alice/p` (consulta)):
+
+| Leitor | Esperado |
+|---|---|
+| Alice; Bob; Carol | ✅ |
+| Dave (pedido pendente), Eve, ex-Bob, Frank, Erin, anônimo | ❌ cada um |
+| Bob com contato de um lado só (semeado) | ❌ |
+| Alice com o próprio marcador; Bob com marcador | ❌ |
+| Listener de Bob aberto, depois W8 e W9 | ✅ cancelado (V5/V10) |
+
+### 13.1 STEP-SOC-01: `socialProfiles`
+
+| Caso | Esperado |
+|---|---|
+| Alice grava `{ aboutMe(500), mood(60), interests(200), updatedAt: now }`; só `{ updatedAt }`; apaga o nó | ✅ |
+| `aboutMe` 501 / `mood` 61 / `interests` 201 / `''` / espaço na ponta / não string | ❌ cada um |
+| Sem `updatedAt`, `updatedAt` do cliente, campo extra | ❌ |
+| Bob ou Eve gravam `socialProfiles/alice`; Alice com marcador grava | ❌ |
+| Matriz de leitura | conforme |
+| W30 sem `socialProfiles/alice = null` | ❌ (marcador) |
+
+### 13.2 STEP-SOC-02: recados
+
+| Caso | Esperado |
+|---|---|
+| Bob: W33 completo em `scraps/alice` | ✅ |
+| W33 sem a entrada `socialOut`, com `ownerUid` errado, sem `socialRate`, com `socialRate.id` de outro recado | ❌ cada um |
+| Dois recados na mesma operação | ❌ |
+| Segundo recado de Bob 9 s / 10 s depois (em qualquer perfil; relógio semeado) | ❌ / ✅ |
+| Bob apaga só `socialRate/bob/scrap` ou `socialRate/bob`; com o marcador na operação | ❌ / ✅ |
+| Alice escreve no próprio perfil (S-SOC-1) | ❌ |
+| Eve, Dave, ex-Bob, Frank, Erin, Gina escrevem em `scraps/alice`; Bob escreve em `scraps/gina` | ❌ cada um |
+| `authorUid` ≠ eu; `authorName` ≠ `users/bob/name`; texto 0 / 501 / espaço na ponta; `createdAt` do cliente; campo extra; sobrescrever recado | ❌ cada um |
+| Alice apaga recado de Bob; Bob apaga o próprio (com e sem `socialOut`); ex-Bob e Frank apagam o próprio | ✅ |
+| Carol ou Eve apagam recado de Bob em `scraps/alice` | ❌ |
+| Apagar recado inexistente (V8, D-SOC-10) | ✅ |
+| Alice apaga `scraps/alice` inteiro sem / com marcador | ❌ / ✅ |
+| Lista sem `orderByChild('createdAt')`, com `limitToLast(51)`, sem limite | ❌ |
+| Bob lê o próprio por id (também ex-Bob); Carol lê o de Bob por id | ✅ / ❌ |
+| `socialOut/bob`: Bob lê / Alice e Eve leem / Alice grava | ✅ / ❌ / ❌ |
+| Entrada `socialOut/bob/scraps/x` apontando para recado de outro; apagada com o recado existente; apagada solta | ❌ / ❌ / ✅ |
+| W30 de Bob sem apagar `scraps/alice/{id}` | ❌ (a entrada não sai e o marcador exige `socialOut/bob` ausente) |
+
+### 13.3 STEP-SOC-03: depoimentos
+
+| Caso | Esperado |
+|---|---|
+| Bob: W35 novo | ✅ |
+| W35 sem `socialOut`; com aprovado existente sem apagá-lo; texto 0 / 1001; `createdAt` ≠ `now` no novo; `authorName` falso | ❌ cada um |
+| Bob edita o pendente (`createdAt` igual) / muda `createdAt` | ✅ / ❌ |
+| Bob edita o aprovado (apaga aprovado + pendente com o `createdAt` do aprovado e `wasApproved: true`) | ✅ |
+| Editar aprovado sem `wasApproved`; `wasApproved` num pendente nunca aprovado; tirar `wasApproved` numa nova edição | ❌ cada um |
+| Alice escreve para si; Eve, Dave, ex-Bob, Frank, Erin escrevem para Alice; Bob grava `testimonialsPending/alice/carol` | ❌ cada um |
+| Alice aprova (W36) com texto e `updatedAt` iguais | ✅ |
+| Aprovar com texto diferente / `updatedAt` diferente / pendente ausente / sem apagar o pendente / `approvedAt` do cliente | ❌ cada um |
+| Bob aprova o próprio; Carol aprova | ❌ |
+| Alice aprova pendente de ex-Bob / de Frank | ✅ / ❌ |
+| Sobrescrever aprovado | ❌ |
+| Alice apaga pendente ou aprovado; Bob (também ex-Bob) apaga o próprio; Carol apaga | ✅ / ✅ / ❌ |
+| `testimonialsPending/alice` (lista): Alice / Bob / Carol | ✅ / ❌ / ❌ |
+| `testimonialsPending/alice/bob` por id: Bob / Carol | ✅ / ❌ |
+| `testimonialsApproved/alice`: matriz; ex-Bob lê o próprio por id | conforme / ✅ |
+| `socialOut/bob/testimonials/alice` apagada com o depoimento existente / sem | ❌ / ✅ |
+| W30 de Bob sem apagar o depoimento em Alice | ❌ |
+
+### 13.4 STEP-SOC-04: postagens, fotos, contador, Novidades
+
+| Caso | Esperado |
+|---|---|
+| Alice: W38 só texto com fan-out para Bob e Carol; com foto (completa 200.000, prévia 54.639), contador 0 → 1 | ✅ |
+| Sem texto e sem foto; texto 1001; contadores ≠ 0 na criação; `createdAt` do cliente; campo extra | ❌ cada um |
+| Foto 200.001 / prévia 54.640 / prefixo PNG / caractere fora de base64 / `width` 1025, 0 ou 1,5 | ❌ cada um |
+| `photo` sem `postPhotos`; `postPhotos` sem `photo`; sem `postPreviews`; sem `photoCounts`; `count` +2; `lastPostId` de outra | ❌ cada um |
+| Contador em 50 e postagem com foto / só texto | ❌ / ✅ |
+| Duas postagens numa operação; segunda 29 s / 30 s depois | ❌ / ❌ / ✅ |
+| `photoCounts` mudado sozinho (−1 sem apagar foto, +1 sem foto); apagado sem marcador | ❌ cada um |
+| Bob ou Eve gravam em `posts/alice`, `postPhotos/alice`, `postPreviews/alice`, `photoCounts/alice` | ❌ cada um |
+| Alice edita `text`, `photo` ou `createdAt` de postagem existente (S-SOC-3) | ❌ |
+| W39 com foto (−1) e sem foto | ✅ |
+| Apagar deixando curtidas, comentários, foto ou prévia; apagar foto sem −1; apagar foto com a postagem existente | ❌ cada um |
+| Bob apaga postagem de Alice | ❌ |
+| `feed/bob/p` por Alice junto com a postagem / depois | ✅ / ❌ |
+| `feed/eve/p`, `feed/dave/p`, `feed/frank/p`, `feed/erin/p` por Alice; `authorUid: bob` por Alice; Bob cria `feed/carol/p` | ❌ cada um |
+| Bob apaga `feed/bob/p`; Alice apaga `feed/bob/p` com a postagem apagada na operação / existente | ✅ / ✅ / ❌ |
+| `feed/bob`: Bob lê / Alice lê | ✅ / ❌ |
+| `postPreviews/alice`: `createdAt` `limitToLast(12)` / `(25)` / sem ordem; matriz | ✅ / ❌ / ❌ / conforme |
+| `postPhotos/alice` (lista) por qualquer um | ❌ |
+| W30 de Alice com 50 fotos e 500 contatos, sem as entradas nos feeds deles | ✅ (V14: medir) |
+| W30 de Alice sem `posts`, `postPhotos`, `postPreviews`, `photoCounts` ou `feed` dela | ❌ cada um |
+| Fan-out com 500 contatos | ✅ (V14: medir) |
+
+### 13.5 STEP-SOC-05: curtidas
+
+| Caso | Esperado |
+|---|---|
+| Bob curte (W40) e descurte (W41); Alice curte a própria | ✅ |
+| Curtir sem +1, com +2, sem `socialOut`, duplicada; descurtir sem −1 ou com −2 | ❌ cada um |
+| `likeCount` ±1 sem curtida correspondente (Bob ou Eve) | ❌ |
+| Eve, Dave, ex-Bob, Frank, Erin curtem; curtir postagem inexistente; contador negativo | ❌ cada um |
+| Ex-Bob e Frank descurtem a curtida antiga (−1) | ✅ |
+| Bob e Carol curtem ao mesmo tempo; contador final 2 (V1/V13) | ✅ |
+| `likes/alice/p`: matriz; ex-Bob lê `likes/alice/p/bob` | conforme / ✅ |
+| Alice apaga `likes/alice/p` com / sem a postagem apagada na operação | ✅ / ❌ |
+| W30 de Bob com curtida em Alice (−1) / sem ajustar / sem apagar a curtida | ✅ / ❌ / ❌ |
+
+### 13.6 STEP-SOC-06: comentários
+
+| Caso | Esperado |
+|---|---|
+| Bob comenta (W42); Alice comenta a própria | ✅ |
+| W42 sem +1, sem `lastCommentId` ou com o de outro, `lastCommentAt` ausente ou do cliente, sem `socialRate`, sem `socialOut`, `postId` errado em `socialOut` | ❌ cada um |
+| Dois comentários numa operação; segundo 4 s / 5 s depois | ❌ / ❌ / ✅ |
+| Texto 0 / 501; `authorName` falso; `createdAt` do cliente | ❌ |
+| Eve, Dave, ex-Bob, Frank, Erin comentam; postagem inexistente | ❌ cada um |
+| Bob (também ex-Bob) apaga o próprio (W43); Alice apaga o de Bob | ✅ |
+| Carol apaga o de Bob; apagar sem −1 ou sem `lastRemovedCommentId`; dois apagados com um −1 | ❌ cada um |
+| `commentCount` −1 sem apagar; `lastRemovedCommentId` de comentário existente | ❌ |
+| Corrida Alice × Bob: o segundo com −1 / só com `socialOut` | ❌ / ✅ |
+| Consulta `createdAt` `limitToFirst(30)` / `(51)` / sem ordem (V11); matriz | ✅ / ❌ / ❌ / conforme |
+| Por id: Bob (também ex-Bob) / Carol / Eve | ✅ / ✅ / ❌ |
+| `posts/alice` `lastCommentAt` `limitToLast(1)`: Alice / Bob | ✅ / ❌ |
+| W30 de Bob com 3 comentários na mesma postagem (`increment(-3)`) / contador mantido / abaixo de 0 | ✅ / ❌ / ❌ |
+| Bob sem marcador baixa 3 apagando um | ❌ |
+
+### 13.7 STEP-SOC-07
+
+Sem regra nova (álbum coberto em §13.4). Testes unitários do app.
+
+### 13.8 STEP-SOC-08: visitas
+
+| Caso | Esperado |
+|---|---|
+| Alice e Bob ligados: Bob grava W44 | ✅ |
+| Só Bob ligado / só Alice / nenhum | ❌ cada um |
+| Sem `socialOut`; `visitedAt` do cliente; campo extra | ❌ |
+| Nova visita 59 min / 60 min depois | ❌ / ✅ |
+| Bob grava `visits/alice/carol`; visita ao próprio perfil; Eve, Dave, ex-Bob, Frank, Erin visitam | ❌ cada um |
+| `visits/alice`: Alice ligada / desligada / Bob | ✅ / ❌ / ❌ |
+| Bob lê `visits/alice/bob` | ✅ |
+| Alice apaga uma visita ou o nó; Bob apaga a própria; Carol apaga a de Bob | ✅ / ✅ / ❌ |
+| W46 completo | ✅ |
+| Desligar mantendo `visits/alice`, uma visita minha em outro perfil ou uma entrada `socialOut` | ❌ cada um |
+| `visitSettings/alice`: Alice lê / Bob lê / Bob grava / não booleano / `updatedAt` do cliente / apagar sem marcador | ✅ / ❌ / ❌ / ❌ / ❌ / ❌ |
+| W30 de Bob sem apagar `visits/alice/bob` | ❌ |
+
+### 13.9 STEP-SOC-09: denúncias (formato; exclusão com a Q-SOC-1 = C)
+
+| Caso | Esperado |
+|---|---|
+| Carol denuncia recado de Bob em Alice + W9 (bloquear Bob) | ✅ |
+| Bob denuncia postagem de Alice (cópia do texto e da prévia) + W9 | ✅ |
+| Alice denuncia depoimento pendente de Bob; Carol denuncia o aprovado de Bob em Alice; Alice denuncia comentário de Bob na postagem dela | ✅ cada um |
+| Autor já bloqueado (Alice → Frank), sem W9 | ✅ |
+| Sem bloqueio; segunda denúncia do mesmo conteúdo; próprio conteúdo; conteúdo inexistente; chave `$authorUid` ≠ autor real; Eve denuncia recado em Alice; Carol denuncia depoimento pendente | ❌ cada um |
+| Cópia com texto ou prévia diferente; cópia sem denúncia; denúncia sem cópia; entrada de `socialOut` sem as duas metades | ❌ cada um |
+| `reason`/`contentType` fora da lista; `postId` fora de comment; `createdAt` do cliente; `reporterUid` ≠ eu; `reporterUid`, `contentId`, `ownerUid`, `text` gravados em `reports` (só em `reportCopies`) | ❌ cada um |
+| Qualquer um lê `reports`, `reports/bob`, `reports/bob/r`, `reportCopies/bob/r` | ❌ cada um |
+| Alterar ou apagar `reports/bob/r` (Bob, Carol, qualquer um, com ou sem marcador) | ❌ cada um |
+| Apagar `reportCopies/bob/r` ou `reportCopies/bob` sem marcador (Bob, Carol); Carol apaga `socialOut/carol/reports/k` sem marcador | ❌ cada um |
+| W30 de Bob (denunciado) com `reportCopies/bob = null`; depois `reports/bob/r` tem só `contentType`, `reason`, `createdAt` | ✅ |
+| W30 de Bob sem `reportCopies/bob = null`; Bob marcado apaga `reports/bob` | ❌ cada um |
+| W30 de Carol (denunciante) com `reportCopies/bob/r = null` + `socialOut/carol/reports/k = null`; depois `reports/bob/r` com os 3 campos | ✅ |
+| W30 de Carol só com a entrada de `socialOut` (cópia mantida); W30 de Carol mantendo a entrada | ❌ cada um |
+| Dave marcado apaga `reportCopies/bob/r` (não é o denunciante) | ❌ |
+| W30 de Carol depois do W30 de Bob (`reportCopies/bob/r = null` em cópia inexistente) | ✅ |
+| Depois do W30 de Bob, Carol (viva) tenta nova denúncia do mesmo conteúdo | ❌ (conteúdo inexistente e entrada de `socialOut` existente) |

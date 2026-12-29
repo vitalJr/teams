@@ -1171,3 +1171,538 @@ depois: («PEER» === $uid && (
 ## 28. STEP-DEL-03: sem mudança de regras
 
 A exportação usa só leituras que o usuário vivo já tem (write-sets W31): listas próprias, `hiddenMessages/me` inteiro, `chats/g`, `chatMembers/g` (ativo: lista; quem saiu: por id), `publicProfiles` de contatos, `deletedUsers/{autor}` e as consultas paginadas de `messages` (1:1 a partir de `clearedAt + 1`; grupo ativo com `startAt === max(joinedAt, clearedAt + 1)`; grupo de que saiu só `endAt(leftAt).limitToLast(100)`, que coincide com a Q-DEL-6 = A). Nenhuma leitura de `attachments` (Q-DEL-5 = B). Rollback do passo: só o código.
+
+---
+
+## 29. Fase 5 (DM-15): área social — visão geral
+
+Desenho de 2026-12-28 para STEP-SOC-01 a 09 ([social](../requirements/social/README.md) §13). **Só documento: não aplicado em `database.rules.json` e não executado no emulador** (premissas novas V11–V15 em §39.3, a provar no primeiro passo que as usa). Cada passo acrescenta só nós novos (ou campos novos num nó novo da fase 5) e uma linha no `.validate` do marcador `deletedUsers` (§39.1); nenhuma regra das fases 1–4 muda além dessa linha.
+
+| Passo | Nós novos em `database.rules.json` | Linha nova no `.validate` do marcador | Testes (arquivo, namespace) |
+|---|---|---|---|
+| SOC-01 | `socialProfiles` | `socialProfiles` | `rules-tests/social-profile.rules.test.mts` (`demo-teams-social-profile`) |
+| SOC-02 | `scraps`, `socialOut/$uid/scraps`, `socialRate/$uid/scrap` | `scraps`, `socialOut`, `socialRate` | `social-scraps.rules.test.mts` (`demo-teams-social-scraps`) |
+| SOC-03 | `testimonialsPending`, `testimonialsApproved`, `socialOut/$uid/testimonials` | `testimonialsPending`, `testimonialsApproved` | `social-testimonials.rules.test.mts` |
+| SOC-04 | `posts`, `postPhotos`, `postPreviews`, `photoCounts`, `feed`, `socialRate/$uid/post` | `posts`, `postPhotos`, `postPreviews`, `photoCounts`, `feed` | `social-posts.rules.test.mts` |
+| SOC-05 | `likes`, `posts/$uid/$postId/likeCount/.write`, `socialOut/$uid/likes` | `likes` | `social-likes.rules.test.mts` |
+| SOC-06 | `comments`, campos `lastCommentId`, `lastCommentAt`, `lastRemovedCommentId` e `commentCount/.write` em `posts`, `socialOut/$uid/comments`, `socialRate/$uid/comment` | `comments` | `social-comments.rules.test.mts` |
+| SOC-07 | **nenhum** (a leitura do álbum já entra no SOC-04) | — | nenhum (testes unitários do app) |
+| SOC-08 | `visitSettings`, `visits`, `socialOut/$uid/visits` | `visitSettings`, `visits` | `social-visits.rules.test.mts` |
+| SOC-09 | `reports`, `reportCopies`, `socialOut/$uid/reports` | `reportCopies` (Q-SOC-1 = C, §38.3) | `social-reports.rules.test.mts` |
+
+`socialOut` e `socialRate` nascem no primeiro passo que os usa (SOC-02, ou SOC-08 se for publicado antes); os passos seguintes só acrescentam um ramo. Os dois nós têm `"$other": { ".validate": false }`, então um ramo ainda não publicado é negado.
+
+### 29.1 Decisões
+
+| # | Decisão | Por quê |
+|---|---|---|
+| D-SOC-1 | **Novidades por fan-out na escrita**: a postagem grava `feed/{leitor}/{postId}` para o autor e para cada contato atual na mesma operação. **A S-SOC-4 vale.** | Ler sob demanda exigiria uma consulta por contato a cada abertura (500 contatos = 500 consultas) e uma junção no aparelho; com fan-out, a primeira página é 1 consulta de 20 entradas (~2 KB). A escrita cresce (~80 B por contato; 500 contatos ≈ 40 KB), mas acontece no máximo a cada 30 s por pessoa. A regra só aceita a entrada junto com a postagem nova e só para contatos atuais: quem vira contato depois não recebe as antigas (vê no perfil). |
+| D-SOC-2 | Depoimentos em **dois nós**: `testimonialsPending` (só dono e autor) e `testimonialsApproved` (contatos do dono). Aprovar = mover; editar aprovado = mover de volta. | As regras não são filtros: com um nó só e `status`, quem lê a lista leria os pendentes. A aprovação compara texto e `updatedAt` com o pendente do estado antigo, o que resolve o "editado enquanto o dono aprova" (§9 dos requisitos). |
+| D-SOC-3 | **Índice "o que eu escrevi" `socialOut/{uid}`** (recados, depoimentos, curtidas, comentários, visitas, denúncias), sem `.write` no nó nem nos ramos: cada entrada só é apagada se o conteúdo que ela aponta não existe no estado novo. O conteúdo só é criado junto com a entrada. | Garante **pelas regras** a BR-SOC-014 para o que o usuário escreveu nos perfis e postagens dos outros: o marcador exige `socialOut/me` ausente, e cada entrada só sai se o conteúdo saiu. Entradas "soltas" (o dono do perfil apagou o recado) são inofensivas e saem sozinhas. |
+| D-SOC-4 | Postagem sem imagem dentro: `posts` (texto, tamanho da foto, contadores), `postPreviews` (prévia ≤ 40 KiB + `createdAt`), `postPhotos` (foto completa ≤ 150 KB). | Listas (perfil, Novidades) baixam só texto; a prévia é lida por id e guardada no aparelho (imutável, S-SOC-3); o álbum (SOC-07) é a consulta de `postPreviews`, sem gravação própria (BR-SOC-009). |
+| D-SOC-5 | **Contadores exatos com "uma mudança por operação"**: `photoCounts.lastPostId`, `posts.lastCommentId` / `lastRemovedCommentId`, `socialRate.*.id`. | A regra não conta filhos; o id gravado no mesmo update diz **qual** item mudou, e o item só muda se o id bate. Assim `+1`/`−1` não podem ser forjados nem duplicados. Curtida: a chave é o uid de quem curte, então basta comparar com `auth.uid`. |
+| D-SOC-6 | Nome copiado (`authorName`) em recados, depoimentos, comentários e curtidas, **não** em postagens. Cópia do momento da escrita, sem sincronizar (Q-DM-16 = A, 2026-12-29). | Quem lê uma postagem é sempre contato do autor e já lê `publicProfiles` (BR-SOC-001); os outros itens são lidos por não contatos do autor (8A). |
+| D-SOC-7 | Bloqueio entre terceiros (Carol bloqueou Bruno; o recado de Bruno no perfil de Ana) é escondido **pelo app**. As regras garantem: bloqueado não lê o perfil, as postagens nem as listas de quem o bloqueou (ou de quem ele bloqueou), e não grava nada entre os dois. | Regras não filtram listas (§10). Risco aceito: um app modificado de Carol ainda baixaria o recado de Bruno no perfil de Ana (Q-DM-18 = A, 2026-12-29). |
+| D-SOC-8 | Exclusões físicas (sem `deletedAt`) para todo conteúdo social. | Os requisitos pedem "some para todos" e a 10A apaga tudo na exclusão de conta. Sem servidor não há trilha de auditoria confiável (README §5). |
+| D-SOC-9 | Intervalos mínimos (10 s, 30 s, 5 s) em `socialRate/{uid}`, que só pode ser apagado com o marcador. | Se o dono pudesse apagar, zeraria o intervalo em duas operações. |
+| D-SOC-10 | Gravar `null` num item social que não existe é sempre aceito. | V8: sem isso, W30 e limpezas que encontram um item já apagado (corrida) seriam negados inteiros. Não tem efeito. |
+| D-SOC-11 | `visitSettings` separado de `privacySettings`. | `privacySettings` é legível pelos contatos; a escolha de compartilhar visitas não precisa ser (a regra lê por eles). E o SOC-08 fica independente do PRS. |
+| D-SOC-12 | Denúncias por autor denunciado, em duas metades com a mesma chave: `reports/{autor}/{id}` (só tipo, motivo e data: o que fica) e `reportCopies/{autor}/{id}` (denunciante, dono, ids do conteúdo e cópia: o que a exclusão apaga). Leitura negada a todos. | Q-SOC-1 = C (2026-12-29): o denunciado excluído apaga `reportCopies/me` inteiro **sem ler** (não descobre quem o denunciou); o denunciante acha as próprias pelo `socialOut` e apaga cada cópia. Nenhum lado apaga campo a campo (§38.3). |
+| D-SOC-13 | Sem `schemaVersion` e sem `updatedAt` nos itens imutáveis (recado, comentário, curtida, entrada do feed, visita). | Mesmo padrão do projeto: campos novos opcionais + Zod tolerante (README §9); item imutável tem `createdAt` como único carimbo. |
+
+## 30. Macros novas (fase 5)
+
+Constantes: 10 s = `10000`, 5 s = `5000`, 30 s = `30000`, 1 h = `3600000`. Prévia 40 KiB = `54639` caracteres (23 do prefixo + base64 de 40.960 bytes, como na Q-DM-4); foto completa = `200000` (BR-ATT-002).
+
+| Macro | Expressão | Uso |
+|---|---|---|
+| `«CONTACTS(a,b)»` | `(root.child('contacts').child(a).child(b).exists() && root.child('contacts').child(b).child(a).exists())` | Contato mútuo (estado antigo). |
+| `«NO_BLOCK(a,b)»` | `(!root.child('blocks').child(a).child(b).exists() && !root.child('blocks').child(b).child(a).exists())` | Redundante com `«BLOCK_CLEAN»` (bloqueio ⇒ sem contato), mas explícito por ser a BR-SOC-012. |
+| `«SOC_VIEW(o)»` | `(auth.uid === o \|\| («CONTACTS(auth.uid,o)» && «NO_BLOCK(auth.uid,o)»))` | BR-SOC-001. Sempre depois de `auth != null && «ALIVE»` (BR-DEL-011). Conta excluída: o W30 apaga os dois lados de `contacts`, então cai sozinha. |
+| `«SOC_PEER(o)»` | `(auth.uid !== o && «ALIVE» && «CONTACTS(auth.uid,o)» && «NO_BLOCK(auth.uid,o)»)` | Escrever no perfil de outro (recado, depoimento, visita; S-SOC-1). |
+| `«MARKED(n)»` | `«NR(n)».child('deletedUsers').child(auth.uid).exists()` | Operação W30 (o marcador é gravado nela). |
+| `«TEXT(max)»` | `newData.isString() && newData.val().length >= 1 && newData.val().length <= max && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ')` | Textos (UTF-16, L-DLV-4; quebra de linha e tab nas pontas só no Zod). |
+| `«MY_NAME»` | `root.child('users').child(auth.uid).child('name').val()` | Cópia do nome (= `publicProfiles/name`, README §7). |
+| `«B64»` | `newData.val().matches(/^data:image\/jpeg;base64,[A-Za-z0-9+\/]+={0,2}$/)` | Junto de `«JPEG(max)»`. |
+
+Profundidades (`«NR(n)»`, §11): `socialProfiles/$uid`, `photoCounts/$uid`, `visitSettings/$uid` = 2; `scraps/$o/$id`, `testimonials*/$o/$a`, `posts/$uid/$postId`, `postPhotos/…`, `postPreviews/…`, `feed/$r/$postId`, `visits/$o/$v`, `socialRate/$uid/{tipo}`, `reports/$a/$id`, `reportCopies/$a/$id` = 3; campos de postagem, `likes/$uid/$postId/$liker`, `comments/$uid/$postId/$id`, `socialOut/$uid/{tipo}/$id` = 4.
+
+## 31. STEP-SOC-01: `socialProfiles` (perfil rico)
+
+```jsonc
+"socialProfiles": { "$uid": {
+  ".read":  "auth != null && «ALIVE» && «SOC_VIEW($uid)»",           // pedido pendente não lê (só publicProfiles, BR-PRF-005)
+  ".write": "auth != null && auth.uid === $uid && (!newData.exists() || «ALIVE»)",
+  ".validate": "newData.hasChildren(['updatedAt'])",
+  "aboutMe":   { ".validate": "«TEXT(500)»" },
+  "mood":      { ".validate": "«TEXT(60)»" },
+  "interests": { ".validate": "«TEXT(200)»" },
+  "updatedAt": { ".validate": "newData.val() === now" },
+  "$other": { ".validate": false }
+}}
+```
+- O app grava o nó inteiro (`set`): campo vazio = campo ausente (BR-SOC-002). Três campos vazios → `{ updatedAt }`.
+- Marcador: `&& !«NR(2)».child('socialProfiles').child($uid).exists()`.
+
+## 32. STEP-SOC-02: recados, `socialOut` (recados) e `socialRate` (recado)
+
+```jsonc
+"scraps": { "$ownerUid": {
+  ".read":  "auth != null && «ALIVE» && «SOC_VIEW($ownerUid)» && query.orderByChild === 'createdAt' && query.limitToLast <= 50",
+  ".write": "auth != null && auth.uid === $ownerUid && !newData.exists() && «MARKED(2)»",          // só W30
+  ".indexOn": ["createdAt"],
+  "$scrapId": {
+    ".read":  "auth != null && «ALIVE» && data.child('authorUid').val() === auth.uid",              // o autor, por id (exportação, W30)
+    ".write": "auth != null && (newData.exists()
+        ? (!data.exists() && «SOC_PEER($ownerUid)»
+           && «NR(3)».child('socialOut').child(auth.uid).child('scraps').child($scrapId).child('ownerUid').val() === $ownerUid
+           && «NR(3)».child('socialRate').child(auth.uid).child('scrap').child('id').val() === $scrapId)
+        : (!data.exists() || auth.uid === $ownerUid || auth.uid === data.child('authorUid').val()))",
+    ".validate": "newData.hasChildren(['authorUid','authorName','text','createdAt'])",
+    "authorUid":  { ".validate": "newData.val() === auth.uid" },
+    "authorName": { ".validate": "newData.val() === «MY_NAME»" },
+    "text":       { ".validate": "«TEXT(500)»" },
+    "createdAt":  { ".validate": "newData.val() === now" },
+    "$other": { ".validate": false }
+  }
+}},
+
+"socialOut": { "$uid": {
+  ".read": "auth != null && auth.uid === $uid && «ALIVE»",
+  // sem .write no nó e nos ramos (D-SOC-3)
+  "scraps": { "$scrapId": {
+    ".write": "auth != null && auth.uid === $uid && (newData.exists()
+        ? («ALIVE» && «NR(4)».child('scraps').child(newData.child('ownerUid').val()).child($scrapId).child('authorUid').val() === auth.uid)
+        : (!data.exists() || !«NR(4)».child('scraps').child(data.child('ownerUid').val()).child($scrapId).exists()))",
+    ".validate": "newData.hasChildren(['ownerUid'])",
+    "ownerUid": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128 && newData.val() !== auth.uid" },
+    "$other": { ".validate": false }
+  }},
+  "$other": { ".validate": false }        // testimonials (SOC-03), likes (SOC-05), comments (SOC-06), visits (SOC-08), reports (SOC-09)
+}},
+
+"socialRate": { "$uid": {
+  ".read":  "auth != null && auth.uid === $uid && «ALIVE»",
+  ".write": "auth != null && auth.uid === $uid && !newData.exists() && «MARKED(2)»",     // apagar só no W30 (D-SOC-9)
+  "scrap": {
+    ".write": "auth != null && auth.uid === $uid && newData.exists() && «ALIVE»",
+    ".validate": "newData.hasChildren(['at','id']) && (!data.exists() || data.child('at').val() <= now - 10000)",
+    "at": { ".validate": "newData.val() === now" },
+    "id": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
+    "$other": { ".validate": false }
+  },
+  "$other": { ".validate": false }        // post (SOC-04, 30000), comment (SOC-06, 5000): mesma forma
+}}
+```
+- Um recado por operação (o id em `socialRate.scrap` é um só) e intervalo de 10 s entre recados do mesmo autor em qualquer perfil (BR-SOC-003).
+- Apagar: o dono do perfil (qualquer) e o autor (o próprio), sempre, inclusive sem ser mais contato. O autor apaga junto a própria entrada de `socialOut` (W34); o dono não toca em `socialOut` do autor (a entrada fica solta e o app do autor a apaga quando encontrar).
+- Marcador: `scraps`, `socialOut`, `socialRate` ausentes.
+
+## 33. STEP-SOC-03: depoimentos
+
+```jsonc
+"testimonialsPending": { "$ownerUid": {
+  ".read":  "auth != null && auth.uid === $ownerUid && «ALIVE»",                                   // número da aba e lista de pendentes
+  ".write": "auth != null && auth.uid === $ownerUid && !newData.exists() && «MARKED(2)»",
+  "$authorUid": {
+    ".read":  "auth != null && auth.uid === $authorUid && «ALIVE»",
+    ".write": "auth != null && (newData.exists()
+        ? (auth.uid === $authorUid && «SOC_PEER($ownerUid)»
+           && !«NR(3)».child('testimonialsApproved').child($ownerUid).child($authorUid).exists()
+           && «NR(3)».child('socialOut').child(auth.uid).child('testimonials').child($ownerUid).exists())
+        : (!data.exists() || auth.uid === $ownerUid || auth.uid === $authorUid))",
+    ".validate": "newData.hasChildren(['authorName','text','createdAt','updatedAt'])
+       && ((!root.child('testimonialsApproved').child($ownerUid).child($authorUid).exists() && data.child('wasApproved').val() !== true) || newData.child('wasApproved').val() === true)",   // marca "Editado" (design)
+    "authorName": { ".validate": "newData.val() === «MY_NAME»" },
+    "text":       { ".validate": "«TEXT(1000)»" },
+    "wasApproved": { ".validate": "newData.val() === true && (root.child('testimonialsApproved').child($ownerUid).child($authorUid).exists() || data.val() === true)" },
+    "createdAt":  { ".validate": "data.exists() ? newData.val() === data.val() : (root.child('testimonialsApproved').child($ownerUid).child($authorUid).exists() ? newData.val() === root.child('testimonialsApproved').child($ownerUid).child($authorUid).child('createdAt').val() : newData.val() === now)" },
+    "updatedAt":  { ".validate": "newData.val() === now" },
+    "$other": { ".validate": false }
+  }
+}},
+
+"testimonialsApproved": { "$ownerUid": {
+  ".read":  "auth != null && «ALIVE» && «SOC_VIEW($ownerUid)»",                                 // lista inteira (≤ 1 por pessoa), ordenada no app por approvedAt
+  ".write": "auth != null && auth.uid === $ownerUid && !newData.exists() && «MARKED(2)»",
+  ".indexOn": ["approvedAt"],
+  "$authorUid": {
+    ".read":  "auth != null && auth.uid === $authorUid && «ALIVE»",
+    ".write": "auth != null && (newData.exists()
+        ? (auth.uid === $ownerUid && «ALIVE» && !data.exists() && «NO_BLOCK($ownerUid,$authorUid)»
+           && root.child('testimonialsPending').child($ownerUid).child($authorUid).exists()
+           && !«NR(3)».child('testimonialsPending').child($ownerUid).child($authorUid).exists())
+        : (!data.exists() || auth.uid === $ownerUid || auth.uid === $authorUid))",
+    ".validate": "newData.hasChildren(['authorName','text','createdAt','updatedAt','approvedAt'])
+       && newData.child('authorName').val() === root.child('testimonialsPending').child($ownerUid).child($authorUid).child('authorName').val()
+       && newData.child('text').val()       === root.child('testimonialsPending').child($ownerUid).child($authorUid).child('text').val()
+       && newData.child('createdAt').val()  === root.child('testimonialsPending').child($ownerUid).child($authorUid).child('createdAt').val()
+       && newData.child('updatedAt').val()  === root.child('testimonialsPending').child($ownerUid).child($authorUid).child('updatedAt').val()",
+    "approvedAt": { ".validate": "newData.val() === now" },
+    "authorName": { ".validate": "newData.isString()" }, "text": { ".validate": "newData.isString()" },
+    "createdAt":  { ".validate": "newData.isNumber()" }, "updatedAt": { ".validate": "newData.isNumber()" },
+    "$other": { ".validate": false }
+  }
+}}
+```
+`socialOut/$uid/testimonials/$ownerUid = true`:
+```
+".write": "auth != null && auth.uid === $uid && (newData.exists()
+    ? («ALIVE» && «NR(4)».child('testimonialsPending').child($ownerUid).child($uid).exists())
+    : (!data.exists() || (!«NR(4)».child('testimonialsPending').child($ownerUid).child($uid).exists() && !«NR(4)».child('testimonialsApproved').child($ownerUid).child($uid).exists())))",
+".validate": "newData.val() === true"
+```
+- Um por autor por perfil: a chave é o uid do autor e os dois nós nunca coexistem para o par (pendente exige aprovado ausente no estado novo e vice-versa).
+- Aprovar só se o pendente do estado antigo tem o mesmo texto e `updatedAt` que o dono leu: editado no meio → negado ("Este depoimento foi alterado. Confira de novo."); apagado → negado ("Este depoimento não existe mais."). O app distingue relendo `testimonialsPending/me/a`.
+- Editar aprovado: o autor apaga o aprovado e grava o pendente na mesma operação; `createdAt` fica o do primeiro envio. O pendente ganha `wasApproved: true` (obrigatório nesse caso e mantido nas edições seguintes do mesmo pendente; proibido num pendente que nunca foi aprovado): o app mostra a marca "Editado" do design. Ao aprovar, o campo não passa para `testimonialsApproved`. Aprovar um pendente de ex-contato é aceito (S-SOC-11); de bloqueado (qualquer sentido), não.
+- Marcador: `testimonialsPending`, `testimonialsApproved` ausentes (as entradas em `socialOut` já estão cobertas).
+
+## 34. STEP-SOC-04: postagens, fotos, contador de fotos e Novidades
+
+```jsonc
+"posts": { "$uid": {
+  ".read":  "auth != null && «ALIVE» && «SOC_VIEW($uid)» && ((query.orderByChild === 'createdAt' && query.limitToLast <= 50) || (auth.uid === $uid && query.orderByChild === 'lastCommentAt' && query.limitToLast <= 1))",   // a 2ª forma é do SOC-06
+  ".write": "auth != null && auth.uid === $uid && !newData.exists() && «MARKED(2)»",
+  ".indexOn": ["createdAt", "lastCommentAt"],
+  "$postId": {
+    ".read":  "auth != null && «ALIVE» && «SOC_VIEW($uid)»",                                     // por id (Novidades, aviso)
+    ".write": "auth != null && auth.uid === $uid && (newData.exists()
+        ? («ALIVE» && !data.exists() && «NR(3)».child('socialRate').child(auth.uid).child('post').child('id').val() === $postId)
+        : (!data.exists() || (!«NR(3)».child('comments').child($uid).child($postId).exists()
+                              && !«NR(3)».child('likes').child($uid).child($postId).exists()
+                              && !«NR(3)».child('postPhotos').child($uid).child($postId).exists()
+                              && !«NR(3)».child('postPreviews').child($uid).child($postId).exists())))",
+    ".validate": "newData.hasChildren(['createdAt','likeCount','commentCount']) && (newData.child('text').exists() || newData.child('photo').exists())",
+    "text":  { ".validate": "«TEXT(1000)»" },                                                   // sem .write próprio: imutável (S-SOC-3)
+    "photo": {
+      ".validate": "newData.hasChildren(['width','height']) && «NR(4)».child('postPhotos').child($uid).child($postId).exists() && «NR(4)».child('postPreviews').child($uid).child($postId).exists()",
+      "width":  { ".validate": "«INT(1,1024)»" },
+      "height": { ".validate": "«INT(1,1024)»" },
+      "$other": { ".validate": false }
+    },
+    "createdAt":    { ".validate": "«CREATED_NOW»" },
+    "likeCount":    { ".validate": "«INT(0,1000000)» && (data.exists() || newData.val() === 0)" },   // .write no SOC-05 (§35)
+    "commentCount": { ".validate": "«INT(0,1000000)» && (data.exists() || newData.val() === 0)" },   // .write no SOC-06 (§36)
+    "$other": { ".validate": false }                                                            // lastComment* entram no SOC-06
+  }
+}},
+
+"postPhotos": { "$uid": {
+  ".write": "auth != null && auth.uid === $uid && !newData.exists() && «MARKED(2)»",
+  "$postId": {
+    ".read":  "auth != null && «ALIVE» && «SOC_VIEW($uid)»",                                     // só por id, ao tocar (sem .read na lista)
+    ".write": "auth != null && auth.uid === $uid && (newData.exists()
+        ? («ALIVE» && !data.exists() && !root.child('posts').child($uid).child($postId).exists()
+           && «NR(3)».child('posts').child($uid).child($postId).child('photo').exists()
+           && «NR(3)».child('photoCounts').child($uid).child('lastPostId').val() === $postId)
+        : (!data.exists() || (!«NR(3)».child('posts').child($uid).child($postId).exists()
+           && «NR(3)».child('photoCounts').child($uid).child('lastPostId').val() === $postId)))",
+    ".validate": "«JPEG(200000)» && «B64»"
+  }
+}},
+
+"postPreviews": { "$uid": {
+  ".read":  "auth != null && «ALIVE» && «SOC_VIEW($uid)» && query.orderByChild === 'createdAt' && query.limitToLast <= 24",   // álbum (SOC-07)
+  ".write": "auth != null && auth.uid === $uid && !newData.exists() && «MARKED(2)»",
+  ".indexOn": ["createdAt"],
+  "$postId": {
+    ".read":  "auth != null && «ALIVE» && «SOC_VIEW($uid)»",
+    ".write": "auth != null && auth.uid === $uid && (newData.exists()
+        ? («ALIVE» && !data.exists() && «NR(3)».child('postPhotos').child($uid).child($postId).exists() && !root.child('postPhotos').child($uid).child($postId).exists())
+        : (!data.exists() || !«NR(3)».child('postPhotos').child($uid).child($postId).exists()))",
+    ".validate": "newData.hasChildren(['image','createdAt'])",
+    "image":     { ".validate": "«JPEG(54639)» && «B64»" },
+    "createdAt": { ".validate": "newData.val() === now" },
+    "$other": { ".validate": false }
+  }
+}},
+
+"photoCounts": { "$uid": {
+  ".read":  "auth != null && auth.uid === $uid && «ALIVE»",
+  ".write": "auth != null && auth.uid === $uid && (newData.exists() ? «ALIVE» : «MARKED(2)»)",
+  ".validate": "newData.hasChildren(['count','lastPostId','updatedAt'])
+     && ((newData.child('count').val() === (data.exists() ? data.child('count').val() : 0) + 1
+          && «NR(2)».child('postPhotos').child($uid).child(newData.child('lastPostId').val()).exists()
+          && !root.child('postPhotos').child($uid).child(newData.child('lastPostId').val()).exists())
+      || (data.exists() && newData.child('count').val() === data.child('count').val() - 1
+          && root.child('postPhotos').child($uid).child(newData.child('lastPostId').val()).exists()
+          && !«NR(2)».child('postPhotos').child($uid).child(newData.child('lastPostId').val()).exists()))",
+  "count":      { ".validate": "«INT(0,50)»" },                                                  // 50 fotos existentes (BR-SOC-005)
+  "lastPostId": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
+  "updatedAt":  { ".validate": "newData.val() === now" },
+  "$other": { ".validate": false }
+}},
+
+"feed": { "$uid": {
+  ".read":  "auth != null && auth.uid === $uid && «ALIVE»",                                     // qualquer consulta do dono (página, "Novas postagens")
+  ".write": "auth != null && auth.uid === $uid && !newData.exists()",                          // o dono limpa a própria lista
+  ".indexOn": ["createdAt"],
+  "$postId": {
+    ".write": "auth != null && (newData.exists()
+        ? («ALIVE» && !data.exists() && newData.child('authorUid').val() === auth.uid
+           && «NR(3)».child('posts').child(auth.uid).child($postId).exists() && !root.child('posts').child(auth.uid).child($postId).exists()
+           && ($uid === auth.uid || («CONTACTS(auth.uid,$uid)» && «NO_BLOCK(auth.uid,$uid)»)))
+        : (!data.exists() || auth.uid === $uid
+           || (auth.uid === data.child('authorUid').val() && !«NR(3)».child('posts').child(auth.uid).child($postId).exists())))",
+    ".validate": "newData.hasChildren(['authorUid','createdAt'])",
+    "authorUid": { ".validate": "newData.isString()" },
+    "createdAt": { ".validate": "newData.val() === now" },
+    "$other": { ".validate": false }
+  }
+}}
+```
+`socialRate/$uid/post`: mesma forma de `scrap` (§32) com `now - 30000`.
+- Uma postagem por operação (id em `socialRate.post`), no máximo uma foto por postagem (BR-SOC-005, 6) e no máximo **50 fotos existentes**: `photoCounts` só muda com a criação ou exclusão da foto cujo id ele grava, então é sempre igual ao número de `postPhotos/{uid}`.
+- Cadeia de existência: `photo` na postagem ⇔ `postPhotos` ⇔ `postPreviews`, criados e apagados juntos. Postagem só sai com curtidas, comentários, foto e prévia (FR-SOC-009). Nada pela metade (FR-SOC-007).
+- Entrada de Novidades só na operação que cria a postagem e só para o autor e contatos atuais sem bloqueio; o leitor apaga as suas sempre; o autor apaga as da postagem que está apagando.
+- Marcador: `posts`, `postPhotos`, `postPreviews`, `photoCounts`, `feed` ausentes. **Não** exige as entradas nas Novidades dos contatos (BR-SOC-014: limpas aos poucos; a postagem inexistente já as esconde).
+
+## 35. STEP-SOC-05: curtidas
+
+```jsonc
+"likes": { "$uid": {                                                                            // $uid = autor da postagem
+  ".write": "auth != null && auth.uid === $uid && !newData.exists() && «MARKED(2)»",
+  "$postId": {
+    ".read":  "auth != null && «ALIVE» && «SOC_VIEW($uid)»",                                    // lista de quem curtiu (inteira)
+    ".write": "auth != null && auth.uid === $uid && !newData.exists() && !«NR(3)».child('posts').child($uid).child($postId).exists()",   // apagar a postagem
+    "$likerUid": {
+      ".read":  "auth != null && auth.uid === $likerUid && «ALIVE»",                            // "eu curti?" por id
+      ".write": "auth != null && auth.uid === $likerUid && (newData.exists()
+          ? («ALIVE» && !data.exists() && «SOC_VIEW($uid)» && root.child('posts').child($uid).child($postId).exists()
+             && «NR(4)».child('posts').child($uid).child($postId).child('likeCount').val() === root.child('posts').child($uid).child($postId).child('likeCount').val() + 1
+             && «NR(4)».child('socialOut').child(auth.uid).child('likes').child($postId).child('postAuthorUid').val() === $uid)
+          : (!data.exists() || !«NR(4)».child('posts').child($uid).child($postId).exists()
+             || «NR(4)».child('posts').child($uid).child($postId).child('likeCount').val() === root.child('posts').child($uid).child($postId).child('likeCount').val() - 1))",
+      ".validate": "newData.hasChildren(['authorName','createdAt'])",
+      "authorName": { ".validate": "newData.val() === «MY_NAME»" },
+      "createdAt":  { ".validate": "newData.val() === now" },
+      "$other": { ".validate": false }
+    }
+  }
+}}
+```
+`posts/$uid/$postId/likeCount/.write` (novo; o `.validate` do §34 continua):
+```
+"auth != null && root.child('posts').child($uid).child($postId).exists() && (
+   (!root.child('likes').child($uid).child($postId).child(auth.uid).exists() && «NR(4)».child('likes').child($uid).child($postId).child(auth.uid).exists() && newData.val() === data.val() + 1)
+|| (root.child('likes').child($uid).child($postId).child(auth.uid).exists() && !«NR(4)».child('likes').child($uid).child($postId).child(auth.uid).exists() && newData.val() === data.val() - 1))"
+```
+`socialOut/$uid/likes/$postId = { postAuthorUid }`: cria só com `likes/{postAuthorUid}/$postId/$uid` no estado novo; apaga só se ela não existe no estado novo.
+- Uma curtida por pessoa (a chave é o uid); contador exato nos dois sentidos, nunca < 0; duas pessoas ao mesmo tempo: aplicadas em série com `increment` (V1, V13). Dois aparelhos da mesma pessoa: o segundo é negado (`!data.exists()`). Pode curtir a própria postagem.
+- Descurtir sempre (também ex-contato e bloqueado, para o W30). Bloqueado não curte (`«SOC_VIEW»`).
+
+## 36. STEP-SOC-06: comentários
+
+```jsonc
+"comments": { "$uid": {                                                                         // $uid = autor da postagem
+  ".write": "auth != null && auth.uid === $uid && !newData.exists() && «MARKED(2)»",
+  "$postId": {
+    ".read":  "auth != null && «ALIVE» && «SOC_VIEW($uid)» && query.orderByChild === 'createdAt' && query.limitToFirst <= 50",   // mais antigo primeiro (V11)
+    ".write": "auth != null && auth.uid === $uid && !newData.exists() && !«NR(3)».child('posts').child($uid).child($postId).exists()",
+    ".indexOn": ["createdAt"],
+    "$commentId": {
+      ".read":  "auth != null && «ALIVE» && (data.child('authorUid').val() === auth.uid || «SOC_VIEW($uid)»)",   // por id: autor (exportação, W30) e aviso ao dono
+      ".write": "auth != null && (newData.exists()
+          ? («ALIVE» && !data.exists() && «SOC_VIEW($uid)» && root.child('posts').child($uid).child($postId).exists()
+             && «NR(4)».child('posts').child($uid).child($postId).child('lastCommentId').val() === $commentId
+             && «NR(4)».child('socialRate').child(auth.uid).child('comment').child('id').val() === $commentId
+             && «NR(4)».child('socialOut').child(auth.uid).child('comments').child($commentId).child('postId').val() === $postId
+             && «NR(4)».child('socialOut').child(auth.uid).child('comments').child($commentId).child('postAuthorUid').val() === $uid)
+          : (!data.exists() || ((auth.uid === $uid || auth.uid === data.child('authorUid').val())
+             && (!«NR(4)».child('posts').child($uid).child($postId).exists()
+                 || «NR(4)».child('posts').child($uid).child($postId).child('lastRemovedCommentId').val() === $commentId
+                 || «MARKED(4)»))))",
+      ".validate": "newData.hasChildren(['authorUid','authorName','text','createdAt'])",
+      "authorUid":  { ".validate": "newData.val() === auth.uid" },
+      "authorName": { ".validate": "newData.val() === «MY_NAME»" },
+      "text":       { ".validate": "«TEXT(500)»" },
+      "createdAt":  { ".validate": "newData.val() === now" },
+      "$other": { ".validate": false }
+    }
+  }
+}}
+```
+Campos novos em `posts/$uid/$postId` (com `C = «NR(4)».child('comments').child($uid).child($postId)` e `R = root.child('comments').child($uid).child($postId)`):
+```
+"lastCommentId": { ".write": "auth != null && C.child(newData.val()).child('authorUid').val() === auth.uid && !R.child(newData.val()).exists()",
+                   ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
+"lastCommentAt": { ".write": "auth != null && «NR(4)».child('posts').child($uid).child($postId).child('lastCommentId').val() !== data.parent().child('lastCommentId').val()",
+                   ".validate": "newData.val() === now" },
+"lastRemovedCommentId": { ".write": "auth != null && R.child(newData.val()).exists() && !C.child(newData.val()).exists() && (auth.uid === $uid || R.child(newData.val()).child('authorUid').val() === auth.uid)",
+                          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
+"commentCount": { ".write": "auth != null && root.child('posts').child($uid).child($postId).exists() && (
+     (newData.val() === data.val() + 1 && C.child(«NR(4)».child('posts').child($uid).child($postId).child('lastCommentId').val()).child('authorUid').val() === auth.uid
+        && !R.child(«NR(4)».child('posts').child($uid).child($postId).child('lastCommentId').val()).exists())
+  || (newData.val() === data.val() - 1 && R.child(«NR(4)».child('posts').child($uid).child($postId).child('lastRemovedCommentId').val()).exists()
+        && !C.child(«NR(4)».child('posts').child($uid).child($postId).child('lastRemovedCommentId').val()).exists())
+  || («MARKED(4)» && newData.val() < data.val()))" }
+```
+`socialOut/$uid/comments/$commentId = { postAuthorUid, postId }`: cria só com o comentário de mesmo id (autor = `$uid`) no estado novo; apaga só se ele não existe no estado novo.
+`socialRate/$uid/comment`: forma de `scrap` com `now - 5000`.
+- Um comentário criado e um apagado por operação (cada um amarrado ao id gravado na postagem): contador exato. Exceção: o W30 do comentarista apaga vários na mesma postagem e baixa o contador com `increment(-k)`; a regra só exige que desça e fique ≥ 0 (o marcador só é gravado uma vez).
+- `lastCommentAt` (horário do servidor do último comentário) serve ao aviso do dono (A40); a 2ª forma de consulta de `posts/$uid` (§34) é só do dono, `limitToLast(1)`.
+- Comentário existente ⇒ postagem existe (a postagem só sai com `comments/a/p`); o W30 do comentarista usa isso para saber, sem ler a postagem (pode não ser mais contato), se precisa ajustar o contador.
+
+## 37. STEP-SOC-07: sem mudança de regras
+
+A seção Fotos é a consulta `postPreviews/{uid}` `orderByChild('createdAt')` `limitToLast(12)` (páginas `endAt(cursorCreatedAt, cursorKey)` `limitToLast(13)`), já aceita pelo §34 (≤ 24). Tela cheia: `get(postPhotos/{uid}/{postId})` (já aceito). Atalho para a postagem: `get(posts/{uid}/{postId})`.
+
+## 38. STEP-SOC-08 e STEP-SOC-09
+
+### 38.1 Visitas
+
+```jsonc
+"visitSettings": { "$uid": {
+  ".read":  "auth != null && auth.uid === $uid && «ALIVE»",                                      // só o dono (D-SOC-11)
+  ".write": "auth != null && auth.uid === $uid && (newData.exists() ? «ALIVE» : «MARKED(2)»)",
+  ".validate": "newData.hasChildren(['shareVisits','updatedAt'])
+     && (newData.child('shareVisits').val() === true
+         || (!«NR(2)».child('visits').child($uid).exists() && !«NR(2)».child('socialOut').child($uid).child('visits').exists()))",   // desligar apaga tudo (BR-SOC-010)
+  "shareVisits": { ".validate": "newData.isBoolean()" },
+  "updatedAt":   { ".validate": "newData.val() === now" },
+  "$other": { ".validate": false }
+}},
+
+"visits": { "$ownerUid": {
+  ".read":  "auth != null && auth.uid === $ownerUid && «ALIVE» && root.child('visitSettings').child($ownerUid).child('shareVisits').val() === true",
+  ".write": "auth != null && auth.uid === $ownerUid && !newData.exists()",                      // desligar, W30
+  ".indexOn": ["visitedAt"],
+  "$visitorUid": {
+    ".read":  "auth != null && auth.uid === $visitorUid && «ALIVE»",                             // "já gravei nesta hora?"
+    ".write": "auth != null && (newData.exists()
+        ? (auth.uid === $visitorUid && «SOC_PEER($ownerUid)»
+           && root.child('visitSettings').child(auth.uid).child('shareVisits').val() === true
+           && root.child('visitSettings').child($ownerUid).child('shareVisits').val() === true
+           && (!data.exists() || data.child('visitedAt').val() <= now - 3600000)
+           && «NR(3)».child('socialOut').child(auth.uid).child('visits').child($ownerUid).exists())
+        : (!data.exists() || auth.uid === $ownerUid || auth.uid === $visitorUid))",
+    ".validate": "newData.hasChildren(['visitedAt'])",
+    "visitedAt": { ".validate": "newData.val() === now" },
+    "$other": { ".validate": false }
+  }
+}}
+```
+`socialOut/$uid/visits/$ownerUid = true`: cria só com `visits/$ownerUid/$uid` no estado novo; apaga só se ela não existe no estado novo.
+- Recíproco (as duas preferências, lidas pela regra), só contato sem bloqueio, só a própria visita, 1 por hora (a hora não muda dentro dela), uma entrada por visitante. Quem não compartilha não lê a lista.
+- Desligar: a regra exige, na mesma operação, a minha lista vazia e todas as visitas que fiz apagadas (pelas entradas de `socialOut`).
+- 30 dias: sem TTL no RTDB; limpeza pelo app (write-sets W47). Risco aceito (Q-DM-17 = A, 2026-12-29): se nenhum dos dois apps abrir, a visita fica além de 30 dias. A regra não consegue esconder as antigas (V6: consulta só com igualdade).
+- Marcador: `visitSettings`, `visits` ausentes.
+
+### 38.2 Denúncias (Q-SOC-1 = C)
+
+**Q-SOC-1 = C** (resposta do usuário, 2026-12-29: "todas recomendadas"): a denúncia fica depois da exclusão de qualquer uma das duas contas, mas a exclusão apaga a cópia do conteúdo e mantém só tipo, motivo e data. Para isso a denúncia é **dividida em dois nós** com a mesma chave: `reports/{autor}/{id}` guarda só o que fica (`contentType`, `reason`, `createdAt`); `reportCopies/{autor}/{id}` guarda tudo o que identifica alguém ou o conteúdo (`reporterUid`, `ownerUid`, `contentId`, `postId`, `text`, `preview`) e é o único que a exclusão apaga. Assim cada lado apaga **o registro inteiro de `reportCopies`, sem ler** e sem apagar campo a campo (o denunciado não sabe os ids das denúncias contra ele e não pode descobri-los).
+
+```jsonc
+"reports": { "$authorUid": {                                                                    // sem .read em nenhum nível (raiz false): só o console
+  "$reportId": {                                                                                // sem apagar nem alterar pelo app (só o console)
+    ".write": "auth != null && newData.exists() && !data.exists() && «ALIVE» && $authorUid !== auth.uid
+       && «NR(3)».child('blocks').child(auth.uid).child($authorUid).exists()                     // bloqueio na mesma operação (W9) ou já existente
+       && «NR(3)».child('reportCopies').child($authorUid).child($reportId).child('reporterUid').val() === auth.uid
+       && !root.child('reportCopies').child($authorUid).child($reportId).exists()",             // as duas metades nascem juntas
+    ".validate": "newData.hasChildren(['contentType','reason','createdAt'])",
+    "contentType": { ".validate": "newData.val() === 'scrap' || newData.val() === 'testimonial' || newData.val() === 'post' || newData.val() === 'comment'" },
+    "reason":      { ".validate": "newData.val() === 'harassment' || newData.val() === 'inappropriate' || newData.val() === 'spam' || newData.val() === 'other'" },
+    "createdAt":   { ".validate": "newData.val() === now" },
+    "$other": { ".validate": false }
+  }
+}},
+"reportCopies": { "$authorUid": {
+  ".write": "auth != null && auth.uid === $authorUid && !newData.exists() && «MARKED(2)»",       // W30 do denunciado: o nó inteiro, sem ler
+  "$reportId": {
+    ".write": "auth != null && (newData.exists()
+       ? (!data.exists() && «ALIVE»
+          && «NR(3)».child('reports').child($authorUid).child($reportId).exists() && !root.child('reports').child($authorUid).child($reportId).exists()
+          && «NR(3)».child('socialOut').child(auth.uid).child('reports').child(«RK»).child('reportId').val() === $reportId
+          && !root.child('socialOut').child(auth.uid).child('reports').child(«RK»).exists()      // 1 por pessoa por conteúdo
+          && «REPORT_TARGET_OK»)
+       : (!data.exists() || (data.child('reporterUid').val() === auth.uid && «MARKED(3)»)))",   // W30 do denunciante; inexistente = sem efeito (D-SOC-10)
+    ".validate": "newData.hasChildren(['reporterUid','contentId','ownerUid']) && «COPY_OK»",     // text === texto atual do conteúdo; preview === postPreviews/{O}/{I}/image (só post)
+    "reporterUid": { ".validate": "newData.val() === auth.uid" },
+    "contentId":   { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128" },
+    "ownerUid":    { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128" },   // dono do perfil ou da postagem
+    "postId":      { ".validate": "«NR(4)».child('reports').child($authorUid).child($reportId).child('contentType').val() === 'comment' && newData.isString() && newData.val().length <= 40" },
+    "text": { ".validate": "newData.isString()" }, "preview": { ".validate": "newData.isString()" },
+    "$other": { ".validate": false }
+  }
+}}
+```
+`«RK»` (chave do conteúdo) = `«NR(3)».child('reports').child($authorUid).child($reportId).child('contentType').val() + '_' + newData.child('contentId').val()`.
+
+`«REPORT_TARGET_OK»` (T = `contentType` de `reports` no estado novo; O = `ownerUid`, I = `contentId`, P = `postId` de `newData`; `VIS(O)` = `(auth.uid === O || «CONTACTS(auth.uid,O)» || root.child('blocks').child(auth.uid).child($authorUid).exists())`; conteúdo e contatos sempre no estado **antigo**, porque o W9 da mesma operação apaga os contatos):
+```
+(T === 'scrap'       && root.child('scraps').child(O).child(I).child('authorUid').val() === $authorUid && VIS(O))
+|| (T === 'testimonial' && I === $authorUid && ((root.child('testimonialsApproved').child(O).child($authorUid).exists() && VIS(O)) || (auth.uid === O && root.child('testimonialsPending').child(O).child($authorUid).exists())))
+|| (T === 'post'     && O === $authorUid && root.child('posts').child(O).child(I).exists() && VIS(O))
+|| (T === 'comment'  && root.child('comments').child(O).child(P).child(I).child('authorUid').val() === $authorUid && VIS(O))
+```
+O último termo de `VIS` cobre a FR-SOC-015 "o autor já está bloqueado": a denúncia é gravada e o W9 não é repetido. A cópia é presa ao conteúdo real (não dá para inventar texto).
+
+`socialOut/$uid/reports/$k = { authorUid, reportId }` (o denunciante vê só as próprias; serve ao "1 por conteúdo" e ao W30):
+```jsonc
+"reports": { "$k": {
+  ".write": "auth != null && auth.uid === $uid && (newData.exists()
+      ? («ALIVE» && !data.exists()
+         && «NR(4)».child('reportCopies').child(newData.child('authorUid').val()).child(newData.child('reportId').val()).child('reporterUid').val() === auth.uid
+         && !root.child('reportCopies').child(newData.child('authorUid').val()).child(newData.child('reportId').val()).exists())
+      : (!data.exists() || («MARKED(4)» && !«NR(4)».child('reportCopies').child(data.child('authorUid').val()).child(data.child('reportId').val()).exists())))",
+  ".validate": "newData.hasChildren(['authorUid','reportId'])",
+  "authorUid": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128 && newData.val() !== auth.uid" },
+  "reportId":  { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
+  "$other": { ".validate": false }
+}}
+```
+A entrada só sai no W30 do denunciante e só sem a cópia no estado novo (ou já sem ela, se o denunciado excluiu a conta antes). Enquanto a conta existir, ela fica: o "1 por conteúdo" vale mesmo depois de o dono do projeto apagar a denúncia no console.
+
+### 38.3 Exclusão de conta com a Q-SOC-1 = C
+
+| Quem exclui a conta | No W30 | O que fica em `reports/{a}/{id}` |
+|---|---|---|
+| Denunciado (`a = me`) | `reportCopies/me = null` (nó inteiro, sem ler; regra do nó pai com o marcador) | `contentType`, `reason`, `createdAt`, sob o uid de uma conta excluída (pseudônimo que não leva a mais nada, como `deletedUsers`) |
+| Denunciante | para cada `k` de `socialOut/me/reports`: `reportCopies/{a}/{id} = null`, `socialOut/me/reports/{k} = null` (2 caminhos por denúncia) | `contentType`, `reason`, `createdAt`, sob o uid do denunciado (o registro do abuso continua ligado a quem o cometeu; não diz quem denunciou nem qual conteúdo) |
+| Os dois (em qualquer ordem) | o segundo grava `null` em cópia inexistente (aceito, D-SOC-10) | idem |
+
+- **Marcador** (§39.1): `reportCopies/$uid` ausente (garante o lado do denunciado); `socialOut/$uid` ausente (já exigido desde o SOC-02) mais a regra da entrada garantem o lado do denunciante. `reports/$uid` **não** é exigido ausente: é o que a C manda manter.
+- **Console** (dono do projeto, fora das regras): para apagar uma denúncia, apagar `reports/{a}/{id}` **e** `reportCopies/{a}/{id}`. Se só `reports` for apagado, a cópia fica até a exclusão de uma das contas (a regra de criação não é afetada).
+- **Retenção:** `reports` até o dono do projeto apagar no console; `reportCopies` até a exclusão de uma das duas contas ou o console. Base legal: legítimo interesse (segurança), README §4.
+- **Rollback** (README §11, passo 15): voltar as regras anteriores sem a linha `reportCopies` do marcador deixaria cópias de quem excluir a conta nesse intervalo; voltar o app junto.
+
+## 39. Fase 5: marcador, índices e premissas
+
+### 39.1 `.validate` do marcador (cumulativo; cada passo acrescenta as suas linhas)
+
+```
+&& !«NR(2)».child('socialProfiles').child($uid).exists()                              // SOC-01
+&& !«NR(2)».child('scraps').child($uid).exists() && !«NR(2)».child('socialOut').child($uid).exists() && !«NR(2)».child('socialRate').child($uid).exists()   // SOC-02
+&& !«NR(2)».child('testimonialsPending').child($uid).exists() && !«NR(2)».child('testimonialsApproved').child($uid).exists()                               // SOC-03
+&& !«NR(2)».child('posts').child($uid).exists() && !«NR(2)».child('postPhotos').child($uid).exists() && !«NR(2)».child('postPreviews').child($uid).exists()
+   && !«NR(2)».child('photoCounts').child($uid).exists() && !«NR(2)».child('feed').child($uid).exists()                                                    // SOC-04
+&& !«NR(2)».child('likes').child($uid).exists()                                        // SOC-05
+&& !«NR(2)».child('comments').child($uid).exists()                                     // SOC-06
+&& !«NR(2)».child('visitSettings').child($uid).exists() && !«NR(2)».child('visits').child($uid).exists()                                                  // SOC-08
+&& !«NR(2)».child('reportCopies').child($uid).exists()                                  // SOC-09 (Q-SOC-1 = C; reports/$uid fica)
+```
+Com `socialOut/me` ausente e a regra por entrada (D-SOC-3), o marcador também garante que recados, depoimentos, curtidas, comentários e visitas que **eu** fiz nos outros saíram (BR-SOC-014), com os contadores ajustados (§35, §36).
+
+### 39.2 Índices novos
+
+| Caminho | `.indexOn` | Consulta |
+|---|---|---|
+| `scraps/$ownerUid` | `createdAt` | Recados, 20 por página, mais novo primeiro; aviso ao dono (`limitToLast(1)`) |
+| `testimonialsApproved/$ownerUid` | `approvedAt` | Ordem dos aprovados (a lista é lida inteira; o índice permite paginar no futuro) |
+| `posts/$uid` | `createdAt`, `lastCommentAt` | Postagens do perfil; aviso de comentário ao dono |
+| `postPreviews/$uid` | `createdAt` | Álbum (SOC-07) |
+| `feed/$uid` | `createdAt` | Novidades (horário do servidor, BR-SOC-006) e "Novas postagens" |
+| `comments/$uid/$postId` | `createdAt` | Comentários, 30 por página, mais antigo primeiro |
+| `visits/$ownerUid` | `visitedAt` | 20 mais recentes; limpeza das de mais de 30 dias |
+
+Sem índice: `likes/$uid/$postId` (lista inteira, ≤ contatos do autor), `testimonialsPending` (lista inteira, ≤ contatos), `socialOut`, `socialRate`, `photoCounts`, `visitSettings`, `reports`, `reportCopies` (lidos só no console).
+
+### 39.3 Premissas a provar (sonda em `premises.test.mts`, no primeiro passo que usa)
+
+| # | Premissa | Passo | Alternativa se falhar |
+|---|---|---|---|
+| V11 | `query.limitToFirst` chega às regras (como `limitToLast`, V6) | SOC-06 | Comentários com `limitToLast` e `endAt` (lista invertida no app) |
+| V12 | Chave calculada a partir de `newData`/`data` (`.child(newData.child('x').val())`, `.child(a + '_' + b)`) funciona; valor não string nega sem erro | SOC-02 | Gravar a chave explícita no item e comparar com `$var` |
+| V13 | `increment(-1)` e `increment(-k)` chegam resolvidos à regra (como V1) | SOC-05 | O app lê o contador e grava o valor (corrida: nega e repete) |
+| V14 | Fan-out de 500 entradas (cada uma lê 4 nós de `contacts`/`blocks`) e W30 pesado (~25 mil caminhos) passam em tempo aceitável | SOC-04 | Limitar o fan-out aos 500 contatos (já é o máximo do app) e o W30 em dois updates (social primeiro, sem marcador; depois o W30 atual) |
+| V15 | Comparação de strings de ~55 mil caracteres (cópia da prévia na denúncia) | SOC-09 | Copiar só o texto; prévia fica de fora da cópia |
