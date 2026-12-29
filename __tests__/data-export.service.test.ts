@@ -274,6 +274,35 @@ describe('collectMyData — profile and lists', () => {
     });
   });
 
+  it('should export the rich profile fields (STEP-SOC-01, BR-SOC-015)', async () => {
+    mockTree.socialProfiles = {
+      me: { mood: 'Feliz', aboutMe: 'Sobre mim', interests: 'Fotos', updatedAt: 1 },
+    };
+    const data = await collect();
+    expect(data.richProfile).toEqual({
+      mood: 'Feliz',
+      aboutMe: 'Sobre mim',
+      interests: 'Fotos',
+    });
+    expect(mockReads.map(read => read.path)).toContain('socialProfiles/me');
+  });
+
+  it('should export empty rich profile fields as null', async () => {
+    mockTree.socialProfiles = { me: { mood: 'Feliz', updatedAt: 1 } };
+    const data = await collect();
+    expect(data.richProfile).toEqual({ mood: 'Feliz', aboutMe: null, interests: null });
+  });
+
+  it('should export a rich profile never filled as three nulls', async () => {
+    const data = await collect();
+    expect(data.richProfile).toEqual({ mood: null, aboutMe: null, interests: null });
+  });
+
+  it('should fail the whole export when the rich profile cannot be read', async () => {
+    mockFailingPaths.add('socialProfiles/me');
+    await expect(collect()).rejects.toThrow('network');
+  });
+
   it('should export contacts with the current name and without deleted accounts', async () => {
     const data = await collect();
     expect(data.contacts).toEqual([

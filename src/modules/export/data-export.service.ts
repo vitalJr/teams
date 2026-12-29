@@ -11,6 +11,7 @@ import {
   lastMessages,
   toExportDate,
   toExportedMessage,
+  toExportedRichProfile,
   visibleMessages,
   type DataExport,
   type ExportCancellation,
@@ -40,6 +41,7 @@ import {
 } from '../contacts/contacts.schema';
 import { ChatMemberSchema, GroupSchema } from '../groups/group.schema';
 import { PublicProfileSchema } from '../profile/profile.schema';
+import { parseSocialProfile } from '../social/social-profile.schema';
 import {
   createPeopleReader,
   readActiveGroupHistory,
@@ -266,6 +268,7 @@ export async function collectMyData(
     sentValue,
     conversationsValue,
     hiddenValue,
+    socialProfileValue,
   ] = await Promise.all([
     readValue(`users/${myUid}`),
     readValue(`publicProfiles/${myUid}`),
@@ -275,6 +278,7 @@ export async function collectMyData(
     readValue(`sentRequests/${myUid}`),
     readValue(`conversations/${myUid}`),
     readValue(`hiddenMessages/${myUid}`),
+    readValue(`socialProfiles/${myUid}`),
   ]);
   cancellation.throwIfCancelled();
 
@@ -322,6 +326,7 @@ export async function collectMyData(
       email: user.success ? user.data.email : '',
       photo: publicProfile.success ? publicProfile.data.photo ?? null : null,
     },
+    richProfile: toExportedRichProfile(parseSocialProfile(socialProfileValue)),
     contacts: contacts
       .map((contact, contactIndex) => ({
         name: contactNames[contactIndex] ?? contact.name,

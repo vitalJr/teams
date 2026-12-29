@@ -37,6 +37,7 @@ describe('buildAccountDeletionUpdate', () => {
       'hiddenMessages/alice': null,
       'presence/alice': null,
       'privacySettings/alice': null,
+      'socialProfiles/alice': null,
       'userEmails/alice,silva@example,com': null,
       'deletedUsers/alice': { deletedAt: TIMESTAMP },
     });

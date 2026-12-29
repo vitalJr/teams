@@ -5,6 +5,7 @@ import { DELETED_USER_NAME } from './deleted-users';
 import { UNKNOWN_CONTACT_NAME, UNSUPPORTED_MESSAGE_TEXT } from './format';
 import { compareMessages, mergeMessages } from './message-history';
 import { DELETED_MESSAGE_TEXT } from './message-delete';
+import type { RichProfile } from './rich-profile';
 
 /** Identifica o arquivo e a versão do formato, para quem for lê-lo depois. */
 export const EXPORT_FORMAT = 'prosa-meus-dados';
@@ -68,11 +69,30 @@ export type ExportedSentRequest = {
   sentAt: string;
 };
 
+export type ExportedRichProfile = {
+  mood: string | null;
+  aboutMe: string | null;
+  interests: string | null;
+};
+
+/** Perfil rico no arquivo: os três campos sempre presentes, vazio = `null`. */
+export function toExportedRichProfile(
+  profile: RichProfile | null,
+): ExportedRichProfile {
+  return {
+    mood: profile?.mood ?? null,
+    aboutMe: profile?.aboutMe ?? null,
+    interests: profile?.interests ?? null,
+  };
+}
+
 export type DataExport = {
   format: typeof EXPORT_FORMAT;
   version: typeof EXPORT_FORMAT_VERSION;
   exportedAt: string;
   profile: { name: string; email: string; photo: string | null };
+  /** Perfil rico (STEP-SOC-01, BR-SOC-015): campo vazio = `null`. */
+  richProfile: ExportedRichProfile;
   contacts: ExportedContact[];
   blockedUsers: ExportedBlock[];
   requests: {

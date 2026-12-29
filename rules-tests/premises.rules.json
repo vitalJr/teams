@@ -98,6 +98,28 @@
       "$uid": {
         ".read": "auth != null && root.child('v5Allowed').child($uid).child(auth.uid).exists()"
       }
+    },
+
+    "v12Refs": {
+      "$uid": {
+        "$id": {
+          ".write": "auth != null && auth.uid === $uid && (newData.exists() || !newData.parent().parent().parent().child('v12Targets').child(data.child('owner').val()).child($id).exists())",
+          ".validate": "newData.hasChildren(['owner']) && root.child('v12Targets').child(newData.child('owner').val()).child($id).exists()",
+          "owner": { ".validate": true },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+    "v12Pairs": {
+      "$uid": {
+        "$id": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['type', 'id']) && root.child('v12Keys').child(newData.child('type').val() + '_' + newData.child('id').val()).exists()",
+          "type": { ".validate": true },
+          "id": { ".validate": true },
+          "$other": { ".validate": false }
+        }
+      }
     }
   }
 }

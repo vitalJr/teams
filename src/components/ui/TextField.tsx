@@ -36,6 +36,13 @@ export type TextFieldProps = Omit<TextInputProps, 'style'> & {
   leadingIcon?: IconName;
   /** Elemento à direita, dentro do campo (ex.: mostrar senha). */
   trailing?: ReactNode;
+  /**
+   * Contador "n/limite" sempre visível abaixo do campo, à direita (perfil
+   * rico, design social §4). Usa `value` e `maxLength`.
+   */
+  showsCounter?: boolean;
+  /** Linhas visíveis de um campo `multiline` (padrão: 1). */
+  visibleLines?: number;
   ref?: Ref<TextFieldRef>;
 };
 
@@ -49,6 +56,8 @@ export function TextField({
   errorText,
   leadingIcon,
   trailing,
+  showsCounter = false,
+  visibleLines = 1,
   editable = true,
   onFocus,
   onBlur,
@@ -59,6 +68,14 @@ export function TextField({
   const { colors } = useTheme();
   const [isFocused, setIsFocused] = useState(false);
   const hasError = Boolean(errorText);
+  const counter = counterOf(showsCounter, inputProps.value, inputProps.maxLength);
+  const linesStyle =
+    visibleLines > 1
+      ? {
+          minHeight: visibleLines * typography.body.lineHeight,
+          textAlignVertical: 'top' as const,
+        }
+      : undefined;
 
   const handleFocus: FocusHandler = event => {
     setIsFocused(true);
@@ -75,6 +92,7 @@ export function TextField({
       <View
         style={[
           styles.field,
+          visibleLines > 1 && styles.fieldMultiline,
           isFocused && styles.fieldFocused,
           hasError && styles.fieldError,
         ]}
@@ -96,7 +114,7 @@ export function TextField({
           onFocus={handleFocus}
           onBlur={handleBlur}
           {...inputProps}
-          style={styles.input}
+          style={[styles.input, linesStyle]}
         />
         {trailing}
       </View>
@@ -114,8 +132,32 @@ export function TextField({
           <Text style={[styles.support, styles.supportRow]}>{helperText}</Text>
         )
       )}
+      {counter !== null && (
+        <Text
+          style={[
+            styles.support,
+            styles.counter,
+            counter.isAtLimit && styles.counterAtLimit,
+          ]}
+        >
+          {counter.text}
+        </Text>
+      )}
     </View>
   );
+}
+
+/** "n/limite"; no limite fica `onSurface` semibold, sem ser erro (design social §4). */
+function counterOf(
+  showsCounter: boolean,
+  value: string | undefined,
+  maxLength: number | undefined,
+): { text: string; isAtLimit: boolean } | null {
+  if (!showsCounter || maxLength === undefined) {
+    return null;
+  }
+  const length = (value ?? '').length;
+  return { text: `${length}/${maxLength}`, isAtLimit: length >= maxLength };
 }
 
 // A borda passa de 1 para 2 px no foco/erro; o padding compensa para o texto não pular.
@@ -165,4 +207,7 @@ const createStyles = (c: ColorTokens) =>
     },
     support: { ...typography.bodySmall, color: c.onSurfaceVariant },
     errorText: { color: c.error, flexShrink: 1 },
+    fieldMultiline: { alignItems: 'flex-start' },
+    counter: { textAlign: 'right', marginTop: spacing.xs },
+    counterAtLimit: { color: c.onSurface, fontWeight: '600' },
   });

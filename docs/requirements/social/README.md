@@ -88,11 +88,13 @@ Como usuário, quero escrever "Sobre mim", "Humor" e "Interesses", para que meus
 - Dado um campo acima do limite (por exemplo "Humor" com 61 caracteres), então o campo não aceita mais caracteres e o contador mostra "60/60".
 - Dado que apago todo o texto de um campo e salvo, então a seção correspondente some do meu perfil (campo vazio não aparece).
 - Dado que estou sem conexão ao salvar, então vejo "Sem conexão com a internet." e nada é gravado.
+- Dado que salvo com conexão e só a gravação do perfil rico falha, então vejo "Não foi possível salvar. Tente de novo." e o texto continua nos campos.
+- Dado que salvo com conexão e falham a gravação do nome ou da foto e também a do perfil rico, então vejo a mensagem de hoje do nome ou da foto seguida de "Não foi possível salvar Humor, Sobre mim e Interesses. Tente de novo." (decisão 2A de 2026-12-29).
 - Dado que alguém tem só um pedido pendente comigo, quando abre o meu perfil, então vê só nome e foto, sem perfil rico.
 
 **FR-SOC-002 — Perfil social de um contato** (BR-SOC-001, BR-SOC-012) — *STEP-SOC-01, seções completadas nos passos seguintes.*
 Como contato, quero abrir o perfil social de alguém, para ver o que ele compartilha.
-- Dado que Ana é minha contato, quando abro o perfil dela, então vejo nome, foto, perfil rico e as seções já disponíveis.
+- Dado que Ana é minha contato, quando abro o perfil dela, então vejo nome, foto, perfil rico e as seções já disponíveis; o e-mail dela não aparece no cabeçalho do perfil social (decisão 1A de 2026-12-29, como no design). Na tela de um ex-contato (somente leitura), o e-mail continua como hoje.
 - Dado que Ana me removeu ou bloqueou (ou eu a bloqueei) com o perfil aberto, então em até 5 s as seções sociais somem e aparece o estado da conta atual (somente leitura ou bloqueado, como no CON).
 - Dado que Ana excluiu a conta, então vejo "Usuário excluído" sem seções sociais (FR-DEL, P-DEL-D1).
 - Dado que não há conexão, então vejo o estado de erro do app com "Tentar de novo".
@@ -461,6 +463,7 @@ QLT-02 ─┴─ SOC-00 ── SOC-01 ─┬─ SOC-02 ─┐
 | 2026-12-29 | Q-SOC-1 e Q-SOC-3 a Q-SOC-9 | Resposta do usuário: "todas recomendadas". Q-SOC-1 = C (denúncias ficam; a exclusão apaga a cópia do conteúdo; ficam tipo, motivo e data; detalhe das referências técnicas em S-SOC-21, a confirmar) · Q-SOC-3 = A (tela inicial = Novidades) · Q-SOC-4 = A (ícone no cabeçalho da aba Novidades; "Voltar" para ela) · Q-SOC-5 = A (aba Conversas sai da barra) · Q-SOC-6 = A (número só no ícone) · Q-SOC-7 = A (sem faixa com a tela de destino aberta; essas telas passam a mostrar o item novo em até 5 s, sem recarregar) · Q-SOC-8 = A (aba "Novidades") · Q-SOC-9 = A (S-SOC-15 a 19 confirmadas). Atualizados: status, glossário, fluxos, FR-SOC-015, 016, 018, BR-SOC-011, 013, 017, §8, §9, §12 (S-SOC-20 e 21 novas, a confirmar), §13 (STEP-SOC-11 escrito; revisão do design no STEP-SOC-00; ordem SOC-04 → 11 → 05). |
 | 2026-12-29 | Nova ordem (SOC-11 depois do SOC-04) e Q-SOC-10 | Resposta do usuário: "sim". Ordem SOC-04 → 11 → 05 aprovada; Q-SOC-10 = A (S-SOC-20 e 21 confirmadas). |
 | 2026-12-29 | Ajustes vindos do DADOS e do UI (sem decisão nova do usuário) | DADOS (DM-15): denúncia em duas partes com a mesma chave (registro que fica; cópia apagada em qualquer exclusão), §8 e BR-SOC-011 atualizados; S-SOC-21 reescrita para o desenho final, que guarda menos (só tipo, motivo, data e a chave do autor); para apagar no console, o dono apaga as duas partes. UI: rótulos acessíveis do ícone de conversas na FR-SOC-018; Depoimentos do meu perfil no segmento Aprovados conta como tela visível (BR-SOC-013, FR-SOC-016). |
+| 2026-12-29 | STEP-SOC-01: e-mail no perfil do contato e falha parcial ao salvar | Resposta do usuário: "1A 2A". 1A: o cabeçalho do perfil social do contato não mostra o e-mail (a tela de ex-contato continua mostrando). 2A: perfil rico falhando sozinho → "Não foi possível salvar. Tente de novo."; junto com falha do nome ou da foto → a mensagem deles seguida de "Não foi possível salvar Humor, Sobre mim e Interesses. Tente de novo.". FR-SOC-001 e 002 atualizados. |
 
 ## 15. Perguntas em aberto
 

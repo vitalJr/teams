@@ -21,6 +21,10 @@ import {
   type ActionSheetItem,
   type TextFieldRef,
 } from '../../components/ui';
+import {
+  PROFILE_LOAD_ERROR_TEXT,
+  PROFILE_LOAD_ERROR_TITLE,
+} from '../../components/social/SocialProfileView';
 import { useCurrentUser } from '../../hooks/useAuth';
 import { useField } from '../../hooks/useField';
 import { useMyProfile } from '../../hooks/useMyProfile';
@@ -30,31 +34,70 @@ import {
 } from '../../hooks/useProfilePhotoChoice';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useSaveProfile } from '../../hooks/useSaveProfile';
+import { useSocialProfile } from '../../hooks/useSocialProfile';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { confirmDestructive } from '../../lib/confirm';
+import {
+  hasRichProfileChange,
+  RICH_PROFILE_FIELDS,
+  RICH_PROFILE_LABELS,
+  RICH_PROFILE_LIMITS,
+  RICH_PROFILE_PLACEHOLDERS,
+  richProfileFields,
+  toRichProfileDraft,
+  type RichProfileDraft,
+  type RichProfileField,
+} from '../../lib/rich-profile';
 import { fieldError } from '../../lib/validation';
 import { NameSchema } from '../../modules/auth/auth.schema';
 import { hasNameChange } from '../../modules/profile/edit-profile';
 import { discardMessage, shownPhoto } from '../../modules/profile/profile-save';
 import type { RootScreenProps } from '../../navigation/types';
 
-const UNCHANGED_HINT = 'Altere o nome ou a foto para salvar.';
+const UNCHANGED_HINT = 'Altere algum campo para salvar.';
 
-/** Editar perfil (FR-PRF-001, FR-PRF-002, screens.md §13): nome e foto. */
+/** Humor em 1 linha; "Sobre mim" com 4 visíveis; "Interesses" multilinha (design social, SOC-01). */
+const VISIBLE_LINES: Record<RichProfileField, number> = {
+  mood: 1,
+  aboutMe: 4,
+  interests: 2,
+};
+
+/**
+ * Editar perfil (FR-PRF-001, FR-PRF-002, FR-SOC-001, screens.md §13): nome,
+ * foto e perfil rico. O formulário só abre com o perfil rico lido, para o
+ * W32 (nó inteiro) nunca apagar um campo que a tela não mostrou.
+ */
 export function EditProfileScreen({
   navigation,
 }: RootScreenProps<'EditProfile'>) {
+  const { uid } = useCurrentUser();
   const profile = useMyProfile();
+  const socialProfile = useSocialProfile(uid);
 
-  if (profile.status === 'loading') {
-    return <LoadingView />;
-  }
   if (profile.status === 'error') {
     return <ErrorState message={profile.message} onRetry={profile.retry} />;
+  }
+  if (socialProfile.status === 'error') {
+    return (
+      <ErrorState
+        title={PROFILE_LOAD_ERROR_TITLE}
+        message={PROFILE_LOAD_ERROR_TEXT}
+        onRetry={socialProfile.retry}
+      />
+    );
+  }
+  if (profile.status === 'loading' || socialProfile.status === 'loading') {
+    return <LoadingView />;
   }
   return (
     <EditProfileForm
       initialName={profile.data.name}
+      initialRichProfile={toRichProfileDraft(
+        socialProfile.data.access === 'allowed'
+          ? socialProfile.data.profile
+          : null,
+      )}
       email={profile.data.email}
       navigation={navigation}
     />
@@ -63,12 +106,14 @@ export function EditProfileScreen({
 
 type EditProfileFormProps = {
   initialName: string;
+  initialRichProfile: RichProfileDraft;
   email: string;
   navigation: RootScreenProps<'EditProfile'>['navigation'];
 };
 
 function EditProfileForm({
   initialName,
+  initialRichProfile,
   email,
   navigation,
 }: EditProfileFormProps) {
@@ -85,10 +130,18 @@ function EditProfileForm({
   // Depois de aberto, o banco não sobrescreve o campo.
   const name = useField(NameSchema, initialName);
   const nameRef = useRef<TextFieldRef>(null);
+  // Como o nome: o salvo é o de quando a tela abriu, ou o último confirmado.
+  const [richProfile, setRichProfile] = useState(initialRichProfile);
+  const [savedRichProfile, setSavedRichProfile] = useState(initialRichProfile);
   const saving = useSaveProfile();
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const isNameChanged = hasNameChange(name.value, savedName);
-  const isChanged = isNameChanged || photo.pending !== null;
+  const isRichProfileChanged = hasRichProfileChange(
+    richProfile,
+    savedRichProfile,
+  );
+  const isChanged =
+    isNameChanged || photo.pending !== null || isRichProfileChanged;
   const avatarPhoto = shownPhoto(myPublicProfile?.photo, photo.pending);
 
   // Durante a gravação, voltar fica bloqueado sem diálogo; com alteração
@@ -101,7 +154,11 @@ function EditProfileForm({
       }
       confirmDestructive({
         title: 'Descartar alterações?',
-        message: discardMessage(isNameChanged, photo.pending),
+        message: discardMessage(
+          isNameChanged,
+          photo.pending,
+          isRichProfileChanged,
+        ),
         confirmLabel: 'Descartar',
         cancelLabel: 'Continuar editando',
         onConfirm: () => navigation.dispatch(data.action),
@@ -135,8 +192,13 @@ function EditProfileForm({
     }
     // Grava os valores do momento do toque; o nome sem os espaços das pontas.
     const sentName = isNameChanged ? name.value.trim() : undefined;
+    const sentRichProfile = isRichProfileChanged ? richProfile : undefined;
     const remaining = await saving.save(
-      { name: sentName, photo: photo.pending ?? undefined },
+      {
+        name: sentName,
+        photo: photo.pending ?? undefined,
+        richProfile: sentRichProfile,
+      },
       myPublicProfile !== undefined, // falso também enquanto carrega
     );
     if (remaining === null) {
@@ -147,6 +209,9 @@ function EditProfileForm({
     }
     if (photo.pending !== null && remaining.photo === undefined) {
       photo.markSaved();
+    }
+    if (sentRichProfile !== undefined && remaining.richProfile === undefined) {
+      setSavedRichProfile(toRichProfileDraft(richProfileFields(sentRichProfile)));
     }
   };
 
@@ -199,6 +264,16 @@ function EditProfileForm({
         errorText={name.error}
         onSubmitEditing={handleSubmit}
       />
+      {RICH_PROFILE_FIELDS.map(field => (
+        <RichProfileTextField
+          key={field}
+          field={field}
+          value={richProfile[field]}
+          onChangeText={text =>
+            setRichProfile(current => ({ ...current, [field]: text }))
+          }
+        />
+      ))}
       <AccountEmail email={email} />
       <InlineMessage tone="error" message={saving.message} />
       <Button
@@ -217,6 +292,32 @@ function EditProfileForm({
         onClose={() => setIsSheetOpen(false)}
       />
     </FormScreen>
+  );
+}
+
+/** Campo do perfil rico com o contador "n/limite" sempre visível (BR-SOC-002). */
+function RichProfileTextField({
+  field,
+  value,
+  onChangeText,
+}: {
+  field: RichProfileField;
+  value: string;
+  onChangeText: (text: string) => void;
+}) {
+  const isMultiline = VISIBLE_LINES[field] > 1;
+  return (
+    <TextField
+      label={RICH_PROFILE_LABELS[field]}
+      placeholder={RICH_PROFILE_PLACEHOLDERS[field]}
+      value={value}
+      onChangeText={onChangeText}
+      maxLength={RICH_PROFILE_LIMITS[field]}
+      showsCounter
+      multiline={isMultiline}
+      visibleLines={VISIBLE_LINES[field]}
+      autoCapitalize="sentences"
+    />
   );
 }
 
