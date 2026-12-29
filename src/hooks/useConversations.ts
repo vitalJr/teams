@@ -18,7 +18,7 @@ export function useConversations() {
   );
 }
 
-/** Quantas conversas têm não lidas, para o badge da aba (0 enquanto carrega ou com erro). */
+/** Quantas conversas têm não lidas, para o ícone de conversas de Novidades (0 enquanto carrega ou com erro). */
 export function useUnreadConversationsCount(): number {
   const { uid } = useCurrentUser();
   const count = useSubscription(

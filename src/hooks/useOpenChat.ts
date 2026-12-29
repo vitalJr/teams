@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 
 type ChatTarget = { id: string; name: string };
 
-/** Abre a conversa com um contato (usado nas abas Conversas e Contatos). */
+/** Abre a conversa com um contato (lista de Conversas e aba Contatos). */
 export function useOpenChat() {
   const navigation = useNavigation();
   return useCallback(

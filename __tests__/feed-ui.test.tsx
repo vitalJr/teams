@@ -124,6 +124,13 @@ describe('FeedTab', () => {
     expect(retry).toHaveBeenCalled();
   });
 
+  it('should point to the conversations icon when the feed fails (S-SOC-18)', async () => {
+    mockView = { status: 'error', message: 'Tente de novo.', retry: jest.fn() };
+    await renderFeedTab();
+
+    expect(shownTexts()).toContain('Tente de novo. Suas conversas continuam no ícone acima.');
+  });
+
   it('should show the empty state with "Nova postagem"', async () => {
     mockView = ready([]);
     await renderFeedTab();

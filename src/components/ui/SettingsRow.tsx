@@ -9,7 +9,6 @@ import {
   typography,
   type ColorTokens,
 } from '../theme';
-import { Badge } from './Badge';
 import type { IconName } from './icons';
 
 type SettingsRowProps = {
@@ -24,11 +23,6 @@ type SettingsRowProps = {
   isNavigation?: boolean;
   /** Valor à direita (ex.: número de bloqueados). Vazio: não aparece. */
   value?: string;
-  /**
-   * Número em pílula antes do chevron (ex.: depoimentos pendentes, S-SOC-9).
-   * Não é lido sozinho: inclua o número no `accessibilityLabel`.
-   */
-  badgeCount?: number;
   /** Divisor abaixo da linha (quando não é a última do grupo). */
   hasDivider?: boolean;
   /** Outra ação em andamento (ex.: perfil por pedido, screens.md §12.11.4). */
@@ -48,7 +42,6 @@ export function SettingsRow({
   isAccent = false,
   isNavigation = false,
   value,
-  badgeCount = 0,
   hasDivider = false,
   disabled = false,
   accessibilityLabel = title,
@@ -92,7 +85,6 @@ export function SettingsRow({
         {title}
       </Text>
       {hasValue && <Text style={styles.value}>{value}</Text>}
-      <Badge count={badgeCount} />
       {isNavigation && !isDestructive && (
         <Ionicons
           name="chevron-forward"

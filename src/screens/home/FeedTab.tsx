@@ -16,6 +16,7 @@ import { useThemedStyles } from '../../hooks/useTheme';
 import {
   FEED_EMPTY_TEXT,
   FEED_EMPTY_TITLE,
+  FEED_ERROR_CONVERSATIONS_HINT,
   FEED_ERROR_TITLE,
   NEW_POST_TITLE,
   NEW_POSTS_LABEL,
@@ -51,7 +52,7 @@ export function FeedTab({ navigation }: HomeTabScreenProps<'Feed'>) {
     return (
       <ErrorState
         title={FEED_ERROR_TITLE}
-        message={view.message}
+        message={`${view.message} ${FEED_ERROR_CONVERSATIONS_HINT}`}
         onRetry={view.retry}
       />
     );

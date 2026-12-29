@@ -3,6 +3,7 @@ import {
   type BottomTabNavigationOptions,
 } from '@react-navigation/bottom-tabs';
 import React, { useMemo, type ReactNode } from 'react';
+import { ConversationsButton } from '../../components/home/ConversationsButton';
 import { EmailVerificationNotice } from '../../components/home/EmailVerificationNotice';
 import { MyProfileButton } from '../../components/social/MyProfileButton';
 import { TabBarIcon } from '../../components/home/TabBarIcon';
@@ -11,11 +12,7 @@ import {
   TabHeader,
   type TabHeaderAction,
 } from '../../components/home/TabHeader';
-import {
-  ActionSheet,
-  ConnectionBanner,
-  type IconName,
-} from '../../components/ui';
+import { ConnectionBanner, type IconName } from '../../components/ui';
 import { useIsOffline } from '../../hooks/useConnection';
 import { usePendingRequestsCount } from '../../hooks/useContactRequests';
 import { useUnreadConversationsCount } from '../../hooks/useConversations';
@@ -24,11 +21,6 @@ import { useCurrentUser } from '../../hooks/useAuth';
 import { useMyProfile } from '../../hooks/useMyProfile';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { usePendingTestimonialCount } from '../../hooks/useTestimonials';
-import {
-  NEW_CONVERSATION_HINT,
-  NEW_CONVERSATION_LABEL,
-  useNewConversationMenu,
-} from '../../hooks/useNewConversationMenu';
 import { useTheme } from '../../hooks/useTheme';
 import {
   pendingTabLabel,
@@ -39,7 +31,6 @@ import { FEED_TITLE, feedTabLabel, NEW_POST_TITLE } from '../../lib/posts';
 import type { HomeTabParamList, RootScreenProps } from '../../navigation/types';
 import { AccountTab } from './AccountTab';
 import { ContactsTab } from './ContactsTab';
-import { ConversationsTab } from './ConversationsTab';
 import { FeedTab } from './FeedTab';
 import { RequestsTab } from './RequestsTab';
 
@@ -50,7 +41,7 @@ type TabConfig = {
   icon: IconName;
   iconFocused: IconName;
   action?: TabHeaderAction;
-  /** No cabeçalho, depois da ação (avatar "Meu perfil" de Novidades). */
+  /** No cabeçalho, depois da ação ("Meu perfil" e o ícone de conversas de Novidades). */
   headerTrailing?: ReactNode;
   isOffline: boolean;
   /** Mostra o aviso "Confirme seu e-mail" abaixo do cabeçalho (D18). */
@@ -114,8 +105,6 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
   const { uid } = useCurrentUser();
   const myPhoto = usePublicProfiles([uid]).get(uid)?.photo;
   const myName = myProfile.status === 'ready' ? myProfile.data.name : '';
-  const newConversation = useNewConversationMenu();
-  const openNewConversation = newConversation.open;
 
   const screenOptions = useMemo<BottomTabNavigationOptions>(
     () => ({
@@ -135,14 +124,8 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
       label: 'Adicionar contato',
       onPress: () => navigation.navigate('AddContact'),
     };
-    // Conversas: um botão para começar qualquer conversa (D48).
-    const startConversation: TabHeaderAction = {
-      icon: 'create-outline',
-      label: NEW_CONVERSATION_LABEL,
-      hint: NEW_CONVERSATION_HINT,
-      onPress: openNewConversation,
-    };
-    // Novidades: "Nova postagem" e o avatar "Meu perfil" (design social SOC-04).
+    // Novidades: "Nova postagem", o avatar "Meu perfil" (design social SOC-04)
+    // e o ícone de conversas, o único com o número de não lidas (BR-SOC-017).
     const newPost: TabHeaderAction = {
       icon: 'create-outline',
       label: NEW_POST_TITLE,
@@ -155,26 +138,25 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
         iconFocused: 'newspaper',
         action: newPost,
         headerTrailing: (
-          <MyProfileButton
-            uid={uid}
-            name={myName}
-            photo={myPhoto}
-            pendingCount={pendingTestimonials}
-            onPress={() => navigation.navigate('MyProfile')}
-          />
+          <>
+            <MyProfileButton
+              uid={uid}
+              name={myName}
+              photo={myPhoto}
+              pendingCount={pendingTestimonials}
+              onPress={() => navigation.navigate('MyProfile')}
+            />
+            <ConversationsButton
+              unreadCount={unreadConversations}
+              onPress={() => navigation.navigate('Conversations')}
+            />
+          </>
         ),
         isOffline,
+        // O aviso D18 sai da antiga aba Conversas para a tela inicial (S-SOC-17).
+        hasEmailNotice: true,
         badgeCount: pendingTestimonials,
         badgeLabel: feedTabLabel,
-      }),
-      conversations: tabOptions({
-        title: 'Conversas',
-        icon: 'chatbubble-outline',
-        iconFocused: 'chatbubble',
-        action: startConversation,
-        isOffline,
-        hasEmailNotice: true,
-        badgeCount: unreadConversations,
       }),
       contacts: tabOptions({
         title: 'Contatos',
@@ -205,44 +187,36 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
     isOffline,
     unreadConversations,
     pendingRequests,
-    openNewConversation,
     pendingTestimonials,
     uid,
     myName,
     myPhoto,
   ]);
 
+  // Novidades é a 1ª aba e a tela inicial; o voltar do Android numa outra aba
+  // leva a ela e, nela, manda o app para o segundo plano (BR-SOC-017, S-SOC-15).
   return (
-    <>
-      <Tab.Navigator screenOptions={screenOptions}>
-        <Tab.Screen
-          name="Conversations"
-          component={ConversationsTab}
-          options={options.conversations}
-        />
-        {/* 2ª posição até o STEP-SOC-11 (design social §3, D-SOC-5). */}
-        <Tab.Screen
-          name="Feed"
-          component={FeedTab}
-          options={options.feed}
-        />
-        <Tab.Screen
-          name="Contacts"
-          component={ContactsTab}
-          options={options.contacts}
-        />
-        <Tab.Screen
-          name="Requests"
-          component={RequestsTab}
-          options={options.requests}
-        />
-        <Tab.Screen
-          name="Account"
-          component={AccountTab}
-          options={options.account}
-        />
-      </Tab.Navigator>
-      <ActionSheet {...newConversation.sheet} />
-    </>
+    <Tab.Navigator
+      initialRouteName="Feed"
+      backBehavior="firstRoute"
+      screenOptions={screenOptions}
+    >
+      <Tab.Screen name="Feed" component={FeedTab} options={options.feed} />
+      <Tab.Screen
+        name="Contacts"
+        component={ContactsTab}
+        options={options.contacts}
+      />
+      <Tab.Screen
+        name="Requests"
+        component={RequestsTab}
+        options={options.requests}
+      />
+      <Tab.Screen
+        name="Account"
+        component={AccountTab}
+        options={options.account}
+      />
+    </Tab.Navigator>
   );
 }
