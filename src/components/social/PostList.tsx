@@ -1,5 +1,6 @@
 import React, { type ReactElement, type Ref } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import type { PostLikeState } from '../../hooks/usePostLikes';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import { formatSocialDate } from '../../lib/dates';
 import type { Post } from '../../lib/posts';
@@ -7,6 +8,7 @@ import { social } from '../socialTokens';
 import { sizes, spacing, type ColorTokens } from '../theme';
 import { InlineMessage } from '../ui';
 import { PostCard } from './PostCard';
+import { PostLikesFooter } from './PostLikesFooter';
 import { RETRY_LABEL } from './SectionCard';
 
 /** Como o autor aparece no cartão: nome, foto e se o nome abre o perfil. */
@@ -22,6 +24,8 @@ type PostListProps = {
   menuFor: (post: Post) => (() => void) | undefined;
   onOpenPhoto: (post: Post, authorName: string) => void;
   onPressAuthor: (post: Post, authorName: string) => void;
+  /** Curtidas do cartão (rodapé, STEP-SOC-05). */
+  likeFor: (post: Post) => PostLikeState;
   hasMore: boolean;
   isLoadingMore: boolean;
   loadMoreError: string | null;
@@ -42,6 +46,7 @@ export function PostList({
   menuFor,
   onOpenPhoto,
   onPressAuthor,
+  likeFor,
   hasMore,
   isLoadingMore,
   loadMoreError,
@@ -78,6 +83,7 @@ export function PostList({
             }
             onOpenMenu={menuFor(post)}
             onOpenPhoto={() => onOpenPhoto(post, author.name)}
+            footer={<PostLikesFooter {...likeFor(post)} />}
           />
         );
       }}

@@ -32,6 +32,16 @@ jest.mock('../src/hooks/usePostActions', () => ({
     sheet: { isVisible: false, items: [], onClose: jest.fn() },
   }),
 }));
+const mockToggleLike = jest.fn();
+const mockOpenLikes = jest.fn();
+jest.mock('../src/hooks/usePostLikes', () => ({
+  usePostLikes: () => (post: { likeCount: number }) => ({
+    isLiked: post.likeCount > 0,
+    count: post.likeCount,
+    onToggle: mockToggleLike,
+    onOpenLikes: mockOpenLikes,
+  }),
+}));
 let mockView: FeedView = { status: 'loading' };
 const mockLoadMore = jest.fn();
 const mockShowNewPosts = jest.fn();
@@ -147,6 +157,18 @@ describe('FeedTab', () => {
     const texts = shownTexts();
     expect(texts.indexOf('O que há de novo?')).toBeLessThan(texts.indexOf('texto p2'));
     expect(texts.indexOf('texto p2')).toBeLessThan(texts.indexOf('texto p1'));
+  });
+
+  it('should show the like footer of each post and wire its taps (STEP-SOC-05)', async () => {
+    mockView = ready([post('p1', { likeCount: 12 })]);
+    await renderFeedTab();
+
+    expect(shownTexts()).toContain('12 curtidas');
+    await act(async () => buttonLabeled('Curtir').props.onClick());
+    await act(async () => buttonLabeled('12 curtidas, ver quem curtiu').props.onClick());
+
+    expect(mockToggleLike).toHaveBeenCalledTimes(1);
+    expect(mockOpenLikes).toHaveBeenCalledTimes(1);
   });
 
   it('should open the new post from the prompt card, and with the gallery from its image icon', async () => {

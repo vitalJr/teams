@@ -692,7 +692,7 @@ socialOut/me/likes/p = { postAuthorUid: a }                         socialOut/me
 ```
 - Toques rápidos: o botão muda na hora; o app mantém **uma** gravação em andamento e, quando ela termina, grava de novo só se o estado desejado (último toque) for diferente do confirmado. Negado → reler `likes/a/p/me` e `posts/a/p`; postagem apagada → "Este conteúdo não existe mais." e só `socialOut/me/likes/p = null` (se houver).
 - **W39 (apagar postagem) ganha `likes/me/p = null` neste passo** (no SOC-04 não grava; a regra de `posts` já exige o nó ausente). Curtidas e comentários de uma postagem do SOC-04 apagada antes do SOC-05 não existem, nada a migrar.
-- **A38:** "eu curti?" = `get(likes/a/p/me)` por postagem da página (~60 B), ou o `socialOut/me/likes` inteiro uma vez por sessão (mais barato com muitas postagens; escolha do MOB). Lista de quem curtiu: `get(likes/a/p)` ao tocar no número (esconde bloqueados, S-SOC-8).
+- **A38:** "eu curti?" = `get(likes/a/p/me)` por postagem da página (~60 B), ou o `socialOut/me/likes` inteiro uma vez por sessão (mais barato com muitas postagens; escolha do MOB). **Escolha do MOB (2026-12-29):** listener em `socialOut/me/likes` por tela (Novidades, perfil, postagem aberta). Telas abertas ao mesmo tempo dividem uma escuta no SDK; ao fechar a última, a próxima baixa a lista de novo (~60 B por curtida; 5.000 curtidas ≈ 300 KB). Se a cota pesar, manter uma escuta por sessão. Negado e, ao reler, o estado já é o pedido (outro aparelho) = sucesso. Contadores nas listas: valor da página, sem listener. Lista de quem curtiu: `get(likes/a/p)` ao tocar no número (esconde bloqueados, S-SOC-8).
 
 ### STEP-SOC-06 — Comentários
 

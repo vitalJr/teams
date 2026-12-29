@@ -52,6 +52,7 @@ jest.mock('firebase/database', () => ({
     return () => undefined;
   },
   serverTimestamp: () => ({ '.sv': 'timestamp' }),
+  increment: (delta: number) => ({ '.sv': { increment: delta } }),
 }));
 jest.mock('../src/config/firebase', () => ({ db: {} }));
 
@@ -192,6 +193,55 @@ describe('deleteMyAccount', () => {
       'testimonialsPending/alice': null,
       'testimonialsApproved/alice': null,
     });
+  });
+
+  it('should undo my likes on others’ posts with the counter −1 and drop stale entries (STEP-SOC-05)', async () => {
+    mockData['socialOut/alice/likes'] = {
+      p1: { postAuthorUid: 'bob' },
+      p2: { postAuthorUid: 'carol' },
+      p3: { postAuthorUid: 'alice' },
+    };
+    mockData['likes/bob/p1/alice'] = { authorName: 'Alice', createdAt: 1 };
+
+    await deleteMyAccount('secret');
+
+    expect(mockGet).toHaveBeenCalledWith('likes/carol/p2/alice');
+    expect(mockGet).not.toHaveBeenCalledWith('likes/alice/p3/alice');
+    const changes = writtenChanges();
+    expect(changes).toMatchObject({
+      'likes/bob/p1/alice': null,
+      'posts/bob/p1/likeCount': { '.sv': { increment: -1 } },
+      'socialOut/alice/likes/p1': null,
+      'socialOut/alice/likes/p2': null,
+      'socialOut/alice/likes/p3': null,
+      'likes/alice': null,
+    });
+    expect(changes).not.toHaveProperty('posts/carol/p2/likeCount');
+  });
+
+  it('should read 5,000 likes with at most 50 reads in flight and still write the W30', async () => {
+    const likes: Record<string, { postAuthorUid: string }> = {};
+    for (let likeIndex = 0; likeIndex < 5000; likeIndex += 1) {
+      likes[`p${likeIndex}`] = { postAuthorUid: 'bob' };
+    }
+    mockData['socialOut/alice/likes'] = likes;
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const defaultGet = mockGet.getMockImplementation();
+    mockGet.mockImplementation(async (path: string) => {
+      if (!path.startsWith('likes/')) return defaultGet!(path);
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise<void>(resolve => setImmediate(() => resolve()));
+      inFlight -= 1;
+      return defaultGet!(path);
+    });
+
+    await deleteMyAccount('secret');
+
+    expect(maxInFlight).toBeLessThanOrEqual(50);
+    expect(writtenChanges()['socialOut/alice/likes/p4999']).toBeNull();
+    mockGet.mockImplementation(defaultGet!);
   });
 
   it('should only drop my name in a group whose list I can no longer read', async () => {

@@ -2,7 +2,14 @@
 // BR-DEL-013; ordem e W30 em docs/data-model/write-sets.md).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from 'firebase/auth';
-import { get, onValue, ref, serverTimestamp, update } from 'firebase/database';
+import {
+  get,
+  increment,
+  onValue,
+  ref,
+  serverTimestamp,
+  update,
+} from 'firebase/database';
 import { Keyboard } from 'react-native';
 import { db } from '../../config/firebase';
 import {
@@ -13,7 +20,9 @@ import {
   type DeletionFacts,
   type DeletionGroup,
   type DeletionScreen,
+  type WrittenLike,
 } from '../../lib/account-deletion';
+import { mapWithConcurrency } from '../../lib/concurrency';
 import { AppError, isPermissionDenied } from '../../lib/errors';
 import { isGroupChatId } from '../../lib/keys';
 import type { WrittenScrapRef } from '../../lib/scraps';
@@ -28,6 +37,7 @@ import { discardSessionData } from '../chat/chat.service';
 import { deleteExportFiles } from '../export/export-file.service';
 import { ChatMemberSchema } from '../groups/group.schema';
 import { discardPostImages } from '../social/post-images';
+import { readIsLiked, readMyLikes } from '../social/likes.service';
 import { clearPreviewCache } from '../social/preview-cache';
 import { parseWrittenScraps } from '../social/scraps.schema';
 import { endPresenceBeforeSignOut } from '../presence/presence.service';
@@ -37,6 +47,12 @@ export const DELETION_WRITE_TIMEOUT_MS = 10000;
 
 /** Leituras do passo 2 e do marcador; sem conexão o `get()` não falha sozinho. */
 export const DELETION_READ_TIMEOUT_MS = 10000;
+
+/**
+ * Leituras por id do passo 2 em andamento ao mesmo tempo (curtidas e, no
+ * SOC-06, comentários): milhares de uma vez estourariam o prazo de cada uma.
+ */
+export const DELETION_READS_IN_FLIGHT = 50;
 
 /** Pendência "incerto" no aparelho: o uid de quem estava excluindo. */
 export const UNCERTAIN_DELETION_KEY = 'teams.accountDeletion.uncertainUid';
@@ -181,6 +197,20 @@ async function readWrittenScraps(uid: string): Promise<WrittenScrapRef[]> {
 }
 
 /**
+ * `socialOut/me/likes` e, para cada curtida em postagem de outra pessoa, se
+ * ela ainda existe (W30, STEP-SOC-05): só a que existe desce o contador.
+ */
+async function readWrittenLikes(uid: string): Promise<WrittenLike[]> {
+  const likes = await readMyLikes(uid);
+  return mapWithConcurrency(likes, DELETION_READS_IN_FLIGHT, async like => ({
+    ...like,
+    isStillLiked:
+      like.postAuthorUid !== uid &&
+      (await readIsLiked(uid, like.postAuthorUid, like.postId)),
+  }));
+}
+
+/**
  * Grupo como está agora: ativo (com a lista, para a promoção), já saí (as
  * regras só me deixam ler a minha entrada) ou sem entrada minha (`null`).
  */
@@ -235,6 +265,7 @@ async function readDeletionInput(
     chatIds,
     writtenScraps,
     testimonialOwnerUids,
+    writtenLikes,
   ] = await Promise.all([
     readKeys(`contacts/${uid}`),
     readKeys(`contactRequests/${uid}`),
@@ -243,6 +274,7 @@ async function readDeletionInput(
     readWrittenScraps(uid),
     // `socialOut/me/testimonials`: depoimentos que escrevi (STEP-SOC-03).
     readKeys(`socialOut/${uid}/testimonials`),
+    readWrittenLikes(uid),
   ]);
   const groups = await Promise.all(
     chatIds.filter(isGroupChatId).map(groupId => readGroup(uid, groupId)),
@@ -257,7 +289,9 @@ async function readDeletionInput(
     groups: groups.filter(group => group !== null),
     writtenScraps,
     testimonialOwnerUids,
+    writtenLikes,
     timestamp: serverTimestamp(),
+    counterIncrement: increment,
   };
 }
 

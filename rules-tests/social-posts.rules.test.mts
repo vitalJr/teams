@@ -371,8 +371,9 @@ describe('W39: deleting', () => {
     await seed({ ...seededPost('p1', { withPhoto: true }), 'photoCounts/alice': { count: 1, lastPostId: 'p1', updatedAt: 1 } });
     await assertFails(write('alice', without(w39('p1', { withPhoto: true }), 'postPhotos/alice/p1')));
     await assertFails(write('alice', without(w39('p1', { withPhoto: true }), 'postPreviews/alice/p1')));
+    // Since SOC-05 the app's W39 deletes the likes; leaving them out is denied.
     await seed({ 'likes/alice/p1/bob': { authorName: 'bob', createdAt: 1 } });
-    await assertFails(write('alice', w39('p1', { withPhoto: true })));
+    await assertFails(write('alice', without(w39('p1', { withPhoto: true }), 'likes/alice/p1')));
     await seed({ 'likes/alice/p1': null, 'comments/alice/p1/c1': { authorUid: 'bob', authorName: 'bob', text: 'Oi', createdAt: 1 } });
     await assertFails(write('alice', w39('p1', { withPhoto: true })));
   });

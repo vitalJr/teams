@@ -21,6 +21,7 @@ import { EditProfileScreen } from '../screens/account/EditProfileScreen';
 import { MyProfileScreen } from '../screens/account/MyProfileScreen';
 import { ScrapsScreen } from '../screens/social/ScrapsScreen';
 import { NewPostScreen } from '../screens/social/NewPostScreen';
+import { PostLikesScreen } from '../screens/social/PostLikesScreen';
 import { PostPhotoViewerScreen } from '../screens/social/PostPhotoViewerScreen';
 import { TestimonialFormScreen } from '../screens/social/TestimonialFormScreen';
 import { TestimonialsScreen } from '../screens/social/TestimonialsScreen';
@@ -190,6 +191,11 @@ export function RootNavigator() {
               name="NewPost"
               component={NewPostScreen}
               options={{ presentation: 'modal', title: 'Nova postagem' }}
+            />
+            <Stack.Screen
+              name="PostLikes"
+              component={PostLikesScreen}
+              options={{ title: 'Curtidas' }}
             />
             <Stack.Screen
               name="ChangePassword"

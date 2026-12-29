@@ -32,6 +32,8 @@ type ListItemProps = {
   meta?: string;
   /** Canto inferior direito (ex.: `Badge`). */
   trailing?: ReactNode;
+  /** Chevron à direita: o toque abre outra tela (ex.: o perfil). */
+  hasChevron?: boolean;
   /** Linha de botões abaixo do texto, fora do elemento tocável. */
   actions?: ReactNode;
   isUnread?: boolean;
@@ -55,6 +57,7 @@ export function ListItem({
   leading,
   meta,
   trailing,
+  hasChevron = false,
   actions,
   isUnread = false,
   onPress,
@@ -134,6 +137,14 @@ export function ListItem({
             </View>
           )}
         </View>
+        {hasChevron && (
+          <Ionicons
+            accessible={false}
+            name="chevron-forward"
+            size={iconSize.md}
+            color={colors.outline}
+          />
+        )}
       </Pressable>
       {actions !== undefined && <View style={styles.actions}>{actions}</View>}
       <View style={styles.divider} />

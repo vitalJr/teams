@@ -631,7 +631,7 @@ Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.
    - **SOC-02:** `scraps`, `socialOut` (ramo `scraps`), `socialRate` (`scrap`).
    - **SOC-03:** `testimonialsPending`, `testimonialsApproved`, ramo `testimonials` (com `wasApproved`).
    - **SOC-04:** `posts`, `postPhotos`, `postPreviews`, `photoCounts`, `feed`, `socialRate.post`. Sonda V14 (fan-out de 500 e W30 pesado). Cache de prévias obrigatório no app (§8). **Implementado (2026-12-29):** regras como rules-design §34, com uma mudança aceita na revisão: `postPhotos/$postId` exige também `photoCounts.updatedAt === now` (contador gravado na mesma operação). V16 (listener de lista após remover contato) fica com mitigação no app. O W39 só ganha `likes`/`comments` no SOC-05/06.
-   - **SOC-05:** `likes`, `likeCount/.write`, ramo `likes`. Sonda V13.
+   - **SOC-05:** `likes`, `likeCount/.write`, ramo `likes`. Sonda V13. **Implementado (2026-12-29):** regras como rules-design §35, sem desvio; W39 grava `likes/me/p = null`; W30 desfaz as minhas curtidas (−1 só se o `get` achou a curtida). Exportação sem mudança (só os números das minhas postagens, BR-SOC-015). A38 com um listener em `socialOut/me/likes` por tela.
    - **SOC-06:** `comments`, campos `lastComment*` e `commentCount/.write`, ramo `comments`, `socialRate.comment`. Sonda V11.
    - **SOC-07:** nada no banco.
    - **SOC-08:** `visitSettings`, `visits`, ramo `visits` (pode vir antes do SOC-02; então cria `socialOut`).

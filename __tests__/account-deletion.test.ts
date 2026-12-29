@@ -47,9 +47,60 @@ describe('buildAccountDeletionUpdate', () => {
       'postPreviews/alice': null,
       'photoCounts/alice': null,
       'feed/alice': null,
+      'likes/alice': null,
       'userEmails/alice,silva@example,com': null,
       'deletedUsers/alice': { deletedAt: TIMESTAMP },
     });
+  });
+
+  it('should remove my like on another person’s post with the counter −1 (STEP-SOC-05)', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({
+        writtenLikes: [{ postId: 'p1', postAuthorUid: 'bob', isStillLiked: true }],
+        counterIncrement: delta => ({ increment: delta }),
+      }),
+    );
+
+    expect(changes['likes/bob/p1/alice']).toBeNull();
+    expect(changes['posts/bob/p1/likeCount']).toEqual({ increment: -1 });
+    expect(changes['socialOut/alice/likes/p1']).toBeNull();
+  });
+
+  it('should only remove the socialOut entry when my like no longer exists', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({
+        writtenLikes: [{ postId: 'p1', postAuthorUid: 'bob', isStillLiked: false }],
+        counterIncrement: delta => ({ increment: delta }),
+      }),
+    );
+
+    expect(changes['socialOut/alice/likes/p1']).toBeNull();
+    expect(changes).not.toHaveProperty('likes/bob/p1/alice');
+    expect(changes).not.toHaveProperty('posts/bob/p1/likeCount');
+  });
+
+  it('should only remove the socialOut entry for a like on my own post (likes/alice goes whole)', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({
+        writtenLikes: [{ postId: 'p1', postAuthorUid: 'alice', isStillLiked: true }],
+        counterIncrement: delta => ({ increment: delta }),
+      }),
+    );
+
+    expect(changes['socialOut/alice/likes/p1']).toBeNull();
+    expect(changes['likes/alice']).toBeNull();
+    expect(changes).not.toHaveProperty('likes/alice/p1/alice');
+    expect(changes).not.toHaveProperty('posts/alice/p1/likeCount');
+  });
+
+  it('should refuse to build a like removal without counterIncrement', () => {
+    expect(() =>
+      buildAccountDeletionUpdate(
+        baseInput({
+          writtenLikes: [{ postId: 'p1', postAuthorUid: 'bob', isStillLiked: true }],
+        }),
+      ),
+    ).toThrow('counterIncrement');
   });
 
   it('should not touch the feed entries of my posts on my contacts (STEP-SOC-04, BR-SOC-014)', () => {

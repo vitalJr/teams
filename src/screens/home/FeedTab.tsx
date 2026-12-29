@@ -12,6 +12,7 @@ import { useFeed } from '../../hooks/useFeed';
 import { useNow } from '../../hooks/useNow';
 import { usePostActions } from '../../hooks/usePostActions';
 import { usePostAuthors } from '../../hooks/usePostAuthors';
+import { usePostLikes } from '../../hooks/usePostLikes';
 import { useThemedStyles } from '../../hooks/useTheme';
 import {
   FEED_EMPTY_TEXT,
@@ -34,6 +35,7 @@ export function FeedTab({ navigation }: HomeTabScreenProps<'Feed'>) {
   const { uid } = useCurrentUser();
   const { view, loadMore, showNewPosts, removeLocally } = useFeed();
   const actions = usePostActions(removeLocally);
+  const likeFor = usePostLikes(removeLocally);
   const posts = useMemo(
     () => (view.status === 'ready' ? view.items.map(item => item.post) : []),
     [view],
@@ -89,6 +91,7 @@ export function FeedTab({ navigation }: HomeTabScreenProps<'Feed'>) {
         menuFor={actions.menuFor}
         onOpenPhoto={actions.openPhoto}
         onPressAuthor={(post, name) => actions.openAuthor(post.authorUid, name)}
+        likeFor={likeFor}
         hasMore={view.hasMore}
         isLoadingMore={view.isLoadingMore}
         loadMoreError={view.loadMoreError}

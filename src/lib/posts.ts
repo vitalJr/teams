@@ -161,7 +161,8 @@ export function buildPostWrite({
 /**
  * W39: só o autor. Postagem, foto, prévia, contador (−1) e as entradas das
  * Novidades dos contatos atuais; as dos ex-contatos saem pelo W49 de cada um.
- * Curtidas e comentários entram aqui no SOC-05 e no SOC-06.
+ * As curtidas saem junto (SOC-05; a regra exige o nó ausente). As entradas
+ * `socialOut` de quem curtiu ficam soltas (inofensivas). Comentários: SOC-06.
  */
 export function buildPostDeletion({
   authorUid,
@@ -178,6 +179,7 @@ export function buildPostDeletion({
 }): Record<string, unknown> {
   const changes: Record<string, unknown> = {
     [`posts/${authorUid}/${post.id}`]: null,
+    [`likes/${authorUid}/${post.id}`]: null,
   };
   if (post.photo !== undefined) {
     changes[`postPhotos/${authorUid}/${post.id}`] = null;

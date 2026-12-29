@@ -3,6 +3,7 @@ import React, { useCallback, type ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNow } from '../../hooks/useNow';
 import { usePostActions } from '../../hooks/usePostActions';
+import { usePostLikes } from '../../hooks/usePostLikes';
 import { useProfilePosts } from '../../hooks/useProfilePosts';
 import { useThemedStyles } from '../../hooks/useTheme';
 import {
@@ -40,6 +41,7 @@ export function ProfilePostsList({
   const navigation = useNavigation();
   const { view, loadMore, removeLocally } = useProfilePosts(authorUid);
   const actions = usePostActions(removeLocally);
+  const likeFor = usePostLikes(removeLocally);
   const now = useNow();
   const authorOf = useCallback(
     () => ({ name: authorName, photo: authorPhoto, canOpen: false }),
@@ -91,6 +93,7 @@ export function ProfilePostsList({
         menuFor={actions.menuFor}
         onOpenPhoto={actions.openPhoto}
         onPressAuthor={() => undefined}
+        likeFor={likeFor}
         hasMore={view.status === 'ready' && view.hasMore}
         isLoadingMore={view.status === 'ready' && view.isLoadingMore}
         loadMoreError={view.status === 'ready' ? view.loadMoreError : null}

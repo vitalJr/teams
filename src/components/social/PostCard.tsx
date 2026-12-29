@@ -23,7 +23,7 @@ type PostCardProps = {
   onOpenMenu?: () => void;
   /** Toque na foto: abre a foto completa. */
   onOpenPhoto: () => void;
-  /** Rodapé: nenhum no SOC-04; curtidas e comentários nos passos 05 e 06. */
+  /** Rodapé: curtidas (SOC-05); comentários entram no SOC-06. */
   footer?: ReactNode;
 };
 
