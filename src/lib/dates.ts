@@ -153,3 +153,23 @@ export function formatTimeAgo(timestamp: number, now: number): string {
   }
   return countLabel(Math.floor(elapsed / DAY_MS), 'dia', 'dias');
 }
+
+/**
+ * Data de um item social (design social §4): "Hoje, 10:12", "Ontem, 21:40",
+ * "12 de dez." e, de outro ano, "12 de dez. de 2025".
+ */
+export function formatSocialDate(timestamp: number, now: number): string {
+  const days = calendarDaysAgo(timestamp, now);
+  if (days === 0) {
+    return `Hoje, ${formatTime(timestamp)}`;
+  }
+  if (days === 1) {
+    return `Ontem, ${formatTime(timestamp)}`;
+  }
+  const date = new Date(timestamp);
+  const month = MONTHS[date.getMonth()] ?? '';
+  const dayAndMonth = `${date.getDate()} de ${month.slice(0, 3)}.`;
+  return date.getFullYear() === new Date(now).getFullYear()
+    ? dayAndMonth
+    : `${dayAndMonth} de ${date.getFullYear()}`;
+}

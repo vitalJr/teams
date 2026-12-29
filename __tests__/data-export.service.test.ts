@@ -486,6 +486,103 @@ describe('collectMyData — conversations', () => {
   });
 });
 
+describe('collectMyData — scraps (STEP-SOC-02, BR-SOC-015)', () => {
+  const scrap = (authorUid: string, authorName: string, createdAt: number, body = 'oi') => ({
+    authorUid,
+    authorName,
+    text: body,
+    createdAt,
+  });
+
+  it('should export no scraps when there are none', async () => {
+    const data = await collect();
+    expect(data.scraps).toEqual({ received: [], written: [] });
+  });
+
+  it('should name received scraps by the public name of a contact, the copied name otherwise, oldest first', async () => {
+    mockTree.scraps = {
+      me: {
+        s2: scrap('carla', 'Carla Copia', 3000, 'segundo'),
+        s1: scrap('ana', 'Ana Copia', 2000, 'primeiro'),
+      },
+    };
+    const data = await collect();
+    expect(data.scraps.received).toEqual([
+      { author: 'Ana Nova', sentAt: new Date(2000).toISOString(), text: 'primeiro' },
+      { author: 'Carla Copia', sentAt: new Date(3000).toISOString(), text: 'segundo' },
+    ]);
+  });
+
+  it('should name the author of a received scrap with a deletion marker as "Usuário excluído"', async () => {
+    mockTree.scraps = { me: { s1: scrap('gone', 'Gone', 2000) } };
+    const data = await collect();
+    expect(data.scraps.received[0]?.author).toBe('Usuário excluído');
+  });
+
+  it('should read the received scraps in pages of at most 50 and export all of them', async () => {
+    const many: Record<string, unknown> = {};
+    for (let scrapIndex = 0; scrapIndex < 120; scrapIndex += 1) {
+      many[`s${String(scrapIndex).padStart(3, '0')}`] = scrap('ana', 'Ana', 1000 + scrapIndex);
+    }
+    mockTree.scraps = { me: many };
+    const data = await collect();
+    const pageReads = mockReads.filter(read => read.path === 'scraps/me');
+    expect(data.scraps.received).toHaveLength(120);
+    expect(pageReads.length).toBeGreaterThanOrEqual(3);
+    for (const read of pageReads) {
+      expect(read.constraints).toContainEqual({ kind: 'orderByChild', value: 'createdAt' });
+      expect(read.constraints).toContainEqual({ kind: 'limitToLast', value: 50 });
+    }
+  });
+
+  it('should export the scraps I wrote by reading each one by id, naming the profile as the app does', async () => {
+    mockTree.socialOut = {
+      me: {
+        scraps: {
+          w1: { ownerUid: 'ana' },
+          w2: { ownerUid: 'zed' },
+          w3: { ownerUid: 'carla' },
+          w4: { ownerUid: 'gone' },
+        },
+      },
+    };
+    mockTree.scraps = {
+      ana: { w1: scrap('me', 'Eu', 4000, 'para Ana') },
+      zed: { w2: scrap('me', 'Eu', 5000, 'para Zed') },
+      carla: { w3: scrap('me', 'Eu', 6000, 'para Carla') },
+      gone: { w4: scrap('me', 'Eu', 7000, 'para quem saiu') },
+    };
+    const data = await collect();
+    expect(data.scraps.written).toEqual([
+      { profile: 'Ana Nova', sentAt: new Date(4000).toISOString(), text: 'para Ana' },
+      { profile: 'Zed Copia', sentAt: new Date(5000).toISOString(), text: 'para Zed' },
+      { profile: 'Perfil de outra pessoa', sentAt: new Date(6000).toISOString(), text: 'para Carla' },
+      { profile: 'Usuário excluído', sentAt: new Date(7000).toISOString(), text: 'para quem saiu' },
+    ]);
+    expect(mockReads.map(read => read.path)).toEqual(
+      expect.arrayContaining(['socialOut/me/scraps', 'scraps/ana/w1', 'scraps/zed/w2']),
+    );
+  });
+
+  it('should skip a written scrap already deleted by the owner (missing or denied by id)', async () => {
+    mockTree.socialOut = {
+      me: { scraps: { w1: { ownerUid: 'ana' }, w2: { ownerUid: 'carla' } } },
+    };
+    mockDeniedPaths.add('scraps/carla/w2');
+    const data = await collect();
+    expect(data.scraps.written).toEqual([]);
+  });
+
+  it('should never put uids in the scraps part of the file', async () => {
+    mockTree.scraps = { me: { s1: scrap('carla', 'Carla', 2000) } };
+    mockTree.socialOut = { me: { scraps: { w1: { ownerUid: 'carla' } } } };
+    mockTree.scraps.carla = { w1: scrap('me', 'Eu', 3000) };
+    const data = await collect();
+    expect(JSON.stringify(data.scraps)).not.toContain('"carla"');
+    expect(JSON.stringify(data.scraps)).not.toContain('"me"');
+  });
+});
+
 describe('collectMyData — failures and cancellation', () => {
   it('should reject when any read fails', async () => {
     mockFailingPaths.add('messages/me_zed');

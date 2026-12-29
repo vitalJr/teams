@@ -157,6 +157,20 @@ describe('deleteMyAccount', () => {
     });
   });
 
+  it('should delete the scraps I wrote on others’ profiles and my received ones (STEP-SOC-02)', async () => {
+    mockData['socialOut/alice/scraps'] = { w1: { ownerUid: 'bob' } };
+
+    await deleteMyAccount('secret');
+
+    expect(mockGet).toHaveBeenCalledWith('socialOut/alice/scraps');
+    expect(writtenChanges()).toMatchObject({
+      'scraps/bob/w1': null,
+      'socialOut/alice/scraps/w1': null,
+      'scraps/alice': null,
+      'socialRate/alice': null,
+    });
+  });
+
   it('should only drop my name in a group whose list I can no longer read', async () => {
     mockData['conversations/alice'] = { groupTwo: {} };
     mockDeniedReads.add('chatMembers/groupTwo');

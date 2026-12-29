@@ -1,5 +1,6 @@
 // "Baixar meus dados" (STEP-DEL-03, BR-DEL-014): regras puras do arquivo.
 import {
+  byOldestSentAt,
   createExportCancellation,
   directPartnerName,
   exportAuthorName,
@@ -7,9 +8,11 @@ import {
   exportFileName,
   lastMessages,
   readAllPages,
+  receivedScrapAuthorName,
   toExportDate,
   toExportedMessage,
   visibleMessages,
+  writtenScrapProfileName,
   type ExportSourceMessage,
   type FetchedPage,
 } from '../src/lib/data-export';
@@ -295,5 +298,55 @@ describe('file name and dates', () => {
 
   it('should write dates as ISO 8601 in UTC', () => {
     expect(toExportDate(SENT_AT_MS)).toBe('2026-12-27T14:30:00.000Z');
+  });
+});
+
+describe('receivedScrapAuthorName (BR-SOC-015)', () => {
+  it('should prefer the public name of a contact over the copied name', () => {
+    expect(
+      receivedScrapAuthorName({ isDeleted: false, publicName: 'Ana Nova', copiedName: 'Ana' }),
+    ).toBe('Ana Nova');
+  });
+
+  it('should use the copied name when there is no public name', () => {
+    expect(receivedScrapAuthorName({ isDeleted: false, copiedName: 'Carla' })).toBe('Carla');
+  });
+
+  it('should name a deleted author "Usuário excluído"', () => {
+    expect(
+      receivedScrapAuthorName({ isDeleted: true, publicName: 'Ana', copiedName: 'Ana' }),
+    ).toBe('Usuário excluído');
+  });
+});
+
+describe('writtenScrapProfileName (BR-SOC-015, S-SOC-20)', () => {
+  it('should prefer the public name of a contact', () => {
+    expect(
+      writtenScrapProfileName({ isDeleted: false, publicName: 'Ana', summaryName: 'Ana Copia' }),
+    ).toBe('Ana');
+  });
+
+  it('should fall back to the 1:1 summary name', () => {
+    expect(writtenScrapProfileName({ isDeleted: false, summaryName: 'Zed' })).toBe('Zed');
+  });
+
+  it('should use "Perfil de outra pessoa" when the app has no name', () => {
+    expect(writtenScrapProfileName({ isDeleted: false })).toBe('Perfil de outra pessoa');
+    expect(writtenScrapProfileName({ isDeleted: false, summaryName: '  ' })).toBe(
+      'Perfil de outra pessoa',
+    );
+  });
+
+  it('should name a deleted owner "Usuário excluído"', () => {
+    expect(writtenScrapProfileName({ isDeleted: true, publicName: 'Ana' })).toBe(
+      'Usuário excluído',
+    );
+  });
+});
+
+describe('byOldestSentAt', () => {
+  it('should sort the oldest first', () => {
+    const items = [{ sentAt: '2026-12-02T00:00:00.000Z' }, { sentAt: '2026-12-01T00:00:00.000Z' }];
+    expect([...items].sort(byOldestSentAt)[0]?.sentAt).toBe('2026-12-01T00:00:00.000Z');
   });
 });

@@ -23,6 +23,14 @@ jest.mock('../src/hooks/useSocialProfile', () => ({
   useSocialProfile: (...args: unknown[]) => mockUseSocialProfile(...args),
 }));
 
+let mockScrapsCardProps: any = null;
+jest.mock('../src/components/social/ScrapsCard', () => ({
+  ScrapsCard: (props: any) => {
+    mockScrapsCardProps = props;
+    return null;
+  },
+}));
+
 const navigate = jest.fn();
 const screenProps = {
   navigation: { navigate },
@@ -68,6 +76,15 @@ describe('MyProfileScreen', () => {
     await renderScreen();
     expect(mockUseSocialProfile).toHaveBeenCalledWith('me');
     expect(shownTexts()).toContain('Paula Reis');
+  });
+
+  it('should show my Recados card without "Escrever recado" (S-SOC-1)', async () => {
+    await renderScreen();
+    expect(mockScrapsCardProps).toEqual({
+      ownerUid: 'me',
+      ownerName: 'Paula Reis',
+      isOwn: true,
+    });
   });
 
   it('should invite me to fill an empty profile', async () => {

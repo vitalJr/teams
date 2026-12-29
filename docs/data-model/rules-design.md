@@ -1202,7 +1202,7 @@ Desenho de 2026-12-28 para STEP-SOC-01 a 09 ([social](../requirements/social/REA
 | D-SOC-4 | Postagem sem imagem dentro: `posts` (texto, tamanho da foto, contadores), `postPreviews` (prévia ≤ 40 KiB + `createdAt`), `postPhotos` (foto completa ≤ 150 KB). | Listas (perfil, Novidades) baixam só texto; a prévia é lida por id e guardada no aparelho (imutável, S-SOC-3); o álbum (SOC-07) é a consulta de `postPreviews`, sem gravação própria (BR-SOC-009). |
 | D-SOC-5 | **Contadores exatos com "uma mudança por operação"**: `photoCounts.lastPostId`, `posts.lastCommentId` / `lastRemovedCommentId`, `socialRate.*.id`. | A regra não conta filhos; o id gravado no mesmo update diz **qual** item mudou, e o item só muda se o id bate. Assim `+1`/`−1` não podem ser forjados nem duplicados. Curtida: a chave é o uid de quem curte, então basta comparar com `auth.uid`. |
 | D-SOC-6 | Nome copiado (`authorName`) em recados, depoimentos, comentários e curtidas, **não** em postagens. Cópia do momento da escrita, sem sincronizar (Q-DM-16 = A, 2026-12-29). | Quem lê uma postagem é sempre contato do autor e já lê `publicProfiles` (BR-SOC-001); os outros itens são lidos por não contatos do autor (8A). |
-| D-SOC-7 | Bloqueio entre terceiros (Carol bloqueou Bruno; o recado de Bruno no perfil de Ana) é escondido **pelo app**. As regras garantem: bloqueado não lê o perfil, as postagens nem as listas de quem o bloqueou (ou de quem ele bloqueou), e não grava nada entre os dois. | Regras não filtram listas (§10). Risco aceito: um app modificado de Carol ainda baixaria o recado de Bruno no perfil de Ana (Q-DM-18 = A, 2026-12-29). |
+| D-SOC-7 | Bloqueio entre terceiros (Carol bloqueou Bruno; o recado de Bruno no perfil de Ana) é escondido **pelo app**. As regras garantem: bloqueado não lê o perfil, as postagens nem as listas de quem o bloqueou (ou de quem ele bloqueou), e não grava nada entre os dois. | Regras não filtram listas (§10). Risco aceito: um app modificado de Carol ainda baixaria o recado de Bruno no perfil de Ana (Q-DM-18 = A, 2026-12-29). **Limite (revisão do SOC-02, 2026-12-29):** o app só sabe quem **eu** bloqueei (`blocks/me`); `blocks/{outro}` não é legível por mim (o bloqueado não é avisado, Q-DM-2). Então, se Bruno bloqueou Carol, o app de Carol continua mostrando os itens de Bruno nos perfis de terceiros. Aceito (Q-DM-19 = A, 2026-12-29; BR-SOC-012 ajustada): o app esconde só os itens de quem eu bloqueei. |
 | D-SOC-8 | Exclusões físicas (sem `deletedAt`) para todo conteúdo social. | Os requisitos pedem "some para todos" e a 10A apaga tudo na exclusão de conta. Sem servidor não há trilha de auditoria confiável (README §5). |
 | D-SOC-9 | Intervalos mínimos (10 s, 30 s, 5 s) em `socialRate/{uid}`, que só pode ser apagado com o marcador. | Se o dono pudesse apagar, zeraria o intervalo em duas operações. |
 | D-SOC-10 | Gravar `null` num item social que não existe é sempre aceito. | V8: sem isso, W30 e limpezas que encontram um item já apagado (corrida) seriam negados inteiros. Não tem efeito. |
@@ -1256,7 +1256,8 @@ Profundidades (`«NR(n)»`, §11): `socialProfiles/$uid`, `photoCounts/$uid`, `v
     ".write": "auth != null && (newData.exists()
         ? (!data.exists() && «SOC_PEER($ownerUid)»
            && «NR(3)».child('socialOut').child(auth.uid).child('scraps').child($scrapId).child('ownerUid').val() === $ownerUid
-           && «NR(3)».child('socialRate').child(auth.uid).child('scrap').child('id').val() === $scrapId)
+           && «NR(3)».child('socialRate').child(auth.uid).child('scrap').child('id').val() === $scrapId
+           && «NR(3)».child('socialRate').child(auth.uid).child('scrap').child('at').val() === now)   // intervalo gravado NESTA operação (R-SOC-1)
         : (!data.exists() || auth.uid === $ownerUid || auth.uid === data.child('authorUid').val()))",
     ".validate": "newData.hasChildren(['authorUid','authorName','text','createdAt'])",
     "authorUid":  { ".validate": "newData.val() === auth.uid" },
@@ -1272,7 +1273,7 @@ Profundidades (`«NR(n)»`, §11): `socialProfiles/$uid`, `photoCounts/$uid`, `v
   // sem .write no nó e nos ramos (D-SOC-3)
   "scraps": { "$scrapId": {
     ".write": "auth != null && auth.uid === $uid && (newData.exists()
-        ? («ALIVE» && «NR(4)».child('scraps').child(newData.child('ownerUid').val()).child($scrapId).child('authorUid').val() === auth.uid)
+        ? («ALIVE» && !data.exists() && «NR(4)».child('scraps').child(newData.child('ownerUid').val()).child($scrapId).child('authorUid').val() === auth.uid)   // só cria, nunca sobrescreve (R-SOC-1)
         : (!data.exists() || !«NR(4)».child('scraps').child(data.child('ownerUid').val()).child($scrapId).exists()))",
     ".validate": "newData.hasChildren(['ownerUid'])",
     "ownerUid": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128 && newData.val() !== auth.uid" },
@@ -1295,6 +1296,7 @@ Profundidades (`«NR(n)»`, §11): `socialProfiles/$uid`, `photoCounts/$uid`, `v
 }}
 ```
 - Um recado por operação (o id em `socialRate.scrap` é um só) e intervalo de 10 s entre recados do mesmo autor em qualquer perfil (BR-SOC-003).
+- **R-SOC-1 (correção de 2026-12-29, revisão do STEP-SOC-02):** o recado exige `socialRate.scrap.at === now` no estado novo (o intervalo foi gravado e conferido nesta operação), e a entrada de `socialOut` só é criada (`!data.exists()`). Sem isso, reaproveitar o id do último recado (`socialRate.scrap.id` já igual) num segundo perfil, sobrescrevendo `socialOut/me/scraps/{id}`, passava sem intervalo e deixava o primeiro recado sem entrada em `socialOut`: ele sobreviveria ao W30 (furo na BR-SOC-014). A mesma correção vale para `socialRate.post` (§34), `socialRate.comment` (§36) e para criar entradas de `socialOut` com valor (`likes`, `comments`, §35–§36).
 - Apagar: o dono do perfil (qualquer) e o autor (o próprio), sempre, inclusive sem ser mais contato. O autor apaga junto a própria entrada de `socialOut` (W34); o dono não toca em `socialOut` do autor (a entrada fica solta e o app do autor a apaga quando encontrar).
 - Marcador: `scraps`, `socialOut`, `socialRate` ausentes.
 
@@ -1367,7 +1369,8 @@ Profundidades (`«NR(n)»`, §11): `socialProfiles/$uid`, `photoCounts/$uid`, `v
   "$postId": {
     ".read":  "auth != null && «ALIVE» && «SOC_VIEW($uid)»",                                     // por id (Novidades, aviso)
     ".write": "auth != null && auth.uid === $uid && (newData.exists()
-        ? («ALIVE» && !data.exists() && «NR(3)».child('socialRate').child(auth.uid).child('post').child('id').val() === $postId)
+        ? («ALIVE» && !data.exists() && «NR(3)».child('socialRate').child(auth.uid).child('post').child('id').val() === $postId
+           && «NR(3)».child('socialRate').child(auth.uid).child('post').child('at').val() === now)   // R-SOC-1 (§32)
         : (!data.exists() || (!«NR(3)».child('comments').child($uid).child($postId).exists()
                               && !«NR(3)».child('likes').child($uid).child($postId).exists()
                               && !«NR(3)».child('postPhotos').child($uid).child($postId).exists()
@@ -1487,7 +1490,7 @@ Profundidades (`«NR(n)»`, §11): `socialProfiles/$uid`, `photoCounts/$uid`, `v
    (!root.child('likes').child($uid).child($postId).child(auth.uid).exists() && «NR(4)».child('likes').child($uid).child($postId).child(auth.uid).exists() && newData.val() === data.val() + 1)
 || (root.child('likes').child($uid).child($postId).child(auth.uid).exists() && !«NR(4)».child('likes').child($uid).child($postId).child(auth.uid).exists() && newData.val() === data.val() - 1))"
 ```
-`socialOut/$uid/likes/$postId = { postAuthorUid }`: cria só com `likes/{postAuthorUid}/$postId/$uid` no estado novo; apaga só se ela não existe no estado novo.
+`socialOut/$uid/likes/$postId = { postAuthorUid }`: cria só se não existe (`!data.exists()`, R-SOC-1 §32) e só com `likes/{postAuthorUid}/$postId/$uid` no estado novo; apaga só se ela não existe no estado novo.
 - Uma curtida por pessoa (a chave é o uid); contador exato nos dois sentidos, nunca < 0; duas pessoas ao mesmo tempo: aplicadas em série com `increment` (V1, V13). Dois aparelhos da mesma pessoa: o segundo é negado (`!data.exists()`). Pode curtir a própria postagem.
 - Descurtir sempre (também ex-contato e bloqueado, para o W30). Bloqueado não curte (`«SOC_VIEW»`).
 
@@ -1506,6 +1509,7 @@ Profundidades (`«NR(n)»`, §11): `socialProfiles/$uid`, `photoCounts/$uid`, `v
           ? («ALIVE» && !data.exists() && «SOC_VIEW($uid)» && root.child('posts').child($uid).child($postId).exists()
              && «NR(4)».child('posts').child($uid).child($postId).child('lastCommentId').val() === $commentId
              && «NR(4)».child('socialRate').child(auth.uid).child('comment').child('id').val() === $commentId
+             && «NR(4)».child('socialRate').child(auth.uid).child('comment').child('at').val() === now   // R-SOC-1 (§32)
              && «NR(4)».child('socialOut').child(auth.uid).child('comments').child($commentId).child('postId').val() === $postId
              && «NR(4)».child('socialOut').child(auth.uid).child('comments').child($commentId).child('postAuthorUid').val() === $uid)
           : (!data.exists() || ((auth.uid === $uid || auth.uid === data.child('authorUid').val())
@@ -1537,7 +1541,7 @@ Campos novos em `posts/$uid/$postId` (com `C = «NR(4)».child('comments').child
         && !C.child(«NR(4)».child('posts').child($uid).child($postId).child('lastRemovedCommentId').val()).exists())
   || («MARKED(4)» && newData.val() < data.val()))" }
 ```
-`socialOut/$uid/comments/$commentId = { postAuthorUid, postId }`: cria só com o comentário de mesmo id (autor = `$uid`) no estado novo; apaga só se ele não existe no estado novo.
+`socialOut/$uid/comments/$commentId = { postAuthorUid, postId }`: cria só se não existe (`!data.exists()`, R-SOC-1 §32) e só com o comentário de mesmo id (autor = `$uid`) no estado novo; apaga só se ele não existe no estado novo.
 `socialRate/$uid/comment`: forma de `scrap` com `now - 5000`.
 - Um comentário criado e um apagado por operação (cada um amarrado ao id gravado na postagem): contador exato. Exceção: o W30 do comentarista apaga vários na mesma postagem e baixa o contador com `increment(-k)`; a regra só exige que desça e fique ≥ 0 (o marcador só é gravado uma vez).
 - `lastCommentAt` (horário do servidor do último comentário) serve ao aviso do dono (A40); a 2ª forma de consulta de `posts/$uid` (§34) é só do dono, `limitToLast(1)`.

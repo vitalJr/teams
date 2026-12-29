@@ -31,6 +31,12 @@ export type RootStackParamList = {
   EditProfile: undefined;
   /** Meu perfil social (Conta → "Ver meu perfil", STEP-SOC-01). */
   MyProfile: undefined;
+  /**
+   * Recados de um perfil (STEP-SOC-02): "Meus recados" quando `ownerUid` sou
+   * eu. `name`: o exibido na origem, até o perfil público chegar.
+   * `focusComposer`: aberto por "Escrever recado", com o campo em foco.
+   */
+  Scraps: { ownerUid: string; name: string; focusComposer?: boolean };
   Chat: { contactId: string; name: string };
   /** Chat do grupo (screens.md §25.2). `name`: o do resumo, até `chats/{g}` chegar. */
   GroupChat: { groupId: string; name: string };

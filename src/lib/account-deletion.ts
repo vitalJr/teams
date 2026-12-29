@@ -1,6 +1,7 @@
 // Excluir a própria conta (STEP-DEL-02, FR-DEL-001, write-sets W30, screens.md §16.2).
 import { leaveOutcome, type MemberRecord } from './group-info';
 import { emailKey, peerUid } from './keys';
+import type { WrittenScrapRef } from './scraps';
 
 export const DELETE_ACCOUNT_TITLE = 'Excluir conta';
 export const DELETE_ACCOUNT_HINT = 'Abre as informações sobre a exclusão.';
@@ -26,6 +27,8 @@ export type AccountDeletionInput = {
   /** Todas as chaves de `conversations/me` (1:1 e grupo). */
   chatIds: readonly string[];
   groups: readonly DeletionGroup[];
+  /** Recados que escrevi nos perfis dos outros (`socialOut/me/scraps`, STEP-SOC-02). */
+  writtenScraps?: readonly WrittenScrapRef[];
   /** `serverTimestamp()`: recebido de fora para a função continuar pura. */
   timestamp: object;
 };
@@ -42,8 +45,10 @@ const OWN_NODES = [
   'hiddenMessages',
   'presence',
   'privacySettings',
-  // Perfil rico (STEP-SOC-01, BR-SOC-014): o marcador exige o nó ausente.
+  // Área social (BR-SOC-014): o marcador exige estes nós ausentes.
   'socialProfiles',
+  'scraps',
+  'socialRate',
 ] as const;
 
 /**
@@ -82,6 +87,12 @@ export function buildAccountDeletionUpdate(
   });
   input.groups.forEach(group => {
     Object.assign(changes, groupExitChanges(group, myUid, timestamp));
+  });
+  // O que escrevi nos outros sai um a um; `socialOut/me` some com a última
+  // entrada (não tem `.write` no nó, D-SOC-3).
+  (input.writtenScraps ?? []).forEach(({ scrapId, ownerUid }) => {
+    changes[`scraps/${ownerUid}/${scrapId}`] = null;
+    changes[`socialOut/${myUid}/scraps/${scrapId}`] = null;
   });
   changes[`deletedUsers/${myUid}`] = { deletedAt: timestamp };
   return changes;

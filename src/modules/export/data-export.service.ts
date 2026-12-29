@@ -4,15 +4,18 @@
 import { isArchived } from '../../lib/archive';
 import {
   byMostRecent,
+  byOldestSentAt,
   directPartnerName,
   EXPORT_FORMAT,
   EXPORT_FORMAT_VERSION,
   LEFT_GROUP_MESSAGE_LIMIT,
   lastMessages,
+  receivedScrapAuthorName,
   toExportDate,
   toExportedMessage,
   toExportedRichProfile,
   visibleMessages,
+  writtenScrapProfileName,
   type DataExport,
   type ExportCancellation,
   type ExportedConversation,
@@ -23,7 +26,7 @@ import {
   groupQueryStart,
   memberDisplayName,
 } from '../../lib/group-chat';
-import { isGroupChatId, peerUid } from '../../lib/keys';
+import { chatIdFor, isGroupChatId, peerUid } from '../../lib/keys';
 import { systemMessageText } from '../../lib/system-messages';
 import { UserProfileSchema } from '../auth/auth.schema';
 import {
@@ -41,14 +44,17 @@ import {
 } from '../contacts/contacts.schema';
 import { ChatMemberSchema, GroupSchema } from '../groups/group.schema';
 import { PublicProfileSchema } from '../profile/profile.schema';
+import { parseWrittenScraps } from '../social/scraps.schema';
 import { parseSocialProfile } from '../social/social-profile.schema';
 import {
   createPeopleReader,
   readActiveGroupHistory,
   readDirectHistory,
   readLeftGroupWindow,
+  readReceivedScraps,
   readValue,
   readValueIfAllowed,
+  readWrittenScraps,
   toEntries,
   type PeopleReader,
 } from './export-reads';
@@ -250,6 +256,69 @@ async function exportConversations(
   return exported;
 }
 
+/** Nome público de um contato (só eles o leem); quem não é contato fica sem. */
+const contactPublicName = (
+  uid: string,
+  context: Pick<ExportContext, 'contactsById' | 'people'>,
+): Promise<string | undefined> =>
+  context.contactsById.has(uid)
+    ? context.people.publicName(uid)
+    : Promise.resolve(undefined);
+
+/** Recados recebidos e escritos (STEP-SOC-02, BR-SOC-015, W31 social). */
+async function exportScraps(
+  writtenValue: unknown,
+  conversations: readonly Conversation[],
+  context: ExportContext,
+): Promise<DataExport['scraps']> {
+  const [receivedScraps, writtenScraps] = await Promise.all([
+    readReceivedScraps(context.myUid, context.cancellation),
+    readWrittenScraps(parseWrittenScraps(writtenValue)),
+  ]);
+  context.cancellation.throwIfCancelled();
+  const summaryNames = new Map(
+    conversations.map(conversation => [conversation.id, conversation.name]),
+  );
+  const received = await Promise.all(
+    receivedScraps.map(async scrap => {
+      const [isDeleted, publicName] = await Promise.all([
+        context.people.isDeleted(scrap.authorUid),
+        contactPublicName(scrap.authorUid, context),
+      ]);
+      return {
+        author: receivedScrapAuthorName({
+          isDeleted,
+          publicName,
+          copiedName: scrap.authorName,
+        }),
+        sentAt: toExportDate(scrap.createdAt),
+        text: scrap.text,
+      };
+    }),
+  );
+  const written = await Promise.all(
+    writtenScraps.map(async scrap => {
+      const [isDeleted, publicName] = await Promise.all([
+        context.people.isDeleted(scrap.ownerUid),
+        contactPublicName(scrap.ownerUid, context),
+      ]);
+      return {
+        profile: writtenScrapProfileName({
+          isDeleted,
+          publicName,
+          summaryName: summaryNames.get(chatIdFor(context.myUid, scrap.ownerUid)),
+        }),
+        sentAt: toExportDate(scrap.createdAt),
+        text: scrap.text,
+      };
+    }),
+  );
+  return {
+    received: received.sort(byOldestSentAt),
+    written: written.sort(byOldestSentAt),
+  };
+}
+
 /**
  * Lê tudo o que entra no arquivo (BR-DEL-014). Qualquer leitura que falha
  * rejeita a geração inteira; nada é gravado no banco.
@@ -269,6 +338,7 @@ export async function collectMyData(
     conversationsValue,
     hiddenValue,
     socialProfileValue,
+    writtenScrapsValue,
   ] = await Promise.all([
     readValue(`users/${myUid}`),
     readValue(`publicProfiles/${myUid}`),
@@ -279,6 +349,7 @@ export async function collectMyData(
     readValue(`conversations/${myUid}`),
     readValue(`hiddenMessages/${myUid}`),
     readValue(`socialProfiles/${myUid}`),
+    readValue(`socialOut/${myUid}/scraps`),
   ]);
   cancellation.throwIfCancelled();
 
@@ -302,15 +373,19 @@ export async function collectMyData(
   );
   cancellation.throwIfCancelled();
 
-  const conversations = await exportConversations(
-    toEntries(conversationsValue, ConversationSchema),
-    {
-      myUid,
-      contactsById: new Map(contacts.map(contact => [contact.id, contact])),
-      hiddenByChat: toHiddenByChat(hiddenValue),
-      people,
-      cancellation,
-    },
+  const conversationList = toEntries(conversationsValue, ConversationSchema);
+  const context: ExportContext = {
+    myUid,
+    contactsById: new Map(contacts.map(contact => [contact.id, contact])),
+    hiddenByChat: toHiddenByChat(hiddenValue),
+    people,
+    cancellation,
+  };
+  const conversations = await exportConversations(conversationList, context);
+  const scraps = await exportScraps(
+    writtenScrapsValue,
+    conversationList,
+    context,
   );
 
   return {
@@ -327,6 +402,7 @@ export async function collectMyData(
       photo: publicProfile.success ? publicProfile.data.photo ?? null : null,
     },
     richProfile: toExportedRichProfile(parseSocialProfile(socialProfileValue)),
+    scraps,
     contacts: contacts
       .map((contact, contactIndex) => ({
         name: contactNames[contactIndex] ?? contact.name,

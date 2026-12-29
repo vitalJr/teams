@@ -33,6 +33,8 @@ type SocialProfileViewProps = {
   action: ReactNode;
   /** "Preencher perfil" do meu perfil vazio. */
   onFill?: () => void;
+  /** Cartões dos passos seguintes (Recados…), abaixo de "Sobre"; somem sem acesso. */
+  sections?: ReactNode;
 };
 
 /**
@@ -47,6 +49,7 @@ export function SocialProfileView({
   isOwn,
   action,
   onFill,
+  sections,
 }: SocialProfileViewProps) {
   const styles = useThemedStyles(createStyles);
 
@@ -77,12 +80,15 @@ export function SocialProfileView({
         action={action}
       />
       {!isDenied && (
-        <ProfileSections
-          profile={profile}
-          name={name}
-          isOwn={isOwn}
-          onFill={onFill}
-        />
+        <>
+          <ProfileSections
+            profile={profile}
+            name={name}
+            isOwn={isOwn}
+            onFill={onFill}
+          />
+          {sections}
+        </>
       )}
     </ScrollView>
   );

@@ -38,9 +38,21 @@ describe('buildAccountDeletionUpdate', () => {
       'presence/alice': null,
       'privacySettings/alice': null,
       'socialProfiles/alice': null,
+      'scraps/alice': null,
+      'socialRate/alice': null,
       'userEmails/alice,silva@example,com': null,
       'deletedUsers/alice': { deletedAt: TIMESTAMP },
     });
+  });
+
+  it('should delete each scrap I wrote on other profiles with its socialOut entry (STEP-SOC-02)', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({ writtenScraps: [{ scrapId: 's1', ownerUid: 'bob' }] }),
+    );
+
+    expect(changes['scraps/bob/s1']).toBeNull();
+    expect(changes['socialOut/alice/scraps/s1']).toBeNull();
+    expect(changes).not.toHaveProperty('socialOut/alice');
   });
 
   it('should remove my entries from contacts and from both request lists', () => {

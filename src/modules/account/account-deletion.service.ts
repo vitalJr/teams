@@ -16,6 +16,7 @@ import {
 } from '../../lib/account-deletion';
 import { AppError, isPermissionDenied } from '../../lib/errors';
 import { isGroupChatId } from '../../lib/keys';
+import type { WrittenScrapRef } from '../../lib/scraps';
 import type { Unsubscribe } from '../../lib/realtime';
 import { TimeoutError, withTimeout } from '../../lib/timeout';
 import {
@@ -26,6 +27,7 @@ import {
 import { discardSessionData } from '../chat/chat.service';
 import { deleteExportFiles } from '../export/export-file.service';
 import { ChatMemberSchema } from '../groups/group.schema';
+import { parseWrittenScraps } from '../social/scraps.schema';
 import { endPresenceBeforeSignOut } from '../presence/presence.service';
 
 /** BR-DEL-013: sem a resposta do W30 nesse tempo, o resultado é incerto. */
@@ -167,6 +169,15 @@ async function readKeys(path: string): Promise<string[]> {
   return value !== null && typeof value === 'object' ? Object.keys(value) : [];
 }
 
+/** `socialOut/me/scraps`: os recados que escrevi nos outros (W30, STEP-SOC-02). */
+async function readWrittenScraps(uid: string): Promise<WrittenScrapRef[]> {
+  const snapshot = await withTimeout(
+    get(ref(db, `socialOut/${uid}/scraps`)),
+    DELETION_READ_TIMEOUT_MS,
+  );
+  return parseWrittenScraps(snapshot.val());
+}
+
 /**
  * Grupo como está agora: ativo (com a lista, para a promoção), já saí (as
  * regras só me deixam ler a minha entrada) ou sem entrada minha (`null`).
@@ -215,12 +226,13 @@ async function readDeletionInput(
   uid: string,
   email: string,
 ): Promise<AccountDeletionInput> {
-  const [contactUids, receivedFromUids, sentToUids, chatIds] =
+  const [contactUids, receivedFromUids, sentToUids, chatIds, writtenScraps] =
     await Promise.all([
       readKeys(`contacts/${uid}`),
       readKeys(`contactRequests/${uid}`),
       readKeys(`sentRequests/${uid}`),
       readKeys(`conversations/${uid}`),
+      readWrittenScraps(uid),
     ]);
   const groups = await Promise.all(
     chatIds.filter(isGroupChatId).map(groupId => readGroup(uid, groupId)),
@@ -233,6 +245,7 @@ async function readDeletionInput(
     sentToUids,
     chatIds,
     groups: groups.filter(group => group !== null),
+    writtenScraps,
     timestamp: serverTimestamp(),
   };
 }

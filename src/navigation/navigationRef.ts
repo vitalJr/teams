@@ -39,3 +39,21 @@ export function focusedGroupId(): string | null {
   }
   return params.groupId;
 }
+
+/** Dono da tela Recados em foco (no topo da navegação), ou `null`. */
+export function focusedScrapsOwnerUid(): string | null {
+  if (!navigationRef.isReady()) {
+    return null;
+  }
+  const route = navigationRef.getCurrentRoute();
+  const params = route?.params;
+  if (
+    route?.name !== 'Scraps' ||
+    params === undefined ||
+    !('ownerUid' in params) ||
+    typeof params.ownerUid !== 'string'
+  ) {
+    return null;
+  }
+  return params.ownerUid;
+}

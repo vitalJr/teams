@@ -86,6 +86,51 @@ export function toExportedRichProfile(
   };
 }
 
+/** Recado recebido no meu perfil: o autor pelo nome exibido (BR-SOC-015). */
+export type ExportedReceivedScrap = { author: string; sentAt: string; text: string };
+/** Recado que escrevi: o dono do perfil pelo nome exibido, sem uid (S-SOC-20). */
+export type ExportedWrittenScrap = { profile: string; sentAt: string; text: string };
+
+/** Dono de um perfil onde escrevi, quando o app não tem o nome (S-SOC-20). */
+export const OTHER_PROFILE_NAME = 'Perfil de outra pessoa';
+
+/** Autor de um recado recebido: excluído, nome público (contato) ou o copiado. */
+export function receivedScrapAuthorName(sources: {
+  isDeleted: boolean;
+  publicName?: string;
+  copiedName: string;
+}): string {
+  if (sources.isDeleted) {
+    return DELETED_USER_NAME;
+  }
+  return sources.publicName ?? sources.copiedName;
+}
+
+/**
+ * Dono do perfil onde escrevi: excluído, nome público (contato), nome do
+ * resumo 1:1, senão "Perfil de outra pessoa" (BR-SOC-015, S-SOC-20).
+ */
+export function writtenScrapProfileName(sources: {
+  isDeleted: boolean;
+  publicName?: string;
+  summaryName?: string;
+}): string {
+  if (sources.isDeleted) {
+    return DELETED_USER_NAME;
+  }
+  return (
+    [sources.publicName, sources.summaryName].find(
+      name => name !== undefined && name.trim() !== '',
+    ) ?? OTHER_PROFILE_NAME
+  );
+}
+
+/** Mais antigo primeiro, como as mensagens no arquivo. */
+export const byOldestSentAt = (
+  first: { sentAt: string },
+  second: { sentAt: string },
+): number => first.sentAt.localeCompare(second.sentAt);
+
 export type DataExport = {
   format: typeof EXPORT_FORMAT;
   version: typeof EXPORT_FORMAT_VERSION;
@@ -93,6 +138,8 @@ export type DataExport = {
   profile: { name: string; email: string; photo: string | null };
   /** Perfil rico (STEP-SOC-01, BR-SOC-015): campo vazio = `null`. */
   richProfile: ExportedRichProfile;
+  /** Recados (STEP-SOC-02, BR-SOC-015): recebidos e escritos nos outros. */
+  scraps: { received: ExportedReceivedScrap[]; written: ExportedWrittenScrap[] };
   contacts: ExportedContact[];
   blockedUsers: ExportedBlock[];
   requests: {

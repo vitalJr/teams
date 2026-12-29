@@ -3,6 +3,7 @@ import {
   formatDate,
   formatDayLabel,
   formatListDate,
+  formatSocialDate,
   formatSpokenDate,
   formatSpokenListDate,
   formatTimeAgo,
@@ -171,5 +172,24 @@ describe('formatSpokenDate', () => {
 
   it('should not pad the day', () => {
     expect(formatSpokenDate(at(2027, 1, 1))).toBe('1 de janeiro de 2027');
+  });
+});
+
+describe('formatSocialDate (social items, STEP-SOC-02)', () => {
+  it('should show "Hoje" with the time for today', () => {
+    expect(formatSocialDate(at(2026, 12, 10, 10, 12), NOW)).toBe('Hoje, 10:12');
+  });
+
+  it('should show "Ontem" with the time for yesterday', () => {
+    expect(formatSocialDate(at(2026, 12, 9, 21, 40), NOW)).toBe('Ontem, 21:40');
+  });
+
+  it('should show day and short month for older dates in the same year', () => {
+    expect(formatSocialDate(at(2026, 12, 2), NOW)).toBe('2 de dez.');
+    expect(formatSocialDate(at(2026, 3, 15), NOW)).toBe('15 de mar.');
+  });
+
+  it('should add the year for dates of another year', () => {
+    expect(formatSocialDate(at(2025, 12, 12), NOW)).toBe('12 de dez. de 2025');
   });
 });

@@ -27,6 +27,9 @@ import {
   type NoticeEvent,
 } from '../modules/notices/notice-events';
 import { createQuietPeriod } from '../modules/notices/quiet-period';
+import { createScrapNoticeTracker } from '../modules/notices/scrap-notices';
+import { subscribeLatestScraps } from '../modules/social/scraps.service';
+import type { Scrap } from '../lib/scraps';
 import { useCurrentUser } from './useAuth';
 import { useBlockedUsers } from './useBlockedUsers';
 import { useIsOffline } from './useConnection';
@@ -46,6 +49,8 @@ type InAppNoticesOptions = {
   getFocusedChatContactId: () => string | null;
   /** Grupo do chat em foco, ou `null`. */
   getFocusedGroupId: () => string | null;
+  /** Dono da tela Recados em foco, ou `null`. */
+  getFocusedScrapsOwnerUid: () => string | null;
   openTarget: (target: NoticeTarget) => void;
 };
 
@@ -69,11 +74,17 @@ function useQuietPeriod(): () => boolean {
   return quietPeriod.isQuiet;
 }
 
-/** Nome e foto do perfil público na mensagem, quando já chegaram (D33). */
+/** Nome e foto do perfil público na mensagem e no recado, quando já chegaram (D33). */
 function withPublicProfile(
   event: DisplayableNotice,
   people: PublicPeople,
 ): DisplayableNotice {
+  if (event.kind === 'scrap') {
+    const author = people.get(event.authorUid);
+    return author === undefined
+      ? event
+      : { ...event, authorName: author.name, authorPhoto: author.photo };
+  }
   const person =
     event.kind === 'message' ? people.get(event.peerUid) : undefined;
   return event.kind === 'message' && person !== undefined
@@ -89,6 +100,7 @@ function withPublicProfile(
 export function useInAppNotices({
   getFocusedChatContactId,
   getFocusedGroupId,
+  getFocusedScrapsOwnerUid,
   openTarget,
 }: InAppNoticesOptions): void {
   const { uid } = useCurrentUser();
@@ -100,6 +112,13 @@ export function useInAppNotices({
       [uid],
     ),
   );
+  const latestScrap = useSubscription(
+    useCallback<Subscribe<Scrap[]>>(
+      (onData, onError) => subscribeLatestScraps(uid, 1, onData, onError),
+      [uid],
+    ),
+  );
+  const [scrapTracker] = useState(() => createScrapNoticeTracker(uid));
   const blockedUsers = useBlockedUsers();
   const contacts = useContacts();
   const receivedRequests = useContactRequests();
@@ -140,13 +159,21 @@ export function useInAppNotices({
       myUid: uid,
       openChatPeerUid: getFocusedChatContactId(),
       openGroupId: getFocusedGroupId(),
+      openScrapsOwnerUid: getFocusedScrapsOwnerUid(),
       contactIds: tracker.contactIds(),
       blockedIds: latest.current.blockedIds,
       isQuiet: isQuiet(),
       isOfflineBannerVisible: latest.current.isOffline,
       isBlockingOverlayOpen: isBlockingOverlayOpen(),
     }),
-    [uid, getFocusedChatContactId, getFocusedGroupId, tracker, isQuiet],
+    [
+      uid,
+      getFocusedChatContactId,
+      getFocusedGroupId,
+      getFocusedScrapsOwnerUid,
+      tracker,
+      isQuiet,
+    ],
   );
 
   const show = useCallback(
@@ -221,6 +248,9 @@ export function useInAppNotices({
   useEffect(() => {
     notifyGroup(tracker.groups(readyData(groups)));
   }, [tracker, groups, notifyGroup]);
+  useEffect(() => {
+    notify(scrapTracker.next(readyData(latestScrap), isKnownDeleted));
+  }, [scrapTracker, latestScrap, notify]);
 
   // A faixa "Sem conexão" tira o aviso visível (D36).
   useEffect(() => {
