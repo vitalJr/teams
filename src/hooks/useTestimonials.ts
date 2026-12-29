@@ -83,7 +83,7 @@ export function useMyPendingTestimonials(): PendingTestimonialsView {
   }, [result, raw, hiddenAuthorIds, newestAtFirstLoad]);
 }
 
-/** Número de depoimentos pendentes ("Ver meu perfil" até o SOC-04, S-SOC-9). */
+/** Número de depoimentos pendentes (badge da aba Novidades e ponto de "Meu perfil", S-SOC-9). */
 export function usePendingTestimonialCount(): number {
   const view = useMyPendingTestimonials();
   return view.status === 'ready' ? view.pending.length : 0;

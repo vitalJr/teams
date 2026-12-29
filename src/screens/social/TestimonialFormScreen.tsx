@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { spacing, typography, type ColorTokens } from '../../components/theme';
+import { cancelButtonFor, submitButtonFor } from '../../components/social/ModalHeaderButtons';
 import {
   Button,
   ConnectionBanner,
@@ -148,36 +149,6 @@ function TestimonialForm({
         </View>
       </FormScreen>
     </>
-  );
-}
-
-/** "Cancelar" no cabeçalho do modal. */
-function cancelButtonFor(onPress: () => void) {
-  return () => (
-    <Button title="Cancelar" variant="text" size="sm" onPress={onPress} />
-  );
-}
-
-/** "Enviar" / "Salvar" (`filled sm`); desabilitado com o campo vazio. */
-function submitButtonFor({
-  title,
-  isEnabled,
-  isLoading,
-  onPress,
-}: {
-  title: string;
-  isEnabled: boolean;
-  isLoading: boolean;
-  onPress: () => void;
-}) {
-  return () => (
-    <Button
-      title={title}
-      size="sm"
-      disabled={!isEnabled}
-      isLoading={isLoading}
-      onPress={onPress}
-    />
   );
 }
 

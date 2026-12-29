@@ -29,7 +29,7 @@ export type RootStackParamList = {
   DeletionUncertain: undefined;
   DeletionIncomplete: undefined;
   EditProfile: undefined;
-  /** Meu perfil social (Conta → "Ver meu perfil", STEP-SOC-01). */
+  /** Meu perfil social (Novidades → "Meu perfil", STEP-SOC-04). */
   MyProfile: undefined;
   /**
    * Recados de um perfil (STEP-SOC-02): "Meus recados" quando `ownerUid` sou
@@ -48,6 +48,22 @@ export type RootStackParamList = {
   };
   /** Escrever ou editar o meu depoimento no perfil de `ownerUid` (modal). */
   TestimonialForm: { ownerUid: string; name: string };
+  /**
+   * Nova postagem (modal, STEP-SOC-04). `source`: aberta pelo ícone de imagem
+   * do cartão "O que há de novo?", já com a galeria.
+   */
+  NewPost: { source?: 'library' } | undefined;
+  /**
+   * Foto completa de uma postagem (A36): baixada ao abrir, só na memória da
+   * sessão. O resto é o que a tela exibe.
+   */
+  PostPhotoViewer: {
+    authorUid: string;
+    postId: string;
+    authorName: string;
+    text: string;
+    createdAt: number;
+  };
   Chat: { contactId: string; name: string };
   /** Chat do grupo (screens.md §25.2). `name`: o do resumo, até `chats/{g}` chegar. */
   GroupChat: { groupId: string; name: string };
@@ -100,6 +116,8 @@ export type NewGroupContact = { uid: string; name: string };
 
 export type HomeTabParamList = {
   Conversations: undefined;
+  /** Novidades (STEP-SOC-04): 2ª aba até o STEP-SOC-11. */
+  Feed: undefined;
   Contacts: undefined;
   Requests: { segment?: RequestsSegment } | undefined;
   /**

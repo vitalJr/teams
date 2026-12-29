@@ -23,9 +23,11 @@ import {
 import { isPermissionDenied } from '../../lib/errors';
 import { parseList, type WithId } from '../../lib/realtime';
 import { withTimeout } from '../../lib/timeout';
+import type { Post } from '../../lib/posts';
 import type { Scrap, WrittenScrapRef } from '../../lib/scraps';
 import { MessageSchema, type Message } from '../chat/chat.schema';
 import { PublicProfileSchema } from '../profile/profile.schema';
+import { PostPreviewSchema, PostSchema } from '../social/posts.schema';
 import { ScrapSchema } from '../social/scraps.schema';
 import {
   parseApproved,
@@ -179,6 +181,52 @@ export function readReceivedScraps(
     SCRAP_EXPORT_PAGE_SIZE,
     cancellation,
   );
+}
+
+/** Página das minhas postagens: o máximo que a regra de `posts/{autor}` aceita (W31). */
+export const POST_EXPORT_PAGE_SIZE = 50;
+
+async function readPostsPage(
+  authorUid: string,
+  cursor: Post | undefined,
+): Promise<FetchedPage<Post>> {
+  const pageQuery = query(
+    ref(db, `posts/${authorUid}`),
+    orderByChild('createdAt'),
+    ...(cursor === undefined ? [] : [endAt(cursor.createdAt, cursor.id)]),
+    limitToLast(POST_EXPORT_PAGE_SIZE),
+  );
+  const snapshot = await withTimeout(get(pageQuery), EXPORT_READ_TIMEOUT_MS);
+  return {
+    messages: parseList(snapshot, PostSchema).map(post => ({ ...post, authorUid })),
+    fetchedCount: snapshot.size,
+  };
+}
+
+/** Minhas postagens, todas, em páginas de 50 (W31 social, STEP-SOC-04). */
+export function readMyPosts(
+  myUid: string,
+  cancellation: ExportCancellation,
+): Promise<Post[]> {
+  return readAllPages(
+    cursor => readPostsPage(myUid, cursor),
+    POST_EXPORT_PAGE_SIZE,
+    cancellation,
+  );
+}
+
+/**
+ * A prévia de uma postagem minha com foto (por id): "mesmo tratamento das
+ * imagens do chat", nunca `postPhotos`. Fora do formato ou ausente = sem prévia.
+ */
+export async function readMyPostPreview(
+  myUid: string,
+  postId: string,
+): Promise<string | undefined> {
+  const parsed = PostPreviewSchema.safeParse(
+    await readValue(`postPreviews/${myUid}/${postId}`),
+  );
+  return parsed.success ? parsed.data.image : undefined;
 }
 
 /**

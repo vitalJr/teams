@@ -663,7 +663,9 @@ feed/{c}/p            = { authorUid: me, createdAt: TS }               // cada c
 
 **W39 — Apagar postagem** (FR-SOC-009; só o autor)
 ```
-posts/me/p = null ; likes/me/p = null ; comments/me/p = null
+posts/me/p = null
+likes/me/p = null                                                      // a partir do SOC-05 (antes o caminho não tem regra: gravar null nega, V8)
+comments/me/p = null                                                   // a partir do SOC-06
 postPhotos/me/p = null ; postPreviews/me/p = null                      // só se tinha foto
 photoCounts/me/count = INC(-1) ; photoCounts/me/lastPostId = p ; photoCounts/me/updatedAt = TS   // só se tinha foto
 feed/me/p = null ; feed/{c}/p = null                                   // contatos atuais; ex-contatos limpam sozinhos (W49)
@@ -689,6 +691,7 @@ posts/a/p/likeCount = INC(1)                                        posts/a/p/li
 socialOut/me/likes/p = { postAuthorUid: a }                         socialOut/me/likes/p = null
 ```
 - Toques rápidos: o botão muda na hora; o app mantém **uma** gravação em andamento e, quando ela termina, grava de novo só se o estado desejado (último toque) for diferente do confirmado. Negado → reler `likes/a/p/me` e `posts/a/p`; postagem apagada → "Este conteúdo não existe mais." e só `socialOut/me/likes/p = null` (se houver).
+- **W39 (apagar postagem) ganha `likes/me/p = null` neste passo** (no SOC-04 não grava; a regra de `posts` já exige o nó ausente). Curtidas e comentários de uma postagem do SOC-04 apagada antes do SOC-05 não existem, nada a migrar.
 - **A38:** "eu curti?" = `get(likes/a/p/me)` por postagem da página (~60 B), ou o `socialOut/me/likes` inteiro uma vez por sessão (mais barato com muitas postagens; escolha do MOB). Lista de quem curtiu: `get(likes/a/p)` ao tocar no número (esconde bloqueados, S-SOC-8).
 
 ### STEP-SOC-06 — Comentários
@@ -702,6 +705,8 @@ posts/a/p/lastCommentAt  = TS
 socialRate/me/comment    = { at: TS, id }
 socialOut/me/comments/id = { postAuthorUid: a, postId: p }
 ```
+**W39 (apagar postagem) ganha `comments/me/p = null` neste passo** (a regra de `posts` já exige o nó ausente).
+
 Negado: < 5 s → "Aguarde alguns segundos para comentar de novo."; `get(posts/a/p)` nulo → "Esta postagem não existe mais."; senão erro genérico.
 
 **W43 — Apagar comentário** (FR-SOC-012; autor do comentário ou dono da postagem)

@@ -42,9 +42,20 @@ describe('buildAccountDeletionUpdate', () => {
       'socialRate/alice': null,
       'testimonialsPending/alice': null,
       'testimonialsApproved/alice': null,
+      'posts/alice': null,
+      'postPhotos/alice': null,
+      'postPreviews/alice': null,
+      'photoCounts/alice': null,
+      'feed/alice': null,
       'userEmails/alice,silva@example,com': null,
       'deletedUsers/alice': { deletedAt: TIMESTAMP },
     });
+  });
+
+  it('should not touch the feed entries of my posts on my contacts (STEP-SOC-04, BR-SOC-014)', () => {
+    const changes = buildAccountDeletionUpdate(baseInput({ contactUids: ['bob'] }));
+
+    expect(Object.keys(changes).filter(path => path.startsWith('feed/bob'))).toEqual([]);
   });
 
   it('should delete each scrap I wrote on other profiles with its socialOut entry (STEP-SOC-02)', () => {

@@ -1,10 +1,14 @@
-// Meu perfil (Conta → "Ver meu perfil", STEP-SOC-01): como os contatos me
+// Meu perfil (Novidades → avatar "Meu perfil"; até o SOC-04, Conta → "Ver meu perfil"): como os contatos me
 // veem, com "Editar perfil" e o convite do perfil vazio.
 import React, { act } from 'react';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import { MyProfileScreen } from '../src/screens/account/MyProfileScreen';
 
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
+// A lista de postagens (SOC-04) tem os seus testes; aqui só o cabeçalho dela.
+jest.mock('../src/components/social/ProfilePostsList', () => ({
+  ProfilePostsList: ({ header }: { header: unknown }) => header,
+}));
 jest.mock('../src/hooks/useAuth', () => ({ useCurrentUser: () => ({ uid: 'me' }) }));
 jest.mock('../src/hooks/useConnection', () => ({ useIsOffline: () => false }));
 jest.mock('../src/hooks/useMyProfile', () => ({

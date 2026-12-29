@@ -764,6 +764,7 @@ Desenho de 2026-12-28 (rules-design §29–§39). Um arquivo e um namespace por 
 | Contador em 50 e postagem com foto / só texto | ❌ / ✅ |
 | Duas postagens numa operação; segunda 29 s / 30 s depois | ❌ / ❌ / ✅ |
 | `photoCounts` mudado sozinho (−1 sem apagar foto, +1 sem foto); apagado sem marcador | ❌ cada um |
+| `lastPostId` já é `p` (W39 anterior): recriar `posts/alice/p` com foto ou apagar a foto sem gravar `photoCounts` (`updatedAt` antigo) | ❌ cada um |
 | Bob ou Eve gravam em `posts/alice`, `postPhotos/alice`, `postPreviews/alice`, `photoCounts/alice` | ❌ cada um |
 | Alice edita `text`, `photo` ou `createdAt` de postagem existente (S-SOC-3) | ❌ |
 | W39 com foto (−1) e sem foto | ✅ |
@@ -791,6 +792,7 @@ Desenho de 2026-12-28 (rules-design §29–§39). Um arquivo e um namespace por 
 | Bob e Carol curtem ao mesmo tempo; contador final 2 (V1/V13) | ✅ |
 | `likes/alice/p`: matriz; ex-Bob lê `likes/alice/p/bob` | conforme / ✅ |
 | Alice apaga `likes/alice/p` com / sem a postagem apagada na operação | ✅ / ❌ |
+| W39 de postagem curtida com `likes/alice/p = null` / sem | ✅ / ❌ |
 | W30 de Bob com curtida em Alice (−1) / sem ajustar / sem apagar a curtida | ✅ / ❌ / ❌ |
 
 ### 13.6 STEP-SOC-06: comentários
@@ -809,6 +811,7 @@ Desenho de 2026-12-28 (rules-design §29–§39). Um arquivo e um namespace por 
 | Consulta `createdAt` `limitToFirst(30)` / `(51)` / sem ordem (V11); matriz | ✅ / ❌ / ❌ / conforme |
 | Por id: Bob (também ex-Bob) / Carol / Eve | ✅ / ✅ / ❌ |
 | `posts/alice` `lastCommentAt` `limitToLast(1)`: Alice / Bob | ✅ / ❌ |
+| W39 de postagem comentada com `comments/alice/p = null` / sem | ✅ / ❌ |
 | W30 de Bob com 3 comentários na mesma postagem (`increment(-3)`) / contador mantido / abaixo de 0 | ✅ / ❌ / ❌ |
 | Bob sem marcador baixa 3 apagando um | ❌ |
 

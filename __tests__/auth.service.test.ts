@@ -79,6 +79,10 @@ jest.mock('firebase/auth', () => ({
   ),
 }));
 const mockDeleteExportFiles = jest.fn();
+const mockClearPreviewCache = jest.fn();
+jest.mock('../src/modules/social/preview-cache', () => ({
+  clearPreviewCache: () => mockClearPreviewCache(),
+}));
 jest.mock('../src/modules/export/export-file.service', () => ({
   deleteExportFiles: () => mockDeleteExportFiles(),
 }));
@@ -387,6 +391,12 @@ describe('signOut (Q-DEL-8 = B)', () => {
 
     await expect(signOut()).rejects.toThrow('network');
     expect(mockDeleteExportFiles).not.toHaveBeenCalled();
+  });
+
+  it('should clear the post previews kept on the device after signing out (BR-SOC-018)', async () => {
+    mockClearPreviewCache.mockClear();
+    await signOut();
+    expect(mockClearPreviewCache).toHaveBeenCalledTimes(1);
   });
 });
 

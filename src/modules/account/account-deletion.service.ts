@@ -27,6 +27,8 @@ import {
 import { discardSessionData } from '../chat/chat.service';
 import { deleteExportFiles } from '../export/export-file.service';
 import { ChatMemberSchema } from '../groups/group.schema';
+import { discardPostImages } from '../social/post-images';
+import { clearPreviewCache } from '../social/preview-cache';
 import { parseWrittenScraps } from '../social/scraps.schema';
 import { endPresenceBeforeSignOut } from '../presence/presence.service';
 
@@ -356,12 +358,15 @@ export async function deleteMyAccount(password: string): Promise<void> {
 }
 
 /**
- * Limpeza local da exclusão (S-DEL-6): dados da sessão e o arquivo de "Baixar
- * meus dados" (Q-DEL-8 = B). `deleteExportFiles` nunca lança.
+ * Limpeza local da exclusão (S-DEL-6): dados da sessão, o arquivo de "Baixar
+ * meus dados" (Q-DEL-8 = B) e as imagens das postagens (BR-SOC-018). Nenhuma
+ * dessas limpezas lança.
  */
 function discardLocalData() {
   discardSessionData();
   deleteExportFiles();
+  discardPostImages();
+  clearPreviewCache();
 }
 
 /** Passo 5, só com o W30 confirmado: limpa o aparelho e apaga o login. */

@@ -20,6 +20,8 @@ import { DeletionUncertainScreen } from '../screens/account/DeletionUncertainScr
 import { EditProfileScreen } from '../screens/account/EditProfileScreen';
 import { MyProfileScreen } from '../screens/account/MyProfileScreen';
 import { ScrapsScreen } from '../screens/social/ScrapsScreen';
+import { NewPostScreen } from '../screens/social/NewPostScreen';
+import { PostPhotoViewerScreen } from '../screens/social/PostPhotoViewerScreen';
 import { TestimonialFormScreen } from '../screens/social/TestimonialFormScreen';
 import { TestimonialsScreen } from '../screens/social/TestimonialsScreen';
 import { BlockedUsersScreen } from '../screens/contacts/BlockedUsersScreen';
@@ -176,6 +178,11 @@ export function RootNavigator() {
               options={{ presentation: 'modal', title: 'Depoimento' }}
             />
             <Stack.Screen
+              name="NewPost"
+              component={NewPostScreen}
+              options={{ presentation: 'modal', title: 'Nova postagem' }}
+            />
+            <Stack.Screen
               name="ChangePassword"
               component={ChangePasswordScreen}
               options={{ title: 'Trocar senha' }}
@@ -234,6 +241,11 @@ export function RootNavigator() {
             <Stack.Screen
               name="ImageViewer"
               component={ImageViewerScreen}
+              options={imageViewerOptions}
+            />
+            <Stack.Screen
+              name="PostPhotoViewer"
+              component={PostPhotoViewerScreen}
               options={imageViewerOptions}
             />
           </>

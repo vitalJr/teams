@@ -1,43 +1,20 @@
 import { useRef, useState } from 'react';
-import { Linking } from 'react-native';
 import type { ActionSheetItem } from '../components/ui';
 import { showAlert } from '../lib/blocking-overlays';
+import { showPhotoPickerNotice } from '../lib/photo-picker-alert';
 import type { PreparedImage } from '../modules/chat/chat.schema';
 import {
   createImageSendFlow,
-  type ImageSendNotice,
   type ImageSendView,
 } from '../modules/chat/image-send-flow';
 import { prepareChatImage } from '../modules/chat/image-preparation';
-import {
-  CHAT_PICKER_OPTIONS,
-  PHOTO_PERMISSION_MESSAGES,
-  pickImage,
-  PICKER_UNAVAILABLE_MESSAGE,
-} from '../modules/profile/photo-picker';
+import { CHAT_PICKER_OPTIONS, pickImage } from '../modules/profile/photo-picker';
 
 /** O campo do chat, de onde sai e para onde volta a legenda (BR-ATT-012). */
 type ChatField = {
   take: () => string;
   restore: (text: string) => void;
 };
-
-/** Permissão negada → explicação + "Abrir ajustes"; seletor que não abriu → erro genérico. */
-function showNotice(notice: ImageSendNotice) {
-  if (notice.kind === 'unavailable') {
-    showAlert(PICKER_UNAVAILABLE_MESSAGE);
-    return;
-  }
-  showAlert(PHOTO_PERMISSION_MESSAGES[notice.source], undefined, [
-    { text: 'Cancelar', style: 'cancel' },
-    {
-      text: 'Abrir ajustes',
-      onPress: () => {
-        Linking.openSettings().catch(error => console.error(error));
-      },
-    },
-  ]);
-}
 
 /** `Alert` sobre a prévia; resolve quando ele fecha (OK ou toque fora). */
 const alertRefused = (message: string) =>
@@ -72,7 +49,7 @@ export function useImageSend(
       send: (image, caption) => sendImageRef.current(image, caption),
       takeFieldText: field.take,
       giveBackToField: field.restore,
-      notify: showNotice,
+      notify: showPhotoPickerNotice,
       alertRefused,
       onChange: setView,
     }),

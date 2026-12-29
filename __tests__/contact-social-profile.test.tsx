@@ -6,6 +6,10 @@ import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import { ContactProfileContent } from '../src/components/contacts/ContactProfileContent';
 
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
+// A lista de postagens (SOC-04) tem os seus testes; aqui só o cabeçalho dela.
+jest.mock('../src/components/social/ProfilePostsList', () => ({
+  ProfilePostsList: ({ header }: { header: unknown }) => header,
+}));
 
 const mockSetOptions = jest.fn();
 jest.mock('@react-navigation/native', () => ({

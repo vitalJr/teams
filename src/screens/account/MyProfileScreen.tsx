@@ -14,7 +14,7 @@ import { useThemedStyles } from '../../hooks/useTheme';
 import type { RootScreenProps } from '../../navigation/types';
 
 /**
- * Meu perfil social (Conta → "Ver meu perfil", até o STEP-SOC-04): como os
+ * Meu perfil social (Novidades → "Meu perfil", STEP-SOC-04): como os
  * contatos me veem, com "Editar perfil" no lugar de "Enviar mensagem".
  */
 export function MyProfileScreen({ navigation }: RootScreenProps<'MyProfile'>) {

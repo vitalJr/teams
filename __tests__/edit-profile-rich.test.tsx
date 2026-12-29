@@ -5,6 +5,10 @@ import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import { EditProfileScreen } from '../src/screens/account/EditProfileScreen';
 
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
+// A lista de postagens (SOC-04) tem os seus testes; aqui só o cabeçalho dela.
+jest.mock('../src/components/social/ProfilePostsList', () => ({
+  ProfilePostsList: ({ header }: { header: unknown }) => header,
+}));
 jest.mock('@react-navigation/elements', () => ({ useHeaderHeight: () => 0 }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
