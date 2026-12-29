@@ -171,6 +171,21 @@ describe('deleteMyAccount', () => {
     });
   });
 
+  it('should delete my testimonials on others’ profiles and my received ones (STEP-SOC-03)', async () => {
+    mockData['socialOut/alice/testimonials'] = { bob: true };
+
+    await deleteMyAccount('secret');
+
+    expect(mockGet).toHaveBeenCalledWith('socialOut/alice/testimonials');
+    expect(writtenChanges()).toMatchObject({
+      'testimonialsPending/bob/alice': null,
+      'testimonialsApproved/bob/alice': null,
+      'socialOut/alice/testimonials/bob': null,
+      'testimonialsPending/alice': null,
+      'testimonialsApproved/alice': null,
+    });
+  });
+
   it('should only drop my name in a group whose list I can no longer read', async () => {
     mockData['conversations/alice'] = { groupTwo: {} };
     mockDeniedReads.add('chatMembers/groupTwo');

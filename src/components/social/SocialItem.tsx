@@ -1,8 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useThemedStyles } from '../../hooks/useTheme';
-import { motion, spacing, typography, type ColorTokens } from '../theme';
+import { motion, sizes, spacing, typography, type ColorTokens } from '../theme';
 import { Avatar, IconButton } from '../ui';
 import { StatusTag } from './StatusTag';
 
@@ -24,9 +24,15 @@ type SocialItemProps = {
   onPressAuthor?: () => void;
   /** Há ação (ex.: "Apagar recado"): "…" e toque longo abrem o menu. */
   onOpenMenu?: () => void;
+  /** `testimonial`: o texto em citação, com borda `primary` (design social §6). */
+  variant?: 'scrap' | 'testimonial';
+  /** Etiquetas abaixo do nome (ex.: "Editado", "Aguardando aprovação"). */
+  tags?: ReactNode;
+  /** Botões abaixo do texto (ex.: "Aprovar" e "Apagar" de um pendente). */
+  actions?: ReactNode;
 };
 
-/** Item de recado (`SocialItem` variante `scrap`, design social §6): avatar 48, nome, data e texto. */
+/** Item de recado ou depoimento (`SocialItem`, design social §6): avatar 48, nome, data e texto. */
 export function SocialItem({
   authorUid,
   authorName,
@@ -37,6 +43,9 @@ export function SocialItem({
   isNew = false,
   onPressAuthor,
   onOpenMenu,
+  variant = 'scrap',
+  tags,
+  actions,
 }: SocialItemProps) {
   const styles = useThemedStyles(createStyles);
   const opacity = useEntryOpacity(isNew);
@@ -92,7 +101,12 @@ export function SocialItem({
             <Text style={styles.date}>{dateText}</Text>
             {isNew && <StatusTag label={NEW_ITEM_TAG} tone="info" />}
           </View>
-          <Text style={styles.text}>{text}</Text>
+          {tags !== undefined && <View style={styles.tags}>{tags}</View>}
+          <Text
+            style={[styles.text, variant === 'testimonial' && styles.quote]}
+          >
+            {text}
+          </Text>
         </View>
         {onOpenMenu !== undefined && (
           <View
@@ -107,6 +121,7 @@ export function SocialItem({
           </View>
         )}
       </Pressable>
+      {actions !== undefined && <View style={styles.actions}>{actions}</View>}
     </Animated.View>
   );
 }
@@ -151,4 +166,23 @@ const createStyles = (c: ColorTokens) =>
     authorLink: { color: c.primary },
     date: { ...typography.caption, color: c.onSurfaceVariant },
     text: { ...typography.body, color: c.onSurface },
+    quote: {
+      borderLeftWidth: QUOTE_BORDER_WIDTH,
+      borderLeftColor: c.primary,
+      paddingLeft: spacing.ms,
+      marginTop: spacing.xs,
+    },
+    tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+    // Os botões alinham com o texto, depois do avatar.
+    actions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      gap: spacing.sm,
+      marginLeft: sizes.avatar.md + spacing.ms,
+      paddingBottom: spacing.ms,
+    },
   });
+
+/** Linha da citação do depoimento (tokens `quoteBorderWidth`). */
+const QUOTE_BORDER_WIDTH = 3;

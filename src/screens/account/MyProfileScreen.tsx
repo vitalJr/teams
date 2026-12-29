@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ScrapsCard } from '../../components/social/ScrapsCard';
+import { TestimonialsCard } from '../../components/social/TestimonialsCard';
 import { SocialProfileView } from '../../components/social/SocialProfileView';
 import type { ColorTokens } from '../../components/theme';
 import { Button, ConnectionBanner } from '../../components/ui';
@@ -38,7 +39,12 @@ export function MyProfileScreen({ navigation }: RootScreenProps<'MyProfile'>) {
         photo={myPublicProfile?.photo}
         isOwn
         onFill={openEditProfile}
-        sections={<ScrapsCard ownerUid={uid} ownerName={name} isOwn />}
+        sections={
+          <>
+            <ScrapsCard ownerUid={uid} ownerName={name} isOwn />
+            <TestimonialsCard ownerUid={uid} ownerName={name} isOwn />
+          </>
+        }
         action={
           <Button
             title="Editar perfil"

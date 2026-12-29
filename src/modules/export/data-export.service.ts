@@ -52,9 +52,11 @@ import {
   readDirectHistory,
   readLeftGroupWindow,
   readReceivedScraps,
+  readReceivedTestimonials,
   readValue,
   readValueIfAllowed,
   readWrittenScraps,
+  readWrittenTestimonials,
   toEntries,
   type PeopleReader,
 } from './export-reads';
@@ -320,6 +322,73 @@ async function exportScraps(
 }
 
 /**
+ * Depoimentos recebidos e escritos (STEP-SOC-03, BR-SOC-015, W31 social),
+ * com os mesmos nomes dos recados.
+ */
+async function exportTestimonials(
+  writtenValue: unknown,
+  conversations: readonly Conversation[],
+  context: ExportContext,
+): Promise<DataExport['testimonials']> {
+  const ownerUids =
+    writtenValue !== null && typeof writtenValue === 'object'
+      ? Object.keys(writtenValue)
+      : [];
+  const [receivedTestimonials, writtenTestimonials] = await Promise.all([
+    readReceivedTestimonials(context.myUid),
+    readWrittenTestimonials(context.myUid, ownerUids),
+  ]);
+  context.cancellation.throwIfCancelled();
+  const summaryNames = new Map(
+    conversations.map(conversation => [conversation.id, conversation.name]),
+  );
+  const received = await Promise.all(
+    receivedTestimonials.map(async testimonial => {
+      const [isDeleted, publicName] = await Promise.all([
+        context.people.isDeleted(testimonial.authorUid),
+        contactPublicName(testimonial.authorUid, context),
+      ]);
+      return {
+        author: receivedScrapAuthorName({
+          isDeleted,
+          publicName,
+          copiedName: testimonial.authorName,
+        }),
+        status: testimonial.status,
+        sentAt: toExportDate(testimonial.createdAt),
+        updatedAt: toExportDate(testimonial.updatedAt),
+        text: testimonial.text,
+      };
+    }),
+  );
+  const written = await Promise.all(
+    writtenTestimonials.map(async testimonial => {
+      const [isDeleted, publicName] = await Promise.all([
+        context.people.isDeleted(testimonial.ownerUid),
+        contactPublicName(testimonial.ownerUid, context),
+      ]);
+      return {
+        profile: writtenScrapProfileName({
+          isDeleted,
+          publicName,
+          summaryName: summaryNames.get(
+            chatIdFor(context.myUid, testimonial.ownerUid),
+          ),
+        }),
+        status: testimonial.status,
+        sentAt: toExportDate(testimonial.createdAt),
+        updatedAt: toExportDate(testimonial.updatedAt),
+        text: testimonial.text,
+      };
+    }),
+  );
+  return {
+    received: received.sort(byOldestSentAt),
+    written: written.sort(byOldestSentAt),
+  };
+}
+
+/**
  * Lê tudo o que entra no arquivo (BR-DEL-014). Qualquer leitura que falha
  * rejeita a geração inteira; nada é gravado no banco.
  */
@@ -339,6 +408,7 @@ export async function collectMyData(
     hiddenValue,
     socialProfileValue,
     writtenScrapsValue,
+    writtenTestimonialsValue,
   ] = await Promise.all([
     readValue(`users/${myUid}`),
     readValue(`publicProfiles/${myUid}`),
@@ -350,6 +420,7 @@ export async function collectMyData(
     readValue(`hiddenMessages/${myUid}`),
     readValue(`socialProfiles/${myUid}`),
     readValue(`socialOut/${myUid}/scraps`),
+    readValue(`socialOut/${myUid}/testimonials`),
   ]);
   cancellation.throwIfCancelled();
 
@@ -387,6 +458,11 @@ export async function collectMyData(
     conversationList,
     context,
   );
+  const testimonials = await exportTestimonials(
+    writtenTestimonialsValue,
+    conversationList,
+    context,
+  );
 
   return {
     format: EXPORT_FORMAT,
@@ -403,13 +479,16 @@ export async function collectMyData(
     },
     richProfile: toExportedRichProfile(parseSocialProfile(socialProfileValue)),
     scraps,
+    testimonials,
     contacts: contacts
       .map((contact, contactIndex) => ({
         name: contactNames[contactIndex] ?? contact.name,
         email: contact.email,
         addedAt: toExportDate(contact.createdAt),
       }))
-      .sort((first, second) => first.name.localeCompare(second.name)),
+      .sort((firstContact, secondContact) =>
+        firstContact.name.localeCompare(secondContact.name),
+      ),
     blockedUsers: blocks.map(block => ({
       name: block.name,
       email: block.email,

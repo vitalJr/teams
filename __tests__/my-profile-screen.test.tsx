@@ -24,9 +24,16 @@ jest.mock('../src/hooks/useSocialProfile', () => ({
 }));
 
 let mockScrapsCardProps: any = null;
+let mockTestimonialsCardProps: any = null;
 jest.mock('../src/components/social/ScrapsCard', () => ({
   ScrapsCard: (props: any) => {
     mockScrapsCardProps = props;
+    return null;
+  },
+}));
+jest.mock('../src/components/social/TestimonialsCard', () => ({
+  TestimonialsCard: (props: any) => {
+    mockTestimonialsCardProps = props;
     return null;
   },
 }));
@@ -81,6 +88,15 @@ describe('MyProfileScreen', () => {
   it('should show my Recados card without "Escrever recado" (S-SOC-1)', async () => {
     await renderScreen();
     expect(mockScrapsCardProps).toEqual({
+      ownerUid: 'me',
+      ownerName: 'Paula Reis',
+      isOwn: true,
+    });
+  });
+
+  it('should show my Depoimentos card as the owner (STEP-SOC-03)', async () => {
+    await renderScreen();
+    expect(mockTestimonialsCardProps).toEqual({
       ownerUid: 'me',
       ownerName: 'Paula Reis',
       isOwn: true,

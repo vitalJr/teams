@@ -28,6 +28,9 @@ import {
 } from '../modules/notices/notice-events';
 import { createQuietPeriod } from '../modules/notices/quiet-period';
 import { createScrapNoticeTracker } from '../modules/notices/scrap-notices';
+import { createTestimonialNoticeTracker } from '../modules/notices/testimonial-notices';
+import { subscribePendingTestimonials } from '../modules/social/testimonials.service';
+import type { PendingTestimonial } from '../lib/testimonials';
 import { subscribeLatestScraps } from '../modules/social/scraps.service';
 import type { Scrap } from '../lib/scraps';
 import { useCurrentUser } from './useAuth';
@@ -51,6 +54,8 @@ type InAppNoticesOptions = {
   getFocusedGroupId: () => string | null;
   /** Dono da tela Recados em foco, ou `null`. */
   getFocusedScrapsOwnerUid: () => string | null;
+  /** Dono da tela Depoimentos em foco, ou `null`. */
+  getFocusedTestimonialsOwnerUid: () => string | null;
   openTarget: (target: NoticeTarget) => void;
 };
 
@@ -74,12 +79,12 @@ function useQuietPeriod(): () => boolean {
   return quietPeriod.isQuiet;
 }
 
-/** Nome e foto do perfil público na mensagem e no recado, quando já chegaram (D33). */
+/** Nome e foto do perfil público na mensagem, no recado e no depoimento, quando já chegaram (D33). */
 function withPublicProfile(
   event: DisplayableNotice,
   people: PublicPeople,
 ): DisplayableNotice {
-  if (event.kind === 'scrap') {
+  if (event.kind === 'scrap' || event.kind === 'testimonial') {
     const author = people.get(event.authorUid);
     return author === undefined
       ? event
@@ -101,6 +106,7 @@ export function useInAppNotices({
   getFocusedChatContactId,
   getFocusedGroupId,
   getFocusedScrapsOwnerUid,
+  getFocusedTestimonialsOwnerUid,
   openTarget,
 }: InAppNoticesOptions): void {
   const { uid } = useCurrentUser();
@@ -119,6 +125,15 @@ export function useInAppNotices({
     ),
   );
   const [scrapTracker] = useState(() => createScrapNoticeTracker(uid));
+  const pendingTestimonials = useSubscription(
+    useCallback<Subscribe<PendingTestimonial[]>>(
+      (onData, onError) => subscribePendingTestimonials(uid, onData, onError),
+      [uid],
+    ),
+  );
+  const [testimonialTracker] = useState(() =>
+    createTestimonialNoticeTracker(uid),
+  );
   const blockedUsers = useBlockedUsers();
   const contacts = useContacts();
   const receivedRequests = useContactRequests();
@@ -160,6 +175,7 @@ export function useInAppNotices({
       openChatPeerUid: getFocusedChatContactId(),
       openGroupId: getFocusedGroupId(),
       openScrapsOwnerUid: getFocusedScrapsOwnerUid(),
+      openTestimonialsOwnerUid: getFocusedTestimonialsOwnerUid(),
       contactIds: tracker.contactIds(),
       blockedIds: latest.current.blockedIds,
       isQuiet: isQuiet(),
@@ -171,6 +187,7 @@ export function useInAppNotices({
       getFocusedChatContactId,
       getFocusedGroupId,
       getFocusedScrapsOwnerUid,
+      getFocusedTestimonialsOwnerUid,
       tracker,
       isQuiet,
     ],
@@ -251,6 +268,11 @@ export function useInAppNotices({
   useEffect(() => {
     notify(scrapTracker.next(readyData(latestScrap), isKnownDeleted));
   }, [scrapTracker, latestScrap, notify]);
+  useEffect(() => {
+    notify(
+      testimonialTracker.next(readyData(pendingTestimonials), isKnownDeleted),
+    );
+  }, [testimonialTracker, pendingTestimonials, notify]);
 
   // A faixa "Sem conexão" tira o aviso visível (D36).
   useEffect(() => {

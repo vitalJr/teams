@@ -11,9 +11,8 @@ import {
   readOlderScraps,
   subscribeLatestScraps,
 } from '../modules/social/scraps.service';
-import { useBlockedUsers } from './useBlockedUsers';
-import { useDeletedUsers } from './useDeletedUsers';
 import { useGuardedSubscription } from './useGuardedSubscription';
+import { useHiddenAuthorIds } from './useHiddenAuthorIds';
 
 export type ScrapsView =
   | { status: 'loading' }
@@ -71,19 +70,11 @@ export function useScraps(ownerUid: string, isEnabled = true) {
     }
   }, [isLiveReady, livePage]);
 
-  const blockedUsers = useBlockedUsers();
   const authorIds = useMemo(
     () => [...livePage, ...olderPages].map(scrap => scrap.authorUid),
     [livePage, olderPages],
   );
-  const deletedAuthors = useDeletedUsers(authorIds);
-  const hiddenAuthorIds = useMemo(() => {
-    const hidden = new Set(deletedAuthors);
-    if (blockedUsers.status === 'ready') {
-      blockedUsers.data.forEach(blocked => hidden.add(blocked.id));
-    }
-    return hidden;
-  }, [blockedUsers, deletedAuthors]);
+  const hiddenAuthorIds = useHiddenAuthorIds(authorIds);
 
   const loadMore = useCallback(async () => {
     const cursor = [...livePage, ...olderPages].reduce<Scrap | null>(

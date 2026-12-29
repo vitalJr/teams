@@ -19,10 +19,8 @@ import {
 } from '../../lib/scraps';
 import { spacing, typography, type ColorTokens } from '../theme';
 import { Button, InlineMessage } from '../ui';
-import { SectionCard } from './SectionCard';
+import { RETRY_LABEL, SectionCard } from './SectionCard';
 import { SocialItem } from './SocialItem';
-
-export const RETRY_LABEL = 'Tentar de novo';
 
 type ScrapsCardProps = {
   ownerUid: string;

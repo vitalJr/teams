@@ -26,9 +26,16 @@ jest.mock('../src/components/contacts/ContactActionsSheet', () => ({
 }));
 
 let mockScrapsCardProps: any = null;
+let mockTestimonialsCardProps: any = null;
 jest.mock('../src/components/social/ScrapsCard', () => ({
   ScrapsCard: (props: any) => {
     mockScrapsCardProps = props;
+    return null;
+  },
+}));
+jest.mock('../src/components/social/TestimonialsCard', () => ({
+  TestimonialsCard: (props: any) => {
+    mockTestimonialsCardProps = props;
     return null;
   },
 }));
@@ -124,8 +131,18 @@ describe('ContactProfileContent for a contact', () => {
     });
   });
 
-  it('should leave the Recados card out when the access is denied', async () => {
+  it('should show the Depoimentos card of the contact (STEP-SOC-03)', async () => {
+    await renderContent();
+    expect(mockTestimonialsCardProps).toEqual({
+      ownerUid: 'ana',
+      ownerName: 'Ana Souza',
+      isOwn: false,
+    });
+  });
+
+  it('should leave the Recados and Depoimentos cards out when the access is denied', async () => {
     mockScrapsCardProps = null;
+    mockTestimonialsCardProps = null;
     mockUseSocialProfile.mockReturnValue({
       status: 'ready',
       data: { access: 'denied' },
@@ -133,6 +150,7 @@ describe('ContactProfileContent for a contact', () => {
     });
     await renderContent();
     expect(mockScrapsCardProps).toBeNull();
+    expect(mockTestimonialsCardProps).toBeNull();
   });
 
   it('should leave "Bloquear" out when I already blocked the person', async () => {

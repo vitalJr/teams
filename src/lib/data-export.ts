@@ -91,6 +91,22 @@ export type ExportedReceivedScrap = { author: string; sentAt: string; text: stri
 /** Recado que escrevi: o dono do perfil pelo nome exibido, sem uid (S-SOC-20). */
 export type ExportedWrittenScrap = { profile: string; sentAt: string; text: string };
 
+/** Situação de um depoimento no arquivo. */
+export type ExportedTestimonialStatus = 'pending' | 'approved';
+/** Depoimento recebido no meu perfil: o autor pelo nome exibido (BR-SOC-015). */
+export type ExportedReceivedTestimonial = {
+  author: string;
+  status: ExportedTestimonialStatus;
+  sentAt: string;
+  updatedAt: string;
+  text: string;
+};
+/** Depoimento que escrevi: o dono do perfil pelo nome exibido, sem uid (S-SOC-20). */
+export type ExportedWrittenTestimonial = Omit<
+  ExportedReceivedTestimonial,
+  'author'
+> & { profile: string };
+
 /** Dono de um perfil onde escrevi, quando o app não tem o nome (S-SOC-20). */
 export const OTHER_PROFILE_NAME = 'Perfil de outra pessoa';
 
@@ -127,9 +143,9 @@ export function writtenScrapProfileName(sources: {
 
 /** Mais antigo primeiro, como as mensagens no arquivo. */
 export const byOldestSentAt = (
-  first: { sentAt: string },
-  second: { sentAt: string },
-): number => first.sentAt.localeCompare(second.sentAt);
+  firstItem: { sentAt: string },
+  secondItem: { sentAt: string },
+): number => firstItem.sentAt.localeCompare(secondItem.sentAt);
 
 export type DataExport = {
   format: typeof EXPORT_FORMAT;
@@ -140,6 +156,11 @@ export type DataExport = {
   richProfile: ExportedRichProfile;
   /** Recados (STEP-SOC-02, BR-SOC-015): recebidos e escritos nos outros. */
   scraps: { received: ExportedReceivedScrap[]; written: ExportedWrittenScrap[] };
+  /** Depoimentos (STEP-SOC-03, BR-SOC-015): recebidos e escritos, pendentes e aprovados. */
+  testimonials: {
+    received: ExportedReceivedTestimonial[];
+    written: ExportedWrittenTestimonial[];
+  };
   contacts: ExportedContact[];
   blockedUsers: ExportedBlock[];
   requests: {
@@ -342,6 +363,6 @@ export function toExportedMessage<M extends ExportSourceMessage>(
 
 /** Conversas da mais recente para a mais antiga, como na aba Conversas. */
 export const byMostRecent = (
-  first: { updatedAt: number },
-  second: { updatedAt: number },
-): number => second.updatedAt - first.updatedAt;
+  firstItem: { updatedAt: number },
+  secondItem: { updatedAt: number },
+): number => secondItem.updatedAt - firstItem.updatedAt;

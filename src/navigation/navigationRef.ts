@@ -42,13 +42,22 @@ export function focusedGroupId(): string | null {
 
 /** Dono da tela Recados em foco (no topo da navegação), ou `null`. */
 export function focusedScrapsOwnerUid(): string | null {
+  return focusedOwnerUidOf('Scraps');
+}
+
+/** Dono da tela Depoimentos em foco (qualquer segmento), ou `null`. */
+export function focusedTestimonialsOwnerUid(): string | null {
+  return focusedOwnerUidOf('Testimonials');
+}
+
+function focusedOwnerUidOf(routeName: 'Scraps' | 'Testimonials'): string | null {
   if (!navigationRef.isReady()) {
     return null;
   }
   const route = navigationRef.getCurrentRoute();
   const params = route?.params;
   if (
-    route?.name !== 'Scraps' ||
+    route?.name !== routeName ||
     params === undefined ||
     !('ownerUid' in params) ||
     typeof params.ownerUid !== 'string'

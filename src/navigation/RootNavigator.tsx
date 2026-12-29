@@ -20,6 +20,8 @@ import { DeletionUncertainScreen } from '../screens/account/DeletionUncertainScr
 import { EditProfileScreen } from '../screens/account/EditProfileScreen';
 import { MyProfileScreen } from '../screens/account/MyProfileScreen';
 import { ScrapsScreen } from '../screens/social/ScrapsScreen';
+import { TestimonialFormScreen } from '../screens/social/TestimonialFormScreen';
+import { TestimonialsScreen } from '../screens/social/TestimonialsScreen';
 import { BlockedUsersScreen } from '../screens/contacts/BlockedUsersScreen';
 import { ArchivedConversationsScreen } from '../screens/chat/ArchivedConversationsScreen';
 import { ChatScreen } from '../screens/chat/ChatScreen';
@@ -161,6 +163,17 @@ export function RootNavigator() {
               component={ScrapsScreen}
               // O título ("Recados de {nome}" ou "Meus recados") vem da tela.
               options={{ title: 'Recados' }}
+            />
+            <Stack.Screen
+              name="Testimonials"
+              component={TestimonialsScreen}
+              // O título ("Depoimentos de {nome}" ou "Meus depoimentos") vem da tela.
+              options={{ title: 'Depoimentos' }}
+            />
+            <Stack.Screen
+              name="TestimonialForm"
+              component={TestimonialFormScreen}
+              options={{ presentation: 'modal', title: 'Depoimento' }}
             />
             <Stack.Screen
               name="ChangePassword"

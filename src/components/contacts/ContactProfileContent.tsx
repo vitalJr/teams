@@ -8,6 +8,7 @@ import { sizes, spacing, type ColorTokens } from '../theme';
 import { Button, ProfileHeader } from '../ui';
 import { ChatOptionsButton } from '../chat/ChatOptionsButton';
 import { ScrapsCard } from '../social/ScrapsCard';
+import { TestimonialsCard } from '../social/TestimonialsCard';
 import { SocialProfileView } from '../social/SocialProfileView';
 import { NOT_CONTACTS_MESSAGE } from '../../lib/contact-profile';
 import {
@@ -112,7 +113,14 @@ function SocialContactProfile({
         photo={details.photo}
         isOwn={false}
         sections={
-          <ScrapsCard ownerUid={uid} ownerName={details.name} isOwn={false} />
+          <>
+            <ScrapsCard ownerUid={uid} ownerName={details.name} isOwn={false} />
+            <TestimonialsCard
+              ownerUid={uid}
+              ownerName={details.name}
+              isOwn={false}
+            />
+          </>
         }
         action={
           <Button

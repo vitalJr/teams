@@ -13,6 +13,7 @@ import { useMyProfile } from '../../hooks/useMyProfile';
 import { usePrivacySwitches } from '../../hooks/usePrivacySwitches';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useSnackbar } from '../../hooks/useSnackbar';
+import { usePendingTestimonialCount } from '../../hooks/useTestimonials';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { showAlert } from '../../lib/blocking-overlays';
 import {
@@ -21,6 +22,7 @@ import {
 } from '../../lib/account-deletion';
 import { confirmDestructive } from '../../lib/confirm';
 import { toUserMessage } from '../../lib/errors';
+import { pendingCountAccessibilityText } from '../../lib/testimonials';
 import { signOut } from '../../modules/auth/auth.service';
 import type {
   HomeTabParamList,
@@ -40,6 +42,7 @@ export function AccountTab({
   const myPhoto = usePublicProfiles([uid]).get(uid)?.photo;
   const blockedUsers = useBlockedUsers();
   const privacy = usePrivacySwitches();
+  const pendingTestimonialCount = usePendingTestimonialCount();
   const showSnackbar = useSnackbar();
   const successMessage = returnedSuccessMessage(route.params);
   const openEditProfile = () => navigation.navigate('EditProfile');
@@ -70,6 +73,12 @@ export function AccountTab({
         <SettingsRow
           icon="person-circle-outline"
           title="Ver meu perfil"
+          badgeCount={pendingTestimonialCount}
+          accessibilityLabel={
+            pendingTestimonialCount > 0
+              ? `Ver meu perfil, ${pendingCountAccessibilityText(pendingTestimonialCount)}`
+              : undefined
+          }
           isNavigation
           hasDivider
           onPress={() => navigation.navigate('MyProfile')}

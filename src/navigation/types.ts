@@ -37,6 +37,17 @@ export type RootStackParamList = {
    * `focusComposer`: aberto por "Escrever recado", com o campo em foco.
    */
   Scraps: { ownerUid: string; name: string; focusComposer?: boolean };
+  /**
+   * Depoimentos de um perfil (STEP-SOC-03): "Meus depoimentos" quando
+   * `ownerUid` sou eu, abrindo no `segment` pedido (padrão "Aprovados").
+   */
+  Testimonials: {
+    ownerUid: string;
+    name: string;
+    segment?: 'approved' | 'pending';
+  };
+  /** Escrever ou editar o meu depoimento no perfil de `ownerUid` (modal). */
+  TestimonialForm: { ownerUid: string; name: string };
   Chat: { contactId: string; name: string };
   /** Chat do grupo (screens.md §25.2). `name`: o do resumo, até `chats/{g}` chegar. */
   GroupChat: { groupId: string; name: string };
