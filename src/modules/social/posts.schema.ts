@@ -6,7 +6,8 @@ const PhotoSideSchema = z.number().int().min(1).max(1024);
 
 /**
  * `posts/{autor}/{id}` (data-model §3.4); o autor e o id vêm das chaves.
- * Leitura tolerante: `lastComment*` (SOC-06) ainda não é usado.
+ * `lastCommentId`/`lastCommentAt` (SOC-06) servem ao aviso do dono (A40);
+ * `lastRemovedCommentId` não é usado pelo app.
  */
 export const PostSchema = z.object({
   text: z.string().optional().catch(undefined),
@@ -17,6 +18,8 @@ export const PostSchema = z.object({
   createdAt: z.number(),
   likeCount: z.number().int().nonnegative().catch(0),
   commentCount: z.number().int().nonnegative().catch(0),
+  lastCommentId: z.string().optional().catch(undefined),
+  lastCommentAt: z.number().optional().catch(undefined),
 });
 
 /** `feed/{leitor}/{id}`. */

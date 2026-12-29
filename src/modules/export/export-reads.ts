@@ -23,10 +23,13 @@ import {
 import { isPermissionDenied } from '../../lib/errors';
 import { parseList, type WithId } from '../../lib/realtime';
 import { withTimeout } from '../../lib/timeout';
+import type { Comment, MyCommentRef } from '../../lib/comments';
+import { mapWithConcurrency } from '../../lib/concurrency';
 import type { Post } from '../../lib/posts';
 import type { Scrap, WrittenScrapRef } from '../../lib/scraps';
 import { MessageSchema, type Message } from '../chat/chat.schema';
 import { PublicProfileSchema } from '../profile/profile.schema';
+import { CommentSchema } from '../social/comments.schema';
 import { PostPreviewSchema, PostSchema } from '../social/posts.schema';
 import { ScrapSchema } from '../social/scraps.schema';
 import {
@@ -249,6 +252,33 @@ export async function readWrittenScraps(
     }),
   );
   return scraps.flat();
+}
+
+/** Leituras por id de comentários em andamento ao mesmo tempo (podem ser milhares). */
+export const EXPORT_READS_IN_FLIGHT = 50;
+
+/**
+ * Comentários que escrevi (`socialOut/me/comments`), cada um por id: o autor
+ * lê o próprio mesmo sem ser mais contato. Apagado (ou negado) = pular.
+ */
+export async function readWrittenComments(
+  writtenRefs: readonly MyCommentRef[],
+): Promise<(Comment & { postAuthorUid: string })[]> {
+  const comments = await mapWithConcurrency(
+    writtenRefs,
+    EXPORT_READS_IN_FLIGHT,
+    async writtenRef => {
+      const parsed = CommentSchema.safeParse(
+        await readValueIfAllowed(
+          `comments/${writtenRef.postAuthorUid}/${writtenRef.postId}/${writtenRef.commentId}`,
+        ),
+      );
+      return parsed.success
+        ? [{ ...parsed.data, id: writtenRef.commentId, postAuthorUid: writtenRef.postAuthorUid }]
+        : [];
+    },
+  );
+  return comments.flat();
 }
 
 /** Depoimento no arquivo: os campos comuns e a situação. */

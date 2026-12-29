@@ -26,6 +26,8 @@ type PostListProps = {
   onPressAuthor: (post: Post, authorName: string) => void;
   /** Curtidas do cartão (rodapé, STEP-SOC-05). */
   likeFor: (post: Post) => PostLikeState;
+  /** Abre a Postagem (SOC-06); `focusComposer`: veio de "Comentar". */
+  onOpenPost: (post: Post, focusComposer: boolean) => void;
   hasMore: boolean;
   isLoadingMore: boolean;
   loadMoreError: string | null;
@@ -47,6 +49,7 @@ export function PostList({
   onOpenPhoto,
   onPressAuthor,
   likeFor,
+  onOpenPost,
   hasMore,
   isLoadingMore,
   loadMoreError,
@@ -83,7 +86,16 @@ export function PostList({
             }
             onOpenMenu={menuFor(post)}
             onOpenPhoto={() => onOpenPhoto(post, author.name)}
-            footer={<PostLikesFooter {...likeFor(post)} />}
+            footer={
+              <PostLikesFooter
+                {...likeFor(post)}
+                comments={{
+                  count: post.commentCount,
+                  onComment: () => onOpenPost(post, true),
+                  onOpenComments: () => onOpenPost(post, false),
+                }}
+              />
+            }
           />
         );
       }}

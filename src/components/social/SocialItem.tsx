@@ -24,15 +24,18 @@ type SocialItemProps = {
   onPressAuthor?: () => void;
   /** Há ação (ex.: "Apagar recado"): "…" e toque longo abrem o menu. */
   onOpenMenu?: () => void;
-  /** `testimonial`: o texto em citação, com borda `primary` (design social §6). */
-  variant?: 'scrap' | 'testimonial';
+  /**
+   * `testimonial`: o texto em citação, com borda `primary`; `comment`: avatar
+   * 32 (design social §6).
+   */
+  variant?: 'scrap' | 'testimonial' | 'comment';
   /** Etiquetas abaixo do nome (ex.: "Editado", "Aguardando aprovação"). */
   tags?: ReactNode;
   /** Botões abaixo do texto (ex.: "Aprovar" e "Apagar" de um pendente). */
   actions?: ReactNode;
 };
 
-/** Item de recado ou depoimento (`SocialItem`, design social §6): avatar 48, nome, data e texto. */
+/** Item de recado, depoimento ou comentário (`SocialItem`, design social §6): avatar, nome, data e texto. */
 export function SocialItem({
   authorUid,
   authorName,
@@ -84,7 +87,7 @@ export function SocialItem({
             name={authorName}
             uid={authorUid}
             photo={authorPhoto}
-            size="md"
+            size={variant === 'comment' ? 'sm' : 'md'}
           />
         </Pressable>
         <View style={styles.body}>

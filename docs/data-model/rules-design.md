@@ -1511,14 +1511,18 @@ Profundidades (`«NR(n)»`, §11): `socialProfiles/$uid`, `photoCounts/$uid`, `v
       ".write": "auth != null && (newData.exists()
           ? («ALIVE» && !data.exists() && «SOC_VIEW($uid)» && root.child('posts').child($uid).child($postId).exists()
              && «NR(4)».child('posts').child($uid).child($postId).child('lastCommentId').val() === $commentId
+             && «NR(4)».child('posts').child($uid).child($postId).child('commentCount').val() === root.child('posts').child($uid).child($postId).child('commentCount').val() + 1   // revisão 2026-12-29
+             && «NR(4)».child('posts').child($uid).child($postId).child('lastCommentAt').val() === now                                                                         // revisão 2026-12-29
              && «NR(4)».child('socialRate').child(auth.uid).child('comment').child('id').val() === $commentId
              && «NR(4)».child('socialRate').child(auth.uid).child('comment').child('at').val() === now   // R-SOC-1 (§32)
              && «NR(4)».child('socialOut').child(auth.uid).child('comments').child($commentId).child('postId').val() === $postId
              && «NR(4)».child('socialOut').child(auth.uid).child('comments').child($commentId).child('postAuthorUid').val() === $uid)
           : (!data.exists() || ((auth.uid === $uid || auth.uid === data.child('authorUid').val())
              && (!«NR(4)».child('posts').child($uid).child($postId).exists()
-                 || «NR(4)».child('posts').child($uid).child($postId).child('lastRemovedCommentId').val() === $commentId
-                 || «MARKED(4)»))))",
+                 || («NR(4)».child('posts').child($uid).child($postId).child('lastRemovedCommentId').val() === $commentId
+                     && «NR(4)».child('posts').child($uid).child($postId).child('commentCount').val() === root.child('posts').child($uid).child($postId).child('commentCount').val() - 1)
+                 || (!root.child('deletedUsers').child(auth.uid).exists() && «MARKED(4)»
+                     && «NR(4)».child('posts').child($uid).child($postId).child('commentCount').val() < root.child('posts').child($uid).child($postId).child('commentCount').val())))))",
       ".validate": "newData.hasChildren(['authorUid','authorName','text','createdAt'])",
       "authorUid":  { ".validate": "newData.val() === auth.uid" },
       "authorName": { ".validate": "newData.val() === «MY_NAME»" },
@@ -1542,10 +1546,11 @@ Campos novos em `posts/$uid/$postId` (com `C = «NR(4)».child('comments').child
         && !R.child(«NR(4)».child('posts').child($uid).child($postId).child('lastCommentId').val()).exists())
   || (newData.val() === data.val() - 1 && R.child(«NR(4)».child('posts').child($uid).child($postId).child('lastRemovedCommentId').val()).exists()
         && !C.child(«NR(4)».child('posts').child($uid).child($postId).child('lastRemovedCommentId').val()).exists())
-  || («MARKED(4)» && newData.val() < data.val()))" }
+  || (!root.child('deletedUsers').child(auth.uid).exists() && «MARKED(4)» && newData.val() < data.val()))" }   // só na operação que grava o marcador (W30)
 ```
 `socialOut/$uid/comments/$commentId = { postAuthorUid, postId }`: cria só se não existe (`!data.exists()`, R-SOC-1 §32) e só com o comentário de mesmo id (autor = `$uid`) no estado novo; apaga só se ele não existe no estado novo.
 `socialRate/$uid/comment`: forma de `scrap` com `now - 5000`.
+- **Revisão de 2026-12-29 (implementação do SOC-06):** (1) o `.write` de `commentCount` só é avaliado quando o caminho é gravado; sem amarrar o contador no próprio comentário, um W42 sem +1 (ou sem `lastCommentAt`) e uma exclusão sem −1 passavam. Por isso criar exige `commentCount` +1 e `lastCommentAt === now` no estado novo, e apagar exige `lastRemovedCommentId === $commentId` **e** −1 (como §35). (2) O ramo do marcador vale só na operação que **cria** o marcador (`!root…deletedUsers/auth.uid` e presente no estado novo): com o marcador já gravado e o login ainda ativo (antes de "Concluir exclusão"), `«MARKED(4)»` sozinho deixaria baixar `commentCount` de qualquer postagem existente, sem apagar comentário.
 - Um comentário criado e um apagado por operação (cada um amarrado ao id gravado na postagem): contador exato. Exceção: o W30 do comentarista apaga vários na mesma postagem e baixa o contador com `increment(-k)`; a regra só exige que desça e fique ≥ 0 (o marcador só é gravado uma vez).
 - **W39 muda no app neste passo:** apagar a postagem passa a gravar `comments/me/p = null` (a regra do §34 já exige o nó ausente; no SOC-04 e SOC-05 o app não grava esse caminho, V8).
 - `lastCommentAt` (horário do servidor do último comentário) serve ao aviso do dono (A40); a 2ª forma de consulta de `posts/$uid` (§34) é só do dono, `limitToLast(1)`.

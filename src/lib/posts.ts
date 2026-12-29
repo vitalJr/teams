@@ -15,6 +15,9 @@ export type Post = {
   createdAt: number;
   likeCount: number;
   commentCount: number;
+  /** Id e hora do servidor do último comentário (SOC-06, aviso do dono A40). */
+  lastCommentId?: string;
+  lastCommentAt?: number;
 };
 
 /** Entrada das Novidades (`feed/{leitor}/{id}`), com o id da postagem. */
@@ -161,8 +164,9 @@ export function buildPostWrite({
 /**
  * W39: só o autor. Postagem, foto, prévia, contador (−1) e as entradas das
  * Novidades dos contatos atuais; as dos ex-contatos saem pelo W49 de cada um.
- * As curtidas saem junto (SOC-05; a regra exige o nó ausente). As entradas
- * `socialOut` de quem curtiu ficam soltas (inofensivas). Comentários: SOC-06.
+ * As curtidas (SOC-05) e os comentários (SOC-06) saem junto (a regra exige
+ * os dois nós ausentes). As entradas `socialOut` de quem curtiu ou comentou
+ * ficam soltas (inofensivas).
  */
 export function buildPostDeletion({
   authorUid,
@@ -180,6 +184,7 @@ export function buildPostDeletion({
   const changes: Record<string, unknown> = {
     [`posts/${authorUid}/${post.id}`]: null,
     [`likes/${authorUid}/${post.id}`]: null,
+    [`comments/${authorUid}/${post.id}`]: null,
   };
   if (post.photo !== undefined) {
     changes[`postPhotos/${authorUid}/${post.id}`] = null;

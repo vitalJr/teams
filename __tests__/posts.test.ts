@@ -156,7 +156,7 @@ describe('buildPostWrite (W38)', () => {
 });
 
 describe('buildPostDeletion (W39)', () => {
-  it('should remove a text post and the feed entries of me and the readers', () => {
+  it('should remove a text post, its likes and comments and the feed entries of me and the readers', () => {
     const changes = buildPostDeletion({
       authorUid: 'ana',
       post: { id: 'p1' },
@@ -168,6 +168,7 @@ describe('buildPostDeletion (W39)', () => {
     expect(changes).toEqual({
       'posts/ana/p1': null,
       'likes/ana/p1': null,
+      'comments/ana/p1': null,
       'feed/ana/p1': null,
       'feed/bob/p1': null,
     });

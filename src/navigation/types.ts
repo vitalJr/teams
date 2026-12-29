@@ -66,6 +66,11 @@ export type RootStackParamList = {
     text: string;
     createdAt: number;
   };
+  /**
+   * Postagem com os comentários (STEP-SOC-06). `focusComposer`: aberta por
+   * "Comentar", com o teclado aberto.
+   */
+  Post: { authorUid: string; postId: string; focusComposer?: boolean };
   /** Quem curtiu uma postagem (STEP-SOC-05, A38): lido ao abrir. */
   PostLikes: { authorUid: string; postId: string };
   Chat: { contactId: string; name: string };

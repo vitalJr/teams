@@ -20,8 +20,10 @@ import {
   type DeletionFacts,
   type DeletionGroup,
   type DeletionScreen,
+  type WrittenComment,
   type WrittenLike,
 } from '../../lib/account-deletion';
+import type { MyCommentRef } from '../../lib/comments';
 import { mapWithConcurrency } from '../../lib/concurrency';
 import { AppError, isPermissionDenied } from '../../lib/errors';
 import { isGroupChatId } from '../../lib/keys';
@@ -37,6 +39,7 @@ import { discardSessionData } from '../chat/chat.service';
 import { deleteExportFiles } from '../export/export-file.service';
 import { ChatMemberSchema } from '../groups/group.schema';
 import { discardPostImages } from '../social/post-images';
+import { readComment, readMyComments } from '../social/comments.service';
 import { readIsLiked, readMyLikes } from '../social/likes.service';
 import { clearPreviewCache } from '../social/preview-cache';
 import { parseWrittenScraps } from '../social/scraps.schema';
@@ -211,6 +214,36 @@ async function readWrittenLikes(uid: string): Promise<WrittenLike[]> {
 }
 
 /**
+ * `socialOut/me/comments` e, para cada comentário em postagem de outra
+ * pessoa, se ele ainda existe (W30, STEP-SOC-06): só o que existe sai com o
+ * −k. O autor lê o próprio por id mesmo sem ser contato; negado = o
+ * comentário não existe mais (a regra só deixa o ex-contato ler o que é dele).
+ */
+async function readWrittenComments(uid: string): Promise<WrittenComment[]> {
+  const comments = await readMyComments(uid);
+  return mapWithConcurrency(comments, DELETION_READS_IN_FLIGHT, async comment => ({
+    ...comment,
+    isStillThere:
+      comment.postAuthorUid !== uid && (await isMyCommentStillThere(comment)),
+  }));
+}
+
+async function isMyCommentStillThere(comment: MyCommentRef): Promise<boolean> {
+  try {
+    const found = await readComment(
+      { authorUid: comment.postAuthorUid, id: comment.postId },
+      comment.commentId,
+    );
+    return found !== null;
+  } catch (error) {
+    if (isPermissionDenied(error)) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+/**
  * Grupo como está agora: ativo (com a lista, para a promoção), já saí (as
  * regras só me deixam ler a minha entrada) ou sem entrada minha (`null`).
  */
@@ -266,6 +299,7 @@ async function readDeletionInput(
     writtenScraps,
     testimonialOwnerUids,
     writtenLikes,
+    writtenComments,
   ] = await Promise.all([
     readKeys(`contacts/${uid}`),
     readKeys(`contactRequests/${uid}`),
@@ -275,6 +309,7 @@ async function readDeletionInput(
     // `socialOut/me/testimonials`: depoimentos que escrevi (STEP-SOC-03).
     readKeys(`socialOut/${uid}/testimonials`),
     readWrittenLikes(uid),
+    readWrittenComments(uid),
   ]);
   const groups = await Promise.all(
     chatIds.filter(isGroupChatId).map(groupId => readGroup(uid, groupId)),
@@ -290,6 +325,7 @@ async function readDeletionInput(
     writtenScraps,
     testimonialOwnerUids,
     writtenLikes,
+    writtenComments,
     timestamp: serverTimestamp(),
     counterIncrement: increment,
   };

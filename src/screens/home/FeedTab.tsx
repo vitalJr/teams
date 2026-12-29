@@ -92,6 +92,7 @@ export function FeedTab({ navigation }: HomeTabScreenProps<'Feed'>) {
         onOpenPhoto={actions.openPhoto}
         onPressAuthor={(post, name) => actions.openAuthor(post.authorUid, name)}
         likeFor={likeFor}
+        onOpenPost={actions.openPost}
         hasMore={view.hasMore}
         isLoadingMore={view.isLoadingMore}
         loadMoreError={view.loadMoreError}

@@ -94,6 +94,7 @@ export function ProfilePostsList({
         onOpenPhoto={actions.openPhoto}
         onPressAuthor={() => undefined}
         likeFor={likeFor}
+        onOpenPost={actions.openPost}
         hasMore={view.status === 'ready' && view.hasMore}
         isLoadingMore={view.status === 'ready' && view.isLoadingMore}
         loadMoreError={view.status === 'ready' ? view.loadMoreError : null}

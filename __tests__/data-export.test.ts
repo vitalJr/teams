@@ -12,6 +12,7 @@ import {
   toExportDate,
   toExportedMessage,
   visibleMessages,
+  writtenCommentPostName,
   writtenScrapProfileName,
   type ExportSourceMessage,
   type FetchedPage,
@@ -340,6 +341,28 @@ describe('writtenScrapProfileName (BR-SOC-015, S-SOC-20)', () => {
   it('should name a deleted owner "Usuário excluído"', () => {
     expect(writtenScrapProfileName({ isDeleted: true, publicName: 'Ana' })).toBe(
       'Usuário excluído',
+    );
+  });
+});
+
+describe('writtenCommentPostName (BR-SOC-015, S-SOC-20)', () => {
+  it('should name my own post "Você"', () => {
+    expect(writtenCommentPostName({ isMine: true, isDeleted: false, publicName: 'Eu' })).toBe('Você');
+  });
+
+  it('should use the public name of a contact', () => {
+    expect(writtenCommentPostName({ isMine: false, isDeleted: false, publicName: 'Ana' })).toBe('Ana');
+  });
+
+  it('should name a deleted owner "Usuário excluído"', () => {
+    expect(writtenCommentPostName({ isMine: false, isDeleted: true, publicName: 'Ana' })).toBe(
+      'Usuário excluído',
+    );
+  });
+
+  it('should use "Postagem de outra pessoa" when the app has no name', () => {
+    expect(writtenCommentPostName({ isMine: false, isDeleted: false })).toBe(
+      'Postagem de outra pessoa',
     );
   });
 });

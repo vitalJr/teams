@@ -34,6 +34,14 @@ type MessageComposerProps = {
   onAttach?: () => void;
   /** Editando uma mensagem: sem anexar, e o botão salva em vez de enviar. */
   editing?: ComposerEditing;
+  /** Também o rótulo lido do campo (comentários: "Escreva um comentário…"). */
+  placeholder?: string;
+  /** Contador a partir deste número de caracteres (padrão: faltando 100). */
+  counterFrom?: number;
+  /** Envio em andamento (comentários): o botão fica desativado. */
+  isSending?: boolean;
+  /** Muda para pedir foco no campo (ex.: "Comentar" na Postagem). */
+  focusRequest?: number;
 };
 
 /** Campo de mensagem + botões de anexar e enviar, no rodapé do chat. */
@@ -45,17 +53,26 @@ export function MessageComposer({
   autoFocus = false,
   onAttach,
   editing,
+  placeholder = 'Mensagem',
+  counterFrom,
+  isSending = false,
+  focusRequest = 0,
 }: MessageComposerProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const isKeyboardVisible = useKeyboardHeight() > 0;
-  const counter = characterCounter(text.length, maxLength);
+  const counter = characterCounter(text.length, maxLength, counterFrom);
   // O envio é otimista: o campo nunca fica preso esperando o servidor.
   const action = composerAction(text, editing?.originalText);
   useCounterAnnouncements(counter?.label ?? null, counter?.isAtLimit ?? false);
   const inputRef = useRef<InputRef>(null);
   useEditingFocus(inputRef, editing !== undefined);
+  useEffect(() => {
+    if (focusRequest > 0) {
+      inputRef.current?.focus();
+    }
+  }, [focusRequest]);
 
   // A área segura de baixo só vale com o teclado fechado.
   const paddingBottom = (isKeyboardVisible ? 0 : insets.bottom) + spacing.sm;
@@ -85,9 +102,9 @@ export function MessageComposer({
         )}
         <TextInput
           ref={inputRef}
-          accessibilityLabel="Mensagem"
+          accessibilityLabel={placeholder}
           style={styles.input}
-          placeholder="Mensagem"
+          placeholder={placeholder}
           placeholderTextColor={colors.onSurfaceVariant}
           selectionColor={colors.primary}
           multiline
@@ -100,7 +117,7 @@ export function MessageComposer({
           icon={action.icon}
           label={action.label}
           variant="filled"
-          disabled={!action.isEnabled}
+          disabled={!action.isEnabled || isSending}
           onPress={editing?.onSave ?? onSend}
         />
       </View>

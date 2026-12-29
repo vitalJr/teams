@@ -1,6 +1,7 @@
 // Excluir a própria conta (STEP-DEL-02, FR-DEL-001, write-sets W30, screens.md §16.2).
 import { leaveOutcome, type MemberRecord } from './group-info';
 import { emailKey, peerUid } from './keys';
+import type { MyCommentRef } from './comments';
 import type { MyLikeRef } from './likes';
 import type { WrittenScrapRef } from './scraps';
 
@@ -37,14 +38,23 @@ export type AccountDeletionInput = {
    * `get(likes/a/p/me)` lido antes: só a curtida que ainda existe desce o contador.
    */
   writtenLikes?: readonly WrittenLike[];
+  /**
+   * Comentários que escrevi (`socialOut/me/comments`, STEP-SOC-06), com o
+   * resultado do `get(comments/a/p/id)` lido antes: só os que ainda existem
+   * saem e descem o contador da postagem (−k por postagem).
+   */
+  writtenComments?: readonly WrittenComment[];
   /** `serverTimestamp()`: recebido de fora para a função continuar pura. */
   timestamp: object;
-  /** `increment(delta)` do SDK; obrigatório quando há curtida a desfazer. */
+  /** `increment(delta)` do SDK; obrigatório quando há curtida ou comentário a desfazer. */
   counterIncrement?: (delta: number) => object;
 };
 
 /** Uma curtida minha e se ela ainda existe na postagem (lido no passo 2). */
 export type WrittenLike = MyLikeRef & { isStillLiked: boolean };
+
+/** Um comentário meu e se ele ainda existe (lido no passo 2). */
+export type WrittenComment = MyCommentRef & { isStillThere: boolean };
 
 /** Listas próprias apagadas pelo nó inteiro (a regra exige o marcador junto). */
 const OWN_NODES = [
@@ -73,6 +83,8 @@ const OWN_NODES = [
   'feed',
   // STEP-SOC-05: curtidas nas minhas postagens.
   'likes',
+  // STEP-SOC-06: comentários nas minhas postagens.
+  'comments',
 ] as const;
 
 /**
@@ -126,6 +138,7 @@ export function buildAccountDeletionUpdate(
   (input.writtenLikes ?? []).forEach(like => {
     Object.assign(changes, writtenLikeRemoval(like, input));
   });
+  Object.assign(changes, writtenCommentsRemoval(input));
   changes[`deletedUsers/${myUid}`] = { deletedAt: timestamp };
   return changes;
 }
@@ -151,6 +164,37 @@ function writtenLikeRemoval(
   changes[`likes/${like.postAuthorUid}/${like.postId}/${myUid}`] = null;
   changes[`posts/${like.postAuthorUid}/${like.postId}/likeCount`] =
     counterIncrement(-1);
+  return changes;
+}
+
+/**
+ * Meus comentários nas postagens de outras pessoas saem, e cada postagem
+ * desce o contador pelo número deles (`increment(-k)`; a regra aceita
+ * qualquer descida com o marcador). Na minha postagem, `comments/me` já sai
+ * inteiro, então só a entrada em `socialOut` (write-sets, parte social do W30).
+ */
+function writtenCommentsRemoval({
+  myUid,
+  writtenComments = [],
+  counterIncrement,
+}: AccountDeletionInput): Record<string, unknown> {
+  const changes: Record<string, unknown> = {};
+  const removedByPost = new Map<string, number>();
+  writtenComments.forEach(comment => {
+    changes[`socialOut/${myUid}/comments/${comment.commentId}`] = null;
+    if (comment.postAuthorUid === myUid || !comment.isStillThere) {
+      return;
+    }
+    const postPath = `${comment.postAuthorUid}/${comment.postId}`;
+    changes[`comments/${postPath}/${comment.commentId}`] = null;
+    removedByPost.set(postPath, (removedByPost.get(postPath) ?? 0) + 1);
+  });
+  if (removedByPost.size > 0 && counterIncrement === undefined) {
+    throw new Error('counterIncrement é obrigatório para desfazer comentários.');
+  }
+  removedByPost.forEach((removedCount, postPath) => {
+    changes[`posts/${postPath}/commentCount`] = counterIncrement?.(-removedCount);
+  });
   return changes;
 }
 

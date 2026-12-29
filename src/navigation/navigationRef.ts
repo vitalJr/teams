@@ -66,3 +66,23 @@ function focusedOwnerUidOf(routeName: 'Scraps' | 'Testimonials'): string | null 
   }
   return params.ownerUid;
 }
+
+/** Postagem em foco (a tela Postagem no topo da navegação), ou `null`. */
+export function focusedPost(): { authorUid: string; postId: string } | null {
+  if (!navigationRef.isReady()) {
+    return null;
+  }
+  const route = navigationRef.getCurrentRoute();
+  const params = route?.params;
+  if (
+    route?.name !== 'Post' ||
+    params === undefined ||
+    !('authorUid' in params) ||
+    !('postId' in params) ||
+    typeof params.authorUid !== 'string' ||
+    typeof params.postId !== 'string'
+  ) {
+    return null;
+  }
+  return { authorUid: params.authorUid, postId: params.postId };
+}

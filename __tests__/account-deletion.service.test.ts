@@ -219,6 +219,60 @@ describe('deleteMyAccount', () => {
     expect(changes).not.toHaveProperty('posts/carol/p2/likeCount');
   });
 
+  it('should undo my comments on others’ posts with −k per post, treating a denied read as gone (STEP-SOC-06)', async () => {
+    mockData['socialOut/alice/comments'] = {
+      c1: { postAuthorUid: 'bob', postId: 'p1' },
+      c2: { postAuthorUid: 'bob', postId: 'p1' },
+      c3: { postAuthorUid: 'carol', postId: 'p2' },
+      c4: { postAuthorUid: 'alice', postId: 'p3' },
+    };
+    mockData['comments/bob/p1/c1'] = { authorUid: 'alice', authorName: 'Alice', text: 'Oi', createdAt: 1 };
+    mockData['comments/bob/p1/c2'] = { authorUid: 'alice', authorName: 'Alice', text: 'Oi', createdAt: 2 };
+    // Ex-contact: the rule only lets the author read an existing comment.
+    mockDeniedReads.add('comments/carol/p2/c3');
+
+    await deleteMyAccount('secret');
+
+    expect(mockGet).not.toHaveBeenCalledWith('comments/alice/p3/c4');
+    const changes = writtenChanges();
+    expect(changes).toMatchObject({
+      'comments/bob/p1/c1': null,
+      'comments/bob/p1/c2': null,
+      'posts/bob/p1/commentCount': { '.sv': { increment: -2 } },
+      'socialOut/alice/comments/c1': null,
+      'socialOut/alice/comments/c3': null,
+      'socialOut/alice/comments/c4': null,
+      'comments/alice': null,
+    });
+    expect(changes).not.toHaveProperty('comments/carol/p2/c3');
+    expect(changes).not.toHaveProperty('posts/carol/p2/commentCount');
+  });
+
+  it('should read 3,000 comments with at most 50 reads in flight', async () => {
+    const comments: Record<string, { postAuthorUid: string; postId: string }> = {};
+    for (let commentIndex = 0; commentIndex < 3000; commentIndex += 1) {
+      comments[`c${commentIndex}`] = { postAuthorUid: 'bob', postId: 'p1' };
+    }
+    mockData['socialOut/alice/comments'] = comments;
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const defaultGet = mockGet.getMockImplementation();
+    mockGet.mockImplementation(async (path: string) => {
+      if (!path.startsWith('comments/')) return defaultGet!(path);
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise<void>(resolve => setImmediate(() => resolve()));
+      inFlight -= 1;
+      return defaultGet!(path);
+    });
+
+    await deleteMyAccount('secret');
+
+    expect(maxInFlight).toBeLessThanOrEqual(50);
+    expect(writtenChanges()['socialOut/alice/comments/c2999']).toBeNull();
+    mockGet.mockImplementation(defaultGet!);
+  });
+
   it('should read 5,000 likes with at most 50 reads in flight and still write the W30', async () => {
     const likes: Record<string, { postAuthorUid: string }> = {};
     for (let likeIndex = 0; likeIndex < 5000; likeIndex += 1) {

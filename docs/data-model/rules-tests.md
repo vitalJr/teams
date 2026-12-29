@@ -816,6 +816,7 @@ Nota de teste (SOC-05): com um filho já em cache, o SDK pode responder a leitur
 | W39 de postagem comentada com `comments/alice/p = null` / sem | ✅ / ❌ |
 | W30 de Bob com 3 comentários na mesma postagem (`increment(-3)`) / contador mantido / abaixo de 0 | ✅ / ❌ / ❌ |
 | Bob sem marcador baixa 3 apagando um | ❌ |
+| Bob com o marcador **já gravado** (login ainda ativo): `posts/alice/p/commentCount` −1 sozinho, ou apagar o próprio comentário com −2 | ❌ cada um |
 
 ### 13.7 STEP-SOC-07
 

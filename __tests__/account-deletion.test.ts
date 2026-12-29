@@ -48,6 +48,7 @@ describe('buildAccountDeletionUpdate', () => {
       'photoCounts/alice': null,
       'feed/alice': null,
       'likes/alice': null,
+      'comments/alice': null,
       'userEmails/alice,silva@example,com': null,
       'deletedUsers/alice': { deletedAt: TIMESTAMP },
     });
@@ -99,6 +100,69 @@ describe('buildAccountDeletionUpdate', () => {
         baseInput({
           writtenLikes: [{ postId: 'p1', postAuthorUid: 'bob', isStillLiked: true }],
         }),
+      ),
+    ).toThrow('counterIncrement');
+  });
+
+  const writtenComment = (
+    commentId: string,
+    postAuthorUid: string,
+    postId: string,
+    isStillThere = true,
+  ) => ({ commentId, postAuthorUid, postId, isStillThere });
+
+  it('should remove my comments on another person’s post with one counter −k per post (STEP-SOC-06)', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({
+        writtenComments: [
+          writtenComment('c1', 'bob', 'p1'),
+          writtenComment('c2', 'bob', 'p1'),
+          writtenComment('c3', 'bob', 'p1'),
+          writtenComment('c4', 'carol', 'p9'),
+        ],
+        counterIncrement: delta => ({ increment: delta }),
+      }),
+    );
+
+    expect(changes['comments/bob/p1/c1']).toBeNull();
+    expect(changes['comments/bob/p1/c3']).toBeNull();
+    expect(changes['posts/bob/p1/commentCount']).toEqual({ increment: -3 });
+    expect(changes['comments/carol/p9/c4']).toBeNull();
+    expect(changes['posts/carol/p9/commentCount']).toEqual({ increment: -1 });
+    expect(changes['socialOut/alice/comments/c2']).toBeNull();
+  });
+
+  it('should only remove the socialOut entry when my comment no longer exists', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({
+        writtenComments: [writtenComment('c1', 'bob', 'p1', false)],
+        counterIncrement: delta => ({ increment: delta }),
+      }),
+    );
+
+    expect(changes['socialOut/alice/comments/c1']).toBeNull();
+    expect(changes).not.toHaveProperty('comments/bob/p1/c1');
+    expect(changes).not.toHaveProperty('posts/bob/p1/commentCount');
+  });
+
+  it('should only remove the socialOut entry for a comment on my own post (comments/alice goes whole)', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({
+        writtenComments: [writtenComment('c1', 'alice', 'p1')],
+        counterIncrement: delta => ({ increment: delta }),
+      }),
+    );
+
+    expect(changes['socialOut/alice/comments/c1']).toBeNull();
+    expect(changes['comments/alice']).toBeNull();
+    expect(changes).not.toHaveProperty('comments/alice/p1/c1');
+    expect(changes).not.toHaveProperty('posts/alice/p1/commentCount');
+  });
+
+  it('should refuse to build a comment removal without counterIncrement', () => {
+    expect(() =>
+      buildAccountDeletionUpdate(
+        baseInput({ writtenComments: [writtenComment('c1', 'bob', 'p1')] }),
       ),
     ).toThrow('counterIncrement');
   });

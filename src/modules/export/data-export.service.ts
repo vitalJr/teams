@@ -18,6 +18,7 @@ import {
   toExportedRichProfile,
   visibleMessages,
   writtenScrapProfileName,
+  writtenCommentPostName,
   type DataExport,
   type ExportCancellation,
   type ExportedConversation,
@@ -46,6 +47,7 @@ import {
 } from '../contacts/contacts.schema';
 import { ChatMemberSchema, GroupSchema } from '../groups/group.schema';
 import { PublicProfileSchema } from '../profile/profile.schema';
+import { parseMyComments } from '../social/comments.schema';
 import { parseWrittenScraps } from '../social/scraps.schema';
 import { parseSocialProfile } from '../social/social-profile.schema';
 import {
@@ -60,6 +62,7 @@ import {
   readValue,
   readValueIfAllowed,
   readWrittenScraps,
+  readWrittenComments,
   readWrittenTestimonials,
   toEntries,
   type PeopleReader,
@@ -392,6 +395,45 @@ async function exportTestimonials(
   };
 }
 
+/**
+ * Comentários que escrevi (STEP-SOC-06, BR-SOC-015, W31 social): o dono da
+ * postagem como o app mostra ("Você", contato, "Usuário excluído", resumo
+ * 1:1, senão "Postagem de outra pessoa").
+ */
+async function exportComments(
+  writtenValue: unknown,
+  conversations: readonly Conversation[],
+  context: ExportContext,
+): Promise<DataExport['comments']> {
+  const writtenComments = await readWrittenComments(parseMyComments(writtenValue));
+  context.cancellation.throwIfCancelled();
+  const summaryNames = new Map(
+    conversations.map(conversation => [conversation.id, conversation.name]),
+  );
+  const written = await Promise.all(
+    writtenComments.map(async comment => {
+      const isMine = comment.postAuthorUid === context.myUid;
+      const [isDeleted, publicName] = isMine
+        ? [false, undefined]
+        : await Promise.all([
+            context.people.isDeleted(comment.postAuthorUid),
+            contactPublicName(comment.postAuthorUid, context),
+          ]);
+      return {
+        post: writtenCommentPostName({
+          isMine,
+          isDeleted,
+          publicName,
+          summaryName: summaryNames.get(chatIdFor(context.myUid, comment.postAuthorUid)),
+        }),
+        sentAt: toExportDate(comment.createdAt),
+        text: comment.text,
+      };
+    }),
+  );
+  return written.sort(byOldestSentAt);
+}
+
 /** Minhas postagens (STEP-SOC-04, BR-SOC-015, W31 social): com foto, a prévia. */
 async function exportPosts(
   context: ExportContext,
@@ -431,6 +473,7 @@ export async function collectMyData(
     socialProfileValue,
     writtenScrapsValue,
     writtenTestimonialsValue,
+    writtenCommentsValue,
   ] = await Promise.all([
     readValue(`users/${myUid}`),
     readValue(`publicProfiles/${myUid}`),
@@ -443,6 +486,7 @@ export async function collectMyData(
     readValue(`socialProfiles/${myUid}`),
     readValue(`socialOut/${myUid}/scraps`),
     readValue(`socialOut/${myUid}/testimonials`),
+    readValue(`socialOut/${myUid}/comments`),
   ]);
   cancellation.throwIfCancelled();
 
@@ -486,6 +530,11 @@ export async function collectMyData(
     context,
   );
   const posts = await exportPosts(context);
+  const comments = await exportComments(
+    writtenCommentsValue,
+    conversationList,
+    context,
+  );
 
   return {
     format: EXPORT_FORMAT,
@@ -504,6 +553,7 @@ export async function collectMyData(
     scraps,
     testimonials,
     posts,
+    comments,
     contacts: contacts
       .map((contact, contactIndex) => ({
         name: contactNames[contactIndex] ?? contact.name,

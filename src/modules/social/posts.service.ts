@@ -271,3 +271,41 @@ export async function readPostPhoto(
   }
   return parsed.data;
 }
+
+/**
+ * A postagem aberta (`posts/{autor}/{id}`), ao vivo para os contadores
+ * (write-sets A34): `null` quando não existe mais. As regras cancelam o
+ * listener quando o acesso acaba (BR-SOC-001).
+ */
+export function subscribePost(
+  authorUid: string,
+  postId: string,
+  onData: (post: Post | null) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  return onValue(
+    ref(db, `posts/${authorUid}/${postId}`),
+    snapshot => {
+      const parsed = PostSchema.safeParse(snapshot.val());
+      onData(parsed.success ? { ...parsed.data, id: postId, authorUid } : null);
+    },
+    onError,
+  );
+}
+
+/**
+ * A40: a minha postagem com o comentário mais recente (`lastCommentAt`), ao
+ * vivo, para o aviso de comentário novo (a regra só deixa o dono, com
+ * `limitToLast(1)`).
+ */
+export function subscribeLatestCommentedPost(
+  uid: string,
+  onData: (posts: Post[]) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  return onValue(
+    query(postsRef(uid), orderByChild('lastCommentAt'), limitToLast(1)),
+    snapshot => onData(parseList(snapshot, PostSchema).map(withAuthor(uid))),
+    onError,
+  );
+}

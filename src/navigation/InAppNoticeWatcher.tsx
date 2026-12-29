@@ -4,6 +4,7 @@ import type { NoticeTarget } from '../modules/notices/in-app-notices';
 import {
   focusedChatContactId,
   focusedGroupId,
+  focusedPost,
   focusedScrapsOwnerUid,
   focusedTestimonialsOwnerUid,
   navigationRef,
@@ -11,7 +12,8 @@ import {
 
 /**
  * Abre o destino do aviso: o chat (outro chat aberto dá lugar ao novo),
- * Pedidos → Recebidos, Meus recados ou Meus depoimentos em Pendentes.
+ * Pedidos → Recebidos, Meus recados, Meus depoimentos em Pendentes ou a
+ * Postagem comentada.
  */
 export function openNoticeTarget(target: NoticeTarget): void {
   if (!navigationRef.isReady()) {
@@ -32,6 +34,12 @@ export function openNoticeTarget(target: NoticeTarget): void {
         name: '',
         segment: 'pending',
       }),
+    );
+    return;
+  }
+  if (target.kind === 'post') {
+    navigationRef.dispatch(
+      StackActions.push('Post', { authorUid: target.authorUid, postId: target.postId }),
     );
     return;
   }
@@ -70,6 +78,7 @@ export function InAppNoticeWatcher() {
     getFocusedGroupId: focusedGroupId,
     getFocusedScrapsOwnerUid: focusedScrapsOwnerUid,
     getFocusedTestimonialsOwnerUid: focusedTestimonialsOwnerUid,
+    getFocusedPost: focusedPost,
     openTarget: openNoticeTarget,
   });
   return null;
