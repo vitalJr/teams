@@ -795,6 +795,8 @@ Desenho de 2026-12-28 (rules-design §29–§39). Um arquivo e um namespace por 
 | W39 de postagem curtida com `likes/alice/p = null` / sem | ✅ / ❌ |
 | W30 de Bob com curtida em Alice (−1) / sem ajustar / sem apagar a curtida | ✅ / ❌ / ❌ |
 
+Nota de teste (SOC-05): com um filho já em cache, o SDK pode responder a leitura do pai a partir do cache local, sem passar pelas regras. Nos testes de leitura, ler a lista (`likes/alice/p`) **antes** de ler um filho por id (`likes/alice/p/bob`) com o mesmo cliente, ou usar outro cliente, para que a regra da lista seja de fato avaliada.
+
 ### 13.6 STEP-SOC-06: comentários
 
 | Caso | Esperado |

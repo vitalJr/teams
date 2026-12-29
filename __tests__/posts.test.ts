@@ -167,6 +167,7 @@ describe('buildPostDeletion (W39)', () => {
 
     expect(changes).toEqual({
       'posts/ana/p1': null,
+      'likes/ana/p1': null,
       'feed/ana/p1': null,
       'feed/bob/p1': null,
     });

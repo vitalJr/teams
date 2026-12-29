@@ -66,6 +66,8 @@ export type RootStackParamList = {
     text: string;
     createdAt: number;
   };
+  /** Quem curtiu uma postagem (STEP-SOC-05, A38): lido ao abrir. */
+  PostLikes: { authorUid: string; postId: string };
   Chat: { contactId: string; name: string };
   /** Chat do grupo (screens.md §25.2). `name`: o do resumo, até `chats/{g}` chegar. */
   GroupChat: { groupId: string; name: string };

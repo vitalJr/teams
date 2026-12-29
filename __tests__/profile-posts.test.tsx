@@ -24,6 +24,14 @@ jest.mock('../src/hooks/usePostActions', () => ({
     sheet: { isVisible: false, items: [], onClose: jest.fn() },
   }),
 }));
+jest.mock('../src/hooks/usePostLikes', () => ({
+  usePostLikes: () => () => ({
+    isLiked: false,
+    count: 0,
+    onToggle: jest.fn(),
+    onOpenLikes: jest.fn(),
+  }),
+}));
 type Live =
   | { status: 'loading' }
   | { status: 'error'; message: string; retry: () => void }

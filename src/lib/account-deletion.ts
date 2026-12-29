@@ -1,6 +1,7 @@
 // Excluir a própria conta (STEP-DEL-02, FR-DEL-001, write-sets W30, screens.md §16.2).
 import { leaveOutcome, type MemberRecord } from './group-info';
 import { emailKey, peerUid } from './keys';
+import type { MyLikeRef } from './likes';
 import type { WrittenScrapRef } from './scraps';
 
 export const DELETE_ACCOUNT_TITLE = 'Excluir conta';
@@ -31,9 +32,19 @@ export type AccountDeletionInput = {
   writtenScraps?: readonly WrittenScrapRef[];
   /** Donos dos perfis onde escrevi depoimento (`socialOut/me/testimonials`, STEP-SOC-03). */
   testimonialOwnerUids?: readonly string[];
+  /**
+   * Curtidas que dei (`socialOut/me/likes`, STEP-SOC-05), com o resultado do
+   * `get(likes/a/p/me)` lido antes: só a curtida que ainda existe desce o contador.
+   */
+  writtenLikes?: readonly WrittenLike[];
   /** `serverTimestamp()`: recebido de fora para a função continuar pura. */
   timestamp: object;
+  /** `increment(delta)` do SDK; obrigatório quando há curtida a desfazer. */
+  counterIncrement?: (delta: number) => object;
 };
+
+/** Uma curtida minha e se ela ainda existe na postagem (lido no passo 2). */
+export type WrittenLike = MyLikeRef & { isStillLiked: boolean };
 
 /** Listas próprias apagadas pelo nó inteiro (a regra exige o marcador junto). */
 const OWN_NODES = [
@@ -60,6 +71,8 @@ const OWN_NODES = [
   'postPreviews',
   'photoCounts',
   'feed',
+  // STEP-SOC-05: curtidas nas minhas postagens.
+  'likes',
 ] as const;
 
 /**
@@ -110,7 +123,34 @@ export function buildAccountDeletionUpdate(
     changes[`testimonialsApproved/${ownerUid}/${myUid}`] = null;
     changes[`socialOut/${myUid}/testimonials/${ownerUid}`] = null;
   });
+  (input.writtenLikes ?? []).forEach(like => {
+    Object.assign(changes, writtenLikeRemoval(like, input));
+  });
   changes[`deletedUsers/${myUid}`] = { deletedAt: timestamp };
+  return changes;
+}
+
+/**
+ * Minha curtida na postagem de outra pessoa sai com o contador (−1); na minha
+ * postagem, `likes/me` já sai inteiro (o SDK recusa um caminho dentro de
+ * outro), então só a entrada em `socialOut` (write-sets, parte social do W30).
+ */
+function writtenLikeRemoval(
+  like: WrittenLike,
+  { myUid, counterIncrement }: AccountDeletionInput,
+): Record<string, unknown> {
+  const changes: Record<string, unknown> = {
+    [`socialOut/${myUid}/likes/${like.postId}`]: null,
+  };
+  if (like.postAuthorUid === myUid || !like.isStillLiked) {
+    return changes;
+  }
+  if (counterIncrement === undefined) {
+    throw new Error('counterIncrement é obrigatório para desfazer curtidas.');
+  }
+  changes[`likes/${like.postAuthorUid}/${like.postId}/${myUid}`] = null;
+  changes[`posts/${like.postAuthorUid}/${like.postId}/likeCount`] =
+    counterIncrement(-1);
   return changes;
 }
 
