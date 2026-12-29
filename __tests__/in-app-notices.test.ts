@@ -7,6 +7,7 @@ import type {
   MessageNoticeEvent,
   NoticeEvent,
 } from '../src/modules/notices/notice-events';
+import type { ScrapNoticeEvent } from '../src/modules/notices/scrap-notices';
 
 const MY_UID = 'me';
 const ANA_UID = 'ana';
@@ -246,6 +247,68 @@ describe('noticeContentFor (screens.md §19)', () => {
       announcement: 'Pedido aceito. Caio aceitou seu pedido.',
       hint: 'Abre a conversa.',
       target: { kind: 'chat', contactId: 'caio', name: 'Caio' },
+    });
+  });
+});
+
+describe('new scrap notice (STEP-SOC-02, BR-SOC-013)', () => {
+  const scrapFromBruno: ScrapNoticeEvent = {
+    kind: 'scrap',
+    ownerUid: MY_UID,
+    scrapId: 's1',
+    authorUid: 'bruno',
+    authorName: 'Bruno',
+    text: 'Feliz aniversário!',
+    isAuthorDeleted: false,
+  };
+
+  it('should show a new scrap while I am on another screen', () => {
+    expect(shouldShowNotice(scrapFromBruno, idleContext)).toBe(true);
+  });
+
+  it('should show it while the scraps of another profile are open', () => {
+    expect(
+      shouldShowNotice(scrapFromBruno, contextWith({ openScrapsOwnerUid: 'carla' })),
+    ).toBe(true);
+  });
+
+  it('should not show it while "Meus recados" is the visible screen (Q-SOC-7 = A)', () => {
+    expect(
+      shouldShowNotice(scrapFromBruno, contextWith({ openScrapsOwnerUid: MY_UID })),
+    ).toBe(false);
+  });
+
+  it('should not show a scrap of someone I blocked', () => {
+    expect(
+      shouldShowNotice(scrapFromBruno, contextWith({ blockedIds: new Set(['bruno']) })),
+    ).toBe(false);
+  });
+
+  it('should not show a scrap of a deleted author', () => {
+    expect(
+      shouldShowNotice({ ...scrapFromBruno, isAuthorDeleted: true }, idleContext),
+    ).toBe(false);
+  });
+
+  it('should respect the quiet period, the offline banner and open overlays', () => {
+    expect(shouldShowNotice(scrapFromBruno, contextWith({ isQuiet: true }))).toBe(false);
+    expect(
+      shouldShowNotice(scrapFromBruno, contextWith({ isOfflineBannerVisible: true })),
+    ).toBe(false);
+    expect(
+      shouldShowNotice(scrapFromBruno, contextWith({ isBlockingOverlayOpen: true })),
+    ).toBe(false);
+  });
+
+  it('should show "Novo recado de {nome}" with the text and open "Meus recados"', () => {
+    const content = noticeContentFor(scrapFromBruno);
+    expect(content).toEqual({
+      leading: { kind: 'avatar', name: 'Bruno', uid: 'bruno', photo: undefined },
+      title: 'Novo recado de Bruno',
+      text: 'Feliz aniversário!',
+      announcement: 'Novo recado de Bruno: Feliz aniversário!',
+      hint: 'Abre seus recados.',
+      target: { kind: 'myScraps', ownerUid: MY_UID },
     });
   });
 });

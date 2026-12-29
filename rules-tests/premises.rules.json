@@ -103,10 +103,17 @@
     "v12Refs": {
       "$uid": {
         "$id": {
-          ".write": "auth != null && auth.uid === $uid && (newData.exists() || !newData.parent().parent().parent().child('v12Targets').child(data.child('owner').val()).child($id).exists())",
+          ".write": "auth != null && auth.uid === $uid && (newData.exists() || !data.exists() || !newData.parent().parent().parent().child('v12Targets').child(data.child('owner').val()).child($id).exists())",
           ".validate": "newData.hasChildren(['owner']) && root.child('v12Targets').child(newData.child('owner').val()).child($id).exists()",
           "owner": { ".validate": true },
           "$other": { ".validate": false }
+        }
+      }
+    },
+    "v12RefsUnguarded": {
+      "$uid": {
+        "$id": {
+          ".write": "auth != null && auth.uid === $uid && !newData.exists() && !newData.parent().parent().parent().child('v12Targets').child(data.child('owner').val()).child($id).exists()"
         }
       }
     },

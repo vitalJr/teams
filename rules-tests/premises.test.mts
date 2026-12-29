@@ -381,6 +381,16 @@ describe('V12: chave calculada a partir de newData/data (DM-15, rules-design §3
     await assertSucceeds(db('bob').ref('v12Refs/bob/p1').remove());
   });
 
+  it('should accept deleting a reference that does not exist, thanks to the !data.exists() guard (rules-design §32)', async () => {
+    await seed({ 'v12Targets/ana/p1': true });
+    await assertSucceeds(db('bob').ref('v12Refs/bob/p1').remove());
+  });
+
+  it('should deny that delete without the guard: .child(null) of a missing reference breaks the rule', async () => {
+    await seed({ 'v12Targets/ana/p1': true });
+    await assertFails(db('bob').ref('v12RefsUnguarded/bob/p1').remove());
+  });
+
   it("should accept .child(a + '_' + b) built from two fields", async () => {
     await seed({ 'v12Keys/scrap_s1': true });
     await assertSucceeds(db('bob').ref('v12Pairs/bob/x').set({ type: 'scrap', id: 's1' }));

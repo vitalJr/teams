@@ -4,12 +4,20 @@ import type { NoticeTarget } from '../modules/notices/in-app-notices';
 import {
   focusedChatContactId,
   focusedGroupId,
+  focusedScrapsOwnerUid,
   navigationRef,
 } from './navigationRef';
 
-/** Abre o destino do aviso: o chat (outro chat aberto dá lugar ao novo) ou Pedidos → Recebidos. */
+/** Abre o destino do aviso: o chat (outro chat aberto dá lugar ao novo), Pedidos → Recebidos ou Meus recados. */
 function openNoticeTarget(target: NoticeTarget): void {
   if (!navigationRef.isReady()) {
+    return;
+  }
+  if (target.kind === 'myScraps') {
+    // O título "Meus recados" vem da tela; o nome da rota não aparece.
+    navigationRef.dispatch(
+      StackActions.push('Scraps', { ownerUid: target.ownerUid, name: '' }),
+    );
     return;
   }
   if (target.kind === 'receivedRequests') {
@@ -45,6 +53,7 @@ export function InAppNoticeWatcher() {
   useInAppNotices({
     getFocusedChatContactId: focusedChatContactId,
     getFocusedGroupId: focusedGroupId,
+    getFocusedScrapsOwnerUid: focusedScrapsOwnerUid,
     openTarget: openNoticeTarget,
   });
   return null;

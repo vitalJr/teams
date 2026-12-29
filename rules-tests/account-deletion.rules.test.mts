@@ -130,6 +130,9 @@ async function seedAliceWorld(extraContacts = 0) {
     'presence/alice': { lastSeenAt: 5 },
     'privacySettings/alice': { showPresence: true, showReadReceipts: true, updatedAt: 1 },
     'socialProfiles/alice': { mood: 'Feliz', updatedAt: 1 },
+    'scraps/alice/s1': { authorUid: 'bob', authorName: 'bob', text: 'Oi', createdAt: 1 },
+    'socialOut/bob/scraps/s1': { ownerUid: 'alice' },
+    'socialRate/alice/scrap': { at: 1, id: 'sx' },
     [`chats/${G1}`]: { name: 'G1', createdAt: 1, createdBy: 'alice' },
     [`chatMembers/${G1}/alice`]: member('admin', 3, 'alice'),
     [`chatMembers/${G1}/bob`]: member('member', 1, 'bob'),
@@ -180,6 +183,8 @@ function w30(extraContacts = 0): Record<string, unknown> {
     'presence/alice': null,
     'privacySettings/alice': null,
     'socialProfiles/alice': null,
+    'scraps/alice': null,
+    'socialRate/alice': null,
     'contacts/bob/alice': null,
     'sentRequests/dave/alice': null,
     'contactRequests/carol/alice': null,
@@ -338,6 +343,8 @@ describe('W30: the whole deletion', () => {
     'presence/alice',
     'privacySettings/alice',
     'socialProfiles/alice',
+    'scraps/alice',
+    'socialRate/alice',
   ]) {
     it(`should deny the marker when ${ownList} is left behind`, async () => {
       await assertFails(deleteAlice(without(w30(), ownList)));

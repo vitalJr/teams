@@ -714,6 +714,8 @@ Desenho de 2026-12-28 (rules-design §29–§39). Um arquivo e um namespace por 
 | Bob: W33 completo em `scraps/alice` | ✅ |
 | W33 sem a entrada `socialOut`, com `ownerUid` errado, sem `socialRate`, com `socialRate.id` de outro recado | ❌ cada um |
 | Dois recados na mesma operação | ❌ |
+| **R-SOC-1:** Bob reaproveita o id `x` do último recado (`socialRate/bob/scrap.id` já é `x`) num segundo perfil, sem regravar `socialRate`, sobrescrevendo `socialOut/bob/scraps/x` (antes e depois de 10 s); recria `x` no mesmo perfil depois de apagá-lo, sem regravar `socialRate` | ❌ cada um |
+| **R-SOC-1:** sobrescrever uma entrada `socialOut/bob/scraps/x` existente (outro `ownerUid`) | ❌ |
 | Segundo recado de Bob 9 s / 10 s depois (em qualquer perfil; relógio semeado) | ❌ / ✅ |
 | Bob apaga só `socialRate/bob/scrap` ou `socialRate/bob`; com o marcador na operação | ❌ / ✅ |
 | Alice escreve no próprio perfil (S-SOC-1) | ❌ |

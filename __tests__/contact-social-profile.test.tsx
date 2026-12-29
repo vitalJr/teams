@@ -25,6 +25,14 @@ jest.mock('../src/components/contacts/ContactActionsSheet', () => ({
   },
 }));
 
+let mockScrapsCardProps: any = null;
+jest.mock('../src/components/social/ScrapsCard', () => ({
+  ScrapsCard: (props: any) => {
+    mockScrapsCardProps = props;
+    return null;
+  },
+}));
+
 let root: Root;
 const sendMessage = jest.fn();
 const remove = jest.fn();
@@ -105,6 +113,26 @@ describe('ContactProfileContent for a contact', () => {
     expect(mockSheetProps.contactName).toBe('Ana Souza');
     expect(mockSheetProps.onRemove).toBe(remove);
     expect(mockSheetProps.onBlock).toBe(block);
+  });
+
+  it('should show the Recados card of the contact with "Escrever recado" (STEP-SOC-02)', async () => {
+    await renderContent();
+    expect(mockScrapsCardProps).toEqual({
+      ownerUid: 'ana',
+      ownerName: 'Ana Souza',
+      isOwn: false,
+    });
+  });
+
+  it('should leave the Recados card out when the access is denied', async () => {
+    mockScrapsCardProps = null;
+    mockUseSocialProfile.mockReturnValue({
+      status: 'ready',
+      data: { access: 'denied' },
+      retry: jest.fn(),
+    });
+    await renderContent();
+    expect(mockScrapsCardProps).toBeNull();
   });
 
   it('should leave "Bloquear" out when I already blocked the person', async () => {

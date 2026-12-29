@@ -19,6 +19,7 @@ import { DeletionIncompleteScreen } from '../screens/account/DeletionIncompleteS
 import { DeletionUncertainScreen } from '../screens/account/DeletionUncertainScreen';
 import { EditProfileScreen } from '../screens/account/EditProfileScreen';
 import { MyProfileScreen } from '../screens/account/MyProfileScreen';
+import { ScrapsScreen } from '../screens/social/ScrapsScreen';
 import { BlockedUsersScreen } from '../screens/contacts/BlockedUsersScreen';
 import { ArchivedConversationsScreen } from '../screens/chat/ArchivedConversationsScreen';
 import { ChatScreen } from '../screens/chat/ChatScreen';
@@ -154,6 +155,12 @@ export function RootNavigator() {
               name="MyProfile"
               component={MyProfileScreen}
               options={{ title: 'Meu perfil' }}
+            />
+            <Stack.Screen
+              name="Scraps"
+              component={ScrapsScreen}
+              // O título ("Recados de {nome}" ou "Meus recados") vem da tela.
+              options={{ title: 'Recados' }}
             />
             <Stack.Screen
               name="ChangePassword"

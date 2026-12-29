@@ -23,8 +23,10 @@ import {
 import { isPermissionDenied } from '../../lib/errors';
 import { parseList, type WithId } from '../../lib/realtime';
 import { withTimeout } from '../../lib/timeout';
+import type { Scrap, WrittenScrapRef } from '../../lib/scraps';
 import { MessageSchema, type Message } from '../chat/chat.schema';
 import { PublicProfileSchema } from '../profile/profile.schema';
+import { ScrapSchema } from '../social/scraps.schema';
 
 /** Sem conexão o `get()` não falha sozinho: desiste depois deste tempo. */
 export const EXPORT_READ_TIMEOUT_MS = 10000;
@@ -140,6 +142,60 @@ export async function readLeftGroupWindow(
     limitToLast(LEFT_GROUP_MESSAGE_LIMIT),
   ]);
   return [...page.messages];
+}
+
+/** Página dos recados: o máximo que a regra de `scraps/{dono}` aceita (W31). */
+export const SCRAP_EXPORT_PAGE_SIZE = 50;
+
+async function readScrapsPage(
+  ownerUid: string,
+  cursor: Scrap | undefined,
+): Promise<FetchedPage<Scrap>> {
+  const pageQuery = query(
+    ref(db, `scraps/${ownerUid}`),
+    orderByChild('createdAt'),
+    ...(cursor === undefined ? [] : [endAt(cursor.createdAt, cursor.id)]),
+    limitToLast(SCRAP_EXPORT_PAGE_SIZE),
+  );
+  const snapshot = await withTimeout(get(pageQuery), EXPORT_READ_TIMEOUT_MS);
+  return {
+    messages: parseList(snapshot, ScrapSchema),
+    fetchedCount: snapshot.size,
+  };
+}
+
+/** Recados recebidos no meu perfil, todos, em páginas de 50 (W31 social). */
+export function readReceivedScraps(
+  myUid: string,
+  cancellation: ExportCancellation,
+): Promise<Scrap[]> {
+  return readAllPages(
+    cursor => readScrapsPage(myUid, cursor),
+    SCRAP_EXPORT_PAGE_SIZE,
+    cancellation,
+  );
+}
+
+/**
+ * Recados que escrevi (`socialOut/me/scraps`), cada um por id: o autor lê o
+ * próprio recado mesmo sem ser mais contato. Apagado pelo dono = pular.
+ */
+export async function readWrittenScraps(
+  writtenRefs: readonly WrittenScrapRef[],
+): Promise<(Scrap & { ownerUid: string })[]> {
+  const scraps = await Promise.all(
+    writtenRefs.map(async writtenRef => {
+      const parsed = ScrapSchema.safeParse(
+        await readValueIfAllowed(
+          `scraps/${writtenRef.ownerUid}/${writtenRef.scrapId}`,
+        ),
+      );
+      return parsed.success
+        ? [{ ...parsed.data, id: writtenRef.scrapId, ownerUid: writtenRef.ownerUid }]
+        : [];
+    }),
+  );
+  return scraps.flat();
 }
 
 /**

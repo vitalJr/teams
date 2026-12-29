@@ -16,6 +16,8 @@ export type NoticeContext = {
   openChatPeerUid: string | null;
   /** Grupo do chat em foco, ou `null`. */
   openGroupId?: string | null;
+  /** Dono da tela Recados em foco, ou `null` (Meus recados: sem faixa, Q-SOC-7 = A). */
+  openScrapsOwnerUid?: string | null;
   /** Quem eu bloqueei: no grupo não avisa (BR-PSH-002, FR-GRP-005). */
   blockedIds?: ReadonlySet<string>;
   /** Meus contatos atuais: quem eu bloqueei deixa de ser contato (W9). */
@@ -52,6 +54,15 @@ export function shouldShowNotice(
       context.openGroupId !== event.groupId
     );
   }
+  if (event.kind === 'scrap') {
+    // Com Meus recados visível, o recado entra ao vivo na lista (BR-SOC-013).
+    return (
+      event.authorUid !== context.myUid &&
+      !event.isAuthorDeleted &&
+      context.blockedIds?.has(event.authorUid) !== true &&
+      context.openScrapsOwnerUid !== context.myUid
+    );
+  }
   if (event.kind !== 'message') {
     // Pedido recebido avisa em qualquer tela, até em Recebidos (BR-PSH-008).
     return true;
@@ -70,7 +81,8 @@ export function shouldShowNotice(
 export type NoticeTarget =
   | { kind: 'chat'; contactId: string; name: string }
   | { kind: 'groupChat'; groupId: string; name: string }
-  | { kind: 'receivedRequests' };
+  | { kind: 'receivedRequests' }
+  | { kind: 'myScraps'; ownerUid: string };
 
 export type NoticeLeading =
   | { kind: 'avatar'; name: string; uid: string; photo?: string }
@@ -89,6 +101,11 @@ export type NoticeContent = {
 
 const CHAT_HINT = 'Abre a conversa.';
 const REQUESTS_HINT = 'Abre os pedidos recebidos.';
+const SCRAPS_HINT = 'Abre seus recados.';
+
+/** Título do aviso de recado (design social §4). */
+export const scrapNoticeTitle = (authorName: string) =>
+  `Novo recado de ${authorName}`;
 
 /** O que vira aviso: os eventos prontos (o de grupo, depois de `resolveGroupNotice`). */
 export type DisplayableNotice =
@@ -98,6 +115,23 @@ export type DisplayableNotice =
 /** Textos, ícones, anúncio e destino de um evento. */
 export function noticeContentFor(event: DisplayableNotice): NoticeContent {
   switch (event.kind) {
+    case 'scrap': {
+      const text = truncatePreview(event.text, NOTICE_PREVIEW_MAX_LENGTH);
+      const title = scrapNoticeTitle(event.authorName);
+      return {
+        leading: {
+          kind: 'avatar',
+          name: event.authorName,
+          uid: event.authorUid,
+          photo: event.authorPhoto,
+        },
+        title,
+        text,
+        announcement: `${title}: ${text}`,
+        hint: SCRAPS_HINT,
+        target: { kind: 'myScraps', ownerUid: event.ownerUid },
+      };
+    }
     case 'groupMessage': {
       const preview = messagePreview({
         type: event.messageType,
