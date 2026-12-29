@@ -584,3 +584,218 @@ nomes (Q-DM-15 = A: o arquivo traz só o nome exibido, "Você" ou "Usuário excl
 - Filtros no aparelho: sem as de `hiddenMessages/me/c`; `deletedAt` → "Mensagem apagada" (sem conteúdo); imagem → `image.thumbnail` (data URL base64, ≤ 6.000 caracteres ≈ 4,4 KB) + legenda; nunca `attachments`.
 - Página máxima 100 (a regra nega mais). Não reler o que já foi lido na mesma geração; botão desabilitado durante a geração.
 - Erro de qualquer leitura → "Não foi possível gerar o arquivo. Tente novamente." (nada é gravado; o arquivo parcial é descartado).
+
+## Área social (fase 5, DM-15)
+
+> Desenho de 2026-12-28 (regras em [rules-design](rules-design.md) §29–§39; testes em [rules-tests](rules-tests.md) §13). Toda ação social exige conexão no toque (S-SOC-13): conferir `.info/connected === true` antes; senão "Sem conexão com a internet." e nada é gravado. 15 s sem a promessa resolver → "Não foi possível {ação}. Tente de novo." e o texto fica no campo (§9 dos requisitos). `name(me)` = `users/me/name` (= `publicProfiles/me/name`). `INC(n)` = `increment(n)`.
+
+**Visibilidade no app (BR-SOC-012, D-SOC-7).** Em qualquer lista social (recados, depoimentos, curtidas, comentários, Novidades, visitantes), o app **esconde** itens cujo autor está em `blocks/me` (já carregado, A10) e os de quem tem `deletedUsers` (A27). Autor que não é meu contato: nome da cópia (`authorName`) e avatar de iniciais, sem abrir perfil (8A); autor contato: `publicProfiles` (nome atual e foto).
+
+### STEP-SOC-01 — Perfil rico
+
+**W32 — Salvar perfil rico** (FR-SOC-001, BR-SOC-002)
+```
+socialProfiles/me = { aboutMe?, mood?, interests?, updatedAt: TS }     // nó inteiro (set); campo vazio após trim = ausente
+```
+**Leitura (A31):** listener `socialProfiles/{x}` com o perfil aberto (o meu: Conta → Perfil). `permission_denied` com a tela aberta = perda de acesso (remoção, bloqueio ou exclusão, FR-SOC-002): o app confere `contacts/me/x`, `blocks/me/x` e `isDeleted(x)` para mostrar o estado certo (como no CON).
+
+### STEP-SOC-02 — Recados
+
+**W33 — Escrever recado** (FR-SOC-003; `id = push(ref(db, 'scraps/' + o)).key`)
+```
+scraps/o/id            = { authorUid: me, authorName: name(me), text, createdAt: TS }
+socialOut/me/scraps/id = { ownerUid: o }
+socialRate/me/scrap    = { at: TS, id }
+```
+Negado: se o último recado meu (memória da sessão ou `get(socialRate/me/scrap)`) tem menos de 10 s pelo relógio do servidor (`.info/serverTimeOffset`) → "Aguarde alguns segundos para enviar outro recado."; senão → "Não foi possível enviar o recado." (bloqueio ou remoção no meio).
+
+**W34 — Apagar recado** (FR-SOC-004)
+```
+// dono do perfil (qualquer recado)            // autor (o próprio, em qualquer perfil)
+scraps/me/id = null                            scraps/o/id = null ; socialOut/me/scraps/id = null
+```
+Recado já apagado pelo outro (corrida): passa sem efeito (D-SOC-10).
+
+**Leituras (A32):** `scraps/{o}` `orderByChild('createdAt')` `limitToLast(20)`; "Ver mais": `endAt(cursorCreatedAt, cursorKey)` `limitToLast(21)`, descartando a repetida. Aviso ao dono (A40): `scraps/me` `orderByChild('createdAt')` `limitToLast(1)` aberto na sessão; `child_added` depois da carga inicial e com `authorUid` não bloqueado → faixa (BR-PSH-006/007/009).
+
+### STEP-SOC-03 — Depoimentos
+
+**W35 — Escrever ou editar depoimento** (FR-SOC-005; antes: `get` de `testimonialsPending/o/me` e `testimonialsApproved/o/me`)
+```
+testimonialsPending/o/me      = { authorName: name(me), text, createdAt: <ver abaixo>, updatedAt: TS }
+socialOut/me/testimonials/o   = true
+testimonialsApproved/o/me     = null                                   // só ao editar um aprovado (volta a pendente, 11A)
+// + wasApproved: true no pendente quando havia aprovado, ou quando o pendente lido já tinha wasApproved (marca "Editado")
+```
+`createdAt`: novo = `TS`; pendente existente = o número lido; aprovado existente = o `createdAt` do aprovado.
+
+**W36 — Aprovar** (FR-SOC-006; com o pendente `t` que está na tela)
+```
+testimonialsApproved/me/a = { authorName: t.authorName, text: t.text, createdAt: t.createdAt, updatedAt: t.updatedAt, approvedAt: TS }
+testimonialsPending/me/a  = null
+```
+Negado → `get(testimonialsPending/me/a)`: não existe → "Este depoimento não existe mais."; mudou → "Este depoimento foi alterado. Confira de novo." e a tela mostra o novo texto.
+
+**W37 — Apagar depoimento**
+```
+// dono                                                     // autor
+testimonialsPending/me/a = null                              testimonialsPending/o/me = null ; testimonialsApproved/o/me = null
+testimonialsApproved/me/a = null                             socialOut/me/testimonials/o = null
+```
+**Leituras (A33):** dono: listener `testimonialsPending/me` (lista inteira; número da aba = filhos não bloqueados, S-SOC-9; `child_added`/`child_changed` depois da carga → faixa, BR-SOC-013, A40). Contatos: `testimonialsApproved/{o}` inteiro, ordenado por `approvedAt` desc no app. Autor: os dois por id para "Escrever" × "Editar meu depoimento".
+
+### STEP-SOC-04 — Postagens, Novidades e aba nova
+
+**W38 — Publicar** (FR-SOC-007, BR-SOC-005/006; `p = push(ref(db, 'posts/' + me)).key`; antes: `contacts/me` (A8) sem os que têm `deletedUsers`, e `photoCounts/me` (listener próprio, para a mensagem de 50 fotos))
+```
+posts/me/p            = { text?, photo?: { width, height }, createdAt: TS, likeCount: 0, commentCount: 0 }
+socialRate/me/post    = { at: TS, id: p }
+// só com foto (compressão como no ATT: completa ≤ 1024 px / 200.000 caracteres; prévia ≤ 480 px / 54.639 caracteres)
+postPhotos/me/p       = 'data:image/jpeg;base64,…'
+postPreviews/me/p     = { image: 'data:image/jpeg;base64,…', createdAt: TS }
+photoCounts/me/count = INC(1) ; photoCounts/me/lastPostId = p ; photoCounts/me/updatedAt = TS
+// Novidades (fan-out, D-SOC-1)
+feed/me/p             = { authorUid: me, createdAt: TS }
+feed/{c}/p            = { authorUid: me, createdAt: TS }               // cada contato c
+```
+- Tamanho: com 500 contatos ≈ 505 caminhos e ~40 KB de entradas + até ~255 KB de imagens. Limite do SDK 16 MB.
+- Negado: menos de 30 s desde a última → "Aguarde alguns segundos para publicar de novo."; senão reler `contacts/me` e repetir **uma vez** (um contato removido ou bloqueio no meio derruba o fan-out inteiro); de novo negado → "Não foi possível publicar. Tente de novo." (texto e foto continuam na tela).
+
+**W39 — Apagar postagem** (FR-SOC-009; só o autor)
+```
+posts/me/p = null ; likes/me/p = null ; comments/me/p = null
+postPhotos/me/p = null ; postPreviews/me/p = null                      // só se tinha foto
+photoCounts/me/count = INC(-1) ; photoCounts/me/lastPostId = p ; photoCounts/me/updatedAt = TS   // só se tinha foto
+feed/me/p = null ; feed/{c}/p = null                                   // contatos atuais; ex-contatos limpam sozinhos (W49)
+```
+As entradas `socialOut` de quem curtiu ou comentou ficam soltas (inofensivas; cada um apaga a sua quando encontra).
+
+**W49 — Limpeza das Novidades** (BR-SOC-006, BR-SOC-014): ao montar uma página, `get(posts/{a}/{p})` para cada entrada; `null` ou `permission_denied` → esconder e `feed/me/p = null` (sem conexão: só esconder). Também para autor bloqueado ou com marcador.
+
+**Leituras:**
+- **A34 Novidades:** `feed/me` `orderByChild('createdAt')` `limitToLast(20)` (+ `endAt(cursor, key)` `limitToLast(21)`); depois `get(posts/{a}/{p})` das 20 (texto, contadores, `photo.width/height` para reservar o espaço) e, para as com foto, `get(postPreviews/{a}/{p})` **sob demanda ao aparecer na tela**, guardada no cache do aparelho por `postId` (a prévia nunca muda, S-SOC-3). "Novas postagens": listener `feed/me` `orderByChild('createdAt')` `startAt(<horário do servidor da carga>)`; as novas só entram ao tocar no aviso.
+- **A35 Postagens do perfil:** `posts/{x}` `orderByChild('createdAt')` `limitToLast(20)`, mesma paginação; prévias como em A34.
+- **A36 Foto completa:** `get(postPhotos/{a}/{p})` ao tocar, cache por `postId` (como BR-ATT-010).
+- **A37 Número de fotos:** listener `photoCounts/me` (só o dono; ausente = 0).
+- Listener só na postagem aberta (`posts/{a}/{p}`) para contadores ao vivo; nas listas, valores da página (sem listener por item).
+
+### STEP-SOC-05 — Curtidas
+
+**W40 — Curtir / W41 — Descurtir** (FR-SOC-010)
+```
+// curtir                                                          // descurtir
+likes/a/p/me = { authorName: name(me), createdAt: TS }              likes/a/p/me = null
+posts/a/p/likeCount = INC(1)                                        posts/a/p/likeCount = INC(-1)
+socialOut/me/likes/p = { postAuthorUid: a }                         socialOut/me/likes/p = null
+```
+- Toques rápidos: o botão muda na hora; o app mantém **uma** gravação em andamento e, quando ela termina, grava de novo só se o estado desejado (último toque) for diferente do confirmado. Negado → reler `likes/a/p/me` e `posts/a/p`; postagem apagada → "Este conteúdo não existe mais." e só `socialOut/me/likes/p = null` (se houver).
+- **A38:** "eu curti?" = `get(likes/a/p/me)` por postagem da página (~60 B), ou o `socialOut/me/likes` inteiro uma vez por sessão (mais barato com muitas postagens; escolha do MOB). Lista de quem curtiu: `get(likes/a/p)` ao tocar no número (esconde bloqueados, S-SOC-8).
+
+### STEP-SOC-06 — Comentários
+
+**W42 — Comentar** (FR-SOC-011; `id = push(ref(db, 'comments/' + a + '/' + p)).key`)
+```
+comments/a/p/id          = { authorUid: me, authorName: name(me), text, createdAt: TS }
+posts/a/p/commentCount   = INC(1)
+posts/a/p/lastCommentId  = id
+posts/a/p/lastCommentAt  = TS
+socialRate/me/comment    = { at: TS, id }
+socialOut/me/comments/id = { postAuthorUid: a, postId: p }
+```
+Negado: < 5 s → "Aguarde alguns segundos para comentar de novo."; `get(posts/a/p)` nulo → "Esta postagem não existe mais."; senão erro genérico.
+
+**W43 — Apagar comentário** (FR-SOC-012; autor do comentário ou dono da postagem)
+```
+comments/a/p/id = null
+posts/a/p/commentCount = INC(-1)
+posts/a/p/lastRemovedCommentId = id
+socialOut/me/comments/id = null           // só se eu sou o autor
+```
+Corrida dono × autor (§9): o segundo é negado → `get(comments/a/p/id)` nulo → sucesso silencioso (o autor apaga só a sua entrada de `socialOut`, aceita porque o comentário não existe).
+
+**Leituras (A39; aviso A40):** `comments/a/p` `orderByChild('createdAt')` `limitToFirst(30)`; "Ver mais comentários": `startAt(cursorCreatedAt, cursorKey)` `limitToFirst(31)`, descartando a repetida. Aviso ao dono: listener `posts/me` `orderByChild('lastCommentAt')` `limitToLast(1)`; quando `lastCommentId` muda depois da carga, `get(comments/me/{p}/{lastCommentId})` e faixa se o autor não é bloqueado e não sou eu.
+
+### STEP-SOC-07 — Fotos
+
+Sem gravação. **A41:** `postPreviews/{x}` `orderByChild('createdAt')` `limitToLast(12)` (+ `endAt` `limitToLast(13)`), cache por `postId`; tela cheia A36; atalho `get(posts/{x}/{p})`.
+
+### STEP-SOC-08 — Visitantes
+
+**W44 — Registrar visita** (FR-SOC-014; ao abrir o perfil social de um contato, só se `visitSettings/me/shareVisits === true`)
+```
+// antes: get(visits/o/me); grava só se não existe ou visitedAt <= agoraDoServidor - 3.600.000
+visits/o/me               = { visitedAt: TS }
+socialOut/me/visits/o     = true
+```
+Negado (o dono não compartilha, ou corrida na hora) → ignorar em silêncio, sem mensagem.
+
+**W45 — Ligar** (depois da confirmação com o texto da FR-SOC-014): `visitSettings/me = { shareVisits: true, updatedAt: TS }`.
+
+**W46 — Desligar** ("Visitas apagadas."; antes: `get(socialOut/me/visits)`)
+```
+visitSettings/me = { shareVisits: false, updatedAt: TS }
+visits/me = null
+visits/{o}/me = null ; socialOut/me/visits/{o} = null                 // cada o
+```
+Negado (uma visita nova chegou entre a leitura e a gravação) → reler e repetir uma vez.
+
+**W47 — Limpeza (30 dias, BR-SOC-010).** Sem TTL no RTDB:
+- Dono, **a cada abertura do app** (se compartilha) e ao abrir a lista: `visits/me` `orderByChild('visitedAt')` `endAt(agora − 30 dias)` → cada uma `= null`; também as de não contatos, bloqueados e marcados.
+- Visitante, uma vez por dia: para cada `o` em `socialOut/me/visits`, `get(visits/o/me)`; mais de 30 dias → `visits/o/me = null` + `socialOut/me/visits/o = null`; inexistente → só a entrada.
+
+**A42 Visitantes:** `visits/me` `orderByChild('visitedAt')` `limitToLast(20)`, filtrando no app as de mais de 30 dias (e apagando, W47).
+
+### STEP-SOC-09 — Denúncia
+
+**W48 — Denunciar** (FR-SOC-015; `rid = push(ref(db, 'reports/' + a)).key`; `k = tipo + '_' + id do conteúdo`)
+```
+// W9 inteiro (bloquear a, 7 linhas), se blocks/me/a ainda não existe
+reports/a/rid       = { contentType, reason, createdAt: TS }                                   // o que fica (Q-SOC-1 = C)
+reportCopies/a/rid  = { reporterUid: me, contentId, ownerUid, postId?, text?, preview? }       // o que a exclusão de conta apaga; text/preview = cópia exata do atual
+socialOut/me/reports/k = { authorUid: a, reportId: rid }
+```
+Q-SOC-1 = C (2026-12-29): a denúncia é gravada em duas metades com a mesma chave (rules-design §38.2); nenhuma é lida pelo app nem apagada fora do W30.
+`contentId`: recado = id do recado; depoimento = uid do autor; postagem = `postId`; comentário = id do comentário (+ `postId`). `ownerUid`: dono do perfil (recado, depoimento) ou da postagem (postagem, comentário). Negado com `socialOut/me/reports/k` existente → "Denúncia enviada." (já denunciado). Mensagens finais na FR-SOC-015.
+
+### Exclusão de conta — parte social do W30 (BR-SOC-014, FR-SOC-017)
+
+Cada passo SOC acrescenta as suas linhas ao W30 e ao `.validate` do marcador (rules-design §39.1), no mesmo PR.
+
+**Antes (passo 2 do fluxo do W30, leituras com `get`):** `socialOut/me` inteiro; para cada curtida `p` em `socialOut/me/likes` com `a ≠ me`: `get(likes/a/p/me)`; para cada comentário `id` com `a ≠ me`: `get(comments/a/p/id)` (o autor lê o próprio por id; comentário existente ⇒ postagem existe).
+
+```
+// listas próprias (nó inteiro; a regra exige o marcador)
+socialProfiles/me = null                                                                 // SOC-01
+scraps/me = null ; socialRate/me = null                                                  // SOC-02
+testimonialsPending/me = null ; testimonialsApproved/me = null                           // SOC-03
+posts/me = null ; postPhotos/me = null ; postPreviews/me = null ; photoCounts/me = null ; feed/me = null   // SOC-04
+likes/me = null                                                                          // SOC-05
+comments/me = null                                                                       // SOC-06
+visitSettings/me = null ; visits/me = null                                               // SOC-08
+// o que eu escrevi nos outros (cada entrada de socialOut/me; o nó some quando a última sai)
+scraps/{o}/{id} = null ; socialOut/me/scraps/{id} = null                                 // SOC-02
+testimonialsPending/{o}/me = null ; testimonialsApproved/{o}/me = null ; socialOut/me/testimonials/{o} = null   // SOC-03
+likes/{a}/{p}/me = null ; posts/{a}/{p}/likeCount = INC(-1) ; socialOut/me/likes/{p} = null                    // SOC-05; contador só se o get achou a curtida
+comments/{a}/{p}/{id} = null ; posts/{a}/{p}/commentCount = INC(-k) ; socialOut/me/comments/{id} = null       // SOC-06; k = meus comentários existentes em (a,p)
+visits/{o}/me = null ; socialOut/me/visits/{o} = null                                    // SOC-08
+reportCopies/me = null                                                                   // SOC-09, como denunciado (nó inteiro, sem ler)
+reportCopies/{a}/{id} = null ; socialOut/me/reports/{k} = null                           // SOC-09, como denunciante; reports/{a}/{id} fica (tipo, motivo, data)
+```
+- **Itens nas minhas próprias postagens** (`a === me`: curtida ou comentário meu na minha postagem): **não** incluir `likes/me/p/me`, `comments/me/p/id` nem `posts/me/p/*` (o `update()` do SDK recusa um caminho dentro de outro da mesma operação, `likes/me = null`); só a entrada `socialOut/me/…` `= null` (aceita: o conteúdo não existe no estado novo).
+- **Não incluídos** (BR-SOC-014): `feed/{c}/{p}` das minhas postagens nos contatos (escondidos pela postagem inexistente e limpos pelo W49) e as entradas `socialOut/{x}` de quem curtiu, comentou ou escreveu no meu perfil (soltas, inofensivas).
+- **Tamanho:** listas próprias ~15 caminhos + 2 por item escrito nos outros + 1 contador por postagem alheia. Exemplo pesado (2.000 recados, 3.000 comentários em 1.500 postagens, 5.000 curtidas, 100 depoimentos, 200 visitas escritos): ~27 mil caminhos, ~2,7 MB, mais os 2.531 do W30 atual com 500 contatos. Abaixo dos 16 MB do SDK; tempo não medido (V14).
+- **Negado:** corrida (curtida ou comentário apagado, postagem apagada entre as leituras e a gravação) → reler e repetir **uma vez**, como no W30 atual.
+
+### Exportação — parte social do W31 (BR-SOC-015, FR-SOC-017)
+
+Tudo com `get`, depois das leituras atuais do W31:
+```
+socialProfiles/me
+posts/me  orderByChild('createdAt') limitToLast(50) + endAt(cursor, key) até vir menos de 50     // texto, data, likeCount, commentCount
+postPreviews/me/{p}  por id, só as com foto                                                     // "mesmo tratamento das imagens do chat": a prévia, nunca postPhotos
+scraps/me  mesma paginação ; testimonialsPending/me ; testimonialsApproved/me                    // recebidos
+socialOut/me  → por id: scraps/{o}/{id}, comments/{a}/{p}/{id}, testimonialsPending/{o}/me, testimonialsApproved/{o}/me, visits/{o}/me   // escritos e visitas feitas (inexistente = pular)
+visitSettings/me
+```
+- Nomes (Q-DM-15 = A, sem uid): autor dos recebidos = `publicProfiles` se contato, senão `authorName`; marcador → "Usuário excluído". Dono do perfil ou da postagem onde escrevi = `publicProfiles` se contato, senão o nome do resumo 1:1 (`conversations/me/c/name`), senão o texto genérico do UI (ver BA-SOC-3 no README §12).
+- Curtidas, visitas recebidas e denúncias não entram (não estão na FR-SOC-017).

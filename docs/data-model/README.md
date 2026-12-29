@@ -1,6 +1,7 @@
 # Teams — modelo de dados (Realtime Database)
 
 > Responsável: `data-architect-nosql-senior`. Atualizado em 2026-12-28.
+> **Fase 5 — DM-15 (2026-12-28, desenho; só documento: não aplicado em `database.rules.json` nem executado no emulador):** área social ([social](../requirements/social/README.md)). Nós novos `socialProfiles`, `scraps`, `testimonialsPending`, `testimonialsApproved`, `posts`, `postPhotos`, `postPreviews`, `photoCounts`, `feed`, `likes`, `comments`, `visitSettings`, `visits`, `reports`, `reportCopies` e os auxiliares `socialOut` (o que eu escrevi nos outros) e `socialRate` (intervalos). **Novidades por fan-out na escrita (S-SOC-4 vale).** Contadores exatos presos por regra; o marcador `deletedUsers` passa a exigir todo o conteúdo social ausente, inclusive o escrito nos outros (BR-SOC-014). Um bloco por passo (SOC-01..09; SOC-07 sem regra). Regras em [rules-design](rules-design.md) §29–§39, escritas em [write-sets](write-sets.md) "Área social" (W32–W49, W30/W31 ampliados), testes em [rules-tests](rules-tests.md) §13. Premissas novas V11–V15 a provar. **Atualização de 2026-12-29 (resposta do usuário: "todas recomendadas"):** Q-SOC-1 = C, a denúncia fica depois da exclusão de qualquer das duas contas só com tipo, motivo e data: `reports` passa a guardar só esses três campos e `reportCopies` guarda denunciante, dono, ids do conteúdo e a cópia, apagada no W30 dos dois lados ([rules-design](rules-design.md) §38.2–§38.3); Q-DM-16 = A, Q-DM-17 = A, Q-DM-18 = A (§12). Sem perguntas abertas no DM-15. Afetados: §2, §3.4, §4, §5.2, §6, §7, §8, §11 (passo 15), §12.
 > **2026-12-28 — STEP-REQ-02 cancelado** (decisão do usuário; contact-requests: FR-REQ-006, BR-REQ-005, 007 e 009): sem expiração de pedidos em 30 dias, sem intervalo de 7 dias após a recusa e sem `declinedRequests`. Desenho e testes retirados ([rules-design](rules-design.md) §4.1, [write-sets](write-sets.md) W5/W7, [rules-tests](rules-tests.md) §12); `database.rules.json` não tem `declinedRequests` (conferido). As menções a "adiado" nas revisões e no §11 abaixo são registro histórico.
 > **Fase 4 — DM-14 (2026-12-27, desenho; validado num rascunho fora do repositório, não aplicado em `database.rules.json` nem publicado):** exclusão de conta em três passos ([rules-design](rules-design.md) §25–§28, [write-sets](write-sets.md) "Exclusão de conta", [rules-tests](rules-tests.md) §11). **STEP-DEL-01:** `deletedUsers/{uid}` legível por qualquer logado vivo (N-DEL-2) e `«ALIVE»` nos 19 `.read`: o uid marcado só lê o próprio marcador (BR-DEL-011). **STEP-DEL-02:** o próprio grava o marcador só se, no estado novo, perfil, índice de e-mail e as 9 listas próprias não existem; listas próprias apagadas pelo nó pai só com o marcador; anonimização dos resumos 1:1 dos outros mesmo com bloqueio e mesmo se o resumo não existe (V8); `typing/{c}/me` entra no W30 (N-DEL-1); saída dos grupos e promoção do mais antigo já aceitas sem mensagem de sistema. **STEP-DEL-03:** sem mudança de regras. Sem índice novo, sem migração. No rascunho: a suíte atual passa (exceto o teste "fechado até a fase 4", que muda) e 22 testes de sonda do W30 passam (500 contatos: 2.531 caminhos). Premissas V8–V10 confirmadas (§10.1). Q-DM-14 = A e Q-DM-15 = A (usuário, 2026-12-27; §12), sem mudança de regra. Afetados: §2, §3.1, §4, §5, §8, §10.1, §11 (passo 14), §12.
 > **Onda 16 (2026-12-26, desenho; validado num rascunho fora do repositório: 452 testes atuais + 25 de sonda passam; não aplicado em `database.rules.json`):** **STEP-GRP-05** sem mudança de regra (W21, W22, W24, W25 já aceitos; [rules-design](rules-design.md) §24). **STEP-MSG-03** (W15, V7 confirmada no rascunho): apagar para todos só `text`/`image` do autor, até 60 min, se ainda pode enviar (BR-MSG-013); a mensagem fica só com `senderUid`, `type`, `createdAt`, `deletedAt`; imagem exige o anexo apagado na mesma operação e vice-versa; a prévia `deleted` é obrigatória no meu resumo e no do outro (1:1) quando apontam para a mensagem (§22). **STEP-PRS-03** (W17 completo): nó `chatReads/{chatId}/{uid}/lastReadAt` (servidor), lido por id pelos participantes com as duas preferências ligadas; `privacySettings` **não muda** (a negação da leitura de `chatReads` já diz ao grupo que alguém desligou, BR-PRS-006) (§23). Ordem: MSG-03 e PRS-03 em paralelo, merge MSG-03 primeiro (§21). **Q-DM-11 = B, Q-DM-12 = A, Q-DM-13 = A** (usuário, 2026-12-26; §12). Onda 15 publicada (conferido em 2026-12-26, §21).
@@ -19,7 +20,7 @@
 > **Revisão de 2026-12-17 (DM-8, STEP-CON-02):** desenho de `blocks` fechado e conferido contra o código atual: entrada imutável, `«BLOCK_CLEAN»` (o bloqueio exige contato e pedidos apagados na mesma operação), bloqueio também no resumo da conversa do outro (`«NO_BLOCK_OWNER»`), mudanças exatas de `database.rules.json` ([rules-design](rules-design.md) §12) e testes a acrescentar ([rules-tests](rules-tests.md) §4.1), validados num rascunho no emulador. Afetados: §2 (A10), §3.1, §4, §11 (passo 8), §12 (Q-DM-2 e Q-DM-3, resolvidas no mesmo dia: Q-CON-3 = A, Q-CON-4 = A; e Q-CON-5 = A).
 > **Revisão de 2026-12-14 (decisões do usuário):** expiração de 30 dias e intervalo de 7 dias após recusa adiados (STEP-REQ-02, backlog; `declinedRequests` adiado); Q-REQ-2 = B (recusar apaga o pedido dos dois lados), Q-REQ-3 = A (some em silêncio), Q-CON-2 = B (bloquear apaga o `sentRequests` do bloqueado; substitui a BA-7 = A), Q-REQ-1 = A mantida. Afetados: A6/A7, §3.1, §4, §5, §7, §9, §11 (DM-7, DM-8), §12 e os três documentos de apoio.
 > Base: `docs/requirements/` (16 funcionalidades aprovadas, incluindo a rodada 1 das questões do design: BR-ATT-006, FR-GRP-006/BR-GRP-008, BR-GRP-009, BR-REQ-010, BR-CON-006).
-> Status: **desenho revisado; decisões do analista aplicadas (§12, todas resolvidas)**. Fase 1, passos 0 e 1 (DM-0/DM-1, STEP-GRP-01) feitos em 2026-12-10: premissas V1–V4 confirmadas e V6 substituída por igualdade no emulador (§10.1); macro `«ALIVE»` aplicada em `database.rules.json`. V5 e V7 ficam para a fase 3.
+> Status: **desenho revisado; decisões do analista aplicadas (§12, todas resolvidas)**. Fase 1, passos 0 e 1 (DM-0/DM-1, STEP-GRP-01) feitos em 2026-12-10: premissas V1–V4 confirmadas e V6 substituída por igualdade no emulador (§10.1); macro `«ALIVE»` aplicada em `database.rules.json`. V5 e V7 ficam para a fase 3. Fase 5 (DM-15): Q-DM-16 a Q-DM-18 resolvidas em 2026-12-29; premissas V11–V15 a provar.
 
 Documentos desta pasta:
 
@@ -95,6 +96,20 @@ Legenda: L = leitura, E = escrita. "Atômica" = um único `update()` multi-camin
 | A28 | Exportar meus dados (L) | Só leituras atuais: listas próprias, `hiddenMessages/me`, páginas de 100 de `messages` (A12/A13), nomes; sem `attachments` ([write-sets](write-sets.md) W31) | FR-DEL-003, BR-DEL-014 |
 | A29 | Busca (L) | Local, sobre dados já carregados; nada no banco | BR-SRC-004 |
 | A30 | Avisos no app (L) | Eventos dos listeners já ativos (A6, A8, A11) | FR-PSH-001/002 |
+| A31 | Perfil rico (L/E) | `socialProfiles/{x}` (listener com o perfil aberto); E: W32 | FR-SOC-001/002, BR-SOC-001/002 |
+| A32 | Recados (L/E) | `scraps/{o}` `orderByChild('createdAt')` `limitToLast(20)` + `endAt`; E: W33/W34 | FR-SOC-003/004, BR-SOC-003 |
+| A33 | Depoimentos (L/E) | Dono: `testimonialsPending/me` (lista; número da aba). Contatos: `testimonialsApproved/{o}` (lista). Autor: os dois por id. E: W35–W37 | FR-SOC-005/006, BR-SOC-004, S-SOC-9 |
+| A34 | Novidades (L) | `feed/me` `orderByChild('createdAt')` `limitToLast(20)` (fan-out, D-SOC-1) + `get(posts/{a}/{p})` + prévia por id sob demanda, com cache por `postId`; "Novas postagens" por `startAt` | FR-SOC-008, BR-SOC-006 |
+| A35 | Postagens do perfil (L) | `posts/{x}` `orderByChild('createdAt')` `limitToLast(20)` + `endAt` | FR-SOC-007/008 |
+| A36 | Foto completa (L) | `get(postPhotos/{a}/{p})` ao tocar, cache | FR-SOC-008/013 |
+| A37 | Publicar / apagar postagem (E/L) | W38 (postagem + foto + prévia + contador + fan-out), W39; número de fotos: listener `photoCounts/me` | FR-SOC-007/009, BR-SOC-005 |
+| A38 | Curtir (L/E) | `likes/{a}/{p}` (lista inteira ao tocar no número); E: W40/W41 com `likeCount` | FR-SOC-010, BR-SOC-007 |
+| A39 | Comentários (L/E) | `comments/{a}/{p}` `orderByChild('createdAt')` `limitToFirst(30)` + `startAt`; E: W42/W43 | FR-SOC-011/012, BR-SOC-008 |
+| A40 | Avisos sociais (L) | `scraps/me` `limitToLast(1)`, `testimonialsPending/me`, `posts/me` `orderByChild('lastCommentAt')` `limitToLast(1)` | FR-SOC-016, BR-SOC-013 |
+| A41 | Fotos (álbum) (L) | `postPreviews/{x}` `orderByChild('createdAt')` `limitToLast(12)` | FR-SOC-013, BR-SOC-009 |
+| A42 | Visitas (L/E) | `visits/me` `orderByChild('visitedAt')` `limitToLast(20)`; E: W44–W47; preferência `visitSettings/me` | FR-SOC-014, BR-SOC-010 |
+| A43 | Denunciar (E) | W48 (W9 + `reports` + `reportCopies` + `socialOut`); sem leitura no app | FR-SOC-015, BR-SOC-011 |
+| A44 | Exclusão e exportação sociais | W30 e W31 ampliados (`socialOut/me` + listas próprias) | FR-SOC-017, BR-SOC-014/015 |
 
 ---
 
@@ -134,6 +149,23 @@ const JpegDataUrl = (max: number) =>
 | `typing/{chatId}/{uid}` | `startedAt: ServerTime`, `updatedAt: ServerTime` | todos | dono, se pode enviar no chat; o dono apaga sempre | participantes 1:1; membros ativos do grupo | Efêmero (`onDisconnect().remove()`, envio, parar). Sem `createdAt`: `startedAt` é o carimbo de início (S-PRS-3). STEP-PRS-02. |
 | `privacySettings/{uid}` | `showPresence: z.boolean()`, `showReadReceipts: z.boolean()`, `updatedAt: ServerTime` | todos | dono (nó inteiro, W28) | dono; contatos nos dois lados | Ausente = tudo ligado (S-PRS-1); a regra trata ausente como ligado (`!== false`). No PRS-01 o app grava `showReadReceipts` com o valor atual (ausente = `true`). Sem `createdAt` (mesmo padrão de `publicProfiles`). **Implementado (STEP-PRS-01).** **PRS-03 (2026-12-26): leitura sem mudança.** Membros de grupo não contatos não leem `privacySettings`: a regra de `chatReads` lê a preferência por eles e nega a leitura quando alguém desligou (BR-PRS-006; [rules-design](rules-design.md) §23.1 R1). Nem leitura aberta a qualquer logado, nem cópia em `chatMembers`. |
 | `deletedUsers/{uid}` | `deletedAt: ServerTime` | todos | o próprio, uma vez, só na operação que apaga perfil, índice de e-mail e as listas próprias (STEP-DEL-02) | qualquer logado sem marcador, por id; o marcado só o próprio (STEP-DEL-01) | Marcador permanente; só o uid (pseudônimo). Nunca apagado. Zod: `DeletedUserSchema = z.object({ deletedAt: ServerTime })`. |
+| `socialProfiles/{uid}` | `aboutMe?: Text(500)`, `mood?: Text(60)`, `interests?: Text(200)`, `updatedAt` | updatedAt | dono | dono, contatos mútuos sem bloqueio («SOC_VIEW») | SOC-01. Fase 5 (§3.4). |
+| `scraps/{ownerUid}/{scrapId}` | `authorUid`, `authorName: Name`, `text: Text(500)`, `createdAt` | todos | contato cria (não no próprio); dono e autor apagam | «SOC_VIEW(dono)» (consulta ≤ 50); autor, por id | SOC-02. Imutável (S-SOC-2). |
+| `testimonialsPending/{ownerUid}/{authorUid}` | `authorName`, `text: Text(1000)`, `createdAt`, `updatedAt`, `wasApproved?: true` | menos wasApproved | autor (contato) cria/edita; dono e autor apagam | dono (lista); autor (por id) | SOC-03. `wasApproved` = "Editado" do design. |
+| `testimonialsApproved/{ownerUid}/{authorUid}` | `authorName`, `text`, `createdAt`, `updatedAt`, `approvedAt` | todos | dono (mover do pendente); dono e autor apagam | «SOC_VIEW(dono)»; autor por id | SOC-03. Cópia exata do pendente aprovado. |
+| `posts/{uid}/{postId}` | `text?: Text(1000)`, `photo?: { width, height }`, `createdAt`, `likeCount`, `commentCount`, `lastCommentId?`, `lastCommentAt?`, `lastRemovedCommentId?` | createdAt, contadores | autor cria e apaga; contadores e `lastComment*` por quem curte/comenta | «SOC_VIEW(autor)» | SOC-04 (contadores: SOC-05/06). Imutável (S-SOC-3). |
+| `postPhotos/{uid}/{postId}` | `JpegDataUrl(200000)` | — | autor, com a postagem | «SOC_VIEW», só por id | SOC-04. Foto completa. |
+| `postPreviews/{uid}/{postId}` | `image: JpegDataUrl(54639)`, `createdAt` | todos | autor, com a foto | «SOC_VIEW» (consulta ≤ 24 e por id) | SOC-04. Prévia e álbum (SOC-07). |
+| `photoCounts/{uid}` | `count: 0–50`, `lastPostId`, `updatedAt` | todos | dono, só junto com a foto | dono | SOC-04. Contador exato. |
+| `feed/{readerUid}/{postId}` | `authorUid`, `createdAt` | todos | autor da postagem, na publicação; leitor apaga | leitor | SOC-04. Fan-out (D-SOC-1). |
+| `likes/{postAuthorUid}/{postId}/{uid}` | `authorName`, `createdAt` | todos | quem curte (cria/apaga); autor da postagem apaga tudo com a postagem | «SOC_VIEW(autor)»; quem curtiu, por id | SOC-05. |
+| `comments/{postAuthorUid}/{postId}/{commentId}` | `authorUid`, `authorName`, `text: Text(500)`, `createdAt` | todos | quem vê a postagem cria; autor e dono da postagem apagam | «SOC_VIEW(autor)» (consulta `limitToFirst` ≤ 50); autor do comentário por id | SOC-06. Imutável. |
+| `visitSettings/{uid}` | `shareVisits: boolean`, `updatedAt` | todos | dono | dono | SOC-08. Ausente = desligado. |
+| `visits/{ownerUid}/{visitorUid}` | `visitedAt` | todos | visitante (recíproco, 1/h); dono e visitante apagam | dono (se compartilha); visitante, por id | SOC-08. 30 dias (W47). |
+| `reports/{authorUid}/{reportId}` | `contentType`, `reason`, `createdAt` | todos | denunciante, uma vez, junto com `reportCopies`; nunca apagado pelo app | ninguém (console) | SOC-09. O que fica depois da exclusão de qualquer das contas (Q-SOC-1 = C). |
+| `reportCopies/{authorUid}/{reportId}` | `reporterUid`, `contentId`, `ownerUid`, `postId?`, `text?`, `preview?` | menos `postId`, `text`, `preview` | denunciante, com a denúncia; apagado no W30 do denunciado (nó inteiro) ou do denunciante (por id) | ninguém (console) | SOC-09. Cópia igual ao conteúdo real; tudo o que identifica alguém fica aqui (Q-SOC-1 = C). |
+| `socialOut/{uid}/{scraps\|testimonials\|likes\|comments\|visits\|reports}/{id}` | aponta para o conteúdo (`ownerUid`, `postAuthorUid`, `postId`, `true`, `{ authorUid, reportId }`) | — | dono, só junto com o conteúdo; apaga só com o conteúdo fora | dono | Índice "o que eu escrevi" (D-SOC-3): W30 e exportação. |
+| `socialRate/{uid}/{scrap\|post\|comment}` | `at: ServerTime`, `id` | todos | dono, junto com o item; apagar só no W30 | dono | Intervalos 10 s / 30 s / 5 s. |
 
 ### 3.2 Documentos principais
 
@@ -223,6 +255,57 @@ erDiagram
   chatReads }o--|| messages : "lastReadAt x createdAt"
 ```
 
+### 3.4 Área social (fase 5, DM-15)
+
+```ts
+const Text = (max: number) => z.string().trim().min(1).max(max);   // UTF-16, L-DLV-4
+const SocialProfileSchema = z.object({ aboutMe: Text(500).optional(), mood: Text(60).optional(), interests: Text(200).optional(), updatedAt: ServerTime });
+const ScrapSchema = z.object({ authorUid: Uid, authorName: Name, text: Text(500), createdAt: ServerTime });
+const TestimonialSchema = z.object({ authorName: Name, text: Text(1000), createdAt: ServerTime, updatedAt: ServerTime,
+  approvedAt: ServerTime.optional(),            // só em testimonialsApproved
+  wasApproved: z.literal(true).optional() });   // só em testimonialsPending
+const PostSchema = z.object({ text: Text(1000).optional(),
+  photo: z.object({ width: z.number().int().min(1).max(1024), height: z.number().int().min(1).max(1024) }).optional(),
+  createdAt: ServerTime, likeCount: z.number().int().nonnegative(), commentCount: z.number().int().nonnegative(),
+  lastCommentId: PushId.optional(), lastCommentAt: ServerTime.optional(), lastRemovedCommentId: PushId.optional() });
+const PostPreviewSchema = z.object({ image: JpegDataUrl(54639), createdAt: ServerTime });
+const PostPhotoSchema = JpegDataUrl(200000);
+const PhotoCountSchema = z.object({ count: z.number().int().min(0).max(50), lastPostId: PushId, updatedAt: ServerTime });
+const FeedEntrySchema = z.object({ authorUid: Uid, createdAt: ServerTime });
+const LikeSchema = z.object({ authorName: Name, createdAt: ServerTime });
+const CommentSchema = ScrapSchema;
+const VisitSettingsSchema = z.object({ shareVisits: z.boolean(), updatedAt: ServerTime });
+const VisitSchema = z.object({ visitedAt: ServerTime });
+const ReportSchema = z.object({ reporterUid: Uid, contentType: z.enum(['scrap','testimonial','post','comment']), contentId: z.string().min(1).max(128),
+  ownerUid: Uid, postId: PushId.optional(), reason: z.enum(['harassment','inappropriate','spam','other']), createdAt: ServerTime });   // só gravado
+```
+
+Exemplo (postagem com foto e um comentário):
+
+```json
+{ "posts": { "uidAna": { "-OK1…": { "text": "Praia hoje", "photo": { "width": 1024, "height": 768 },
+    "createdAt": 1798400000000, "likeCount": 3, "commentCount": 1, "lastCommentId": "-OK2…", "lastCommentAt": 1798400100000 } } },
+  "postPreviews": { "uidAna": { "-OK1…": { "image": "data:image/jpeg;base64,/9j/…", "createdAt": 1798400000000 } } },
+  "comments": { "uidAna": { "-OK1…": { "-OK2…": { "authorUid": "uidBruno", "authorName": "Bruno", "text": "Que foto linda!", "createdAt": 1798400100000 } } } },
+  "feed": { "uidCarla": { "-OK1…": { "authorUid": "uidAna", "createdAt": 1798400000000 } } },
+  "socialOut": { "uidBruno": { "comments": { "-OK2…": { "postAuthorUid": "uidAna", "postId": "-OK1…" } } } } }
+```
+
+```mermaid
+erDiagram
+  posts ||--o| postPhotos : "mesmo postId"
+  posts ||--o| postPreviews : "mesmo postId"
+  posts ||--o{ likes : "likes/{autor}/{postId}"
+  posts ||--o{ comments : "comments/{autor}/{postId}"
+  posts ||--o{ feed : "fan-out na publicação"
+  photoCounts ||--o{ postPhotos : "count = nº de fotos"
+  socialOut ||--o{ scraps : "o que escrevi"
+  socialOut ||--o{ comments : "o que escrevi"
+  testimonialsPending ||--o| testimonialsApproved : "mover ao aprovar"
+```
+
+Decisões D-SOC-1 a D-SOC-13 em [rules-design](rules-design.md) §29.1.
+
 ---
 
 ## 4. Classificação dos dados
@@ -238,6 +321,13 @@ erDiagram
 | Bloqueios | `blocks` | Pessoal, sensível socialmente | Só o dono lê. O bloqueio não é anunciado ao bloqueado, mas pode ser percebido quando ele tenta reenviar um pedido (S-CON-1, BR-CON-007). Para o bloqueado, o W9 é igual a uma recusa (W5) + remoção (W8): o histórico continua legível (as regras de leitura de `messages` não olham `blocks`) e a rejeição do reenvio usa a mensagem neutra, a mesma de outras rejeições não explicáveis ([rules-design](rules-design.md) §5). A recusa é visível ao remetente: o pedido some dos "Enviados" dele, em silêncio (Q-REQ-2 = B, Q-REQ-3 = A). Base legal: legítimo interesse (segurança do usuário); retenção até desbloquear ou até a limpeza tardia da fase 4. |
 | Marcador de exclusão | `deletedUsers/{uid}` | Pseudônimo (uid + horário) | Lido por id por qualquer logado vivo (sem lista); revela só que aquele uid foi excluído e quando. Necessário para mostrar "Usuário excluído" (Q13 = A). |
 | Senha | — | — | Nunca no banco (Firebase Auth). |
+| Perfil rico | `socialProfiles` | Pessoal; texto livre pode conter dado sensível que a própria pessoa escolhe contar (LGPD art. 11) | Só contatos mútuos sem bloqueio; mínimo (3 campos opcionais); apagado no W30; exportado. |
+| Recados, depoimentos, comentários | `scraps`, `testimonials*`, `comments` | Pessoal (do autor e sobre o dono) | Só contatos do dono; depoimento pendente só dono e autor; cópia do nome do autor (D-SOC-6). |
+| Fotos de postagens | `postPhotos`, `postPreviews`, cópia em `reportCopies` | Pessoal (imagem de pessoas) | Só contatos do autor; foto completa só por id; máximo 50 por pessoa. |
+| Curtidas, entradas de Novidades | `likes`, `feed` | Comportamental | Curtidas só para contatos do autor da postagem; feed só o leitor. |
+| Visitas | `visits`, `visitSettings` | Comportamental, sensível socialmente | Opt-in recíproco (LGPD art. 7º, I), só o dono lê os próprios visitantes, 30 dias, apagadas ao desligar. Base legal: consentimento. |
+| Denúncias | `reports`, `reportCopies` | Pessoal e sensível (quem denunciou quem) | Nenhuma leitura pelo app; só o dono do projeto no console. Base legal: legítimo interesse (segurança). Retenção (Q-SOC-1 = C): `reportCopies` até a exclusão de uma das duas contas (ou o console); `reports` (só tipo, motivo, data) até o dono do projeto apagar no console. |
+| Índices e intervalos | `socialOut`, `socialRate`, `photoCounts` | Técnico (ids e horários) | Só o dono. |
 
 - Criptografia: TLS do SDK em trânsito; criptografia em repouso do Google. Sem criptografia por campo (não há servidor para guardar chaves; ponta a ponta está fora do escopo).
 - Dados de teste: só contas falsas no emulador (`demo-teams`); nunca dados reais em seeds.
@@ -285,6 +375,21 @@ erDiagram
 - **Sem auditoria/histórico de alterações**: sem servidor, não há trilha confiável; a edição guarda só `editedAt` (BR-MSG-002, sem histórico visível).
 - **Backup**: o plano Spark **não tem backup automático**. Para o portfólio, o usuário pode exportar o JSON pelo console antes de mudanças grandes. Risco de perda aceito.
 
+### 5.2 Área social (fase 5, DM-15)
+
+| Dado | Exclusão pelo usuário | Na exclusão de conta (W30) | Retenção |
+|---|---|---|---|
+| Perfil rico | Esvaziar campos (W32) | Apagado (marcador exige) | Enquanto a conta existir |
+| Recados, depoimentos, comentários recebidos e escritos | Físico (dono ou autor); sem soft delete (D-SOC-8) | Recebidos: nó inteiro; escritos: um a um pelo `socialOut` (marcador exige `socialOut/me` ausente, então nada escrito sobra) | Idem |
+| Postagens, fotos, prévias, contador | Físico, com curtidas e comentários (W39) | Apagados | Idem |
+| Curtidas | Descurtir | As minhas nos outros, com o contador −1 | Idem |
+| Entradas de Novidades | O leitor apaga (W49) | `feed/me` apagado; as das minhas postagens nos contatos **não** (BR-SOC-014: escondidas e limpas aos poucos; só `authorUid` + horário) | Até a limpeza tardia |
+| Visitas | Desligar apaga feitas e recebidas (regra exige) | Apagadas, com a preferência | **30 dias**, por limpeza do app (W47); sem TTL no RTDB. Se nenhum dos dois apps abrir, a visita fica além de 30 dias (risco aceito, Q-DM-17 = A) |
+| Denúncias | Não | Q-SOC-1 = C: `reportCopies` apagado (denunciado: `reportCopies/me`; denunciante: cada cópia pelo `socialOut`); fica `reports/{a}/{id}` só com tipo, motivo e data (rules-design §38.3) | `reports` até o dono do projeto apagar no console (apagar também `reportCopies`) |
+| `socialRate`, `socialOut` | Não (técnicos) | Apagados | Enquanto a conta existir |
+| Nome copiado (`authorName`) | Some com o item | Some com o item (os itens que escrevi saem pelo `socialOut`) | Do item |
+| Caches de prévias e fotos no aparelho | Fora do banco; apagados com a limpeza local do W30 (S-DEL-6) e ao sair da conta | — | — |
+
 ---
 
 ## 6. Índices
@@ -294,6 +399,8 @@ erDiagram
 | `messages/$chatId` | `["createdAt"]` | A12/A13/A28. **Obrigatório**: sem ele o SDK baixa o chat inteiro e filtra no aparelho, e a regra de leitura do grupo depende de `orderByChild('createdAt')`. |
 
 Nenhum outro: as demais listas são lidas inteiras (pequenas, sob o uid do dono) e ordenadas no app.
+
+**Fase 5 (DM-15):** `scraps/$ownerUid` (`createdAt`), `testimonialsApproved/$ownerUid` (`approvedAt`), `posts/$uid` (`createdAt`, `lastCommentAt`), `postPreviews/$uid` (`createdAt`), `feed/$uid` (`createdAt`), `comments/$uid/$postId` (`createdAt`), `visits/$ownerUid` (`visitedAt`). Motivos em [rules-design](rules-design.md) §39.2.
 
 ---
 
@@ -311,6 +418,13 @@ Nenhum outro: as demais listas são lidas inteiras (pequenas, sob o uid do dono)
 | `chatMembers/{g}/{u}/name` | `users/{u}/name` (= `publicProfiles/{u}/name`) | Gravado ao adicionar (W20/W21) e pelo próprio membro na edição de perfil (W2, BR-PRF-006, só grupos ativos); apagado na exclusão (W30, todos os grupos). Em grupos de que saiu, fica com o nome da época (aceito). |
 | `conversations/{u}/{grupo}/name` de quem saiu | `chats/{grupo}/name` | Ninguém escreve no resumo de quem saiu; o próprio dono regrava a cópia ao abrir o chat quando difere (write-sets, "Leituras do grupo no app"). |
 | `messages/{g}/{m}/name` (`groupRenamed`) | — (registro do evento) | Imutável: é o valor do nome naquele momento, não uma cópia a sincronizar. |
+| `scraps`, `testimonials*`, `comments`, `likes` → `authorName` | `users/{autor}/name` (= `publicProfiles`) | Copiado na escrita (regra exige igualdade); **não** sincronizado no W2 (Q-DM-16 = A). O app mostra `publicProfiles` quando o autor é contato. |
+| `testimonialsApproved/{o}/{a}` | `testimonialsPending/{o}/{a}` no momento da aprovação | Cópia exata exigida pela regra; o pendente sai na mesma operação. |
+| `posts/{a}/{p}/likeCount`, `commentCount` | Filhos de `likes/{a}/{p}` e `comments/{a}/{p}` | Mesma operação, ±1 preso ao item que mudou (D-SOC-5); W30 do comentarista: `−k` (só descer, ≥ 0). |
+| `photoCounts/{u}/count` | Filhos de `postPhotos/{u}` | Mesma operação, ±1 preso ao `lastPostId`; exato. |
+| `feed/{r}/{p}` | `posts/{a}/{p}` | Criada só na publicação; apagada pelo autor ao apagar (contatos atuais) ou pelo leitor quando a postagem some ou fica ilegível (W49). |
+| `socialOut/{u}/…` | O conteúdo apontado | Criado com o conteúdo; pode ficar solto (inofensivo) quando o dono do perfil/postagem apaga; nunca o contrário. |
+| `reportCopies` (`text`, `preview`) | Conteúdo denunciado no momento | Cópia exata exigida pela regra; não sincronizada (é a prova); apagada na exclusão de qualquer das duas contas (Q-SOC-1 = C). |
 
 ---
 
@@ -335,6 +449,9 @@ Hipótese de uso de portfólio: 20 usuários, 10 contatos cada, 50 mensagens/dia
 - **Imagens (STEP-ATT-01):** a página do histórico traz só as miniaturas (até 6.000 caracteres cada); a imagem completa é lida por id (`get`, não listener) só ao tocar e fica na memória da sessão (BR-ATT-010), então tocar de novo não baixa outra vez. Sem persistência offline, cada abertura do app baixa de novo as miniaturas da página aberta. Cada W13 envia ~206 KB numa única operação.
 - Tamanho máximo de uma escrita (16 MB pelo SDK) e de um valor (10 MB) não são atingidos: a maior operação é a exclusão de conta (~5 caminhos por contato com conversa; 500 contatos = 2.531 caminhos, ~250 KB, aceito em ~0,6 s no emulador).
 - **Fase 4 (STEP-DEL-01/02):** marcadores lidos por id (~40 B por uid distinto por sessão) + 1 listener no próprio marcador e 1 no do chat 1:1 aberto: desprezível.
+- **Fase 5 (DM-15), armazenamento:** uma foto de postagem ocupa até ~200 KB (completa, base64) + ~55 KB (prévia) ≈ **255 KB**, não os 190 KB do §11 dos requisitos (o base64 aumenta 4/3 e o limite é em caracteres). 50 fotos = **~12,8 MB por pessoa**; 20 usuários no limite ≈ 255 MB; 50 pessoas ≈ 640 MB (não 475 MB), dividindo o 1 GB com as imagens do chat (BA-SOC-1). JPEG típico do app (~80–120 KB) dá ~150 KB por foto. Texto (recados, comentários, depoimentos ~0,6–1,2 KB; curtida + índice ~0,2 KB; entrada de feed ~80 B por contato) é desprezível no cenário de portfólio (< 20 MB/ano).
+- **Fase 5, escrita:** postagem com 500 contatos ≈ 505 caminhos, ~40 KB + imagens (≤ ~300 KB por operação). W30 ampliado: até ~27 mil caminhos (~2,7 MB) num usuário muito ativo (write-sets); abaixo dos 16 MB, tempo a medir (V14).
+- **Fase 5, download** (20 usuários, 10 contatos, 5 aberturas/dia, 2 postagens com foto por semana por pessoa): primeira página das Novidades = 20 entradas (~2 KB) + 20 postagens (~25 KB) + prévias. **Com cache das prévias por `postId` no aparelho (obrigatório; a prévia nunca muda):** só prévias novas, ~20/semana × 55 KB ≈ 1,1 MB/semana por pessoa → **~100 MB/mês**; fotos completas ao tocar (cache na sessão) ~5/dia × 200 KB → ~600 MB/mês; perfis, recados, comentários ~50 MB/mês. **Total social ≈ 0,75 GB/mês** (somado ao atual: ~2,5–3 GB de 10 GB). **Sem o cache das prévias:** 20 × 5 × 30 × ~1,1 MB ≈ **3,3 GB/mês** só nas Novidades. Exportação social: + até ~2,8 MB por pessoa (50 prévias).
 - **Exportação (STEP-DEL-03, BR-DEL-014):** download ≈ 250 B por mensagem de texto + ~6,3 KB por mensagem com imagem (a miniatura vem com a mensagem; a imagem completa não é lida), mais ~10–20% de protocolo. Exemplo da BR-DEL-014 (1.000 mensagens, 100 imagens): ~0,9 MB. Usuário pesado do cenário acima (um ano, ~20 mil textos e ~1.500 imagens visíveis): ~15 MB por exportação. **10 exportações desse tamanho por mês = 150 MB = 1,5% dos 10 GB.** O arquivo gerado fica maior que o download por causa do base64 das miniaturas (~6 KB cada: 1.000 imagens ≈ 6 MB, não 4 MB). Sem custo de armazenamento (o arquivo fica no aparelho). Risco só com uso repetido em contas muito grandes; o botão fica desabilitado durante a geração.
 
 ---
@@ -508,11 +625,24 @@ Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.
    - **STEP-DEL-03:** sem regra; W31 só leituras. Pode ser feito em paralelo ao DEL-02 (merge depois).
    - Zod (MOB): `DeletedUserSchema`; `ConversationSchema` já tem `name`/`email` opcionais (resumo anonimizado); `ChatMemberSchema.name` opcional.
 
+### Fase 5 (DM-15, área social; desenho de 2026-12-28)
+15. Um bloco de regras por passo, sempre com a sua linha no `.validate` do marcador, a sua parte do W30 e do W31 e o seu arquivo de testes ([rules-design](rules-design.md) §29). Regras e app do mesmo passo publicados juntos; cada passo só **acrescenta** nós, então o rollback é publicar as regras anteriores (os dados ficam sem tela e são apagados no W30 de quem tiver a versão nova; quem voltar à versão antiga com conteúdo social teria o W30 negado pelo marcador: no rollback, voltar também as linhas do marcador).
+   - **SOC-01:** `socialProfiles`; macros §30. Sonda V12.
+   - **SOC-02:** `scraps`, `socialOut` (ramo `scraps`), `socialRate` (`scrap`).
+   - **SOC-03:** `testimonialsPending`, `testimonialsApproved`, ramo `testimonials` (com `wasApproved`).
+   - **SOC-04:** `posts`, `postPhotos`, `postPreviews`, `photoCounts`, `feed`, `socialRate.post`. Sonda V14 (fan-out de 500 e W30 pesado). Cache de prévias obrigatório no app (§8).
+   - **SOC-05:** `likes`, `likeCount/.write`, ramo `likes`. Sonda V13.
+   - **SOC-06:** `comments`, campos `lastComment*` e `commentCount/.write`, ramo `comments`, `socialRate.comment`. Sonda V11.
+   - **SOC-07:** nada no banco.
+   - **SOC-08:** `visitSettings`, `visits`, ramo `visits` (pode vir antes do SOC-02; então cria `socialOut`).
+   - **SOC-09:** `reports` (tipo, motivo, data), `reportCopies` (vínculos e cópia), ramo `reports` de `socialOut`; marcador exige `reportCopies/me` ausente (Q-SOC-1 = C, rules-design §38.2–§38.3). Sonda V15 (e V12, chave calculada).
+   - Sem migração (só nós novos), sem dado antigo a tratar.
+
 ---
 
 ## 12. Decisões do analista sobre a revisão (resolvidas em 2026-12-10)
 
-Resolvidas pelo `business-analyst-senior` (registro em `docs/requirements/README.md` §9). Q-DM-2 e Q-DM-3 abertas e resolvidas em 2026-12-17 (afetam só o app do STEP-CON-02, não as regras). Q-DM-4 aberta e resolvida em 2026-12-18 (limite da foto, STEP-PRF-02). **Q-DM-5 a Q-DM-8 abertas e resolvidas em 2026-12-25 (STEP-GRP-03; "todas recomendadas": a, A, A, B).** **Q-DM-9 e Q-DM-10 abertas e resolvidas em 2026-12-26 (onda 15; A e A).** **Q-DM-11 a Q-DM-13 abertas e resolvidas em 2026-12-26 (onda 16; B, A, A).**
+Resolvidas pelo `business-analyst-senior` (registro em `docs/requirements/README.md` §9). Q-DM-2 e Q-DM-3 abertas e resolvidas em 2026-12-17 (afetam só o app do STEP-CON-02, não as regras). Q-DM-4 aberta e resolvida em 2026-12-18 (limite da foto, STEP-PRF-02). **Q-DM-5 a Q-DM-8 abertas e resolvidas em 2026-12-25 (STEP-GRP-03; "todas recomendadas": a, A, A, B).** **Q-DM-9 e Q-DM-10 abertas e resolvidas em 2026-12-26 (onda 15; A e A).** **Q-DM-11 a Q-DM-13 abertas e resolvidas em 2026-12-26 (onda 16; B, A, A).** **Q-DM-16 a Q-DM-18 abertas em 2026-12-28 e resolvidas em 2026-12-29 (fase 5, DM-15; "todas recomendadas": A, A, A); junto, Q-SOC-1 = C nos requisitos (rules-design §38.2–§38.3).**
 
 | ID | Tema | Decisão | Referência |
 |---|---|---|---|
@@ -549,3 +679,10 @@ Resolvidas pelo `business-analyst-senior` (registro em `docs/requirements/README
 | Q-DM-11 | **B** (resposta do usuário, 2026-12-26: "aceito recomendadas"). Era (STEP-PRS-03; privacidade): Confirmação de leitura em conversa **somente leitura** (1:1 com contato removido ou bloqueio; grupo de que saí ou fui removido). Os requisitos só dizem que o `lastReadAt` é lido "pelo outro participante". **(A)** a confirmação segue o histórico: quem participou continua vendo ✓✓ e o próprio `lastReadAt` continua sendo gravado (quem foi bloqueado veria quando o bloqueador lê). **(B, recomendada)** só em chat em que se pode enviar, como a presença: no bloqueio, remoção do contato ou saída do grupo, ninguém lê nem grava esse dado daí em diante; as mensagens antigas mostram só ✓ (ou nenhum sinal, a decidir pelo UI). | A: chave `«RR_GATE»` = participou; B: = `«CAN_SEND»` ([rules-design](rules-design.md) §23). Desenho e testes prontos para as duas. |
 | Q-DM-12 | **A** (resposta do usuário, 2026-12-26). Era (STEP-GRP-05): Remover um membro que **acabou** de sair ou foi removido por outro admin no mesmo instante (a regra nega a segunda remoção). O §9 de group-chats cobre adicionar quem já é membro e promover (S-GRP-1), não remover. **(A, recomendada)** sem efeito, sem erro; a lista é atualizada (mesmo padrão da S-GRP-1). **(B)** mostrar uma mensagem (texto do UI). | Só app ([write-sets](write-sets.md) "Corridas do STEP-GRP-05"). |
 | Q-DM-13 | **A** (resposta do usuário, 2026-12-26). Era (STEP-GRP-05): Mínimo de membros ao **remover**: a BR-GRP-001 diz 3 a 20, mas sair (STEP-GRP-04) já pode deixar o grupo com menos de 3. **(A, recomendada)** remover é permitido mesmo abaixo de 3 (igual a sair; o limite de 3 vale só na criação). **(B)** "Remover" fica indisponível quando o grupo ficaria com menos de 3 ativos. | Só app (BR-GRP-010; a regra não conta membros). |
+| Q-DM-16 | **A** (resposta do usuário, 2026-12-29: "todas recomendadas"): cópia do momento da escrita, sem sincronizar; o desenho já era este (D-SOC-6), sem mudança de regra. Era (fase 5): nome do autor copiado em recados, depoimentos, comentários e curtidas: quando o autor muda de nome, quem **não** é contato dele continua vendo o nome antigo (contatos veem o atual por `publicProfiles`). **(A, recomendada)** cópia do momento da escrita, sem sincronizar (como `contacts`/`blocks`); **(B)** o W2 regrava todas as cópias (precisa do `socialOut` inteiro; escrita sem limite a cada troca de nome). | BR-SOC-003, BR-PRF-006; D-SOC-6 |
+| Q-DM-17 | **A** (2026-12-29): risco aceito e registrado (§5.2, rules-design §38.1). Sem mudança de regra. Era (fase 5, privacidade): sem TTL nem servidor, a retenção de 30 dias das visitas depende do app (dono a cada abertura; visitante uma vez por dia, W47). Se os dois deixarem de usar o app, a visita fica além de 30 dias (só o horário e os dois uids; o dono não lê se desligar). **(A, recomendada)** aceitar e registrar o risco; **(B)** guardar só a data (sem hora) para reduzir o dado; **(C)** retirar o recurso de visitas. | BR-SOC-010, FR-SOC-014 |
+| Q-DM-18 | **A** (2026-12-29): risco aceito (D-SOC-7); sem mudança de regra. Era (fase 5): bloqueio entre terceiros: o recado/comentário de Bruno no perfil ou postagem de Ana continua legível, **por um app modificado**, para Carol se Carol bloqueou Bruno ou Bruno bloqueou Carol (as regras não filtram listas). O app oficial esconde. **(A, recomendada)** aceitar (Bruno escreveu para os contatos de Ana; o bloqueio impede tudo o mais); **(B)** cópia por leitor (inviável no Spark). | BR-SOC-012; D-SOC-7 |
+| BA-SOC-1 | Para o analista (não é pergunta): a estimativa do §11 dos requisitos sobe para ~255 KB por foto (≈ 12,8 MB por pessoa; 50 pessoas ≈ 640 MB) e o cache de prévias no aparelho passa a ser requisito de desempenho/cota. | §8 |
+| BA-SOC-2 | Para o analista: postagem **sem** `authorName` (quem lê já é contato do autor); curtida **com** `authorName` (a FR-SOC-010 mostra nome de não contatos). Ajustar a tabela do §8 dos requisitos. Depoimento pendente ganha `wasApproved` (marca "Editado" do design). | §8 dos requisitos |
+| BA-SOC-3 | Para o analista/UI: na exportação, o recado ou comentário que escrevi no perfil/postagem de um ex-contato fica sem o nome do dono quando não há resumo 1:1 com ele; texto genérico a definir (ex.: "Perfil de outra pessoa"). | BR-SOC-015 |
+
