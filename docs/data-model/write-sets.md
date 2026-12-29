@@ -719,6 +719,8 @@ socialOut/me/comments/id = null           // só se eu sou o autor
 Corrida dono × autor (§9): o segundo é negado → `get(comments/a/p/id)` nulo → sucesso silencioso (o autor apaga só a sua entrada de `socialOut`, aceita porque o comentário não existe).
 
 **Leituras (A39; aviso A40):** `comments/a/p` `orderByChild('createdAt')` `limitToFirst(30)`; "Ver mais comentários": `startAt(cursorCreatedAt, cursorKey)` `limitToFirst(31)`, descartando a repetida. Aviso ao dono: listener `posts/me` `orderByChild('lastCommentAt')` `limitToLast(1)`; quando `lastCommentId` muda depois da carga, `get(comments/me/{p}/{lastCommentId})` e faixa se o autor não é bloqueado e não sou eu.
+- **Escolha do MOB (2026-12-29):** comentários novos com a postagem aberta por um listener `startAt(<último carregado>)` `limitToFirst(50)` (a regra aceita até 50). Enquanto há páginas antigas não carregadas, mais de 50 novos de uma vez só aparecem ao paginar; aceito (raro, ≤ contatos do autor).
+- **Compatibilidade com builds anteriores ao SOC-06:** o W39 antigo de uma postagem **com comentários** é negado (a regra de `posts` exige `comments/a/p` ausente desde o SOC-04), não deixa órfãos; o W30 antigo de quem tem comentários (escritos ou recebidos) é negado pelo marcador. Sem usuários reais fora do teste, aceito; com usuários, exigir versão mínima do app antes de publicar as regras.
 
 ### STEP-SOC-07 — Fotos
 

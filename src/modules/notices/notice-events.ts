@@ -9,6 +9,7 @@ import type {
   ContactRequest,
   SentRequest,
 } from '../contacts/contacts.schema';
+import type { CommentNoticeEvent } from './comment-notices';
 import type { ScrapNoticeEvent } from './scrap-notices';
 import type { TestimonialNoticeEvent } from './testimonial-notices';
 
@@ -59,6 +60,7 @@ export type GroupSummaryNoticeEvent = {
 
 export type NoticeEvent =
   | ScrapNoticeEvent
+  | CommentNoticeEvent
   | TestimonialNoticeEvent
   | MessageNoticeEvent
   | RequestReceivedNoticeEvent

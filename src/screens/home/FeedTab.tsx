@@ -9,6 +9,7 @@ import type { ColorTokens } from '../../components/theme';
 import { ActionSheet, EmptyState, ErrorState } from '../../components/ui';
 import { useCurrentUser } from '../../hooks/useAuth';
 import { useFeed } from '../../hooks/useFeed';
+import { useKnownPostCounters } from '../../hooks/useKnownPostCounters';
 import { useNow } from '../../hooks/useNow';
 import { usePostActions } from '../../hooks/usePostActions';
 import { usePostAuthors } from '../../hooks/usePostAuthors';
@@ -36,9 +37,8 @@ export function FeedTab({ navigation }: HomeTabScreenProps<'Feed'>) {
   const { view, loadMore, showNewPosts, removeLocally } = useFeed();
   const actions = usePostActions(removeLocally);
   const likeFor = usePostLikes(removeLocally);
-  const posts = useMemo(
-    () => (view.status === 'ready' ? view.items.map(item => item.post) : []),
-    [view],
+  const posts = useKnownPostCounters(
+    useMemo(() => (view.status === 'ready' ? view.items.map(item => item.post) : []), [view]),
   );
   const authorOf = usePostAuthors(useMemo(() => [...posts, { authorUid: uid }], [posts, uid]));
   const me = authorOf({ authorUid: uid });
@@ -92,6 +92,7 @@ export function FeedTab({ navigation }: HomeTabScreenProps<'Feed'>) {
         onOpenPhoto={actions.openPhoto}
         onPressAuthor={(post, name) => actions.openAuthor(post.authorUid, name)}
         likeFor={likeFor}
+        onOpenPost={actions.openPost}
         hasMore={view.hasMore}
         isLoadingMore={view.isLoadingMore}
         loadMoreError={view.loadMoreError}

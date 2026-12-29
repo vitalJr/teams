@@ -583,6 +583,53 @@ describe('collectMyData — scraps (STEP-SOC-02, BR-SOC-015)', () => {
   });
 });
 
+describe('collectMyData — comments (STEP-SOC-06, BR-SOC-015)', () => {
+  const comment = (createdAt: number, body: string) => ({
+    authorUid: 'me',
+    authorName: 'Eu',
+    text: body,
+    createdAt,
+  });
+
+  it('should export no comments when I wrote none', async () => {
+    const data = await collect();
+    expect(data.comments).toEqual([]);
+  });
+
+  it('should export my comments by id, naming the post owner as the app does, oldest first', async () => {
+    mockTree.socialOut = {
+      me: {
+        comments: {
+          c2: { postAuthorUid: 'ana', postId: 'p1' },
+          c1: { postAuthorUid: 'me', postId: 'p2' },
+          c3: { postAuthorUid: 'gone', postId: 'p3' },
+        },
+      },
+    };
+    mockTree.comments = {
+      ana: { p1: { c2: comment(5000, 'na Ana') } },
+      me: { p2: { c1: comment(4000, 'na minha') } },
+      gone: { p3: { c3: comment(6000, 'em quem saiu') } },
+    };
+    const data = await collect();
+    expect(data.comments).toEqual([
+      { post: 'Você', sentAt: new Date(4000).toISOString(), text: 'na minha' },
+      { post: 'Ana Nova', sentAt: new Date(5000).toISOString(), text: 'na Ana' },
+      { post: 'Usuário excluído', sentAt: new Date(6000).toISOString(), text: 'em quem saiu' },
+    ]);
+    expect(JSON.stringify(data.comments)).not.toContain('"ana"');
+  });
+
+  it('should skip a comment that is gone (missing or denied by id)', async () => {
+    mockTree.socialOut = {
+      me: { comments: { c1: { postAuthorUid: 'ana', postId: 'p1' }, c2: { postAuthorUid: 'carla', postId: 'p2' } } },
+    };
+    mockDeniedPaths.add('comments/carla/p2/c2');
+    const data = await collect();
+    expect(data.comments).toEqual([]);
+  });
+});
+
 describe('collectMyData — testimonials (STEP-SOC-03, BR-SOC-015)', () => {
   const testimonial = (
     authorName: string,

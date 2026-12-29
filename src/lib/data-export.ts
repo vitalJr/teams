@@ -92,6 +92,12 @@ export type ExportedReceivedScrap = { author: string; sentAt: string; text: stri
 /** Recado que escrevi: o dono do perfil pelo nome exibido, sem uid (S-SOC-20). */
 export type ExportedWrittenScrap = { profile: string; sentAt: string; text: string };
 
+/**
+ * Comentário que escrevi (STEP-SOC-06, BR-SOC-015): o dono da postagem pelo
+ * nome como o app mostra, sem uid (S-SOC-20).
+ */
+export type ExportedWrittenComment = { post: string; sentAt: string; text: string };
+
 /** Postagem minha no arquivo (STEP-SOC-04, BR-SOC-015): com foto, só a prévia. */
 export type ExportedPost = {
   publishedAt: string;
@@ -171,6 +177,29 @@ export function writtenScrapProfileName(sources: {
   );
 }
 
+/** Dono de uma postagem onde comentei, quando o app não tem o nome (S-SOC-20). */
+export const OTHER_POST_NAME = 'Postagem de outra pessoa';
+/** Dono da postagem onde comentei sou eu (BR-SOC-015: "Você"). */
+export const MY_POST_NAME = 'Você';
+
+/**
+ * Dono da postagem onde comentei: eu ("Você"), excluído, nome público
+ * (contato), nome do resumo 1:1, senão "Postagem de outra pessoa"
+ * (BR-SOC-015, S-SOC-20).
+ */
+export function writtenCommentPostName(sources: {
+  isMine: boolean;
+  isDeleted: boolean;
+  publicName?: string;
+  summaryName?: string;
+}): string {
+  if (sources.isMine) {
+    return MY_POST_NAME;
+  }
+  const name = writtenScrapProfileName(sources);
+  return name === OTHER_PROFILE_NAME ? OTHER_POST_NAME : name;
+}
+
 /** Mais antigo primeiro, como as mensagens no arquivo. */
 export const byOldestSentAt = (
   firstItem: { sentAt: string },
@@ -193,6 +222,8 @@ export type DataExport = {
   };
   /** Minhas postagens (STEP-SOC-04, BR-SOC-015), mais antiga primeiro. */
   posts: ExportedPost[];
+  /** Comentários que escrevi (STEP-SOC-06, BR-SOC-015), mais antigo primeiro. */
+  comments: ExportedWrittenComment[];
   contacts: ExportedContact[];
   blockedUsers: ExportedBlock[];
   requests: {

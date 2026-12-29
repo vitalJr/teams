@@ -3,12 +3,16 @@ export const COUNTER_VISIBLE_FROM_REMAINING = 100;
 
 export type CharacterCounter = { label: string; isAtLimit: boolean };
 
-/** Contador do composer: só aparece perto do limite ("962/1000"). */
+/**
+ * Contador do composer: só aparece perto do limite ("962/1000"), a partir de
+ * `visibleFrom` caracteres (padrão: faltando 100).
+ */
 export function characterCounter(
   length: number,
   maxLength: number,
+  visibleFrom: number = maxLength - COUNTER_VISIBLE_FROM_REMAINING,
 ): CharacterCounter | null {
-  if (length < maxLength - COUNTER_VISIBLE_FROM_REMAINING) {
+  if (length < visibleFrom) {
     return null;
   }
   return { label: `${length}/${maxLength}`, isAtLimit: length >= maxLength };

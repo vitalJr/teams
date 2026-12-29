@@ -1,9 +1,6 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
-import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import { LIKE_LABEL } from '../../lib/likes';
-import { iconSize, sizes, spacing, typography, type ColorTokens } from '../theme';
+import { PostActionButton } from './PostActionButton';
 
 type LikeButtonProps = {
   isLiked: boolean;
@@ -16,40 +13,12 @@ type LikeButtonProps = {
  * selecionado".
  */
 export function LikeButton({ isLiked, onPress }: LikeButtonProps) {
-  const styles = useThemedStyles(createStyles);
-  const { colors } = useTheme();
-  const color = isLiked ? colors.primary : colors.onSurfaceVariant;
-
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={LIKE_LABEL}
-      accessibilityState={{ selected: isLiked }}
+    <PostActionButton
+      label={LIKE_LABEL}
+      icon={isLiked ? 'thumbs-up' : 'thumbs-up-outline'}
+      isSelected={isLiked}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-    >
-      <Ionicons
-        accessible={false}
-        name={isLiked ? 'thumbs-up' : 'thumbs-up-outline'}
-        size={iconSize.md}
-        color={color}
-      />
-      <Text style={[styles.label, { color }]}>{LIKE_LABEL}</Text>
-    </Pressable>
+    />
   );
 }
-
-const createStyles = (c: ColorTokens) =>
-  StyleSheet.create({
-    button: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing.sm,
-      minHeight: sizes.touchTarget,
-      borderRadius: sizes.touchTarget / 2,
-    },
-    pressed: { backgroundColor: c.pressedOverlay },
-    label: { ...typography.labelSmall },
-  });

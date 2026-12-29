@@ -27,11 +27,19 @@ import {
   type NoticeEvent,
 } from '../modules/notices/notice-events';
 import { createQuietPeriod } from '../modules/notices/quiet-period';
+import {
+  createCommentNoticeTracker,
+  toCommentNotice,
+  type CommentNoticeCandidate,
+} from '../modules/notices/comment-notices';
 import { createScrapNoticeTracker } from '../modules/notices/scrap-notices';
 import { createTestimonialNoticeTracker } from '../modules/notices/testimonial-notices';
 import { subscribePendingTestimonials } from '../modules/social/testimonials.service';
 import type { PendingTestimonial } from '../lib/testimonials';
 import { subscribeLatestScraps } from '../modules/social/scraps.service';
+import { readComment } from '../modules/social/comments.service';
+import { subscribeLatestCommentedPost } from '../modules/social/posts.service';
+import type { Post } from '../lib/posts';
 import type { Scrap } from '../lib/scraps';
 import { useCurrentUser } from './useAuth';
 import { useBlockedUsers } from './useBlockedUsers';
@@ -56,8 +64,12 @@ type InAppNoticesOptions = {
   getFocusedScrapsOwnerUid: () => string | null;
   /** Dono da tela Depoimentos em foco, ou `null`. */
   getFocusedTestimonialsOwnerUid: () => string | null;
+  /** Postagem em foco (autor e id), ou `null`. */
+  getFocusedPost?: () => { authorUid: string; postId: string } | null;
   openTarget: (target: NoticeTarget) => void;
 };
+
+const NO_FOCUSED_POST = () => null;
 
 const readyData = <T>(result: SubscriptionResult<T>): T | undefined =>
   result.status === 'ready' ? result.data : undefined;
@@ -84,7 +96,11 @@ function withPublicProfile(
   event: DisplayableNotice,
   people: PublicPeople,
 ): DisplayableNotice {
-  if (event.kind === 'scrap' || event.kind === 'testimonial') {
+  if (
+    event.kind === 'scrap' ||
+    event.kind === 'testimonial' ||
+    event.kind === 'comment'
+  ) {
     const author = people.get(event.authorUid);
     return author === undefined
       ? event
@@ -107,6 +123,7 @@ export function useInAppNotices({
   getFocusedGroupId,
   getFocusedScrapsOwnerUid,
   getFocusedTestimonialsOwnerUid,
+  getFocusedPost = NO_FOCUSED_POST,
   openTarget,
 }: InAppNoticesOptions): void {
   const { uid } = useCurrentUser();
@@ -125,6 +142,13 @@ export function useInAppNotices({
     ),
   );
   const [scrapTracker] = useState(() => createScrapNoticeTracker(uid));
+  const latestCommentedPost = useSubscription(
+    useCallback<Subscribe<Post[]>>(
+      (onData, onError) => subscribeLatestCommentedPost(uid, onData, onError),
+      [uid],
+    ),
+  );
+  const [commentTracker] = useState(createCommentNoticeTracker);
   const pendingTestimonials = useSubscription(
     useCallback<Subscribe<PendingTestimonial[]>>(
       (onData, onError) => subscribePendingTestimonials(uid, onData, onError),
@@ -176,6 +200,7 @@ export function useInAppNotices({
       openGroupId: getFocusedGroupId(),
       openScrapsOwnerUid: getFocusedScrapsOwnerUid(),
       openTestimonialsOwnerUid: getFocusedTestimonialsOwnerUid(),
+      openPost: getFocusedPost(),
       contactIds: tracker.contactIds(),
       blockedIds: latest.current.blockedIds,
       isQuiet: isQuiet(),
@@ -188,6 +213,7 @@ export function useInAppNotices({
       getFocusedGroupId,
       getFocusedScrapsOwnerUid,
       getFocusedTestimonialsOwnerUid,
+      getFocusedPost,
       tracker,
       isQuiet,
     ],
@@ -249,6 +275,26 @@ export function useInAppNotices({
     [uid, contextNow, show],
   );
 
+  // No comentário, o texto e o autor precisam da leitura do comentário (A40):
+  // o aviso só sai se ainda valer depois dela.
+  const notifyComment = useCallback(
+    (candidates: readonly CommentNoticeCandidate[]) => {
+      const newest = candidates[candidates.length - 1];
+      if (newest === undefined) {
+        return;
+      }
+      readComment({ authorUid: uid, id: newest.postId }, newest.commentId)
+        .then(comment => {
+          const notice = toCommentNotice(uid, newest, comment, isKnownDeleted);
+          if (notice !== null && shouldShowNotice(notice, contextNow())) {
+            show(notice);
+          }
+        })
+        .catch(error => console.error(error));
+    },
+    [uid, contextNow, show],
+  );
+
   // A ordem importa: pedidos antes dos contatos, contatos antes das conversas.
   useEffect(() => {
     tracker.sentRequests(readyData(sentRequests));
@@ -268,6 +314,9 @@ export function useInAppNotices({
   useEffect(() => {
     notify(scrapTracker.next(readyData(latestScrap), isKnownDeleted));
   }, [scrapTracker, latestScrap, notify]);
+  useEffect(() => {
+    notifyComment(commentTracker.next(readyData(latestCommentedPost)));
+  }, [commentTracker, latestCommentedPost, notifyComment]);
   useEffect(() => {
     notify(
       testimonialTracker.next(readyData(pendingTestimonials), isKnownDeleted),

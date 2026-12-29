@@ -12,6 +12,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate }) }));
+jest.mock('../src/hooks/useAuth', () => ({ useCurrentUser: () => ({ uid: 'me' }) }));
 jest.mock('../src/hooks/useNow', () => ({ useNow: () => Date.UTC(2026, 11, 29, 12) }));
 jest.mock('../src/hooks/usePostPreview', () => ({
   usePostPreview: () => ({ state: { status: 'loading' }, retry: jest.fn() }),

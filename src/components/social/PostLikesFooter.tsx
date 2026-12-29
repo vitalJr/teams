@@ -2,45 +2,117 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PostLikeState } from '../../hooks/usePostLikes';
 import { useThemedStyles } from '../../hooks/useTheme';
+import {
+  COMMENT_LABEL,
+  commentCountAccessibilityLabel,
+  commentCountText,
+} from '../../lib/comments';
 import { likeCountAccessibilityLabel, likeCountText } from '../../lib/likes';
 import { sizes, spacing, typography, type ColorTokens } from '../theme';
 import { LikeButton } from './LikeButton';
+import { PostActionButton } from './PostActionButton';
+
+/** Comentários no rodapé (SOC-06): a contagem e "Comentar". */
+export type PostCommentsFooterState = {
+  count: number;
+  /** "Comentar": abre a Postagem com o teclado aberto (ou foca o campo nela). */
+  onComment: () => void;
+  /** A contagem: abre a Postagem. */
+  onOpenComments: () => void;
+};
+
+type PostLikesFooterProps = PostLikeState & { comments?: PostCommentsFooterState };
 
 /**
- * Rodapé do `PostCard` no SOC-05: "12 curtidas" (some com 0; o toque abre
- * quem curtiu) e a barra de ações com "Curtir". "Comentar" entra no SOC-06.
+ * Rodapé do `PostCard`: "12 curtidas · 3 comentários" (cada parte some com 0;
+ * curtidas abrem quem curtiu, comentários abrem a Postagem) e a barra de
+ * ações com "Curtir" e "Comentar" (design social SOC-05 e SOC-06).
  */
-export function PostLikesFooter({ isLiked, count, onToggle, onOpenLikes }: PostLikeState) {
+export function PostLikesFooter({
+  isLiked,
+  count,
+  onToggle,
+  onOpenLikes,
+  comments,
+}: PostLikesFooterProps) {
   const styles = useThemedStyles(createStyles);
-  const countText = likeCountText(count);
+  const likesText = likeCountText(count);
+  const commentsText = comments === undefined ? null : commentCountText(comments.count);
 
   return (
     <View>
-      {countText !== null && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={likeCountAccessibilityLabel(count)}
-          onPress={onOpenLikes}
-          hitSlop={spacing.ms}
-          style={styles.countButton}
-        >
-          <Text style={styles.count}>{countText}</Text>
-        </Pressable>
+      {(likesText !== null || commentsText !== null) && (
+        <View style={styles.counts}>
+          {likesText !== null && (
+            <CountButton
+              text={likesText}
+              accessibilityLabel={likeCountAccessibilityLabel(count)}
+              onPress={onOpenLikes}
+            />
+          )}
+          {likesText !== null && commentsText !== null && (
+            <Text style={styles.count} importantForAccessibility="no">
+              ·
+            </Text>
+          )}
+          {comments !== undefined && commentsText !== null && (
+            <CountButton
+              text={commentsText}
+              accessibilityLabel={commentCountAccessibilityLabel(comments.count)}
+              onPress={comments.onOpenComments}
+            />
+          )}
+        </View>
       )}
       <View style={styles.actions}>
         <LikeButton isLiked={isLiked} onPress={onToggle} />
+        {comments !== undefined && (
+          <PostActionButton
+            label={COMMENT_LABEL}
+            icon="chatbox-outline"
+            onPress={comments.onComment}
+          />
+        )}
       </View>
     </View>
   );
 }
 
+function CountButton({
+  text,
+  accessibilityLabel,
+  onPress,
+}: {
+  text: string;
+  accessibilityLabel: string;
+  onPress: () => void;
+}) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      hitSlop={spacing.ms}
+      style={styles.countButton}
+    >
+      <Text style={styles.count}>{text}</Text>
+    </Pressable>
+  );
+}
+
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
+    counts: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      columnGap: spacing.xs,
+      marginBottom: spacing.xs,
+    },
     countButton: {
-      alignSelf: 'flex-start',
       minHeight: sizes.touchTarget / 2,
       justifyContent: 'center',
-      marginBottom: spacing.xs,
     },
     count: { ...typography.bodySmall, color: c.onSurfaceVariant },
     actions: {

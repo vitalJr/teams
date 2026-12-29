@@ -1,6 +1,7 @@
 import { useNavigation } from '@react-navigation/native';
 import React, { useCallback, type ReactElement } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useKnownPostCounters } from '../../hooks/useKnownPostCounters';
 import { useNow } from '../../hooks/useNow';
 import { usePostActions } from '../../hooks/usePostActions';
 import { usePostLikes } from '../../hooks/usePostLikes';
@@ -10,12 +11,15 @@ import {
   NEW_POST_TITLE,
   NO_POSTS_TEXT,
   POSTS_SECTION_TITLE,
+  type Post,
 } from '../../lib/posts';
 import { social } from '../socialTokens';
 import { spacing, typography, type ColorTokens } from '../theme';
 import { ActionSheet, Button, InlineMessage } from '../ui';
 import { PostList } from './PostList';
 import { RETRY_LABEL, SectionCard } from './SectionCard';
+
+const NO_POSTS: readonly Post[] = [];
 
 type ProfilePostsListProps = {
   authorUid: string;
@@ -48,7 +52,7 @@ export function ProfilePostsList({
     [authorName, authorPhoto],
   );
   // Negado: o perfil inteiro troca de estado pelas outras escutas.
-  const posts = view.status === 'ready' ? view.posts : [];
+  const posts = useKnownPostCounters(view.status === 'ready' ? view.posts : NO_POSTS);
 
   const sectionTitle = (
     <View>
@@ -94,6 +98,7 @@ export function ProfilePostsList({
         onOpenPhoto={actions.openPhoto}
         onPressAuthor={() => undefined}
         likeFor={likeFor}
+        onOpenPost={actions.openPost}
         hasMore={view.status === 'ready' && view.hasMore}
         isLoadingMore={view.status === 'ready' && view.isLoadingMore}
         loadMoreError={view.status === 'ready' ? view.loadMoreError : null}

@@ -3,6 +3,7 @@ import {
   truncatePreview,
   type MessagePreview,
 } from '../../lib/format';
+import { commentNoticeTitle } from '../../lib/comments';
 import type { GroupNotice } from './group-notices';
 import type { NoticeEvent } from './notice-events';
 
@@ -20,6 +21,8 @@ export type NoticeContext = {
   openScrapsOwnerUid?: string | null;
   /** Dono da tela Depoimentos em foco, em qualquer segmento, ou `null` (Q-SOC-7 = A). */
   openTestimonialsOwnerUid?: string | null;
+  /** Postagem em foco (autor e id), ou `null` (a minha aberta: sem faixa, Q-SOC-7 = A). */
+  openPost?: { authorUid: string; postId: string } | null;
   /** Quem eu bloqueei: no grupo não avisa (BR-PSH-002, FR-GRP-005). */
   blockedIds?: ReadonlySet<string>;
   /** Meus contatos atuais: quem eu bloqueei deixa de ser contato (W9). */
@@ -65,6 +68,18 @@ export function shouldShowNotice(
       context.openScrapsOwnerUid !== context.myUid
     );
   }
+  if (event.kind === 'comment') {
+    // Com a minha Postagem aberta, o comentário entra ao vivo (BR-SOC-013).
+    return (
+      event.authorUid !== context.myUid &&
+      !event.isAuthorDeleted &&
+      context.blockedIds?.has(event.authorUid) !== true &&
+      !(
+        context.openPost?.authorUid === event.ownerUid &&
+        context.openPost.postId === event.postId
+      )
+    );
+  }
   if (event.kind === 'testimonial') {
     // Com Meus depoimentos visível, o pendente entra ao vivo (BR-SOC-013).
     return (
@@ -94,7 +109,8 @@ export type NoticeTarget =
   | { kind: 'groupChat'; groupId: string; name: string }
   | { kind: 'receivedRequests' }
   | { kind: 'myScraps'; ownerUid: string }
-  | { kind: 'myPendingTestimonials'; ownerUid: string };
+  | { kind: 'myPendingTestimonials'; ownerUid: string }
+  | { kind: 'post'; authorUid: string; postId: string };
 
 export type NoticeLeading =
   | { kind: 'avatar'; name: string; uid: string; photo?: string }
@@ -115,6 +131,7 @@ const CHAT_HINT = 'Abre a conversa.';
 const REQUESTS_HINT = 'Abre os pedidos recebidos.';
 const SCRAPS_HINT = 'Abre seus recados.';
 const TESTIMONIALS_HINT = 'Abre seus depoimentos pendentes.';
+const POST_HINT = 'Abre a postagem.';
 export const TESTIMONIAL_NOTICE_TEXT = 'Aguardando sua aprovação.';
 
 /** Título do aviso de recado (design social §4). */
@@ -148,6 +165,23 @@ export function noticeContentFor(event: DisplayableNotice): NoticeContent {
         announcement: `${title}: ${text}`,
         hint: SCRAPS_HINT,
         target: { kind: 'myScraps', ownerUid: event.ownerUid },
+      };
+    }
+    case 'comment': {
+      const text = truncatePreview(event.text, NOTICE_PREVIEW_MAX_LENGTH);
+      const title = commentNoticeTitle(event.authorName);
+      return {
+        leading: {
+          kind: 'avatar',
+          name: event.authorName,
+          uid: event.authorUid,
+          photo: event.authorPhoto,
+        },
+        title,
+        text,
+        announcement: `${title}: ${text}`,
+        hint: POST_HINT,
+        target: { kind: 'post', authorUid: event.ownerUid, postId: event.postId },
       };
     }
     case 'testimonial': {

@@ -137,7 +137,10 @@ async function seedAliceWorld(extraContacts = 0) {
     'socialOut/bob/testimonials/alice': true,
     'testimonialsApproved/alice/carol': { authorName: 'carol', text: 'Oi', createdAt: 1, updatedAt: 1, approvedAt: 2 },
     // STEP-SOC-04: uma postagem com foto; a entrada nas Novidades do Bob fica (BR-SOC-014).
-    'posts/alice/p1': { text: 'Oi', photo: { width: 2, height: 2 }, createdAt: 1, likeCount: 1, commentCount: 0 },
+    'posts/alice/p1': { text: 'Oi', photo: { width: 2, height: 2 }, createdAt: 1, likeCount: 1, commentCount: 1 },
+    // STEP-SOC-06: Bob comentou a postagem; a entrada solta dele fica (como a da curtida).
+    'comments/alice/p1/c1': { authorUid: 'bob', authorName: 'bob', text: 'Oi', createdAt: 1 },
+    'socialOut/bob/comments/c1': { postAuthorUid: 'alice', postId: 'p1' },
     // STEP-SOC-05: Bob curtiu a postagem; a entrada solta dele fica (como as das Novidades).
     'likes/alice/p1/bob': { authorName: 'bob', createdAt: 1 },
     'socialOut/bob/likes/p1': { postAuthorUid: 'alice' },
@@ -207,6 +210,7 @@ function w30(extraContacts = 0): Record<string, unknown> {
     'photoCounts/alice': null,
     'feed/alice': null,
     'likes/alice': null,
+    'comments/alice': null,
     'contacts/bob/alice': null,
     'sentRequests/dave/alice': null,
     'contactRequests/carol/alice': null,
@@ -378,6 +382,7 @@ describe('W30: the whole deletion', () => {
     'photoCounts/alice',
     'feed/alice',
     'likes/alice',
+    'comments/alice',
   ]) {
     it(`should deny the marker when ${ownList} is left behind`, async () => {
       await assertFails(deleteAlice(without(w30(), ownList)));

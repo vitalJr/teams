@@ -374,8 +374,9 @@ describe('W39: deleting', () => {
     // Since SOC-05 the app's W39 deletes the likes; leaving them out is denied.
     await seed({ 'likes/alice/p1/bob': { authorName: 'bob', createdAt: 1 } });
     await assertFails(write('alice', without(w39('p1', { withPhoto: true }), 'likes/alice/p1')));
+    // Since SOC-06 the app's W39 deletes the comments too; leaving them out is denied.
     await seed({ 'likes/alice/p1': null, 'comments/alice/p1/c1': { authorUid: 'bob', authorName: 'bob', text: 'Oi', createdAt: 1 } });
-    await assertFails(write('alice', w39('p1', { withPhoto: true })));
+    await assertFails(write('alice', without(w39('p1', { withPhoto: true }), 'comments/alice/p1')));
   });
 
   it('should deny deleting the photo without −1, even when lastPostId already is the post', async () => {

@@ -8,7 +8,7 @@ import { useDeletePost } from './useDeletePost';
 /**
  * Ações de um `PostCard` nas listas (Novidades e perfil): o "…" da minha
  * postagem com "Apagar postagem" (só o autor, FR-SOC-009), abrir a foto
- * completa e abrir o perfil do autor.
+ * completa, abrir a Postagem com os comentários (SOC-06) e abrir o perfil do autor.
  */
 export function usePostActions(onDeleted: (postId: string) => void) {
   const navigation = useNavigation();
@@ -31,6 +31,19 @@ export function usePostActions(onDeleted: (postId: string) => void) {
         text: post.text ?? '',
         createdAt: post.createdAt,
       }),
+    [navigation],
+  );
+
+  // `push`: cada Postagem abre por cima, mesmo vinda de outra.
+  const openPost = useCallback(
+    (post: Post, focusComposer: boolean) =>
+      navigation.dispatch(
+        StackActions.push('Post', {
+          authorUid: post.authorUid,
+          postId: post.id,
+          ...(focusComposer ? { focusComposer } : {}),
+        }),
+      ),
     [navigation],
   );
 
@@ -63,6 +76,7 @@ export function usePostActions(onDeleted: (postId: string) => void) {
   return {
     menuFor,
     openPhoto,
+    openPost,
     openAuthor,
     sheet: {
       isVisible: menuPost !== null,

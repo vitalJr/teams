@@ -22,6 +22,7 @@ import { MyProfileScreen } from '../screens/account/MyProfileScreen';
 import { ScrapsScreen } from '../screens/social/ScrapsScreen';
 import { NewPostScreen } from '../screens/social/NewPostScreen';
 import { PostLikesScreen } from '../screens/social/PostLikesScreen';
+import { PostScreen } from '../screens/social/PostScreen';
 import { PostPhotoViewerScreen } from '../screens/social/PostPhotoViewerScreen';
 import { TestimonialFormScreen } from '../screens/social/TestimonialFormScreen';
 import { TestimonialsScreen } from '../screens/social/TestimonialsScreen';
@@ -191,6 +192,11 @@ export function RootNavigator() {
               name="NewPost"
               component={NewPostScreen}
               options={{ presentation: 'modal', title: 'Nova postagem' }}
+            />
+            <Stack.Screen
+              name="Post"
+              component={PostScreen}
+              options={{ title: 'Postagem' }}
             />
             <Stack.Screen
               name="PostLikes"

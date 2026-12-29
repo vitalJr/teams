@@ -396,6 +396,15 @@ describe('W30 and the likes (BR-SOC-014)', () => {
     );
   });
 
+  it('should deny Bob, with the marker already written, lowering the counter without removing a like', async () => {
+    await seed({ 'deletedUsers/bob': { deletedAt: 5 } });
+    await assertFails(write('bob', { 'posts/alice/p1/likeCount': INCREMENT(-1) }));
+    await assertFails(
+      write('bob', { 'likes/alice/p1/bob': null, 'socialOut/bob/likes/p1': null, 'posts/alice/p1/likeCount': INCREMENT(-2) }),
+    );
+    assert.equal(await likeCountOf(), 2);
+  });
+
   it('should accept Bob’s W30 with only a loose entry of a deleted post', async () => {
     await seed({ ...seededPost('p1', 1), 'likes/alice/p1/bob': null, 'socialOut/bob/likes/p1': { postAuthorUid: 'alice' } });
     await assertSucceeds(write('bob', bobW30([{ postId: 'p1', postAuthorUid: 'alice', isStillLiked: false }])));
