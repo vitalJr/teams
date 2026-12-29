@@ -15,6 +15,8 @@ export type RootStackParamList = {
   /** `email`: preenchido pelo atalho da conversa somente leitura (BR-CON-006). */
   AddContact: { email?: string } | undefined;
   BlockedUsers: undefined;
+  /** Lista de conversas, aberta pelo ícone de Novidades (FR-SOC-018). */
+  Conversations: undefined;
   /** Conversas arquivadas (screens.md §24.5). */
   ArchivedConversations: undefined;
   ChangePassword: undefined;
@@ -115,8 +117,7 @@ export type RootStackParamList = {
 export type NewGroupContact = { uid: string; name: string };
 
 export type HomeTabParamList = {
-  Conversations: undefined;
-  /** Novidades (STEP-SOC-04): 2ª aba até o STEP-SOC-11. */
+  /** Novidades: 1ª aba e tela inicial (STEP-SOC-11, BR-SOC-017). */
   Feed: undefined;
   Contacts: undefined;
   Requests: { segment?: RequestsSegment } | undefined;

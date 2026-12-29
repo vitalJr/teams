@@ -60,6 +60,9 @@ export const FEED_EMPTY_TEXT =
   'As postagens suas e dos seus contatos aparecem aqui.';
 export const FEED_ERROR_TITLE = 'Não foi possível carregar as novidades';
 export const FEED_ERROR_TEXT = 'Tente de novo em alguns instantes.';
+/** Junto do erro das Novidades: as conversas continuam no cabeçalho (S-SOC-18). */
+export const FEED_ERROR_CONVERSATIONS_HINT =
+  'Suas conversas continuam no ícone acima.';
 export const DELETE_POST_LABEL = 'Apagar postagem';
 export const DELETE_POST_TITLE = 'Apagar postagem?';
 export const DELETE_POST_MESSAGE =

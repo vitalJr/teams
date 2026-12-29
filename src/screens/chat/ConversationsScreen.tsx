@@ -1,37 +1,73 @@
-import { useNavigation } from '@react-navigation/native';
-import React, { useMemo, useState } from 'react';
+import type { NativeStackNavigationOptions } from '@react-navigation/native-stack';
+import React, { useLayoutEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { CONVERSATIONS_TITLE } from '../../components/home/ConversationsButton';
 import { ArchivedRow } from '../../components/chat/ArchivedRow';
 import { ListedConversationItem } from '../../components/chat/ListedConversationItem';
 import { spacing, type ColorTokens } from '../../components/theme';
 import {
   ActionSheet,
+  ConnectionBanner,
+  IconButton,
   SearchField,
   SubscriptionList,
   type EmptyStateProps,
 } from '../../components/ui';
 import { useCurrentUser } from '../../hooks/useAuth';
+import { useIsOffline } from '../../hooks/useConnection';
 import { useConversationLists } from '../../hooks/useConversationLists';
 import { useConversationMenu } from '../../hooks/useConversationMenu';
 import { useLoadedMessages } from '../../hooks/useLoadedMessages';
+import {
+  NEW_CONVERSATION_HINT,
+  NEW_CONVERSATION_LABEL,
+  useNewConversationMenu,
+} from '../../hooks/useNewConversationMenu';
 import { useNow } from '../../hooks/useNow';
 import { useOpenConversation } from '../../hooks/useOpenChat';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { listedConversationSearchFields } from '../../lib/conversation-list';
 import { archivedRowSummary } from '../../lib/archive';
 import { filterBySearch, searchTerm } from '../../lib/search';
-export function ConversationsTab() {
+import type { RootScreenProps } from '../../navigation/types';
+
+/**
+ * Cabeçalho da pilha (design social SOC-11): título centralizado e, no iOS,
+ * "Voltar" só com a seta.
+ */
+export const conversationsScreenOptions: NativeStackNavigationOptions = {
+  title: CONVERSATIONS_TITLE,
+  headerTitleAlign: 'center',
+  headerBackButtonDisplayMode: 'minimal',
+  headerShadowVisible: false,
+};
+
+/**
+ * Lista de conversas, empilhada por cima das abas (FR-SOC-018, design social
+ * SOC-11): aberta pelo ícone de Novidades; "Voltar" leva de volta a ela.
+ */
+export function ConversationsScreen({
+  navigation,
+}: RootScreenProps<'Conversations'>) {
   const styles = useThemedStyles(createStyles);
+  const isOffline = useIsOffline();
   const { main, archived } = useConversationLists();
   const loadedMessages = useLoadedMessages();
   const { uid } = useCurrentUser();
   const now = useNow();
   const openConversation = useOpenConversation();
-  const navigation = useNavigation();
   const menu = useConversationMenu('main');
-  // Fica no estado da aba, que continua montada ao trocar de aba.
+  const newConversation = useNewConversationMenu();
+  const openNewConversation = newConversation.open;
   const [query, setQuery] = useState('');
   const term = searchTerm(query);
+
+  // "Nova conversa" sai do cabeçalho da antiga aba para o da pilha (D48).
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: newConversationButtonFor(openNewConversation),
+    });
+  }, [navigation, openNewConversation]);
 
   // Refiltra a cada atualização em tempo real, mantendo a ordem por data. Só a
   // lista principal: as arquivadas saem antes da busca (BR-SRC-006).
@@ -88,6 +124,7 @@ export function ConversationsTab() {
           />
         </View>
       )}
+      <ConnectionBanner isVisible={isOffline} />
       <SubscriptionList
         state={filtered}
         extraData={now}
@@ -112,16 +149,29 @@ export function ConversationsTab() {
         )}
       />
       <ActionSheet {...menu.sheet} />
+      <ActionSheet {...newConversation.sheet} />
     </View>
+  );
+}
+
+function newConversationButtonFor(onPress: () => void) {
+  return () => (
+    <IconButton
+      icon="create-outline"
+      label={NEW_CONVERSATION_LABEL}
+      accessibilityHint={NEW_CONVERSATION_HINT}
+      variant="tonal"
+      onPress={onPress}
+    />
   );
 }
 
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
-    screen: { flex: 1 },
+    screen: { flex: 1, backgroundColor: c.background },
     search: {
       paddingHorizontal: spacing.md,
-      paddingBottom: spacing.sm,
+      paddingVertical: spacing.sm,
       backgroundColor: c.surface,
     },
   });

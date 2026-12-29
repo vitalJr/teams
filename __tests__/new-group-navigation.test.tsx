@@ -125,7 +125,9 @@ const METRICS = {
 const routeNames = () =>
   navigationRef.getRootState()?.routes.map((route: any) => route.name);
 
-async function openStepTwo(): Promise<Root> {
+async function openStepTwo(
+  { fromConversations = false }: { fromConversations?: boolean } = {},
+): Promise<Root> {
   const root = createRoot();
   await act(async () => {
     root.render(
@@ -135,6 +137,7 @@ async function openStepTwo(): Promise<Root> {
             <NavigationContainer ref={navigationRef}>
               <Stack.Navigator>
                 <Stack.Screen name="Home" component={EmptyScreen} />
+                <Stack.Screen name="Conversations" component={EmptyScreen} />
                 <Stack.Screen name="NewGroup" component={NewGroupScreen} />
                 <Stack.Screen
                   name="NewGroupName"
@@ -148,6 +151,9 @@ async function openStepTwo(): Promise<Root> {
       </SafeAreaProvider>,
     );
   });
+  if (fromConversations) {
+    await act(async () => navigationRef.navigate('Conversations'));
+  }
   await act(async () => navigationRef.navigate('NewGroup'));
   await act(async () =>
     navigationRef.navigate('NewGroupName', {
@@ -197,4 +203,14 @@ it('should go back to step 1 keeping the typed name, without a navigation loop',
   expect(routeNames()).toEqual(['Home', 'NewGroup']);
   const firstStep = navigationRef.getRootState()?.routes[1] as any;
   expect(firstStep.params).toEqual({ draftName: 'Projeto', groupId: GROUP_ID });
+});
+
+it('should go back to the conversation list from a group created there (STEP-SOC-11)', async () => {
+  jest.spyOn(groupService, 'createGroup').mockResolvedValue(undefined);
+  const root = await openStepTwo({ fromConversations: true });
+  await act(async () => nameField(root).props.onChangeText('Projeto'));
+  await act(async () => nameField(root).props.onSubmitEditing());
+  await act(async () => new Promise(resolve => setTimeout(resolve, 50)));
+
+  expect(routeNames()).toEqual(['Home', 'Conversations', 'GroupChat']);
 });

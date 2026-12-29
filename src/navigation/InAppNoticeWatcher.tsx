@@ -13,7 +13,7 @@ import {
  * Abre o destino do aviso: o chat (outro chat aberto dá lugar ao novo),
  * Pedidos → Recebidos, Meus recados ou Meus depoimentos em Pendentes.
  */
-function openNoticeTarget(target: NoticeTarget): void {
+export function openNoticeTarget(target: NoticeTarget): void {
   if (!navigationRef.isReady()) {
     return;
   }
