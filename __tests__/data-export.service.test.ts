@@ -583,6 +583,115 @@ describe('collectMyData — scraps (STEP-SOC-02, BR-SOC-015)', () => {
   });
 });
 
+describe('collectMyData — testimonials (STEP-SOC-03, BR-SOC-015)', () => {
+  const testimonial = (
+    authorName: string,
+    createdAt: number,
+    body: string,
+    extra: Record<string, unknown> = {},
+  ) => ({ authorName, text: body, createdAt, updatedAt: createdAt + 1, ...extra });
+
+  it('should export no testimonials when there are none', async () => {
+    const data = await collect();
+    expect(data.testimonials).toEqual({ received: [], written: [] });
+  });
+
+  it('should export received testimonials, pending and approved, named as the app does, oldest first', async () => {
+    mockTree.testimonialsPending = {
+      me: { carla: testimonial('Carla Copia', 3000, 'pendente', { wasApproved: true }) },
+    };
+    mockTree.testimonialsApproved = {
+      me: {
+        ana: testimonial('Ana Copia', 2000, 'aprovado', { approvedAt: 2500 }),
+        gone: testimonial('Gone', 1000, 'de quem saiu', { approvedAt: 1500 }),
+      },
+    };
+    const data = await collect();
+    expect(data.testimonials.received).toEqual([
+      {
+        author: 'Usuário excluído',
+        status: 'approved',
+        sentAt: new Date(1000).toISOString(),
+        updatedAt: new Date(1001).toISOString(),
+        text: 'de quem saiu',
+      },
+      {
+        author: 'Ana Nova',
+        status: 'approved',
+        sentAt: new Date(2000).toISOString(),
+        updatedAt: new Date(2001).toISOString(),
+        text: 'aprovado',
+      },
+      {
+        author: 'Carla Copia',
+        status: 'pending',
+        sentAt: new Date(3000).toISOString(),
+        updatedAt: new Date(3001).toISOString(),
+        text: 'pendente',
+      },
+    ]);
+  });
+
+  it('should export the testimonials I wrote by reading each profile by id, naming the profile as the app does', async () => {
+    mockTree.socialOut = { me: { testimonials: { ana: true, zed: true, carla: true } } };
+    mockTree.testimonialsPending = { ana: { me: testimonial('Eu', 4000, 'para Ana') } };
+    mockTree.testimonialsApproved = {
+      zed: { me: testimonial('Eu', 5000, 'para Zed', { approvedAt: 5500 }) },
+      carla: { me: testimonial('Eu', 6000, 'para Carla', { approvedAt: 6500 }) },
+    };
+    const data = await collect();
+    expect(data.testimonials.written).toEqual([
+      {
+        profile: 'Ana Nova',
+        status: 'pending',
+        sentAt: new Date(4000).toISOString(),
+        updatedAt: new Date(4001).toISOString(),
+        text: 'para Ana',
+      },
+      {
+        profile: 'Zed Copia',
+        status: 'approved',
+        sentAt: new Date(5000).toISOString(),
+        updatedAt: new Date(5001).toISOString(),
+        text: 'para Zed',
+      },
+      {
+        profile: 'Perfil de outra pessoa',
+        status: 'approved',
+        sentAt: new Date(6000).toISOString(),
+        updatedAt: new Date(6001).toISOString(),
+        text: 'para Carla',
+      },
+    ]);
+    expect(mockReads.map(read => read.path)).toEqual(
+      expect.arrayContaining([
+        'socialOut/me/testimonials',
+        'testimonialsPending/ana/me',
+        'testimonialsApproved/zed/me',
+      ]),
+    );
+  });
+
+  it('should skip a written testimonial already deleted (missing or denied by id)', async () => {
+    mockTree.socialOut = { me: { testimonials: { ana: true, carla: true } } };
+    mockDeniedPaths.add('testimonialsPending/carla/me');
+    mockDeniedPaths.add('testimonialsApproved/carla/me');
+    const data = await collect();
+    expect(data.testimonials.written).toEqual([]);
+  });
+
+  it('should never put uids in the testimonials part of the file', async () => {
+    mockTree.testimonialsPending = { me: { carla: testimonial('Carla', 2000, 'oi') } };
+    mockTree.socialOut = { me: { testimonials: { carla: true } } };
+    mockTree.testimonialsApproved = {
+      carla: { me: testimonial('Eu', 3000, 'oi', { approvedAt: 3500 }) },
+    };
+    const data = await collect();
+    expect(JSON.stringify(data.testimonials)).not.toContain('"carla"');
+    expect(JSON.stringify(data.testimonials)).not.toContain('"me"');
+  });
+});
+
 describe('collectMyData — failures and cancellation', () => {
   it('should reject when any read fails', async () => {
     mockFailingPaths.add('messages/me_zed');

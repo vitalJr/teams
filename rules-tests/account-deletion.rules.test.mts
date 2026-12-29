@@ -133,6 +133,9 @@ async function seedAliceWorld(extraContacts = 0) {
     'scraps/alice/s1': { authorUid: 'bob', authorName: 'bob', text: 'Oi', createdAt: 1 },
     'socialOut/bob/scraps/s1': { ownerUid: 'alice' },
     'socialRate/alice/scrap': { at: 1, id: 'sx' },
+    'testimonialsPending/alice/bob': { authorName: 'bob', text: 'Oi', createdAt: 1, updatedAt: 1 },
+    'socialOut/bob/testimonials/alice': true,
+    'testimonialsApproved/alice/carol': { authorName: 'carol', text: 'Oi', createdAt: 1, updatedAt: 1, approvedAt: 2 },
     [`chats/${G1}`]: { name: 'G1', createdAt: 1, createdBy: 'alice' },
     [`chatMembers/${G1}/alice`]: member('admin', 3, 'alice'),
     [`chatMembers/${G1}/bob`]: member('member', 1, 'bob'),
@@ -185,6 +188,8 @@ function w30(extraContacts = 0): Record<string, unknown> {
     'socialProfiles/alice': null,
     'scraps/alice': null,
     'socialRate/alice': null,
+    'testimonialsPending/alice': null,
+    'testimonialsApproved/alice': null,
     'contacts/bob/alice': null,
     'sentRequests/dave/alice': null,
     'contactRequests/carol/alice': null,
@@ -345,6 +350,8 @@ describe('W30: the whole deletion', () => {
     'socialProfiles/alice',
     'scraps/alice',
     'socialRate/alice',
+    'testimonialsPending/alice',
+    'testimonialsApproved/alice',
   ]) {
     it(`should deny the marker when ${ownList} is left behind`, async () => {
       await assertFails(deleteAlice(without(w30(), ownList)));

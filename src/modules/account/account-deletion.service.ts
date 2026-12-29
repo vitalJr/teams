@@ -226,14 +226,22 @@ async function readDeletionInput(
   uid: string,
   email: string,
 ): Promise<AccountDeletionInput> {
-  const [contactUids, receivedFromUids, sentToUids, chatIds, writtenScraps] =
-    await Promise.all([
-      readKeys(`contacts/${uid}`),
-      readKeys(`contactRequests/${uid}`),
-      readKeys(`sentRequests/${uid}`),
-      readKeys(`conversations/${uid}`),
-      readWrittenScraps(uid),
-    ]);
+  const [
+    contactUids,
+    receivedFromUids,
+    sentToUids,
+    chatIds,
+    writtenScraps,
+    testimonialOwnerUids,
+  ] = await Promise.all([
+    readKeys(`contacts/${uid}`),
+    readKeys(`contactRequests/${uid}`),
+    readKeys(`sentRequests/${uid}`),
+    readKeys(`conversations/${uid}`),
+    readWrittenScraps(uid),
+    // `socialOut/me/testimonials`: depoimentos que escrevi (STEP-SOC-03).
+    readKeys(`socialOut/${uid}/testimonials`),
+  ]);
   const groups = await Promise.all(
     chatIds.filter(isGroupChatId).map(groupId => readGroup(uid, groupId)),
   );
@@ -246,6 +254,7 @@ async function readDeletionInput(
     chatIds,
     groups: groups.filter(group => group !== null),
     writtenScraps,
+    testimonialOwnerUids,
     timestamp: serverTimestamp(),
   };
 }

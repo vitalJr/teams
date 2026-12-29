@@ -29,6 +29,8 @@ export type AccountDeletionInput = {
   groups: readonly DeletionGroup[];
   /** Recados que escrevi nos perfis dos outros (`socialOut/me/scraps`, STEP-SOC-02). */
   writtenScraps?: readonly WrittenScrapRef[];
+  /** Donos dos perfis onde escrevi depoimento (`socialOut/me/testimonials`, STEP-SOC-03). */
+  testimonialOwnerUids?: readonly string[];
   /** `serverTimestamp()`: recebido de fora para a função continuar pura. */
   timestamp: object;
 };
@@ -49,6 +51,8 @@ const OWN_NODES = [
   'socialProfiles',
   'scraps',
   'socialRate',
+  'testimonialsPending',
+  'testimonialsApproved',
 ] as const;
 
 /**
@@ -93,6 +97,11 @@ export function buildAccountDeletionUpdate(
   (input.writtenScraps ?? []).forEach(({ scrapId, ownerUid }) => {
     changes[`scraps/${ownerUid}/${scrapId}`] = null;
     changes[`socialOut/${myUid}/scraps/${scrapId}`] = null;
+  });
+  (input.testimonialOwnerUids ?? []).forEach(ownerUid => {
+    changes[`testimonialsPending/${ownerUid}/${myUid}`] = null;
+    changes[`testimonialsApproved/${ownerUid}/${myUid}`] = null;
+    changes[`socialOut/${myUid}/testimonials/${ownerUid}`] = null;
   });
   changes[`deletedUsers/${myUid}`] = { deletedAt: timestamp };
   return changes;

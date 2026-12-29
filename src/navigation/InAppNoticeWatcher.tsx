@@ -5,10 +5,14 @@ import {
   focusedChatContactId,
   focusedGroupId,
   focusedScrapsOwnerUid,
+  focusedTestimonialsOwnerUid,
   navigationRef,
 } from './navigationRef';
 
-/** Abre o destino do aviso: o chat (outro chat aberto dá lugar ao novo), Pedidos → Recebidos ou Meus recados. */
+/**
+ * Abre o destino do aviso: o chat (outro chat aberto dá lugar ao novo),
+ * Pedidos → Recebidos, Meus recados ou Meus depoimentos em Pendentes.
+ */
 function openNoticeTarget(target: NoticeTarget): void {
   if (!navigationRef.isReady()) {
     return;
@@ -17,6 +21,17 @@ function openNoticeTarget(target: NoticeTarget): void {
     // O título "Meus recados" vem da tela; o nome da rota não aparece.
     navigationRef.dispatch(
       StackActions.push('Scraps', { ownerUid: target.ownerUid, name: '' }),
+    );
+    return;
+  }
+  if (target.kind === 'myPendingTestimonials') {
+    // O título "Meus depoimentos" vem da tela.
+    navigationRef.dispatch(
+      StackActions.push('Testimonials', {
+        ownerUid: target.ownerUid,
+        name: '',
+        segment: 'pending',
+      }),
     );
     return;
   }
@@ -54,6 +69,7 @@ export function InAppNoticeWatcher() {
     getFocusedChatContactId: focusedChatContactId,
     getFocusedGroupId: focusedGroupId,
     getFocusedScrapsOwnerUid: focusedScrapsOwnerUid,
+    getFocusedTestimonialsOwnerUid: focusedTestimonialsOwnerUid,
     openTarget: openNoticeTarget,
   });
   return null;

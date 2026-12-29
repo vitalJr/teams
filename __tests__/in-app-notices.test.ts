@@ -8,6 +8,7 @@ import type {
   NoticeEvent,
 } from '../src/modules/notices/notice-events';
 import type { ScrapNoticeEvent } from '../src/modules/notices/scrap-notices';
+import type { TestimonialNoticeEvent } from '../src/modules/notices/testimonial-notices';
 
 const MY_UID = 'me';
 const ANA_UID = 'ana';
@@ -310,5 +311,80 @@ describe('new scrap notice (STEP-SOC-02, BR-SOC-013)', () => {
       hint: 'Abre seus recados.',
       target: { kind: 'myScraps', ownerUid: MY_UID },
     });
+  });
+});
+
+describe('pending testimonial notice (STEP-SOC-03, BR-SOC-013)', () => {
+  const testimonialFromBruno: TestimonialNoticeEvent = {
+    kind: 'testimonial',
+    ownerUid: MY_UID,
+    authorUid: 'bruno',
+    authorName: 'Bruno',
+    isEdit: false,
+    isAuthorDeleted: false,
+  };
+
+  it('should show a new pending testimonial while I am on another screen', () => {
+    expect(shouldShowNotice(testimonialFromBruno, idleContext)).toBe(true);
+  });
+
+  it('should show it while the testimonials of another profile are open', () => {
+    expect(
+      shouldShowNotice(
+        testimonialFromBruno,
+        contextWith({ openTestimonialsOwnerUid: 'carla' }),
+      ),
+    ).toBe(true);
+  });
+
+  it('should not show it while my testimonials are visible, in any segment (Q-SOC-7 = A)', () => {
+    expect(
+      shouldShowNotice(
+        testimonialFromBruno,
+        contextWith({ openTestimonialsOwnerUid: MY_UID }),
+      ),
+    ).toBe(false);
+  });
+
+  it('should still show it while my scraps are open', () => {
+    expect(
+      shouldShowNotice(testimonialFromBruno, contextWith({ openScrapsOwnerUid: MY_UID })),
+    ).toBe(true);
+  });
+
+  it('should not show a testimonial of someone I blocked or of a deleted author', () => {
+    expect(
+      shouldShowNotice(testimonialFromBruno, contextWith({ blockedIds: new Set(['bruno']) })),
+    ).toBe(false);
+    expect(
+      shouldShowNotice({ ...testimonialFromBruno, isAuthorDeleted: true }, idleContext),
+    ).toBe(false);
+  });
+
+  it('should follow the quiet period, the offline banner and blocking overlays', () => {
+    expect(shouldShowNotice(testimonialFromBruno, contextWith({ isQuiet: true }))).toBe(false);
+    expect(
+      shouldShowNotice(testimonialFromBruno, contextWith({ isOfflineBannerVisible: true })),
+    ).toBe(false);
+    expect(
+      shouldShowNotice(testimonialFromBruno, contextWith({ isBlockingOverlayOpen: true })),
+    ).toBe(false);
+  });
+
+  it('should show "Novo depoimento de {nome}" and open my pending testimonials', () => {
+    expect(noticeContentFor(testimonialFromBruno)).toEqual({
+      leading: { kind: 'avatar', name: 'Bruno', uid: 'bruno', photo: undefined },
+      title: 'Novo depoimento de Bruno',
+      text: 'Aguardando sua aprovação.',
+      announcement: 'Novo depoimento de Bruno. Aguardando sua aprovação.',
+      hint: 'Abre seus depoimentos pendentes.',
+      target: { kind: 'myPendingTestimonials', ownerUid: MY_UID },
+    });
+  });
+
+  it('should show "{nome} editou o depoimento" for an edited one', () => {
+    expect(noticeContentFor({ ...testimonialFromBruno, isEdit: true }).title).toBe(
+      'Bruno editou o depoimento',
+    );
   });
 });

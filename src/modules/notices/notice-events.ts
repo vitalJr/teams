@@ -10,6 +10,7 @@ import type {
   SentRequest,
 } from '../contacts/contacts.schema';
 import type { ScrapNoticeEvent } from './scrap-notices';
+import type { TestimonialNoticeEvent } from './testimonial-notices';
 
 // Eventos dos avisos dentro do app (STEP-PSH-01), tirados das mesmas listas
 // em tempo real das telas, sem leitura nova no banco (§3 de push-notifications).
@@ -58,6 +59,7 @@ export type GroupSummaryNoticeEvent = {
 
 export type NoticeEvent =
   | ScrapNoticeEvent
+  | TestimonialNoticeEvent
   | MessageNoticeEvent
   | RequestReceivedNoticeEvent
   | RequestAcceptedNoticeEvent

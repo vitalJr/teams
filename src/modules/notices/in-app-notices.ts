@@ -18,6 +18,8 @@ export type NoticeContext = {
   openGroupId?: string | null;
   /** Dono da tela Recados em foco, ou `null` (Meus recados: sem faixa, Q-SOC-7 = A). */
   openScrapsOwnerUid?: string | null;
+  /** Dono da tela Depoimentos em foco, em qualquer segmento, ou `null` (Q-SOC-7 = A). */
+  openTestimonialsOwnerUid?: string | null;
   /** Quem eu bloqueei: no grupo não avisa (BR-PSH-002, FR-GRP-005). */
   blockedIds?: ReadonlySet<string>;
   /** Meus contatos atuais: quem eu bloqueei deixa de ser contato (W9). */
@@ -63,6 +65,15 @@ export function shouldShowNotice(
       context.openScrapsOwnerUid !== context.myUid
     );
   }
+  if (event.kind === 'testimonial') {
+    // Com Meus depoimentos visível, o pendente entra ao vivo (BR-SOC-013).
+    return (
+      event.authorUid !== context.myUid &&
+      !event.isAuthorDeleted &&
+      context.blockedIds?.has(event.authorUid) !== true &&
+      context.openTestimonialsOwnerUid !== context.myUid
+    );
+  }
   if (event.kind !== 'message') {
     // Pedido recebido avisa em qualquer tela, até em Recebidos (BR-PSH-008).
     return true;
@@ -82,7 +93,8 @@ export type NoticeTarget =
   | { kind: 'chat'; contactId: string; name: string }
   | { kind: 'groupChat'; groupId: string; name: string }
   | { kind: 'receivedRequests' }
-  | { kind: 'myScraps'; ownerUid: string };
+  | { kind: 'myScraps'; ownerUid: string }
+  | { kind: 'myPendingTestimonials'; ownerUid: string };
 
 export type NoticeLeading =
   | { kind: 'avatar'; name: string; uid: string; photo?: string }
@@ -102,10 +114,16 @@ export type NoticeContent = {
 const CHAT_HINT = 'Abre a conversa.';
 const REQUESTS_HINT = 'Abre os pedidos recebidos.';
 const SCRAPS_HINT = 'Abre seus recados.';
+const TESTIMONIALS_HINT = 'Abre seus depoimentos pendentes.';
+export const TESTIMONIAL_NOTICE_TEXT = 'Aguardando sua aprovação.';
 
 /** Título do aviso de recado (design social §4). */
 export const scrapNoticeTitle = (authorName: string) =>
   `Novo recado de ${authorName}`;
+
+/** Título do aviso de depoimento pendente (design social §4). */
+export const testimonialNoticeTitle = (authorName: string, isEdit: boolean) =>
+  isEdit ? `${authorName} editou o depoimento` : `Novo depoimento de ${authorName}`;
 
 /** O que vira aviso: os eventos prontos (o de grupo, depois de `resolveGroupNotice`). */
 export type DisplayableNotice =
@@ -130,6 +148,22 @@ export function noticeContentFor(event: DisplayableNotice): NoticeContent {
         announcement: `${title}: ${text}`,
         hint: SCRAPS_HINT,
         target: { kind: 'myScraps', ownerUid: event.ownerUid },
+      };
+    }
+    case 'testimonial': {
+      const title = testimonialNoticeTitle(event.authorName, event.isEdit);
+      return {
+        leading: {
+          kind: 'avatar',
+          name: event.authorName,
+          uid: event.authorUid,
+          photo: event.authorPhoto,
+        },
+        title,
+        text: TESTIMONIAL_NOTICE_TEXT,
+        announcement: `${title}. ${TESTIMONIAL_NOTICE_TEXT}`,
+        hint: TESTIMONIALS_HINT,
+        target: { kind: 'myPendingTestimonials', ownerUid: event.ownerUid },
       };
     }
     case 'groupMessage': {

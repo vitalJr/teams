@@ -6,15 +6,20 @@ import { social } from '../socialTokens';
 import { iconSize, spacing, typography, type ColorTokens } from '../theme';
 import type { IconName } from '../ui';
 
+/** "Tentar de novo" do erro dentro de um cartão de seção. */
+export const RETRY_LABEL = 'Tentar de novo';
+
 type SectionCardProps = {
   icon: IconName;
   /** Sem título, só o ícone fica no topo (ex.: cartão vazio do meu perfil). */
   title?: string;
+  /** Ao lado do título (ex.: `StatusTag` "2 pendentes" em Depoimentos). */
+  extra?: ReactNode;
   children: ReactNode;
 };
 
 /** Cartão de seção do perfil social: ícone, título e corpo (design social §6, D-SOC-1). */
-export function SectionCard({ icon, title, children }: SectionCardProps) {
+export function SectionCard({ icon, title, extra, children }: SectionCardProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
 
@@ -33,6 +38,7 @@ export function SectionCard({ icon, title, children }: SectionCardProps) {
             {title}
           </Text>
         )}
+        {extra}
       </View>
       {children}
     </View>

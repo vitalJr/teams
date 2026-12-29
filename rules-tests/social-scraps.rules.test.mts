@@ -383,8 +383,8 @@ describe('socialOut/bob', () => {
     await assertSucceeds(db('bob').ref(`socialOut/bob/scraps/${SEEDED_SCRAP}`).remove());
   });
 
-  it('should deny a branch that is not published yet (testimonials)', async () => {
-    await assertFails(db('bob').ref('socialOut/bob/testimonials/alice').set({ ownerUid: 'alice' }));
+  it('should deny a branch that is not published yet (likes)', async () => {
+    await assertFails(db('bob').ref('socialOut/bob/likes/p1').set({ postAuthorUid: 'alice' }));
   });
 });
 

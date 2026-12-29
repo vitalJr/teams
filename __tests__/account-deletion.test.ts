@@ -40,6 +40,8 @@ describe('buildAccountDeletionUpdate', () => {
       'socialProfiles/alice': null,
       'scraps/alice': null,
       'socialRate/alice': null,
+      'testimonialsPending/alice': null,
+      'testimonialsApproved/alice': null,
       'userEmails/alice,silva@example,com': null,
       'deletedUsers/alice': { deletedAt: TIMESTAMP },
     });
@@ -53,6 +55,16 @@ describe('buildAccountDeletionUpdate', () => {
     expect(changes['scraps/bob/s1']).toBeNull();
     expect(changes['socialOut/alice/scraps/s1']).toBeNull();
     expect(changes).not.toHaveProperty('socialOut/alice');
+  });
+
+  it('should delete my testimonial on each profile, pending or approved, with its socialOut entry (STEP-SOC-03)', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({ testimonialOwnerUids: ['bob'] }),
+    );
+
+    expect(changes['testimonialsPending/bob/alice']).toBeNull();
+    expect(changes['testimonialsApproved/bob/alice']).toBeNull();
+    expect(changes['socialOut/alice/testimonials/bob']).toBeNull();
   });
 
   it('should remove my entries from contacts and from both request lists', () => {

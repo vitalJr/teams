@@ -124,6 +124,8 @@ Como contato, quero escrever um depoimento sobre alguém, para registrar o que p
 - Dado que edito meu depoimento aprovado e salvo, então ele volta a pendente, some da lista pública de Ana e Ana precisa aprovar de novo (11A).
 - Dado que apago meu depoimento, então ele some para todos.
 - Dado o meu próprio perfil, então não posso escrever depoimento para mim.
+- Dado que edito meu depoimento aprovado para Ana, então o aviso usa o nome dela, sem "dele(a)/ele(a)" (o app não sabe o gênero): "Ao salvar, o depoimento sai do perfil de Ana até Ana aprovar de novo.".
+- Dado que edito meu depoimento várias vezes, então não há limite de edições; cada edição volta a pendente e avisa Ana (aceito em 2026-12-29).
 
 **FR-SOC-006 — Aprovar e remover depoimentos** (BR-SOC-004) — *STEP-SOC-03.*
 Como dono do perfil, quero aprovar depoimentos, para decidir o que meus contatos leem sobre mim.
@@ -132,6 +134,7 @@ Como dono do perfil, quero aprovar depoimentos, para decidir o que meus contatos
 - Dado que Bruno apaga o depoimento enquanto eu estou aprovando, então vejo "Este depoimento não existe mais." e nada é gravado.
 - Dado que Bruno deixa de ser meu contato, então o depoimento dele continua no meu perfil até eu apagar (S-SOC-11), com nome e avatar de iniciais para quem não é contato dele.
 - Dado que Bruno edita um depoimento que eu já tinha aprovado, então em Pendentes ele aparece com a marca "Editado" (texto final do UI); um depoimento pendente que nunca foi aprovado não tem a marca. Ao aprovar de novo, a marca some (o depoimento passa a aprovado).
+- Dado que estou em Depoimentos do meu perfil e chega um pendente, então ele entra com esmaecimento (fade) e a marca "Novo", e "Pendentes (n)" é atualizado; não há aviso "1 novo" na lista.
 
 **FR-SOC-007 — Publicar postagem** (BR-SOC-005, BR-SOC-006) — *STEP-SOC-04.*
 Como usuário, quero publicar texto e/ou uma foto, para compartilhar com meus contatos.
@@ -467,6 +470,7 @@ QLT-02 ─┴─ SOC-00 ── SOC-01 ─┬─ SOC-02 ─┐
 | 2026-12-29 | Ajustes vindos do DADOS e do UI (sem decisão nova do usuário) | DADOS (DM-15): denúncia em duas partes com a mesma chave (registro que fica; cópia apagada em qualquer exclusão), §8 e BR-SOC-011 atualizados; S-SOC-21 reescrita para o desenho final, que guarda menos (só tipo, motivo, data e a chave do autor); para apagar no console, o dono apaga as duas partes. UI: rótulos acessíveis do ícone de conversas na FR-SOC-018; Depoimentos do meu perfil no segmento Aprovados conta como tela visível (BR-SOC-013, FR-SOC-016). |
 | 2026-12-29 | STEP-SOC-01: e-mail no perfil do contato e falha parcial ao salvar | Resposta do usuário: "1A 2A". 1A: o cabeçalho do perfil social do contato não mostra o e-mail (a tela de ex-contato continua mostrando). 2A: perfil rico falhando sozinho → "Não foi possível salvar. Tente de novo."; junto com falha do nome ou da foto → a mensagem deles seguida de "Não foi possível salvar Humor, Sobre mim e Interesses. Tente de novo.". FR-SOC-001 e 002 atualizados. |
 | 2026-12-29 | STEP-SOC-02 (Recados): suposições do passo e Q-DM-19 | Resposta do usuário: "sim, todas as recomendadas, pode publicar o firebase real para que eu possa testar". (1) Recados sem acesso: "Vocês não são mais contatos." (remoção ou bloqueio) e "Esta conta foi excluída." (conta excluída), sem estado de bloqueado; (2) recado novo entra só com fade; (3) exportação inclui recados recebidos de autores que bloqueei. Q-DM-19 = A: bloqueio assimétrico em perfis de terceiros (quem foi bloqueado continua vendo o que quem o bloqueou escreveu ali). BR-SOC-012, FR-SOC-004 e BR-SOC-015 atualizados. |
+| 2026-12-29 | STEP-SOC-03 (Depoimentos): suposições do passo | Resposta do usuário: "sim recomendadas, pode atualizar o firebase real". (1) Textos usam o nome da pessoa em vez de "dele(a)/ele(a)"; (2) ícone do cartão: balão de fala com reticências, sem aspas; (3) sem aviso "1 novo": o pendente que chega entra com fade e a marca "Novo", e "Pendentes (n)" é atualizado. Sem limite de edições de depoimento (cada edição avisa o dono), apontado pelo DADOS e aceito, porque nenhuma regra pede limite. FR-SOC-005 e 006 atualizados. |
 
 ## 15. Perguntas em aberto
 

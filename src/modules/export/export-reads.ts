@@ -27,6 +27,11 @@ import type { Scrap, WrittenScrapRef } from '../../lib/scraps';
 import { MessageSchema, type Message } from '../chat/chat.schema';
 import { PublicProfileSchema } from '../profile/profile.schema';
 import { ScrapSchema } from '../social/scraps.schema';
+import {
+  parseApproved,
+  parsePending,
+  parseTestimonialList,
+} from '../social/testimonials.schema';
 
 /** Sem conexão o `get()` não falha sozinho: desiste depois deste tempo. */
 export const EXPORT_READ_TIMEOUT_MS = 10000;
@@ -196,6 +201,76 @@ export async function readWrittenScraps(
     }),
   );
   return scraps.flat();
+}
+
+/** Depoimento no arquivo: os campos comuns e a situação. */
+export type ExportTestimonial = {
+  authorUid: string;
+  authorName: string;
+  text: string;
+  createdAt: number;
+  updatedAt: number;
+  status: 'pending' | 'approved';
+};
+
+function toExportTestimonial(
+  testimonial: Omit<ExportTestimonial, 'status'>,
+  status: ExportTestimonial['status'],
+): ExportTestimonial {
+  return {
+    authorUid: testimonial.authorUid,
+    authorName: testimonial.authorName,
+    text: testimonial.text,
+    createdAt: testimonial.createdAt,
+    updatedAt: testimonial.updatedAt,
+    status,
+  };
+}
+
+/** W31: os depoimentos recebidos no meu perfil, pendentes e aprovados. */
+export async function readReceivedTestimonials(
+  myUid: string,
+): Promise<ExportTestimonial[]> {
+  const [pendingValue, approvedValue] = await Promise.all([
+    readValue(`testimonialsPending/${myUid}`),
+    readValue(`testimonialsApproved/${myUid}`),
+  ]);
+  return [
+    ...parseTestimonialList(pendingValue, parsePending).map(testimonial =>
+      toExportTestimonial(testimonial, 'pending'),
+    ),
+    ...parseTestimonialList(approvedValue, parseApproved).map(testimonial =>
+      toExportTestimonial(testimonial, 'approved'),
+    ),
+  ];
+}
+
+/**
+ * W31: o meu depoimento em cada perfil de `socialOut/me/testimonials`, por
+ * id (pendente ou aprovado). Inexistente ou negado (ex-contato): pula.
+ */
+export async function readWrittenTestimonials(
+  myUid: string,
+  ownerUids: readonly string[],
+): Promise<(ExportTestimonial & { ownerUid: string })[]> {
+  const testimonials = await Promise.all(
+    ownerUids.map(async ownerUid => {
+      const [pendingValue, approvedValue] = await Promise.all([
+        readValueIfAllowed(`testimonialsPending/${ownerUid}/${myUid}`),
+        readValueIfAllowed(`testimonialsApproved/${ownerUid}/${myUid}`),
+      ]);
+      const pending = parsePending(myUid, pendingValue);
+      const approved = parseApproved(myUid, approvedValue);
+      const found =
+        pending !== null
+          ? toExportTestimonial(pending, 'pending')
+          : approved !== null
+          ? toExportTestimonial(approved, 'approved')
+          : null;
+      return found === null ? [] : [{ ...found, ownerUid }];
+    }),
+  );
+  return testimonials.flat();
 }
 
 /**
