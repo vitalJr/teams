@@ -10,6 +10,10 @@ import type { SubscriptionResult } from '../src/hooks/useSubscription';
 import type { RichProfile } from '../src/lib/rich-profile';
 
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
+// A lista de postagens (SOC-04) tem os seus testes; aqui só o cabeçalho dela.
+jest.mock('../src/components/social/ProfilePostsList', () => ({
+  ProfilePostsList: ({ header }: { header: unknown }) => header,
+}));
 
 let root: Root;
 const retry = jest.fn();

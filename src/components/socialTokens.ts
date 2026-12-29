@@ -15,4 +15,8 @@ export const social = {
     headerIcon: sizes.avatar.sm,
     headerMinHeight: 56,
   },
+  /** Foto da postagem: largura do cartão, proporção original, nunca recortada. */
+  postPhoto: { maxHeight: 320, radius: radius.md },
+  /** Ponto do avatar "Meu perfil" (depoimentos pendentes): diâmetro e borda `surface`. */
+  avatarDot: { size: 10, borderWidth: 2 },
 } as const;

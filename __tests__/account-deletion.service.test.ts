@@ -69,6 +69,14 @@ jest.mock('../src/modules/chat/chat.service', () => ({
   discardSessionData: () => mockDiscardSessionData(),
 }));
 const mockDeleteExportFiles = jest.fn();
+const mockClearPreviewCache = jest.fn();
+const mockDiscardPostImages = jest.fn();
+jest.mock('../src/modules/social/preview-cache', () => ({
+  clearPreviewCache: () => mockClearPreviewCache(),
+}));
+jest.mock('../src/modules/social/post-images', () => ({
+  discardPostImages: () => mockDiscardPostImages(),
+}));
 jest.mock('../src/modules/export/export-file.service', () => ({
   deleteExportFiles: () => mockDeleteExportFiles(),
 }));
@@ -230,6 +238,15 @@ describe('deleteMyAccount', () => {
     await deleteMyAccount('secret');
 
     expect(mockDeleteExportFiles).toHaveBeenCalledTimes(1);
+  });
+
+  it('should discard the post images and the preview cache with the local cleanup (S-DEL-6, BR-SOC-018)', async () => {
+    mockClearPreviewCache.mockClear();
+    mockDiscardPostImages.mockClear();
+    await deleteMyAccount('secret');
+
+    expect(mockDiscardPostImages).toHaveBeenCalled();
+    expect(mockClearPreviewCache).toHaveBeenCalled();
   });
 
   it('should hide the notice when it is dismissed', async () => {

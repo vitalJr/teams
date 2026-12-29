@@ -70,7 +70,7 @@ export const DELETE_OWN_TESTIMONIAL_MESSAGE =
 export const pendingSegmentLabel = (count: number) => `Pendentes (${count})`;
 export const pendingTagText = (count: number) =>
   count === 1 ? '1 pendente' : `${count} pendentes`;
-/** Lido com o número de "Ver meu perfil" na aba Conta (S-SOC-9). */
+/** Lido com o número de depoimentos pendentes (aba Novidades e "Meu perfil", S-SOC-9). */
 export const pendingCountAccessibilityText = (count: number) =>
   count === 1 ? '1 depoimento pendente' : `${count} depoimentos pendentes`;
 export const testimonialsTitle = (ownerName: string) =>

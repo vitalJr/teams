@@ -1,0 +1,116 @@
+import React, { type ReactElement, type Ref } from 'react';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
+import { formatSocialDate } from '../../lib/dates';
+import type { Post } from '../../lib/posts';
+import { social } from '../socialTokens';
+import { sizes, spacing, type ColorTokens } from '../theme';
+import { InlineMessage } from '../ui';
+import { PostCard } from './PostCard';
+import { RETRY_LABEL } from './SectionCard';
+
+/** Como o autor aparece no cartão: nome, foto e se o nome abre o perfil. */
+export type PostAuthor = { name: string; photo?: string; canOpen: boolean };
+
+type PostListProps = {
+  posts: readonly Post[];
+  listRef?: Ref<FlatList<Post>>;
+  header?: ReactElement;
+  empty?: ReactElement;
+  now: number;
+  authorOf: (post: Post) => PostAuthor;
+  menuFor: (post: Post) => (() => void) | undefined;
+  onOpenPhoto: (post: Post, authorName: string) => void;
+  onPressAuthor: (post: Post, authorName: string) => void;
+  hasMore: boolean;
+  isLoadingMore: boolean;
+  loadMoreError: string | null;
+  onLoadMore: () => void;
+};
+
+/**
+ * Lista de `PostCard` (Novidades e seção Postagens do perfil, design social
+ * SOC-04): 20 por página e as próximas ao chegar no fim.
+ */
+export function PostList({
+  posts,
+  listRef,
+  header,
+  empty,
+  now,
+  authorOf,
+  menuFor,
+  onOpenPhoto,
+  onPressAuthor,
+  hasMore,
+  isLoadingMore,
+  loadMoreError,
+  onLoadMore,
+}: PostListProps) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+
+  return (
+    <FlatList
+      ref={listRef}
+      data={posts}
+      keyExtractor={post => post.id}
+      style={styles.list}
+      contentContainerStyle={styles.content}
+      ListHeaderComponent={header}
+      ListEmptyComponent={empty}
+      onEndReachedThreshold={0.5}
+      onEndReached={() => {
+        if (hasMore && !isLoadingMore && loadMoreError === null) {
+          onLoadMore();
+        }
+      }}
+      renderItem={({ item: post }) => {
+        const author = authorOf(post);
+        return (
+          <PostCard
+            post={post}
+            authorName={author.name}
+            authorPhoto={author.photo}
+            dateText={formatSocialDate(post.createdAt, now)}
+            onPressAuthor={
+              author.canOpen ? () => onPressAuthor(post, author.name) : undefined
+            }
+            onOpenMenu={menuFor(post)}
+            onOpenPhoto={() => onOpenPhoto(post, author.name)}
+          />
+        );
+      }}
+      ListFooterComponent={
+        isLoadingMore ? (
+          <ActivityIndicator style={styles.footer} color={colors.primary} />
+        ) : loadMoreError !== null ? (
+          <View style={styles.footer}>
+            <InlineMessage
+              tone="error"
+              message={loadMoreError}
+              action={{ label: RETRY_LABEL, onPress: onLoadMore }}
+            />
+          </View>
+        ) : undefined
+      }
+    />
+  );
+}
+
+const createStyles = (c: ColorTokens) =>
+  StyleSheet.create({
+    list: { flex: 1, backgroundColor: c.background },
+    // Tablet: coluna centralizada, como o perfil (screens.md §12.7).
+    content: {
+      width: '100%',
+      maxWidth: sizes.formMaxWidth,
+      alignSelf: 'center',
+      gap: social.card.gap,
+      paddingBottom: spacing.lg,
+    },
+    footer: {
+      marginHorizontal: social.card.marginHorizontal,
+      paddingVertical: spacing.md,
+    },
+  });

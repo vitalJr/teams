@@ -53,6 +53,13 @@ const OWN_NODES = [
   'socialRate',
   'testimonialsPending',
   'testimonialsApproved',
+  // STEP-SOC-04: as entradas das minhas postagens nas Novidades dos contatos
+  // não entram (BR-SOC-014): a postagem apagada as esconde e o W49 as limpa.
+  'posts',
+  'postPhotos',
+  'postPreviews',
+  'photoCounts',
+  'feed',
 ] as const;
 
 /**

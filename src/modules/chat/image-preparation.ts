@@ -20,10 +20,11 @@ import {
 export const IMAGE_UNUSABLE_MESSAGE =
   'Não foi possível enviar esta imagem. Escolha outra.';
 
-const unusable = () => new AppError('image-unusable', IMAGE_UNUSABLE_MESSAGE);
+export const unusable = () =>
+  new AppError('image-unusable', IMAGE_UNUSABLE_MESSAGE);
 
 /** Redimensiona só quando a imagem passa do tamanho pedido. */
-async function resizeIfLarger(
+export async function resizeIfLarger(
   image: ImageRef,
   target: { width: number; height: number },
 ): Promise<ImageRef> {
@@ -34,7 +35,7 @@ async function resizeIfLarger(
 }
 
 /** Codifica em JPEG até caber; devolve a data URL e as dimensões salvas. */
-async function encodeImage(
+export async function encodeImage(
   image: ImageRef,
   qualities: readonly number[],
   fits: (dataUrl: string) => boolean,

@@ -1,5 +1,5 @@
 import React, { type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { SocialProfileData } from '../../hooks/useSocialProfile';
 import type { SubscriptionResult } from '../../hooks/useSubscription';
 import { useThemedStyles } from '../../hooks/useTheme';
@@ -12,6 +12,7 @@ import { social } from '../socialTokens';
 import { sizes, spacing, typography, type ColorTokens } from '../theme';
 import { ErrorState } from '../ui';
 import { AboutCard, EmptyOwnProfileCard } from './AboutCard';
+import { ProfilePostsList } from './ProfilePostsList';
 import { SocialProfileHero } from './SocialProfileHero';
 import { SocialProfileSkeleton } from './SocialProfileSkeleton';
 
@@ -38,8 +39,9 @@ type SocialProfileViewProps = {
 };
 
 /**
- * Perfil social (FR-SOC-002, design social §5): topo e cartões de seção. Os
- * passos seguintes acrescentam os seus cartões abaixo de "Sobre".
+ * Perfil social (FR-SOC-002, design social §5): topo, cartões de seção e as
+ * postagens no fim, numa lista (design social §11). Os passos seguintes
+ * acrescentam os seus cartões abaixo de "Sobre".
  */
 export function SocialProfileView({
   socialProfile,
@@ -70,17 +72,31 @@ export function SocialProfileView({
     socialProfile.data.access === 'allowed' ? socialProfile.data.profile : null;
   const isDenied = socialProfile.data.access === 'denied';
 
+  const hero = (
+    <SocialProfileHero
+      name={name}
+      uid={uid}
+      photo={photo}
+      mood={profile?.mood}
+      action={action}
+    />
+  );
+  if (isDenied) {
+    return (
+      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        {hero}
+      </ScrollView>
+    );
+  }
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <SocialProfileHero
-        name={name}
-        uid={uid}
-        photo={photo}
-        mood={profile?.mood}
-        action={action}
-      />
-      {!isDenied && (
-        <>
+    <ProfilePostsList
+      authorUid={uid}
+      authorName={name}
+      authorPhoto={photo}
+      isOwn={isOwn}
+      header={
+        <View style={styles.header}>
+          {hero}
           <ProfileSections
             profile={profile}
             name={name}
@@ -88,9 +104,9 @@ export function SocialProfileView({
             onFill={onFill}
           />
           {sections}
-        </>
-      )}
-    </ScrollView>
+        </View>
+      }
+    />
   );
 }
 
@@ -129,6 +145,7 @@ const createStyles = (c: ColorTokens) =>
       gap: social.card.gap,
       paddingBottom: spacing.lg,
     },
+    header: { gap: social.card.gap },
     emptyLine: {
       ...typography.bodySmall,
       color: c.onSurfaceVariant,

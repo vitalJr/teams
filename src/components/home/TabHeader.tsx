@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useThemedStyles } from '../../hooks/useTheme';
@@ -17,16 +17,18 @@ type TabHeaderProps = {
   title: string;
   /** Botão tonal à direita do título (D17), nas abas de lista. */
   action?: TabHeaderAction;
+  /** Depois da ação, no canto direito (ex.: avatar "Meu perfil" em Novidades). */
+  trailing?: ReactNode;
 };
 
 /** Cabeçalho das abas: título grande à esquerda e, opcionalmente, uma ação. */
-export function TabHeader({ title, action }: TabHeaderProps) {
+export function TabHeader({ title, action, trailing }: TabHeaderProps) {
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
 
   return (
     <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
-      <Text accessibilityRole="header" style={styles.title}>
+      <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
         {title}
       </Text>
       {action !== undefined && (
@@ -38,6 +40,7 @@ export function TabHeader({ title, action }: TabHeaderProps) {
           onPress={action.onPress}
         />
       )}
+      {trailing}
     </View>
   );
 }
@@ -54,5 +57,6 @@ const createStyles = (c: ColorTokens) =>
       paddingBottom: spacing.xs,
       backgroundColor: c.surface,
     },
+    // Em fonte grande o título corta com "…" antes de empurrar os botões.
     title: { ...typography.headline, color: c.onSurface, flex: 1 },
   });

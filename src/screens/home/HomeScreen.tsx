@@ -2,8 +2,9 @@ import {
   createBottomTabNavigator,
   type BottomTabNavigationOptions,
 } from '@react-navigation/bottom-tabs';
-import React, { useMemo } from 'react';
+import React, { useMemo, type ReactNode } from 'react';
 import { EmailVerificationNotice } from '../../components/home/EmailVerificationNotice';
+import { MyProfileButton } from '../../components/social/MyProfileButton';
 import { TabBarIcon } from '../../components/home/TabBarIcon';
 import { TabBarLabel } from '../../components/home/TabBarLabel';
 import {
@@ -19,7 +20,10 @@ import { useIsOffline } from '../../hooks/useConnection';
 import { usePendingRequestsCount } from '../../hooks/useContactRequests';
 import { useUnreadConversationsCount } from '../../hooks/useConversations';
 import { useEmailVerificationChecks } from '../../hooks/useEmailVerification';
+import { useCurrentUser } from '../../hooks/useAuth';
 import { useMyProfile } from '../../hooks/useMyProfile';
+import { usePublicProfiles } from '../../hooks/usePublicProfiles';
+import { usePendingTestimonialCount } from '../../hooks/useTestimonials';
 import {
   NEW_CONVERSATION_HINT,
   NEW_CONVERSATION_LABEL,
@@ -31,10 +35,12 @@ import {
   tabAccessibilityLabel,
   unreadTabLabel,
 } from '../../lib/format';
+import { FEED_TITLE, feedTabLabel, NEW_POST_TITLE } from '../../lib/posts';
 import type { HomeTabParamList, RootScreenProps } from '../../navigation/types';
 import { AccountTab } from './AccountTab';
 import { ContactsTab } from './ContactsTab';
 import { ConversationsTab } from './ConversationsTab';
+import { FeedTab } from './FeedTab';
 import { RequestsTab } from './RequestsTab';
 
 const Tab = createBottomTabNavigator<HomeTabParamList>();
@@ -44,6 +50,8 @@ type TabConfig = {
   icon: IconName;
   iconFocused: IconName;
   action?: TabHeaderAction;
+  /** No cabeçalho, depois da ação (avatar "Meu perfil" de Novidades). */
+  headerTrailing?: ReactNode;
   isOffline: boolean;
   /** Mostra o aviso "Confirme seu e-mail" abaixo do cabeçalho (D18). */
   hasEmailNotice?: boolean;
@@ -58,6 +66,7 @@ function tabOptions({
   icon,
   iconFocused,
   action,
+  headerTrailing,
   isOffline,
   hasEmailNotice = false,
   badgeCount,
@@ -72,7 +81,7 @@ function tabOptions({
     ),
     header: () => (
       <>
-        <TabHeader title={title} action={action} />
+        <TabHeader title={title} action={action} trailing={headerTrailing} />
         <ConnectionBanner isVisible={isOffline} />
         {hasEmailNotice && <EmailVerificationNotice />}
       </>
@@ -96,10 +105,15 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
   const isOffline = useIsOffline();
   const unreadConversations = useUnreadConversationsCount();
   const pendingRequests = usePendingRequestsCount();
+  // Depoimentos pendentes: badge da aba Novidades e ponto em "Meu perfil" (S-SOC-9).
+  const pendingTestimonials = usePendingTestimonialCount();
   useEmailVerificationChecks();
   // Mantém o cache do meu nome em dia durante a sessão (ex.: nome trocado em
   // outro aparelho): os envios copiam o meu nome e as regras o comparam.
-  useMyProfile();
+  const myProfile = useMyProfile();
+  const { uid } = useCurrentUser();
+  const myPhoto = usePublicProfiles([uid]).get(uid)?.photo;
+  const myName = myProfile.status === 'ready' ? myProfile.data.name : '';
   const newConversation = useNewConversationMenu();
   const openNewConversation = newConversation.open;
 
@@ -128,7 +142,31 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
       hint: NEW_CONVERSATION_HINT,
       onPress: openNewConversation,
     };
+    // Novidades: "Nova postagem" e o avatar "Meu perfil" (design social SOC-04).
+    const newPost: TabHeaderAction = {
+      icon: 'create-outline',
+      label: NEW_POST_TITLE,
+      onPress: () => navigation.navigate('NewPost'),
+    };
     return {
+      feed: tabOptions({
+        title: FEED_TITLE,
+        icon: 'newspaper-outline',
+        iconFocused: 'newspaper',
+        action: newPost,
+        headerTrailing: (
+          <MyProfileButton
+            uid={uid}
+            name={myName}
+            photo={myPhoto}
+            pendingCount={pendingTestimonials}
+            onPress={() => navigation.navigate('MyProfile')}
+          />
+        ),
+        isOffline,
+        badgeCount: pendingTestimonials,
+        badgeLabel: feedTabLabel,
+      }),
       conversations: tabOptions({
         title: 'Conversas',
         icon: 'chatbubble-outline',
@@ -168,6 +206,10 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
     unreadConversations,
     pendingRequests,
     openNewConversation,
+    pendingTestimonials,
+    uid,
+    myName,
+    myPhoto,
   ]);
 
   return (
@@ -177,6 +219,12 @@ export function HomeScreen({ navigation }: RootScreenProps<'Home'>) {
           name="Conversations"
           component={ConversationsTab}
           options={options.conversations}
+        />
+        {/* 2ª posição até o STEP-SOC-11 (design social §3, D-SOC-5). */}
+        <Tab.Screen
+          name="Feed"
+          component={FeedTab}
+          options={options.feed}
         />
         <Tab.Screen
           name="Contacts"

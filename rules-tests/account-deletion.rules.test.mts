@@ -136,6 +136,14 @@ async function seedAliceWorld(extraContacts = 0) {
     'testimonialsPending/alice/bob': { authorName: 'bob', text: 'Oi', createdAt: 1, updatedAt: 1 },
     'socialOut/bob/testimonials/alice': true,
     'testimonialsApproved/alice/carol': { authorName: 'carol', text: 'Oi', createdAt: 1, updatedAt: 1, approvedAt: 2 },
+    // STEP-SOC-04: uma postagem com foto; a entrada nas Novidades do Bob fica (BR-SOC-014).
+    'posts/alice/p1': { text: 'Oi', photo: { width: 2, height: 2 }, createdAt: 1, likeCount: 0, commentCount: 0 },
+    'postPhotos/alice/p1': 'data:image/jpeg;base64,AAAA',
+    'postPreviews/alice/p1': { image: 'data:image/jpeg;base64,AAAA', createdAt: 1 },
+    'photoCounts/alice': { count: 1, lastPostId: 'p1', updatedAt: 1 },
+    'feed/alice/p1': { authorUid: 'alice', createdAt: 1 },
+    'feed/bob/p1': { authorUid: 'alice', createdAt: 1 },
+    'socialRate/alice/post': { at: 1, id: 'p1' },
     [`chats/${G1}`]: { name: 'G1', createdAt: 1, createdBy: 'alice' },
     [`chatMembers/${G1}/alice`]: member('admin', 3, 'alice'),
     [`chatMembers/${G1}/bob`]: member('member', 1, 'bob'),
@@ -190,6 +198,11 @@ function w30(extraContacts = 0): Record<string, unknown> {
     'socialRate/alice': null,
     'testimonialsPending/alice': null,
     'testimonialsApproved/alice': null,
+    'posts/alice': null,
+    'postPhotos/alice': null,
+    'postPreviews/alice': null,
+    'photoCounts/alice': null,
+    'feed/alice': null,
     'contacts/bob/alice': null,
     'sentRequests/dave/alice': null,
     'contactRequests/carol/alice': null,
@@ -314,6 +327,9 @@ describe('W30: the whole deletion', () => {
     assert.equal(await readRaw(`typing/${AB}/alice`), null);
     // Erin's block is not reachable by Alice: lazy clean-up (BR-DEL-007).
     assert.ok(await readRaw('blocks/erin/alice'));
+    // Bob's feed entry of Alice's post stays: the post is gone and W49 cleans it.
+    assert.equal(await readRaw('posts/alice'), null);
+    assert.ok(await readRaw('feed/bob/p1'));
   });
 
   it('should allow the W30 built by the app (buildAccountDeletionUpdate), the same as the hand-written one', async () => {
@@ -352,6 +368,11 @@ describe('W30: the whole deletion', () => {
     'socialRate/alice',
     'testimonialsPending/alice',
     'testimonialsApproved/alice',
+    'posts/alice',
+    'postPhotos/alice',
+    'postPreviews/alice',
+    'photoCounts/alice',
+    'feed/alice',
   ]) {
     it(`should deny the marker when ${ownList} is left behind`, async () => {
       await assertFails(deleteAlice(without(w30(), ownList)));

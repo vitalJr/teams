@@ -21,6 +21,7 @@ import {
 } from '../../lib/errors';
 import type { Unsubscribe } from '../../lib/realtime';
 import { deleteExportFiles } from '../export/export-file.service';
+import { clearPreviewCache } from '../social/preview-cache';
 import { endPresenceBeforeSignOut } from '../presence/presence.service';
 import { signUpProfileWrite } from '../profile/profile.writes';
 import { TimeoutError, withTimeout } from '../../lib/timeout';
@@ -179,6 +180,8 @@ export async function signOut(): Promise<void> {
   profileCache = null;
   // O arquivo de "Baixar meus dados" não fica para a próxima conta (Q-DEL-8 = B).
   deleteExportFiles();
+  // Nem as prévias das postagens guardadas no aparelho (BR-SOC-018).
+  clearPreviewCache();
 }
 
 export async function requestPasswordReset(email: unknown): Promise<void> {
@@ -278,6 +281,7 @@ export async function deleteLogin(user: User): Promise<void> {
 export async function signOutDeletedAccount(): Promise<void> {
   profileCache = null;
   await firebaseSignOut(auth);
+  clearPreviewCache();
 }
 
 async function updatePasswordOf(user: User, newPassword: string) {

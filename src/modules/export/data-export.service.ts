@@ -4,6 +4,7 @@
 import { isArchived } from '../../lib/archive';
 import {
   byMostRecent,
+  byOldestPublishedAt,
   byOldestSentAt,
   directPartnerName,
   EXPORT_FORMAT,
@@ -13,6 +14,7 @@ import {
   receivedScrapAuthorName,
   toExportDate,
   toExportedMessage,
+  toExportedPost,
   toExportedRichProfile,
   visibleMessages,
   writtenScrapProfileName,
@@ -51,6 +53,8 @@ import {
   readActiveGroupHistory,
   readDirectHistory,
   readLeftGroupWindow,
+  readMyPostPreview,
+  readMyPosts,
   readReceivedScraps,
   readReceivedTestimonials,
   readValue,
@@ -388,6 +392,24 @@ async function exportTestimonials(
   };
 }
 
+/** Minhas postagens (STEP-SOC-04, BR-SOC-015, W31 social): com foto, a prévia. */
+async function exportPosts(
+  context: ExportContext,
+): Promise<DataExport['posts']> {
+  const posts = await readMyPosts(context.myUid, context.cancellation);
+  const exported: DataExport['posts'] = [];
+  // Uma prévia por vez: até 50 de ~54 KB; a geração cancelada para logo.
+  for (const post of posts) {
+    context.cancellation.throwIfCancelled();
+    const preview =
+      post.photo === undefined
+        ? undefined
+        : await readMyPostPreview(context.myUid, post.id);
+    exported.push(toExportedPost(post, preview));
+  }
+  return exported.sort(byOldestPublishedAt);
+}
+
 /**
  * Lê tudo o que entra no arquivo (BR-DEL-014). Qualquer leitura que falha
  * rejeita a geração inteira; nada é gravado no banco.
@@ -463,6 +485,7 @@ export async function collectMyData(
     conversationList,
     context,
   );
+  const posts = await exportPosts(context);
 
   return {
     format: EXPORT_FORMAT,
@@ -480,6 +503,7 @@ export async function collectMyData(
     richProfile: toExportedRichProfile(parseSocialProfile(socialProfileValue)),
     scraps,
     testimonials,
+    posts,
     contacts: contacts
       .map((contact, contactIndex) => ({
         name: contactNames[contactIndex] ?? contact.name,

@@ -1397,9 +1397,11 @@ Profundidades (`«NR(n)»`, §11): `socialProfiles/$uid`, `photoCounts/$uid`, `v
     ".write": "auth != null && auth.uid === $uid && (newData.exists()
         ? («ALIVE» && !data.exists() && !root.child('posts').child($uid).child($postId).exists()
            && «NR(3)».child('posts').child($uid).child($postId).child('photo').exists()
-           && «NR(3)».child('photoCounts').child($uid).child('lastPostId').val() === $postId)
+           && «NR(3)».child('photoCounts').child($uid).child('lastPostId').val() === $postId
+           && «NR(3)».child('photoCounts').child($uid).child('updatedAt').val() === now)            // contador gravado nesta operação (2026-12-29)
         : (!data.exists() || (!«NR(3)».child('posts').child($uid).child($postId).exists()
-           && «NR(3)».child('photoCounts').child($uid).child('lastPostId').val() === $postId)))",
+           && «NR(3)».child('photoCounts').child($uid).child('lastPostId').val() === $postId
+           && «NR(3)».child('photoCounts').child($uid).child('updatedAt').val() === now)))",
     ".validate": "«JPEG(200000)» && «B64»"
   }
 }},
@@ -1455,7 +1457,7 @@ Profundidades (`«NR(n)»`, §11): `socialProfiles/$uid`, `photoCounts/$uid`, `v
 }}
 ```
 `socialRate/$uid/post`: mesma forma de `scrap` (§32) com `now - 30000`.
-- Uma postagem por operação (id em `socialRate.post`), no máximo uma foto por postagem (BR-SOC-005, 6) e no máximo **50 fotos existentes**: `photoCounts` só muda com a criação ou exclusão da foto cujo id ele grava, então é sempre igual ao número de `postPhotos/{uid}`.
+- Uma postagem por operação (id em `socialRate.post`), no máximo uma foto por postagem (BR-SOC-005, 6) e no máximo **50 fotos existentes**: `photoCounts` só muda com a criação ou exclusão da foto cujo id ele grava, então é sempre igual ao número de `postPhotos/{uid}`. **`updatedAt === now` em `postPhotos/$postId` (revisão de 2026-12-29, STEP-SOC-04):** só `lastPostId === $postId` não basta, porque o valor antigo fica no nó depois do W39; recriar a mesma chave (ou apagar a foto) sem gravar `photoCounts` passaria sem +1/−1. Exigir `updatedAt === now` obriga a gravar `photoCounts` na mesma operação, e aí o `.validate` dele exige o ±1 exato.
 - Cadeia de existência: `photo` na postagem ⇔ `postPhotos` ⇔ `postPreviews`, criados e apagados juntos. Postagem só sai com curtidas, comentários, foto e prévia (FR-SOC-009). Nada pela metade (FR-SOC-007).
 - Entrada de Novidades só na operação que cria a postagem e só para o autor e contatos atuais sem bloqueio; o leitor apaga as suas sempre; o autor apaga as da postagem que está apagando.
 - Marcador: `posts`, `postPhotos`, `postPreviews`, `photoCounts`, `feed` ausentes. **Não** exige as entradas nas Novidades dos contatos (BR-SOC-014: limpas aos poucos; a postagem inexistente já as esconde).
@@ -1493,6 +1495,7 @@ Profundidades (`«NR(n)»`, §11): `socialProfiles/$uid`, `photoCounts/$uid`, `v
 `socialOut/$uid/likes/$postId = { postAuthorUid }`: cria só se não existe (`!data.exists()`, R-SOC-1 §32) e só com `likes/{postAuthorUid}/$postId/$uid` no estado novo; apaga só se ela não existe no estado novo.
 - Uma curtida por pessoa (a chave é o uid); contador exato nos dois sentidos, nunca < 0; duas pessoas ao mesmo tempo: aplicadas em série com `increment` (V1, V13). Dois aparelhos da mesma pessoa: o segundo é negado (`!data.exists()`). Pode curtir a própria postagem.
 - Descurtir sempre (também ex-contato e bloqueado, para o W30). Bloqueado não curte (`«SOC_VIEW»`).
+- **W39 muda no app neste passo:** apagar a postagem passa a gravar `likes/me/p = null`. A regra de `posts/$uid/$postId` (§34) já exige `likes/{uid}/{p}` ausente no estado novo; no SOC-04 o app não grava esse caminho (sem regra, a gravação de `null` seria negada, V8), então sem esta mudança o W39 de uma postagem curtida é negado.
 
 ## 36. STEP-SOC-06: comentários
 
@@ -1544,6 +1547,7 @@ Campos novos em `posts/$uid/$postId` (com `C = «NR(4)».child('comments').child
 `socialOut/$uid/comments/$commentId = { postAuthorUid, postId }`: cria só se não existe (`!data.exists()`, R-SOC-1 §32) e só com o comentário de mesmo id (autor = `$uid`) no estado novo; apaga só se ele não existe no estado novo.
 `socialRate/$uid/comment`: forma de `scrap` com `now - 5000`.
 - Um comentário criado e um apagado por operação (cada um amarrado ao id gravado na postagem): contador exato. Exceção: o W30 do comentarista apaga vários na mesma postagem e baixa o contador com `increment(-k)`; a regra só exige que desça e fique ≥ 0 (o marcador só é gravado uma vez).
+- **W39 muda no app neste passo:** apagar a postagem passa a gravar `comments/me/p = null` (a regra do §34 já exige o nó ausente; no SOC-04 e SOC-05 o app não grava esse caminho, V8).
 - `lastCommentAt` (horário do servidor do último comentário) serve ao aviso do dono (A40); a 2ª forma de consulta de `posts/$uid` (§34) é só do dono, `limitToLast(1)`.
 - Comentário existente ⇒ postagem existe (a postagem só sai com `comments/a/p`); o W30 do comentarista usa isso para saber, sem ler a postagem (pode não ser mais contato), se precisa ajustar o contador.
 
@@ -1709,4 +1713,5 @@ Sem índice: `likes/$uid/$postId` (lista inteira, ≤ contatos do autor), `testi
 | V12 | Chave calculada a partir de `newData`/`data` (`.child(newData.child('x').val())`, `.child(a + '_' + b)`) funciona; valor não string nega sem erro | Sonda no SOC-01 (antecipada, 5 testes em `premises.test.mts`, 2026-12-29); primeiro uso no SOC-02 | Gravar a chave explícita no item e comparar com `$var` |
 | V13 | `increment(-1)` e `increment(-k)` chegam resolvidos à regra (como V1) | SOC-05 | O app lê o contador e grava o valor (corrida: nega e repete) |
 | V14 | Fan-out de 500 entradas (cada uma lê 4 nós de `contacts`/`blocks`) e W30 pesado (~25 mil caminhos) passam em tempo aceitável | SOC-04 | Limitar o fan-out aos 500 contatos (já é o máximo do app) e o W30 em dois updates (social primeiro, sem marcador; depois o W30 atual) |
+| V16 | Listener de consulta (`posts/{x}` na lista do perfil) é cancelado quando o contato é removido, como o listener por id (V5) | SOC-04 (relatado pelo MOB em 2026-12-29: no emulador a lista não é cancelada; por id é, teste em `social-posts.rules.test.mts`) | **Em uso:** o app fecha os listeners de `posts/{x}` e da postagem aberta pelo listener do estado do contato (A8/bloqueio). A regra continua negando novas leituras; o risco é só o listener já aberto receber postagens novas até o app fechá-lo. `feed/me` é do próprio leitor e não depende de contato (a W49 esconde as entradas) |
 | V15 | Comparação de strings de ~55 mil caracteres (cópia da prévia na denúncia) | SOC-09 | Copiar só o texto; prévia fica de fora da cópia |

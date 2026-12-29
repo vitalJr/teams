@@ -692,6 +692,82 @@ describe('collectMyData — testimonials (STEP-SOC-03, BR-SOC-015)', () => {
   });
 });
 
+describe('collectMyData — posts (STEP-SOC-04, BR-SOC-015)', () => {
+  const PREVIEW = 'data:image/jpeg;base64,PREVIEW';
+  const post = (createdAt: number, extra: Record<string, unknown> = {}) => ({
+    createdAt,
+    likeCount: 0,
+    commentCount: 0,
+    ...extra,
+  });
+
+  it('should export no posts when there are none', async () => {
+    const data = await collect();
+    expect(data.posts).toEqual([]);
+  });
+
+  it('should export my posts oldest first, with text, counts and null for no text', async () => {
+    mockTree.posts = {
+      me: {
+        p2: post(3000, { photo: { width: 800, height: 600 }, likeCount: 2 }),
+        p1: post(2000, { text: 'Olá', commentCount: 1 }),
+      },
+    };
+    mockTree.postPreviews = { me: { p2: { image: PREVIEW, createdAt: 3000 } } };
+    const data = await collect();
+    expect(data.posts).toEqual([
+      {
+        publishedAt: new Date(2000).toISOString(),
+        text: 'Olá',
+        likeCount: 0,
+        commentCount: 1,
+      },
+      {
+        publishedAt: new Date(3000).toISOString(),
+        text: null,
+        likeCount: 2,
+        commentCount: 0,
+        preview: PREVIEW,
+      },
+    ]);
+  });
+
+  it('should read only the preview of a post with a photo, never postPhotos', async () => {
+    mockTree.posts = {
+      me: { p1: post(2000, { photo: { width: 10, height: 10 } }), p2: post(2100, { text: 'só texto' }) },
+    };
+    mockTree.postPreviews = { me: { p1: { image: PREVIEW, createdAt: 2000 } } };
+    mockTree.postPhotos = { me: { p1: 'data:image/jpeg;base64,FULL' } };
+    await collect();
+    expect(mockReads.some(read => read.path.startsWith('postPhotos'))).toBe(false);
+    expect(mockReads.filter(read => read.path.startsWith('postPreviews')).map(read => read.path)).toEqual([
+      'postPreviews/me/p1',
+    ]);
+  });
+
+  it('should export a post with a photo but no readable preview without the preview', async () => {
+    mockTree.posts = { me: { p1: post(2000, { photo: { width: 10, height: 10 } }) } };
+    const data = await collect();
+    expect(data.posts[0]).not.toHaveProperty('preview');
+  });
+
+  it('should read my posts in pages of at most 50 and export all of them', async () => {
+    const many: Record<string, unknown> = {};
+    for (let postIndex = 0; postIndex < 120; postIndex += 1) {
+      many[`p${String(postIndex).padStart(3, '0')}`] = post(1000 + postIndex, { text: 'x' });
+    }
+    mockTree.posts = { me: many };
+    const data = await collect();
+    const pageReads = mockReads.filter(read => read.path === 'posts/me');
+    expect(data.posts).toHaveLength(120);
+    expect(pageReads.length).toBeGreaterThanOrEqual(3);
+    for (const read of pageReads) {
+      expect(read.constraints).toContainEqual({ kind: 'orderByChild', value: 'createdAt' });
+      expect(read.constraints).toContainEqual({ kind: 'limitToLast', value: 50 });
+    }
+  });
+});
+
 describe('collectMyData — failures and cancellation', () => {
   it('should reject when any read fails', async () => {
     mockFailingPaths.add('messages/me_zed');

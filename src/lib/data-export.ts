@@ -5,6 +5,7 @@ import { DELETED_USER_NAME } from './deleted-users';
 import { UNKNOWN_CONTACT_NAME, UNSUPPORTED_MESSAGE_TEXT } from './format';
 import { compareMessages, mergeMessages } from './message-history';
 import { DELETED_MESSAGE_TEXT } from './message-delete';
+import type { Post } from './posts';
 import type { RichProfile } from './rich-profile';
 
 /** Identifica o arquivo e a versão do formato, para quem for lê-lo depois. */
@@ -91,6 +92,35 @@ export type ExportedReceivedScrap = { author: string; sentAt: string; text: stri
 /** Recado que escrevi: o dono do perfil pelo nome exibido, sem uid (S-SOC-20). */
 export type ExportedWrittenScrap = { profile: string; sentAt: string; text: string };
 
+/** Postagem minha no arquivo (STEP-SOC-04, BR-SOC-015): com foto, só a prévia. */
+export type ExportedPost = {
+  publishedAt: string;
+  text: string | null;
+  likeCount: number;
+  commentCount: number;
+  preview?: string;
+};
+
+/** Postagem no arquivo: texto vazio = `null`; a prévia só quando há foto. */
+export function toExportedPost(
+  post: Pick<Post, 'createdAt' | 'text' | 'likeCount' | 'commentCount'>,
+  preview: string | undefined,
+): ExportedPost {
+  return {
+    publishedAt: toExportDate(post.createdAt),
+    text: post.text ?? null,
+    likeCount: post.likeCount,
+    commentCount: post.commentCount,
+    ...(preview === undefined ? {} : { preview }),
+  };
+}
+
+/** Mais antiga primeiro, como as mensagens no arquivo. */
+export const byOldestPublishedAt = (
+  firstPost: { publishedAt: string },
+  secondPost: { publishedAt: string },
+): number => firstPost.publishedAt.localeCompare(secondPost.publishedAt);
+
 /** Situação de um depoimento no arquivo. */
 export type ExportedTestimonialStatus = 'pending' | 'approved';
 /** Depoimento recebido no meu perfil: o autor pelo nome exibido (BR-SOC-015). */
@@ -161,6 +191,8 @@ export type DataExport = {
     received: ExportedReceivedTestimonial[];
     written: ExportedWrittenTestimonial[];
   };
+  /** Minhas postagens (STEP-SOC-04, BR-SOC-015), mais antiga primeiro. */
+  posts: ExportedPost[];
   contacts: ExportedContact[];
   blockedUsers: ExportedBlock[];
   requests: {

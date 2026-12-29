@@ -630,7 +630,7 @@ Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.
    - **SOC-01:** `socialProfiles`; macros §30. Sonda V12 antecipada aqui (5 testes em `premises.test.mts`); o primeiro uso nas regras é no SOC-02 (rules-design §39.3).
    - **SOC-02:** `scraps`, `socialOut` (ramo `scraps`), `socialRate` (`scrap`).
    - **SOC-03:** `testimonialsPending`, `testimonialsApproved`, ramo `testimonials` (com `wasApproved`).
-   - **SOC-04:** `posts`, `postPhotos`, `postPreviews`, `photoCounts`, `feed`, `socialRate.post`. Sonda V14 (fan-out de 500 e W30 pesado). Cache de prévias obrigatório no app (§8).
+   - **SOC-04:** `posts`, `postPhotos`, `postPreviews`, `photoCounts`, `feed`, `socialRate.post`. Sonda V14 (fan-out de 500 e W30 pesado). Cache de prévias obrigatório no app (§8). **Implementado (2026-12-29):** regras como rules-design §34, com uma mudança aceita na revisão: `postPhotos/$postId` exige também `photoCounts.updatedAt === now` (contador gravado na mesma operação). V16 (listener de lista após remover contato) fica com mitigação no app. O W39 só ganha `likes`/`comments` no SOC-05/06.
    - **SOC-05:** `likes`, `likeCount/.write`, ramo `likes`. Sonda V13.
    - **SOC-06:** `comments`, campos `lastComment*` e `commentCount/.write`, ramo `comments`, `socialRate.comment`. Sonda V11.
    - **SOC-07:** nada no banco.
