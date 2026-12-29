@@ -1,0 +1,18 @@
+// Tokens da área social (docs/design/social/tokens/social.ts, STEP-SOC-01).
+// Só tamanhos; as cores são as de `ColorTokens` (nenhuma cor nova).
+import { radius, sizes, spacing } from './theme';
+
+export const social = {
+  /** Retrato do perfil social: quadrado com cantos arredondados (D-SOC-2). */
+  portrait: { size: sizes.avatar.xl, radius: radius.lg },
+  /** Cartão de seção do perfil. */
+  card: {
+    radius: radius.lg,
+    marginHorizontal: spacing.md,
+    gap: spacing.ms,
+    paddingHorizontal: spacing.md,
+    /** Ícone do cabeçalho do cartão (círculo `primaryContainer`). */
+    headerIcon: sizes.avatar.sm,
+    headerMinHeight: 56,
+  },
+} as const;

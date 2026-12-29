@@ -1702,7 +1702,7 @@ Sem índice: `likes/$uid/$postId` (lista inteira, ≤ contatos do autor), `testi
 | # | Premissa | Passo | Alternativa se falhar |
 |---|---|---|---|
 | V11 | `query.limitToFirst` chega às regras (como `limitToLast`, V6) | SOC-06 | Comentários com `limitToLast` e `endAt` (lista invertida no app) |
-| V12 | Chave calculada a partir de `newData`/`data` (`.child(newData.child('x').val())`, `.child(a + '_' + b)`) funciona; valor não string nega sem erro | SOC-02 | Gravar a chave explícita no item e comparar com `$var` |
+| V12 | Chave calculada a partir de `newData`/`data` (`.child(newData.child('x').val())`, `.child(a + '_' + b)`) funciona; valor não string nega sem erro | Sonda no SOC-01 (antecipada, 5 testes em `premises.test.mts`, 2026-12-29); primeiro uso no SOC-02 | Gravar a chave explícita no item e comparar com `$var` |
 | V13 | `increment(-1)` e `increment(-k)` chegam resolvidos à regra (como V1) | SOC-05 | O app lê o contador e grava o valor (corrida: nega e repete) |
 | V14 | Fan-out de 500 entradas (cada uma lê 4 nós de `contacts`/`blocks`) e W30 pesado (~25 mil caminhos) passam em tempo aceitável | SOC-04 | Limitar o fan-out aos 500 contatos (já é o máximo do app) e o W30 em dois updates (social primeiro, sem marcador; depois o W30 atual) |
 | V15 | Comparação de strings de ~55 mil caracteres (cópia da prévia na denúncia) | SOC-09 | Copiar só o texto; prévia fica de fora da cópia |

@@ -31,6 +31,8 @@ type AvatarProps = {
    * iniciais. Vence `photo` e `name`.
    */
   isDeleted?: boolean;
+  /** `portrait`: quadrado de cantos arredondados, só no topo do perfil social (D-SOC-2). */
+  shape?: 'circle' | 'portrait';
 };
 
 const PHOTO_PREFIX = 'data:image/jpeg;base64,';
@@ -51,6 +53,7 @@ export function Avatar({
   photo,
   emptyIcon = 'person',
   isDeleted = false,
+  shape = 'circle',
 }: AvatarProps) {
   // Guarda a foto que falhou: uma foto nova tenta de novo.
   const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
@@ -64,6 +67,7 @@ export function Avatar({
   const diameter = sizes.avatar[size];
   const fontSize = FONT_SIZES[size];
   const letters = isDeleted ? null : initials(name);
+  const cornerStyle = shape === 'portrait' ? styles.portrait : undefined;
   const backgroundColor = isDeleted
     ? avatarDeleted
     : avatarColors[avatarColorIndex(uid, avatarColors.length)];
@@ -74,6 +78,7 @@ export function Avatar({
       importantForAccessibility="no-hide-descendants"
       style={[
         styles.circle,
+        cornerStyle,
         { width: diameter, height: diameter, backgroundColor },
       ]}
     >
@@ -94,7 +99,7 @@ export function Avatar({
         <Image
           source={{ uri: shownPhoto }}
           resizeMode="cover"
-          style={[StyleSheet.absoluteFill, styles.photo]}
+          style={[StyleSheet.absoluteFill, styles.photo, cornerStyle]}
           onError={() => setFailedPhoto(shownPhoto)}
         />
       )}
@@ -111,4 +116,5 @@ const styles = StyleSheet.create({
   },
   text: { color: avatarText, fontWeight: '600' },
   photo: { borderRadius: radius.pill },
+  portrait: { borderRadius: radius.lg },
 });

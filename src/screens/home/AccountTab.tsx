@@ -68,9 +68,17 @@ export function AccountTab({
       />
       <SettingsGroup label="Conta">
         <SettingsRow
-          icon="person-outline"
+          icon="person-circle-outline"
+          title="Ver meu perfil"
+          isNavigation
+          hasDivider
+          onPress={() => navigation.navigate('MyProfile')}
+        />
+        <SettingsRow
+          icon="create-outline"
           title="Editar perfil"
           isNavigation
+          hasDivider
           onPress={openEditProfile}
         />
         <SettingsRow

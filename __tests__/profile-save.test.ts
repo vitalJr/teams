@@ -179,6 +179,28 @@ describe('stillPending (BR-PRF-011)', () => {
   });
 });
 
+describe('stillPending with the rich profile (STEP-SOC-01)', () => {
+  const richProfile = { mood: 'Feliz', aboutMe: '', interests: '' };
+
+  it('should drop the rich profile once it was saved', () => {
+    expect(
+      stillPending({ name: 'Ana', richProfile }, { name: saved, richProfile: saved }),
+    ).toEqual({ name: undefined, photo: undefined, richProfile: undefined });
+  });
+
+  it('should keep only the rich profile when the name was saved and W32 failed', () => {
+    expect(
+      stillPending({ name: 'Ana', richProfile }, { name: saved, richProfile: failed }),
+    ).toEqual({ name: undefined, photo: undefined, richProfile });
+  });
+
+  it('should keep the name when only the rich profile was saved', () => {
+    expect(
+      stillPending({ name: 'Ana', richProfile }, { name: failed, richProfile: saved }),
+    ).toEqual({ name: 'Ana', photo: undefined, richProfile: undefined });
+  });
+});
+
 describe('photo on the screen (§13.11.1)', () => {
   const SAVED_PHOTO = 'data:image/jpeg;base64,BBBB';
 
@@ -216,4 +238,14 @@ describe('discardMessage', () => {
       expect(discardMessage(isNameChanged, photo)).toBe(message);
     },
   );
+});
+
+describe('discardMessage with the rich profile (STEP-SOC-01)', () => {
+  it('should use the general message when only the rich profile changed', () => {
+    expect(discardMessage(false, null, true)).toBe('As alterações não serão salvas.');
+  });
+
+  it('should use the general message when the name and the rich profile changed', () => {
+    expect(discardMessage(true, null, true)).toBe('As alterações não serão salvas.');
+  });
 });

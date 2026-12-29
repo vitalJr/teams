@@ -1,0 +1,97 @@
+// Meu perfil (Conta → "Ver meu perfil", STEP-SOC-01): como os contatos me
+// veem, com "Editar perfil" e o convite do perfil vazio.
+import React, { act } from 'react';
+import { createRoot, type Root, type TestInstance } from 'test-renderer';
+import { MyProfileScreen } from '../src/screens/account/MyProfileScreen';
+
+jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
+jest.mock('../src/hooks/useAuth', () => ({ useCurrentUser: () => ({ uid: 'me' }) }));
+jest.mock('../src/hooks/useConnection', () => ({ useIsOffline: () => false }));
+jest.mock('../src/hooks/useMyProfile', () => ({
+  useMyProfile: () => ({
+    status: 'ready',
+    data: { name: 'Nome Antigo', email: 'paula@x.com' },
+    retry: jest.fn(),
+  }),
+}));
+jest.mock('../src/hooks/usePublicProfiles', () => ({
+  usePublicProfiles: () => new Map([['me', { name: 'Paula Reis' }]]),
+}));
+
+const mockUseSocialProfile = jest.fn();
+jest.mock('../src/hooks/useSocialProfile', () => ({
+  useSocialProfile: (...args: unknown[]) => mockUseSocialProfile(...args),
+}));
+
+const navigate = jest.fn();
+const screenProps = {
+  navigation: { navigate },
+  route: { key: 'MyProfile', name: 'MyProfile' },
+} as any;
+
+let root: Root;
+
+function textsOf(node: TestInstance | string): string[] {
+  if (typeof node === 'string') {
+    return [node];
+  }
+  return node.children.flatMap(child => textsOf(child as TestInstance | string));
+}
+const shownTexts = () => textsOf(root.container as unknown as TestInstance).join('|');
+const buttonLabeled = (label: string) =>
+  root.container.queryAll(
+    (node: any) => node.props?.accessibilityRole === 'button' && node.props?.accessibilityLabel === label,
+  )[0] as any;
+
+async function renderScreen() {
+  await act(async () => {
+    root.render(<MyProfileScreen {...screenProps} />);
+  });
+}
+
+beforeEach(() => {
+  root = createRoot();
+  jest.clearAllMocks();
+  mockUseSocialProfile.mockReturnValue({
+    status: 'ready',
+    data: { access: 'allowed', profile: null },
+    retry: jest.fn(),
+  });
+});
+
+afterEach(async () => {
+  await act(async () => root.unmount());
+});
+
+describe('MyProfileScreen', () => {
+  it('should read my own rich profile and show my public name', async () => {
+    await renderScreen();
+    expect(mockUseSocialProfile).toHaveBeenCalledWith('me');
+    expect(shownTexts()).toContain('Paula Reis');
+  });
+
+  it('should invite me to fill an empty profile', async () => {
+    await renderScreen();
+    expect(shownTexts()).toContain('Conte um pouco sobre você');
+  });
+
+  it('should open Editar perfil from the main button and from "Preencher perfil"', async () => {
+    await renderScreen();
+    await act(async () => buttonLabeled('Editar perfil').props.onClick());
+    await act(async () => buttonLabeled('Preencher perfil').props.onClick());
+    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenCalledWith('EditProfile');
+  });
+
+  it('should show my filled profile as my contacts see it', async () => {
+    mockUseSocialProfile.mockReturnValue({
+      status: 'ready',
+      data: { access: 'allowed', profile: { mood: 'Feliz', interests: 'Violão' } },
+      retry: jest.fn(),
+    });
+    await renderScreen();
+    expect(shownTexts()).toContain('“Feliz”');
+    expect(shownTexts()).toContain('Violão');
+    expect(shownTexts()).not.toContain('Conte um pouco sobre você');
+  });
+});

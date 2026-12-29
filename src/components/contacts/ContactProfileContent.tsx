@@ -1,16 +1,20 @@
-import React from 'react';
+import { useNavigation } from '@react-navigation/native';
+import React, { useCallback, useLayoutEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSocialProfile } from '../../hooks/useSocialProfile';
 import { useThemedStyles } from '../../hooks/useTheme';
 import type { ContactProfileDetails } from '../../lib/contact-profile';
 import { sizes, spacing, type ColorTokens } from '../theme';
-import { Button, ProfileHeader, SettingsGroup, SettingsRow } from '../ui';
+import { Button, ProfileHeader } from '../ui';
+import { ChatOptionsButton } from '../chat/ChatOptionsButton';
+import { SocialProfileView } from '../social/SocialProfileView';
 import { NOT_CONTACTS_MESSAGE } from '../../lib/contact-profile';
 import {
   ACCOUNT_DELETED_MESSAGE,
   DELETED_USER_NAME,
 } from '../../lib/deleted-users';
 import { ProfileNote } from './ProfileNote';
-import { REMOVE_CONTACT_LABEL } from './ContactActionsSheet';
+import { ContactActionsSheet } from './ContactActionsSheet';
 
 type ContactProfileContentProps = {
   uid: string;
@@ -49,7 +53,11 @@ export function DeletedProfileContent({ uid }: { uid: string }) {
   );
 }
 
-/** Corpo da tela Perfil do contato: cabeçalho, ação principal e ações do contato (screens.md §12.2). */
+/**
+ * Corpo da tela Perfil do contato (screens.md §12.2). Contato: perfil social
+ * (FR-SOC-002), com "Remover contato" e "Bloquear" no "…" do cabeçalho
+ * (D-SOC-10). Não contato: só nome, foto e o aviso, sem conteúdo social.
+ */
 export function ContactProfileContent({
   uid,
   details,
@@ -60,6 +68,90 @@ export function ContactProfileContent({
   onRemove,
   onBlock,
 }: ContactProfileContentProps) {
+  if (isContact) {
+    return (
+      <SocialContactProfile
+        uid={uid}
+        details={details}
+        canBlock={canBlock}
+        onSendMessage={onSendMessage}
+        onRemove={onRemove}
+        onBlock={onBlock}
+      />
+    );
+  }
+  return (
+    <FormerContactProfile
+      uid={uid}
+      details={details}
+      announcesChanges={announcesChanges}
+    />
+  );
+}
+
+/** Perfil social do contato: topo, "Sobre" e o "…" com remover e bloquear. */
+function SocialContactProfile({
+  uid,
+  details,
+  canBlock,
+  onSendMessage,
+  onRemove,
+  onBlock,
+}: Omit<ContactProfileContentProps, 'isContact' | 'announcesChanges'>) {
+  const socialProfile = useSocialProfile(uid);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  useContactMenuButton(useCallback(() => setIsMenuOpen(true), []));
+
+  return (
+    <>
+      <SocialProfileView
+        socialProfile={socialProfile}
+        name={details.name}
+        uid={uid}
+        photo={details.photo}
+        isOwn={false}
+        action={
+          <Button
+            title="Enviar mensagem"
+            icon="chatbubble-outline"
+            size="sm"
+            accessibilityLabel={`Enviar mensagem para ${details.name}`}
+            onPress={onSendMessage}
+          />
+        }
+      />
+      <ContactActionsSheet
+        contactName={isMenuOpen ? details.name : null}
+        onRemove={onRemove}
+        onBlock={canBlock ? onBlock : undefined}
+        onClose={() => setIsMenuOpen(false)}
+      />
+    </>
+  );
+}
+
+/** "…" no cabeçalho enquanto o perfil é de um contato; some ao sair do estado. */
+function useContactMenuButton(onOpen: () => void) {
+  const navigation = useNavigation();
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => <ChatOptionsButton onPress={onOpen} />,
+    });
+    return () => navigation.setOptions({ headerRight: undefined });
+  }, [navigation, onOpen]);
+}
+
+/** Quem não é mais contato: nome, foto e "Vocês não são mais contatos." (§12.5). */
+function FormerContactProfile({
+  uid,
+  details,
+  announcesChanges,
+}: {
+  uid: string;
+  details: ContactProfileDetails;
+  announcesChanges: boolean;
+}) {
   const styles = useThemedStyles(createStyles);
 
   return (
@@ -70,45 +162,14 @@ export function ContactProfileContent({
         subtitle={details.email}
         photo={details.photo}
         action={
-          // O mesmo contêiner nos dois estados: a troca ao vivo é lida no Android.
           <View accessibilityLiveRegion={announcesChanges ? 'polite' : 'none'}>
-            {isContact ? (
-              <Button
-                title="Enviar mensagem"
-                icon="chatbubble-outline"
-                variant="tonal"
-                fullWidth={false}
-                accessibilityLabel={`Enviar mensagem para ${details.name}`}
-                onPress={onSendMessage}
-              />
-            ) : (
-              <ProfileNote
-                icon="person-remove-outline"
-                message={NOT_CONTACTS_MESSAGE}
-              />
-            )}
+            <ProfileNote
+              icon="person-remove-outline"
+              message={NOT_CONTACTS_MESSAGE}
+            />
           </View>
         }
       />
-      {isContact && (
-        <SettingsGroup>
-          <SettingsRow
-            icon="person-remove-outline"
-            title={REMOVE_CONTACT_LABEL}
-            isDestructive
-            hasDivider={canBlock}
-            onPress={onRemove}
-          />
-          {canBlock && (
-            <SettingsRow
-              icon="ban-outline"
-              title={`Bloquear ${details.name}`}
-              isDestructive
-              onPress={onBlock}
-            />
-          )}
-        </SettingsGroup>
-      )}
     </ScrollView>
   );
 }

@@ -1,4 +1,4 @@
-// Premissas da plataforma (data-model §10, rules-tests.md §0): V1, V2, V3, V4, V5 e V6.
+// Premissas da plataforma (data-model §10, rules-tests.md §0, rules-design §39.3): V1, V2, V3, V4, V5, V6 e V12.
 // Testam o comportamento das Security Rules do RTDB, não as regras do app: usam
 // rules-tests/premises.rules.json num namespace separado do emulador, para não
 // interferir com database.rules.test.mts (que roda em paralelo no namespace padrão).
@@ -354,5 +354,36 @@ describe('V5: onDisconnect com lastSeenAt do servidor (STEP-PRS-01)', () => {
     }
     assert.deepEqual(events, ['value', 'cancel']);
     bob.ref('v5Gated/alice').off();
+  });
+});
+
+describe('V12: chave calculada a partir de newData/data (DM-15, rules-design §39.3)', () => {
+  it('should accept .child(newData.child(x).val()) pointing to an existing node', async () => {
+    await seed({ 'v12Targets/ana/p1': true });
+    await assertSucceeds(db('bob').ref('v12Refs/bob/p1').set({ owner: 'ana' }));
+  });
+
+  it('should deny .child(newData.child(x).val()) pointing to a missing node', async () => {
+    await seed({ 'v12Targets/ana/p1': true });
+    await assertFails(db('bob').ref('v12Refs/bob/p1').set({ owner: 'carla' }));
+  });
+
+  it('should deny without breaking the operation when the computed key is not a string', async () => {
+    await seed({ 'v12Targets/ana/p1': true });
+    await assertFails(db('bob').ref('v12Refs/bob/p1').set({ owner: 42 }));
+    await assertFails(db('bob').ref('v12Refs/bob/p1').set({ owner: true }));
+  });
+
+  it('should use .child(data.child(x).val()) on delete: allowed only once the target is gone', async () => {
+    await seed({ 'v12Targets/ana/p1': true, 'v12Refs/bob/p1': { owner: 'ana' } });
+    await assertFails(db('bob').ref('v12Refs/bob/p1').remove());
+    await seed({ 'v12Targets/ana/p1': null });
+    await assertSucceeds(db('bob').ref('v12Refs/bob/p1').remove());
+  });
+
+  it("should accept .child(a + '_' + b) built from two fields", async () => {
+    await seed({ 'v12Keys/scrap_s1': true });
+    await assertSucceeds(db('bob').ref('v12Pairs/bob/x').set({ type: 'scrap', id: 's1' }));
+    await assertFails(db('bob').ref('v12Pairs/bob/x').set({ type: 'post', id: 's1' }));
   });
 });

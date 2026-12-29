@@ -1,19 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
 import { OFFLINE_MESSAGE, toUserMessage } from '../lib/errors';
 import {
+  withRichProfileOutcome,
+  type RichProfileDraft,
+} from '../lib/rich-profile';
+import {
   saveResultMessage,
   stillPending,
+  type PartOutcome,
   type SentChanges,
 } from '../modules/profile/profile-save';
 import { saveProfileChanges } from '../modules/profile/profile.service';
+import { saveMyRichProfile } from '../modules/social/social-profile.service';
+import { useCurrentUser } from './useAuth';
 import { useIsConnected } from './useConnection';
 import { useMyActiveGroupIds } from './useMyActiveGroupIds';
 
 /**
- * "Salvar" de Editar perfil (FR-PRF-001, FR-PRF-002): nome e foto pendentes em
- * gravações separadas, com uma única mensagem do resultado (§13.11.4).
+ * "Salvar" de Editar perfil (FR-PRF-001, FR-PRF-002, FR-SOC-001): nome, foto
+ * e perfil rico pendentes em gravações separadas, com uma única mensagem do
+ * resultado (§13.11.4).
  */
 export function useSaveProfile() {
+  const { uid } = useCurrentUser();
   const isConnected = useIsConnected();
   const activeGroupIds = useMyActiveGroupIds();
   const [isRunning, setIsRunning] = useState(false);
@@ -51,19 +60,28 @@ export function useSaveProfile() {
     isSaving.current = true;
     setIsRunning(true);
     try {
-      const result = await saveProfileChanges({
-        ...sent,
-        isPublicProfileConfirmed,
-        activeGroupIds,
-      });
-      const resultMessage = saveResultMessage(result, sent.photo?.kind ?? null);
+      const [result, richProfile] = await Promise.all([
+        saveProfileChanges({
+          name: sent.name,
+          photo: sent.photo,
+          isPublicProfileConfirmed,
+          activeGroupIds,
+        }),
+        sent.richProfile === undefined
+          ? undefined
+          : saveRichProfilePart(uid, sent.richProfile),
+      ]);
+      const resultMessage = withRichProfileOutcome(
+        saveResultMessage(result, sent.photo?.kind ?? null),
+        richProfile?.status === 'failed',
+      );
       // Tudo salvo: continua travado, a tela vai fechar.
       isSaving.current = resultMessage === null;
       if (isMounted.current) {
         setMessage(resultMessage);
         setIsDone(resultMessage === null);
       }
-      return stillPending(sent, result);
+      return stillPending(sent, { ...result, richProfile });
     } catch (error) {
       isSaving.current = false;
       if (isMounted.current) {
@@ -84,4 +102,17 @@ export function useSaveProfile() {
     message,
     clearMessage: () => setMessage(null),
   };
+}
+
+/** W32 como uma parte do "Salvar": negado ou 15 s sem resposta = falhou (§9). */
+async function saveRichProfilePart(
+  uid: string,
+  draft: RichProfileDraft,
+): Promise<PartOutcome> {
+  try {
+    await saveMyRichProfile(uid, draft);
+    return { status: 'saved' };
+  } catch (error) {
+    return { status: 'failed', message: toUserMessage(error) };
+  }
 }

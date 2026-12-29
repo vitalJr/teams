@@ -1,6 +1,8 @@
 // Salvar Editar perfil com nome e foto em gravações separadas (BR-PRF-010 a
 // BR-PRF-013, screens.md §13.11.4): o que fica pendente e qual mensagem mostrar.
 
+import type { RichProfileDraft } from '../../lib/rich-profile';
+
 /** Foto pendente: nova (data URL já validada) ou remoção. */
 export type PhotoChange = { kind: 'set'; photo: string } | { kind: 'remove' };
 
@@ -91,8 +93,15 @@ function bothMessage(
   return messages[key];
 }
 
-/** Partes enviadas num "Salvar" (só as pendentes). */
-export type SentChanges = { name?: string; photo?: PhotoChange };
+/**
+ * Partes enviadas num "Salvar" (só as pendentes). `richProfile`: os campos
+ * do perfil rico como estão na tela (W32, STEP-SOC-01).
+ */
+export type SentChanges = {
+  name?: string;
+  photo?: PhotoChange;
+  richProfile?: RichProfileDraft;
+};
 
 /**
  * O que continua pendente depois de um "Salvar": a parte salva sai; a que
@@ -100,11 +109,13 @@ export type SentChanges = { name?: string; photo?: PhotoChange };
  */
 export function stillPending(
   sent: SentChanges,
-  result: SaveResult,
+  result: SaveResult & { richProfile?: PartOutcome },
 ): SentChanges {
   return {
     name: result.name?.status === 'saved' ? undefined : sent.name,
     photo: result.photo?.status === 'saved' ? undefined : sent.photo,
+    richProfile:
+      result.richProfile?.status === 'saved' ? undefined : sent.richProfile,
   };
 }
 
@@ -129,12 +140,16 @@ export function shownPhoto(
   return pending.kind === 'set' ? pending.photo : undefined;
 }
 
-/** Mensagem de "Descartar alterações?" pelo que ainda está pendente (§13.11.4). */
+/**
+ * Mensagem de "Descartar alterações?" pelo que ainda está pendente
+ * (§13.11.4). Com o perfil rico alterado, a mensagem geral.
+ */
 export function discardMessage(
   isNameChanged: boolean,
   photo: PhotoChange | null,
+  isRichProfileChanged = false,
 ): string {
-  if (isNameChanged && photo !== null) {
+  if (isRichProfileChanged || (isNameChanged && photo !== null)) {
     return 'As alterações não serão salvas.';
   }
   if (photo !== null) {

@@ -18,6 +18,7 @@ import { DeleteAccountScreen } from '../screens/account/DeleteAccountScreen';
 import { DeletionIncompleteScreen } from '../screens/account/DeletionIncompleteScreen';
 import { DeletionUncertainScreen } from '../screens/account/DeletionUncertainScreen';
 import { EditProfileScreen } from '../screens/account/EditProfileScreen';
+import { MyProfileScreen } from '../screens/account/MyProfileScreen';
 import { BlockedUsersScreen } from '../screens/contacts/BlockedUsersScreen';
 import { ArchivedConversationsScreen } from '../screens/chat/ArchivedConversationsScreen';
 import { ChatScreen } from '../screens/chat/ChatScreen';
@@ -150,6 +151,11 @@ export function RootNavigator() {
               options={{ title: 'Editar perfil' }}
             />
             <Stack.Screen
+              name="MyProfile"
+              component={MyProfileScreen}
+              options={{ title: 'Meu perfil' }}
+            />
+            <Stack.Screen
               name="ChangePassword"
               component={ChangePasswordScreen}
               options={{ title: 'Trocar senha' }}
@@ -202,8 +208,8 @@ export function RootNavigator() {
             <Stack.Screen
               name="ContactProfile"
               component={ContactProfileScreen}
-              // Sem título visível; o texto serve ao histórico e ao voltar do iOS.
-              options={{ title: 'Perfil do contato', headerTitle: '' }}
+              // "…" (remover e bloquear) vem da tela enquanto é contato (D-SOC-10).
+              options={{ title: 'Perfil' }}
             />
             <Stack.Screen
               name="ImageViewer"

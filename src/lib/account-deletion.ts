@@ -42,6 +42,8 @@ const OWN_NODES = [
   'hiddenMessages',
   'presence',
   'privacySettings',
+  // Perfil rico (STEP-SOC-01, BR-SOC-014): o marcador exige o nó ausente.
+  'socialProfiles',
 ] as const;
 
 /**

@@ -627,7 +627,7 @@ Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.
 
 ### Fase 5 (DM-15, área social; desenho de 2026-12-28)
 15. Um bloco de regras por passo, sempre com a sua linha no `.validate` do marcador, a sua parte do W30 e do W31 e o seu arquivo de testes ([rules-design](rules-design.md) §29). Regras e app do mesmo passo publicados juntos; cada passo só **acrescenta** nós, então o rollback é publicar as regras anteriores (os dados ficam sem tela e são apagados no W30 de quem tiver a versão nova; quem voltar à versão antiga com conteúdo social teria o W30 negado pelo marcador: no rollback, voltar também as linhas do marcador).
-   - **SOC-01:** `socialProfiles`; macros §30. Sonda V12.
+   - **SOC-01:** `socialProfiles`; macros §30. Sonda V12 antecipada aqui (5 testes em `premises.test.mts`); o primeiro uso nas regras é no SOC-02 (rules-design §39.3).
    - **SOC-02:** `scraps`, `socialOut` (ramo `scraps`), `socialRate` (`scrap`).
    - **SOC-03:** `testimonialsPending`, `testimonialsApproved`, ramo `testimonials` (com `wasApproved`).
    - **SOC-04:** `posts`, `postPhotos`, `postPreviews`, `photoCounts`, `feed`, `socialRate.post`. Sonda V14 (fan-out de 500 e W30 pesado). Cache de prévias obrigatório no app (§8).

@@ -126,7 +126,7 @@
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || !root.child('deletedUsers').child(auth.uid).exists())",
         ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists()",
-        ".validate": "newData.hasChildren(['deletedAt']) && !newData.parent().parent().child('users').child($uid).exists() && !newData.parent().parent().child('publicProfiles').child($uid).exists() && !newData.parent().parent().child('contacts').child($uid).exists() && !newData.parent().parent().child('contactRequests').child($uid).exists() && !newData.parent().parent().child('sentRequests').child($uid).exists() && !newData.parent().parent().child('blocks').child($uid).exists() && !newData.parent().parent().child('conversations').child($uid).exists() && !newData.parent().parent().child('hiddenMessages').child($uid).exists() && !newData.parent().parent().child('presence').child($uid).exists() && !newData.parent().parent().child('privacySettings').child($uid).exists() && !newData.parent().parent().child('userEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
+        ".validate": "newData.hasChildren(['deletedAt']) && !newData.parent().parent().child('users').child($uid).exists() && !newData.parent().parent().child('publicProfiles').child($uid).exists() && !newData.parent().parent().child('contacts').child($uid).exists() && !newData.parent().parent().child('contactRequests').child($uid).exists() && !newData.parent().parent().child('sentRequests').child($uid).exists() && !newData.parent().parent().child('blocks').child($uid).exists() && !newData.parent().parent().child('conversations').child($uid).exists() && !newData.parent().parent().child('hiddenMessages').child($uid).exists() && !newData.parent().parent().child('presence').child($uid).exists() && !newData.parent().parent().child('privacySettings').child($uid).exists() && !newData.parent().parent().child('socialProfiles').child($uid).exists() && !newData.parent().parent().child('userEmails').child(auth.token.email.toLowerCase().replace('.', ',')).exists()",
         "deletedAt": { ".validate": "newData.val() === now" },
         "$other": { ".validate": false }
       }
@@ -256,6 +256,19 @@
         ".validate": "newData.hasChildren(['showPresence', 'showReadReceipts', 'updatedAt']) && newData.child('updatedAt').val() === now",
         "showPresence": { ".validate": "newData.isBoolean()" },
         "showReadReceipts": { ".validate": "newData.isBoolean()" },
+        "updatedAt": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "socialProfiles": {
+      "$uid": {
+        ".read": "auth != null && !root.child('deletedUsers').child(auth.uid).exists() && (auth.uid === $uid || ((root.child('contacts').child(auth.uid).child($uid).exists() && root.child('contacts').child($uid).child(auth.uid).exists()) && (!root.child('blocks').child(auth.uid).child($uid).exists() && !root.child('blocks').child($uid).child(auth.uid).exists())))",
+        ".write": "auth != null && auth.uid === $uid && (!newData.exists() || !root.child('deletedUsers').child(auth.uid).exists())",
+        ".validate": "newData.hasChildren(['updatedAt'])",
+        "aboutMe": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 500 && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ')" },
+        "mood": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60 && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ')" },
+        "interests": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200 && !newData.val().beginsWith(' ') && !newData.val().endsWith(' ')" },
         "updatedAt": { ".validate": "newData.val() === now" },
         "$other": { ".validate": false }
       }
