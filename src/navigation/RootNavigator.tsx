@@ -24,6 +24,7 @@ import { NewPostScreen } from '../screens/social/NewPostScreen';
 import { PostLikesScreen } from '../screens/social/PostLikesScreen';
 import { PostScreen } from '../screens/social/PostScreen';
 import { PostPhotoViewerScreen } from '../screens/social/PostPhotoViewerScreen';
+import { PhotosScreen } from '../screens/social/PhotosScreen';
 import { TestimonialFormScreen } from '../screens/social/TestimonialFormScreen';
 import { TestimonialsScreen } from '../screens/social/TestimonialsScreen';
 import { BlockedUsersScreen } from '../screens/contacts/BlockedUsersScreen';
@@ -202,6 +203,12 @@ export function RootNavigator() {
               name="PostLikes"
               component={PostLikesScreen}
               options={{ title: 'Curtidas' }}
+            />
+            <Stack.Screen
+              name="Photos"
+              component={PhotosScreen}
+              // O título ("Fotos de {nome}" ou "Minhas fotos") vem da tela.
+              options={{ title: 'Fotos' }}
             />
             <Stack.Screen
               name="ChangePassword"

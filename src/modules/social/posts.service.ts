@@ -11,6 +11,7 @@ import {
   serverTimestamp,
   startAt,
   update,
+  type DataSnapshot,
 } from 'firebase/database';
 import { db } from '../../config/firebase';
 import { isPermissionDenied } from '../../lib/errors';
@@ -23,6 +24,7 @@ import {
   type Post,
   type PreparedPostPhoto,
 } from '../../lib/posts';
+import { PHOTO_PAGE_SIZE, type AlbumPhoto } from '../../lib/photos';
 import { parseList, type Unsubscribe } from '../../lib/realtime';
 import { withTimeout } from '../../lib/timeout';
 import { isKnownDeleted } from '../users/deleted-users.service';
@@ -308,4 +310,54 @@ export function subscribeLatestCommentedPost(
     snapshot => onData(parseList(snapshot, PostSchema).map(withAuthor(uid))),
     onError,
   );
+}
+
+const previewsRef = (authorUid: string) => ref(db, `postPreviews/${authorUid}`);
+
+const toAlbumPhotos = (authorUid: string, snapshot: DataSnapshot): AlbumPhoto[] =>
+  parseList(snapshot, PostPreviewSchema).map(preview => ({
+    id: preview.id,
+    authorUid,
+    createdAt: preview.createdAt,
+    image: preview.image,
+  }));
+
+/**
+ * A41: as 12 fotos mais recentes de `authorUid`, ao vivo (a nova entra e a
+ * da postagem apagada sai). A regra exige `orderByChild('createdAt')` e no
+ * máximo 24.
+ */
+export function subscribeLatestPhotos(
+  authorUid: string,
+  onData: (photos: AlbumPhoto[]) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  return onValue(
+    query(
+      previewsRef(authorUid),
+      orderByChild('createdAt'),
+      limitToLast(PHOTO_PAGE_SIZE),
+    ),
+    snapshot => onData(toAlbumPhotos(authorUid, snapshot)),
+    onError,
+  );
+}
+
+/** As 12 fotos anteriores ao `cursor` (a mais antiga já na tela). */
+export async function readOlderPhotos(
+  authorUid: string,
+  cursor: AlbumPhoto,
+): Promise<AlbumPhoto[]> {
+  const snapshot = await withTimeout(
+    get(
+      query(
+        previewsRef(authorUid),
+        orderByChild('createdAt'),
+        endAt(cursor.createdAt, cursor.id),
+        limitToLast(PHOTO_PAGE_SIZE + 1),
+      ),
+    ),
+    POST_READ_TIMEOUT_MS,
+  );
+  return toAlbumPhotos(authorUid, snapshot).filter(photo => photo.id !== cursor.id);
 }

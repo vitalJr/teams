@@ -82,12 +82,43 @@ export async function loadPostPreview(
   }
 }
 
+type ForgottenPostListener = (authorUid: string, postId: string) => void;
+
+/** Telas que mostram fotos sem escuta por item (páginas antigas do álbum). */
+const forgottenPostListeners = new Set<ForgottenPostListener>();
+
 /** A postagem foi apagada (por mim ou encontrada apagada): sai da memória e do cache. */
 export function forgetPostImages(authorUid: string, postId: string): void {
   const key = postImageKey(authorUid, postId);
   sessionPreviews.delete(key);
   sessionPhotos.forgetDeleted(key);
   forgetCachedPreview(key);
+  forgottenPostListeners.forEach(listener => listener(authorUid, postId));
+}
+
+/** Avisa quando uma postagem sai (apagada): o álbum tira a foto na hora. */
+export function subscribeForgottenPosts(listener: ForgottenPostListener): () => void {
+  forgottenPostListeners.add(listener);
+  return () => {
+    forgottenPostListeners.delete(listener);
+  };
+}
+
+/**
+ * Prévias que chegaram pela consulta do álbum (A41): ficam na memória e no
+ * aparelho, para a lista de postagens não baixar de novo (cache por id).
+ */
+export function rememberPostPreviews(
+  previews: readonly { authorUid: string; id: string; image: string }[],
+): void {
+  clearWhenSessionChanges();
+  previews.forEach(preview => {
+    const key = postImageKey(preview.authorUid, preview.id);
+    if (!sessionPreviews.has(key)) {
+      sessionPreviews.set(key, preview.image);
+      cachePreview(key, preview.image);
+    }
+  });
 }
 
 /**

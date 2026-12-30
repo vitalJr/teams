@@ -1,7 +1,9 @@
+import { StackActions } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import {
+  ViewerActionButton,
   ViewerBottomBar,
   ViewerError,
   ViewerTopBar,
@@ -9,6 +11,7 @@ import {
 import { ZoomableImage } from '../../components/chat/ZoomableImage';
 import { media } from '../../components/theme';
 import { useBlockingOverlay } from '../../hooks/useBlockingOverlay';
+import { usePost } from '../../hooks/usePost';
 import { usePostPhoto } from '../../hooks/usePostPhoto';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useScreenReaderEnabled } from '../../hooks/useScreenReaderEnabled';
@@ -17,20 +20,28 @@ import {
   imageViewerMetaLine,
   imageViewerSpokenDetails,
 } from '../../lib/image-message';
+import { SEE_POST_LABEL } from '../../lib/photos';
 import { PHOTO_RETRY_TEXT, postPhotoAccessibilityLabel } from '../../lib/posts';
+import { forgetPostImages } from '../../modules/social/post-images';
 import type { RootScreenProps } from '../../navigation/types';
 
 /**
  * Foto completa de uma postagem em tela cheia (A36, design social §6): o
  * mesmo visualizador do ATT, sem "Salvar". A foto é baixada ao abrir e fica
- * só na memória da sessão.
+ * só na memória da sessão. Aberta pelo álbum (SOC-07), o texto vem da
+ * postagem, ao vivo, e "Ver postagem" abre a Postagem; a postagem apagada
+ * fecha a tela e sai do álbum (§9).
  */
 export function PostPhotoViewerScreen({
   navigation,
   route,
 }: RootScreenProps<'PostPhotoViewer'>) {
-  const { authorUid, postId, authorName, text, createdAt } = route.params;
+  const { authorUid, postId, authorName, createdAt } = route.params;
+  const isFromAlbum = route.params.source === 'album';
   const photo = usePostPhoto(authorUid, postId);
+  const albumPost = useAlbumPost(authorUid, postId, isFromAlbum);
+  const text =
+    route.params.source === 'album' ? albumPost.text : route.params.text;
   const isReducedMotion = useReduceMotion();
   useBlockingOverlay(true);
   const isScreenReaderOn = useScreenReaderEnabled();
@@ -45,6 +56,19 @@ export function PostPhotoViewerScreen({
     if (hasClosed.current) return;
     hasClosed.current = true;
     navigation.goBack();
+  };
+  // Postagem apagada ou acesso perdido com a tela aberta: a foto some (§9).
+  const isGone = albumPost.isGone;
+  useEffect(() => {
+    if (isGone) {
+      close();
+    }
+  });
+  // Troca o visualizador pela Postagem: "Voltar" leva ao álbum.
+  const openPost = () => {
+    if (hasClosed.current) return;
+    hasClosed.current = true;
+    navigation.dispatch(StackActions.replace('Post', { authorUid, postId }));
   };
 
   let content = (
@@ -97,11 +121,44 @@ export function PostPhotoViewerScreen({
               dayLabel,
               time,
             })}
+            action={
+              isFromAlbum ? (
+                <ViewerActionButton
+                  label={SEE_POST_LABEL}
+                  icon="newspaper-outline"
+                  onPress={openPost}
+                />
+              ) : undefined
+            }
           />
         </View>
       )}
     </View>
   );
+}
+
+/**
+ * A postagem da foto aberta pelo álbum, ao vivo: o texto da barra e se ela
+ * sumiu (apagada, que também sai do álbum e do cache, ou acesso perdido).
+ */
+function useAlbumPost(authorUid: string, postId: string, isEnabled: boolean) {
+  const live = usePost(authorUid, postId, isEnabled);
+  const isReady = isEnabled && live.status === 'ready';
+  const isDeleted =
+    isReady && live.data.access === 'allowed' && live.data.value === null;
+  const isDenied = isReady && live.data.access === 'denied';
+  useEffect(() => {
+    if (isDeleted) {
+      forgetPostImages(authorUid, postId);
+    }
+  }, [isDeleted, authorUid, postId]);
+  return {
+    text:
+      isReady && live.data.access === 'allowed'
+        ? (live.data.value?.text ?? '')
+        : '',
+    isGone: isDeleted || isDenied,
+  };
 }
 
 const styles = StyleSheet.create({
