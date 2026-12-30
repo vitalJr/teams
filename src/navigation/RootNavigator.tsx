@@ -25,6 +25,7 @@ import { PostLikesScreen } from '../screens/social/PostLikesScreen';
 import { PostScreen } from '../screens/social/PostScreen';
 import { PostPhotoViewerScreen } from '../screens/social/PostPhotoViewerScreen';
 import { PhotosScreen } from '../screens/social/PhotosScreen';
+import { VisitorsScreen } from '../screens/social/VisitorsScreen';
 import { TestimonialFormScreen } from '../screens/social/TestimonialFormScreen';
 import { TestimonialsScreen } from '../screens/social/TestimonialsScreen';
 import { BlockedUsersScreen } from '../screens/contacts/BlockedUsersScreen';
@@ -49,10 +50,12 @@ import { LoginScreen } from '../screens/auth/LoginScreen';
 import { ProfileErrorScreen } from '../screens/auth/ProfileErrorScreen';
 import { SignUpScreen } from '../screens/auth/SignUpScreen';
 import { groupHeaderAccessibilityLabel } from '../lib/group-chat';
+import { VISITORS_TITLE } from '../lib/visits';
 import { AccountDeletionWatcher } from './AccountDeletionWatcher';
 import { InAppNoticeWatcher } from './InAppNoticeWatcher';
 import { navigationRef } from './navigationRef';
 import { PresenceWatcher } from './PresenceWatcher';
+import { VisitCleanupWatcher } from './VisitCleanupWatcher';
 import { navigationThemeFor } from './navigationTheme';
 import type { RootScreenProps, RootStackParamList } from './types';
 
@@ -211,6 +214,11 @@ export function RootNavigator() {
               options={{ title: 'Fotos' }}
             />
             <Stack.Screen
+              name="Visitors"
+              component={VisitorsScreen}
+              options={{ title: VISITORS_TITLE }}
+            />
+            <Stack.Screen
               name="ChangePassword"
               component={ChangePasswordScreen}
               options={{ title: 'Trocar senha' }}
@@ -286,6 +294,7 @@ export function RootNavigator() {
             <AccountDeletionWatcher uid={user.uid} />
             <InAppNoticeWatcher />
             <PresenceWatcher uid={user.uid} />
+            <VisitCleanupWatcher uid={user.uid} />
           </>
         )}
     </NavigationContainer>

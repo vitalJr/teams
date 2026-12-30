@@ -49,9 +49,31 @@ describe('buildAccountDeletionUpdate', () => {
       'feed/alice': null,
       'likes/alice': null,
       'comments/alice': null,
+      'visitSettings/alice': null,
+      'visits/alice': null,
       'userEmails/alice,silva@example,com': null,
       'deletedUsers/alice': { deletedAt: TIMESTAMP },
     });
+  });
+
+  it('should remove the visits I made and their socialOut entries (STEP-SOC-08)', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({ visitedOwnerUids: ['bob', 'carol'] }),
+    );
+
+    expect(changes['visits/bob/alice']).toBeNull();
+    expect(changes['socialOut/alice/visits/bob']).toBeNull();
+    expect(changes['visits/carol/alice']).toBeNull();
+    expect(changes['socialOut/alice/visits/carol']).toBeNull();
+  });
+
+  it('should never write a path inside visits/me for a visit to myself', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({ visitedOwnerUids: ['alice'] }),
+    );
+
+    expect(changes).not.toHaveProperty('visits/alice/alice');
+    expect(changes['visits/alice']).toBeNull();
   });
 
   it('should remove my like on another person’s post with the counter −1 (STEP-SOC-05)', () => {

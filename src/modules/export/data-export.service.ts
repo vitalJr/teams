@@ -51,10 +51,15 @@ import { parseMyComments } from '../social/comments.schema';
 import { parseWrittenScraps } from '../social/scraps.schema';
 import { parseSocialProfile } from '../social/social-profile.schema';
 import {
+  parseShareVisits,
+  parseVisitedOwnerUids,
+} from '../social/visits.schema';
+import {
   createPeopleReader,
   readActiveGroupHistory,
   readDirectHistory,
   readLeftGroupWindow,
+  readMadeVisits,
   readMyPostPreview,
   readMyPosts,
   readReceivedScraps,
@@ -434,6 +439,48 @@ async function exportComments(
   return written.sort(byOldestSentAt);
 }
 
+/**
+ * Visitas (STEP-SOC-08, BR-SOC-015, W31 social): a minha escolha e as visitas
+ * que fiz, com o perfil como o app mostra (como os recados que escrevi).
+ */
+async function exportVisits(
+  settingsValue: unknown,
+  visitedValue: unknown,
+  conversations: readonly Conversation[],
+  context: ExportContext,
+): Promise<DataExport['visits']> {
+  const madeVisits = await readMadeVisits(
+    context.myUid,
+    parseVisitedOwnerUids(visitedValue),
+  );
+  context.cancellation.throwIfCancelled();
+  const summaryNames = new Map(
+    conversations.map(conversation => [conversation.id, conversation.name]),
+  );
+  const made = await Promise.all(
+    madeVisits.map(async visit => {
+      const [isDeleted, publicName] = await Promise.all([
+        context.people.isDeleted(visit.ownerUid),
+        contactPublicName(visit.ownerUid, context),
+      ]);
+      return {
+        profile: writtenScrapProfileName({
+          isDeleted,
+          publicName,
+          summaryName: summaryNames.get(chatIdFor(context.myUid, visit.ownerUid)),
+        }),
+        visitedAt: toExportDate(visit.visitedAt),
+      };
+    }),
+  );
+  return {
+    shareVisits: parseShareVisits(settingsValue),
+    made: made.sort((firstVisit, secondVisit) =>
+      firstVisit.visitedAt.localeCompare(secondVisit.visitedAt),
+    ),
+  };
+}
+
 /** Minhas postagens (STEP-SOC-04, BR-SOC-015, W31 social): com foto, a prévia. */
 async function exportPosts(
   context: ExportContext,
@@ -474,6 +521,8 @@ export async function collectMyData(
     writtenScrapsValue,
     writtenTestimonialsValue,
     writtenCommentsValue,
+    visitSettingsValue,
+    visitedValue,
   ] = await Promise.all([
     readValue(`users/${myUid}`),
     readValue(`publicProfiles/${myUid}`),
@@ -487,6 +536,8 @@ export async function collectMyData(
     readValue(`socialOut/${myUid}/scraps`),
     readValue(`socialOut/${myUid}/testimonials`),
     readValue(`socialOut/${myUid}/comments`),
+    readValue(`visitSettings/${myUid}`),
+    readValue(`socialOut/${myUid}/visits`),
   ]);
   cancellation.throwIfCancelled();
 
@@ -536,6 +587,13 @@ export async function collectMyData(
     context,
   );
 
+  const visits = await exportVisits(
+    visitSettingsValue,
+    visitedValue,
+    conversationList,
+    context,
+  );
+
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_FORMAT_VERSION,
@@ -554,6 +612,7 @@ export async function collectMyData(
     testimonials,
     posts,
     comments,
+    visits,
     contacts: contacts
       .map((contact, contactIndex) => ({
         name: contactNames[contactIndex] ?? contact.name,

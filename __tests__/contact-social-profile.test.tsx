@@ -16,6 +16,11 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ setOptions: mockSetOptions }),
 }));
 
+const mockUseRecordVisit = jest.fn();
+jest.mock('../src/hooks/useRecordVisit', () => ({
+  useRecordVisit: (...args: unknown[]) => mockUseRecordVisit(...args),
+}));
+
 const mockUseSocialProfile = jest.fn();
 jest.mock('../src/hooks/useSocialProfile', () => ({
   useSocialProfile: (...args: unknown[]) => mockUseSocialProfile(...args),
@@ -156,6 +161,11 @@ describe('ContactProfileContent for a contact', () => {
     expect(mockPhotosCardProps).toEqual({ ownerUid: 'ana', ownerName: 'Ana Souza' });
   });
 
+  it('should record the visit to the contact’s profile (STEP-SOC-08, W44)', async () => {
+    await renderContent();
+    expect(mockUseRecordVisit).toHaveBeenCalledWith('ana');
+  });
+
   it('should leave the Recados and Depoimentos cards out when the access is denied', async () => {
     mockScrapsCardProps = null;
     mockTestimonialsCardProps = null;
@@ -181,6 +191,12 @@ describe('ContactProfileContent for who is no longer a contact', () => {
     expect(shownTexts()).toContain('Vocês não são mais contatos.');
     expect(shownTexts()).not.toContain('Contando os dias');
     expect(mockUseSocialProfile).not.toHaveBeenCalled();
+  });
+
+  it('should not record a visit to a former contact', async () => {
+    mockUseRecordVisit.mockClear();
+    await renderContent({ isContact: false });
+    expect(mockUseRecordVisit).not.toHaveBeenCalled();
   });
 
   it('should remove the "…" from the header when the contact is lost', async () => {

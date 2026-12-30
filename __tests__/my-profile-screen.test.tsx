@@ -48,6 +48,13 @@ jest.mock('../src/components/social/PhotosCard', () => ({
     return null;
   },
 }));
+let mockVisitorsCardRendered = false;
+jest.mock('../src/components/social/VisitorsCard', () => ({
+  VisitorsCard: () => {
+    mockVisitorsCardRendered = true;
+    return null;
+  },
+}));
 
 const navigate = jest.fn();
 const screenProps = {
@@ -117,6 +124,12 @@ describe('MyProfileScreen', () => {
   it('should show my Fotos card (STEP-SOC-07)', async () => {
     await renderScreen();
     expect(mockPhotosCardProps).toEqual({ ownerUid: 'me', ownerName: 'Paula Reis' });
+  });
+
+  it('should show my Visitantes recentes card (STEP-SOC-08)', async () => {
+    mockVisitorsCardRendered = false;
+    await renderScreen();
+    expect(mockVisitorsCardRendered).toBe(true);
   });
 
   it('should invite me to fill an empty profile', async () => {

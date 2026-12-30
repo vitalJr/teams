@@ -1567,7 +1567,7 @@ A seção Fotos é a consulta `postPreviews/{uid}` `orderByChild('createdAt')` `
 ```jsonc
 "visitSettings": { "$uid": {
   ".read":  "auth != null && auth.uid === $uid && «ALIVE»",                                      // só o dono (D-SOC-11)
-  ".write": "auth != null && auth.uid === $uid && (newData.exists() ? «ALIVE» : «MARKED(2)»)",
+  ".write": "auth != null && auth.uid === $uid && (newData.exists() ? «ALIVE» : («ALIVE» && «MARKED(2)»))",   // apagar só na operação que cria o marcador (W30), revisão 2026-12-30
   ".validate": "newData.hasChildren(['shareVisits','updatedAt'])
      && (newData.child('shareVisits').val() === true
          || (!«NR(2)».child('visits').child($uid).exists() && !«NR(2)».child('socialOut').child($uid).child('visits').exists()))",   // desligar apaga tudo (BR-SOC-010)
@@ -1599,7 +1599,8 @@ A seção Fotos é a consulta `postPreviews/{uid}` `orderByChild('createdAt')` `
 - Recíproco (as duas preferências, lidas pela regra), só contato sem bloqueio, só a própria visita, 1 por hora (a hora não muda dentro dela), uma entrada por visitante. Quem não compartilha não lê a lista.
 - Desligar: a regra exige, na mesma operação, a minha lista vazia e todas as visitas que fiz apagadas (pelas entradas de `socialOut`).
 - 30 dias: sem TTL no RTDB; limpeza pelo app (write-sets W47). Risco aceito (Q-DM-17 = A, 2026-12-29): se nenhum dos dois apps abrir, a visita fica além de 30 dias. A regra não consegue esconder as antigas (V6: consulta só com igualdade).
-- Marcador: `visitSettings`, `visits` ausentes.
+- Marcador: `visitSettings`, `visits` ausentes. `visitSettings` só sai na operação que **cria** o marcador (`«ALIVE»` no estado atual + `«MARKED(2)»` no novo), como o ramo do marcador no §36: com o marcador já gravado e o login ainda ativo, nada muda. `visits` não tem ramo de marcador (o dono apaga a própria lista e o visitante a própria visita a qualquer hora).
+- Reciprocidade revela uma coisa, aceita: um contato que compartilha consegue saber, pela gravação negada, se eu compartilho (o app ignora a negação em silêncio e não mostra nada).
 
 ### 38.2 Denúncias (Q-SOC-1 = C)
 

@@ -838,6 +838,8 @@ Sem regra nova (álbum coberto em §13.4). Testes unitários do app.
 | Desligar mantendo `visits/alice`, uma visita minha em outro perfil ou uma entrada `socialOut` | ❌ cada um |
 | `visitSettings/alice`: Alice lê / Bob lê / Bob grava / não booleano / `updatedAt` do cliente / apagar sem marcador | ✅ / ❌ / ❌ / ❌ / ❌ / ❌ |
 | W30 de Bob sem apagar `visits/alice/bob` | ❌ |
+| Bob com o marcador já gravado: apagar ou mudar `visitSettings/bob`; gravar uma visita | ❌ cada um |
+| W30 de Bob deixando `socialOut/bob/visits/alice`, `visitSettings/bob` ou `visits/bob` | ❌ cada um |
 
 ### 13.9 STEP-SOC-09: denúncias (formato; exclusão com a Q-SOC-1 = C)
 
