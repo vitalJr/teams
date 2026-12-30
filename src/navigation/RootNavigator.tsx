@@ -26,6 +26,7 @@ import { PostScreen } from '../screens/social/PostScreen';
 import { PostPhotoViewerScreen } from '../screens/social/PostPhotoViewerScreen';
 import { PhotosScreen } from '../screens/social/PhotosScreen';
 import { VisitorsScreen } from '../screens/social/VisitorsScreen';
+import { ReportScreen } from '../screens/social/ReportScreen';
 import { TestimonialFormScreen } from '../screens/social/TestimonialFormScreen';
 import { TestimonialsScreen } from '../screens/social/TestimonialsScreen';
 import { BlockedUsersScreen } from '../screens/contacts/BlockedUsersScreen';
@@ -196,6 +197,12 @@ export function RootNavigator() {
               name="NewPost"
               component={NewPostScreen}
               options={{ presentation: 'modal', title: 'Nova postagem' }}
+            />
+            <Stack.Screen
+              name="Report"
+              component={ReportScreen}
+              // O título ("Denunciar recado" etc.) vem da tela.
+              options={{ presentation: 'modal', title: 'Denunciar' }}
             />
             <Stack.Screen
               name="Post"

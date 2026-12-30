@@ -18,12 +18,14 @@ import { useDeleteScrap } from '../../hooks/useDeleteScrap';
 import { useDeletedUser } from '../../hooks/useDeletedUsers';
 import { useNow } from '../../hooks/useNow';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
+import { useReportItem } from '../../hooks/useReportItem';
 import { useScraps } from '../../hooks/useScraps';
 import { useSendScrap } from '../../hooks/useSendScrap';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { NOT_CONTACTS_MESSAGE } from '../../lib/contact-profile';
 import { formatSocialDate } from '../../lib/dates';
 import { ACCOUNT_DELETED_MESSAGE } from '../../lib/deleted-users';
+import { canReport, scrapReportTarget } from '../../lib/reports';
 import {
   canDeleteScrap,
   canSendScrap,
@@ -129,6 +131,7 @@ function ScrapsBody({
   const { uid } = useCurrentUser();
   const { view, loadMore, removeLocally } = useScraps(ownerUid);
   const requestDelete = useDeleteScrap(ownerUid, removeLocally);
+  const reportItem = useReportItem();
   const [menuScrap, setMenuScrap] = useState<Scrap | null>(null);
   const now = useNow();
   const contacts = useContacts();
@@ -165,17 +168,21 @@ function ScrapsBody({
     );
   }
 
-  const menuItems: ActionSheetItem[] =
-    menuScrap === null
-      ? []
-      : [
-          {
-            label: DELETE_SCRAP_LABEL,
-            icon: 'trash-outline',
-            isDestructive: true,
-            onPress: () => requestDelete(menuScrap),
-          },
-        ];
+  // Só o permitido (design social §4): "Apagar recado" e/ou "Denunciar" (SOC-09).
+  const menuItems: ActionSheetItem[] = [];
+  if (menuScrap !== null && canDeleteScrap(menuScrap, ownerUid, uid)) {
+    menuItems.push({
+      label: DELETE_SCRAP_LABEL,
+      icon: 'trash-outline',
+      isDestructive: true,
+      onPress: () => requestDelete(menuScrap),
+    });
+  }
+  if (menuScrap !== null && canReport(menuScrap.authorUid, uid)) {
+    menuItems.push(
+      reportItem(scrapReportTarget(menuScrap, ownerUid, authorOf(menuScrap).name)),
+    );
+  }
 
   return (
     <>
@@ -196,8 +203,13 @@ function ScrapsBody({
         accessibilityLabelOf={scrap =>
           scrapAccessibilityLabel(authorOf(scrap).name, dateOf(scrap), scrap.text)
         }
+        reportFor={scrap =>
+          canReport(scrap.authorUid, uid)
+            ? reportItem(scrapReportTarget(scrap, ownerUid, authorOf(scrap).name)).onPress
+            : undefined
+        }
         menuFor={scrap =>
-          canDeleteScrap(scrap, ownerUid, uid)
+          canDeleteScrap(scrap, ownerUid, uid) || canReport(scrap.authorUid, uid)
             ? () => setMenuScrap(scrap)
             : undefined
         }

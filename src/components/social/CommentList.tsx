@@ -36,6 +36,8 @@ type CommentListProps = {
   accessibilityLabelOf: (comment: Comment) => string;
   /** `undefined` = sem "…" neste comentário. */
   menuFor: (comment: Comment) => (() => void) | undefined;
+  /** "Denunciar" no leitor de tela; `undefined` = conteúdo meu (SOC-09). */
+  reportFor?: (comment: Comment) => (() => void) | undefined;
   onPressAuthor: (comment: Comment, author: ScrapAuthorDisplay) => void;
   hasMore: boolean;
   isLoadingMore: boolean;
@@ -63,6 +65,7 @@ export function CommentList({
   dateOf,
   accessibilityLabelOf,
   menuFor,
+  reportFor,
   onPressAuthor,
   hasMore,
   isLoadingMore,
@@ -162,6 +165,7 @@ export function CommentList({
                   author.isContact ? () => onPressAuthor(comment, author) : undefined
                 }
                 onOpenMenu={menuFor(comment)}
+                onReport={reportFor?.(comment)}
               />
             </View>
           );

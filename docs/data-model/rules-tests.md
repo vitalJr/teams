@@ -862,3 +862,7 @@ Sem regra nova (álbum coberto em §13.4). Testes unitários do app.
 | Dave marcado apaga `reportCopies/bob/r` (não é o denunciante) | ❌ |
 | W30 de Carol depois do W30 de Bob (`reportCopies/bob/r = null` em cópia inexistente) | ✅ |
 | Depois do W30 de Bob, Carol (viva) tenta nova denúncia do mesmo conteúdo | ❌ (conteúdo inexistente e entrada de `socialOut` existente) |
+| Revisão 2026-12-30: Carol denuncia o depoimento de Bob em Alice e, depois, o de Bob em Dave (chave `testimonial_{dono}_{autor}`) | ✅ os dois |
+| Revisão 2026-12-30: entrada `socialOut/carol/reports/k` com `authorUid` diferente do `$authorUid` da cópia; comentário com `postId` vazio ou ausente; postagem com foto e cópia sem `preview` | ❌ cada um |
+| Q-SOC-11 = A: Carol já denunciou o recado de Bob e o desbloqueou; grava só o W9 (bloquear Bob de novo) | ✅ (a entrada e a cópia antigas ficam iguais) |
+| Q-SOC-11 = A: no mesmo caso, W9 + nova denúncia do mesmo conteúdo | ❌ |

@@ -10,7 +10,11 @@ import { social } from '../socialTokens';
 import { spacing, typography, type ColorTokens } from '../theme';
 import { Avatar, IconButton } from '../ui';
 import { PostPhoto } from './PostPhoto';
-import { ITEM_OPTIONS_LABEL, OPEN_AUTHOR_PROFILE_LABEL } from './SocialItem';
+import {
+  ITEM_OPTIONS_LABEL,
+  OPEN_AUTHOR_PROFILE_LABEL,
+  REPORT_ACTION_LABEL,
+} from './SocialItem';
 
 type PostCardProps = {
   post: Post;
@@ -21,6 +25,8 @@ type PostCardProps = {
   onPressAuthor?: () => void;
   /** Há ação (ex.: "Apagar postagem" na minha): "…" e toque longo abrem o menu. */
   onOpenMenu?: () => void;
+  /** Postagem de outra pessoa: "Denunciar" direto no leitor de tela (SOC-09). */
+  onReport?: () => void;
   /** Toque na foto: abre a foto completa. */
   onOpenPhoto: () => void;
   /** Rodapé: curtidas (SOC-05); comentários entram no SOC-06. */
@@ -35,6 +41,7 @@ export function PostCard({
   dateText,
   onPressAuthor,
   onOpenMenu,
+  onReport,
   onOpenPhoto,
   footer,
 }: PostCardProps) {
@@ -42,6 +49,7 @@ export function PostCard({
   const accessibilityActions = [
     ...(onPressAuthor ? [{ label: OPEN_AUTHOR_PROFILE_LABEL, run: onPressAuthor }] : []),
     ...(onOpenMenu ? [{ label: ITEM_OPTIONS_LABEL, run: onOpenMenu }] : []),
+    ...(onReport ? [{ label: REPORT_ACTION_LABEL, run: onReport }] : []),
   ];
 
   return (

@@ -9,6 +9,7 @@ import { StatusTag } from './StatusTag';
 export const NEW_ITEM_TAG = 'Novo';
 export const ITEM_OPTIONS_LABEL = 'Mais opções';
 export const OPEN_AUTHOR_PROFILE_LABEL = 'Ver perfil';
+export const REPORT_ACTION_LABEL = 'Denunciar';
 
 type SocialItemProps = {
   authorUid: string;
@@ -24,6 +25,8 @@ type SocialItemProps = {
   onPressAuthor?: () => void;
   /** Há ação (ex.: "Apagar recado"): "…" e toque longo abrem o menu. */
   onOpenMenu?: () => void;
+  /** Conteúdo de outra pessoa: "Denunciar" direto no leitor de tela (SOC-09). */
+  onReport?: () => void;
   /**
    * `testimonial`: o texto em citação, com borda `primary`; `comment`: avatar
    * 32 (design social §6).
@@ -46,6 +49,7 @@ export function SocialItem({
   isNew = false,
   onPressAuthor,
   onOpenMenu,
+  onReport,
   variant = 'scrap',
   tags,
   actions,
@@ -55,6 +59,7 @@ export function SocialItem({
   const accessibilityActions = [
     ...(onPressAuthor ? [{ label: OPEN_AUTHOR_PROFILE_LABEL, run: onPressAuthor }] : []),
     ...(onOpenMenu ? [{ label: ITEM_OPTIONS_LABEL, run: onOpenMenu }] : []),
+    ...(onReport ? [{ label: REPORT_ACTION_LABEL, run: onReport }] : []),
   ];
 
   return (

@@ -89,6 +89,7 @@ export function FeedTab({ navigation }: HomeTabScreenProps<'Feed'>) {
         now={now}
         authorOf={authorOf}
         menuFor={actions.menuFor}
+        reportFor={actions.reportFor}
         onOpenPhoto={actions.openPhoto}
         onPressAuthor={(post, name) => actions.openAuthor(post.authorUid, name)}
         likeFor={likeFor}

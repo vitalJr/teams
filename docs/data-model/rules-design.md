@@ -1634,13 +1634,13 @@ A seção Fotos é a consulta `postPreviews/{uid}` `orderByChild('createdAt')` `
     "reporterUid": { ".validate": "newData.val() === auth.uid" },
     "contentId":   { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128" },
     "ownerUid":    { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 128" },   // dono do perfil ou da postagem
-    "postId":      { ".validate": "«NR(4)».child('reports').child($authorUid).child($reportId).child('contentType').val() === 'comment' && newData.isString() && newData.val().length <= 40" },
+    "postId":      { ".validate": "«NR(4)».child('reports').child($authorUid).child($reportId).child('contentType').val() === 'comment' && newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
     "text": { ".validate": "newData.isString()" }, "preview": { ".validate": "newData.isString()" },
     "$other": { ".validate": false }
   }
 }}
 ```
-`«RK»` (chave do conteúdo) = `«NR(3)».child('reports').child($authorUid).child($reportId).child('contentType').val() + '_' + newData.child('contentId').val()`.
+`«RK»` (chave do conteúdo; **revisão 2026-12-30**: inclui o dono) = `«NR(3)».child('reports').child($authorUid).child($reportId).child('contentType').val() + '_' + newData.child('ownerUid').val() + '_' + newData.child('contentId').val()`. Antes era `tipo_id`: no depoimento o id é o uid do autor, então dois depoimentos do mesmo autor em perfis diferentes caíam na mesma chave e o segundo era negado (o app mostrava "já denunciado"). Com o dono, a chave é única nos quatro tipos (≤ 11 + 128 + 1 + 128 caracteres, abaixo do limite de 768 bytes). A regra da cópia também exige `«NR(3)».child('socialOut').child(auth.uid).child('reports').child(«RK»).child('authorUid').val() === $authorUid` (a entrada aponta para esta cópia, não só para o mesmo `reportId`).
 
 `«REPORT_TARGET_OK»` (T = `contentType` de `reports` no estado novo; O = `ownerUid`, I = `contentId`, P = `postId` de `newData`; `VIS(O)` = `(auth.uid === O || «CONTACTS(auth.uid,O)» || root.child('blocks').child(auth.uid).child($authorUid).exists())`; conteúdo e contatos sempre no estado **antigo**, porque o W9 da mesma operação apaga os contatos):
 ```
@@ -1649,6 +1649,11 @@ A seção Fotos é a consulta `postPreviews/{uid}` `orderByChild('createdAt')` `
 || (T === 'post'     && O === $authorUid && root.child('posts').child(O).child(I).exists() && VIS(O))
 || (T === 'comment'  && root.child('comments').child(O).child(P).child(I).child('authorUid').val() === $authorUid && VIS(O))
 ```
+**Definições aceitas na revisão do STEP-SOC-09 (2026-12-30):**
+- `«COPY_OK»`: recado, depoimento e comentário exigem `text` presente e igual ao atual e `preview` ausente. Postagem: `text` e `preview` iguais aos atuais (`posts/{O}/{I}/text`, `postPreviews/{O}/{I}/image`), ou ausentes quando o conteúdo não os tem (ausente === ausente). Depoimento: o texto aprovado (`testimonialsApproved`), ou o pendente (`testimonialsPending`) só quando quem denuncia é o dono do perfil.
+- `postId`: só no comentário, string de 1 a 40 caracteres. Sem `postId` no comentário a leitura `comments/{O}/null/...` falha e a regra nega.
+- **Risco aceito** (`VIS` conta o bloqueio já existente): quem já bloqueou o autor consegue denunciar um conteúdo que não vê mais, se souber o id e o texto exato; a negação também diz, de forma limitada, se o texto mudou ou o conteúdo saiu. Aceito: o conteúdo foi visto antes do bloqueio, a cópia não pode ser inventada e cada sucesso gasta a única denúncia daquele conteúdo.
+
 O último termo de `VIS` cobre a FR-SOC-015 "o autor já está bloqueado": a denúncia é gravada e o W9 não é repetido. A cópia é presa ao conteúdo real (não dá para inventar texto).
 
 `socialOut/$uid/reports/$k = { authorUid, reportId }` (o denunciante vê só as próprias; serve ao "1 por conteúdo" e ao W30):

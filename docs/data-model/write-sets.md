@@ -754,7 +754,7 @@ Negado (uma visita nova chegou entre a leitura e a gravação) → reler e repet
 
 ### STEP-SOC-09 — Denúncia
 
-**W48 — Denunciar** (FR-SOC-015; `rid = push(ref(db, 'reports/' + a)).key`; `k = tipo + '_' + id do conteúdo`)
+**W48 — Denunciar** (FR-SOC-015; `rid = push(ref(db, 'reports/' + a)).key`; `k = tipo + '_' + ownerUid + '_' + contentId`; revisão 2026-12-30: com o dono, dois depoimentos do mesmo autor em perfis diferentes não colidem)
 ```
 // W9 inteiro (bloquear a, 7 linhas), se blocks/me/a ainda não existe
 reports/a/rid       = { contentType, reason, createdAt: TS }                                   // o que fica (Q-SOC-1 = C)
@@ -762,7 +762,7 @@ reportCopies/a/rid  = { reporterUid: me, contentId, ownerUid, postId?, text?, pr
 socialOut/me/reports/k = { authorUid: a, reportId: rid }
 ```
 Q-SOC-1 = C (2026-12-29): a denúncia é gravada em duas metades com a mesma chave (rules-design §38.2); nenhuma é lida pelo app nem apagada fora do W30.
-`contentId`: recado = id do recado; depoimento = uid do autor; postagem = `postId`; comentário = id do comentário (+ `postId`). `ownerUid`: dono do perfil (recado, depoimento) ou da postagem (postagem, comentário). Negado com `socialOut/me/reports/k` existente → "Denúncia enviada." (já denunciado). Mensagens finais na FR-SOC-015.
+`contentId`: recado = id do recado; depoimento = uid do autor; postagem = `postId`; comentário = id do comentário (+ `postId`). `ownerUid`: dono do perfil (recado, depoimento) ou da postagem (postagem, comentário). **Já denunciado** (`socialOut/me/reports/k` existe; Q-SOC-11 = A, 2026-12-30): nenhuma segunda denúncia nem cópia. Autor desbloqueado depois → só o W9 (bloquear de novo), mensagem "Você já denunciou este conteúdo. {nome} foi bloqueado."; autor ainda bloqueado → nada é gravado, mensagem "Você já denunciou este conteúdo.". O app decide pela leitura de `socialOut/me/reports/k` e `blocks/me/a`; uma negação do W48 completo com a entrada existente leva ao mesmo caminho. Sem mudança de regra (o W9 sozinho já é permitido). Demais mensagens na FR-SOC-015.
 
 ### Exclusão de conta — parte social do W30 (BR-SOC-014, FR-SOC-017)
 

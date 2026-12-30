@@ -20,6 +20,8 @@ type TestimonialItemProps = {
   isNew?: boolean;
   onPressAuthor?: () => void;
   onOpenMenu?: () => void;
+  /** Depoimento de outra pessoa: "Denunciar" no leitor de tela (SOC-09). */
+  onReport?: () => void;
   /** "Aprovar" e "Apagar" de um pendente em Meus depoimentos. */
   actions?: ReactNode;
 };
@@ -36,6 +38,7 @@ export function TestimonialItem({
   isNew = false,
   onPressAuthor,
   onOpenMenu,
+  onReport,
   actions,
 }: TestimonialItemProps) {
   const hasTags = isAwaitingApproval || isEdited;
@@ -59,6 +62,7 @@ export function TestimonialItem({
       isNew={isNew}
       onPressAuthor={onPressAuthor}
       onOpenMenu={onOpenMenu}
+      onReport={onReport}
       actions={actions}
       tags={
         hasTags ? (

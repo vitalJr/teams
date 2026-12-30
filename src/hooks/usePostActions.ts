@@ -2,24 +2,37 @@ import { StackActions, useNavigation } from '@react-navigation/native';
 import { useCallback, useMemo, useState } from 'react';
 import type { ActionSheetItem } from '../components/ui';
 import { canDeletePost, DELETE_POST_LABEL, type Post } from '../lib/posts';
+import { canReport, postReportTarget } from '../lib/reports';
 import { useCurrentUser } from './useAuth';
 import { useDeletePost } from './useDeletePost';
+import { useReportItem } from './useReportItem';
 
 /**
- * Ações de um `PostCard` nas listas (Novidades e perfil): o "…" da minha
- * postagem com "Apagar postagem" (só o autor, FR-SOC-009), abrir a foto
+ * Ações de um `PostCard` nas listas (Novidades e perfil): o "…" com "Apagar
+ * postagem" na minha (só o autor, FR-SOC-009) ou "Denunciar" na de outra
+ * pessoa (FR-SOC-015), abrir a foto
  * completa, abrir a Postagem com os comentários (SOC-06) e abrir o perfil do autor.
  */
 export function usePostActions(onDeleted: (postId: string) => void) {
   const navigation = useNavigation();
   const { uid } = useCurrentUser();
   const requestDelete = useDeletePost(onDeleted);
-  const [menuPost, setMenuPost] = useState<Post | null>(null);
+  const reportItem = useReportItem();
+  const [menu, setMenu] = useState<{ post: Post; authorName: string } | null>(null);
 
+  // Toda postagem tem "…": a minha para apagar, a de outra pessoa para denunciar.
   const menuFor = useCallback(
-    (post: Post) =>
-      canDeletePost(post, uid) ? () => setMenuPost(post) : undefined,
-    [uid],
+    (post: Post, authorName: string) => () => setMenu({ post, authorName }),
+    [],
+  );
+
+  // "Denunciar" direto no leitor de tela, só na postagem de outra pessoa.
+  const reportFor = useCallback(
+    (post: Post, authorName: string) =>
+      canReport(post.authorUid, uid)
+        ? reportItem(postReportTarget(post, authorName)).onPress
+        : undefined,
+    [uid, reportItem],
   );
 
   const openPhoto = useCallback(
@@ -58,30 +71,35 @@ export function usePostActions(onDeleted: (postId: string) => void) {
     [navigation, uid],
   );
 
-  const sheetItems = useMemo<ActionSheetItem[]>(
-    () =>
-      menuPost === null
-        ? []
-        : [
-            {
-              label: DELETE_POST_LABEL,
-              icon: 'trash-outline',
-              isDestructive: true,
-              onPress: () => requestDelete(menuPost),
-            },
-          ],
-    [menuPost, requestDelete],
-  );
+  const sheetItems = useMemo<ActionSheetItem[]>(() => {
+    if (menu === null) {
+      return [];
+    }
+    const items: ActionSheetItem[] = [];
+    if (canDeletePost(menu.post, uid)) {
+      items.push({
+        label: DELETE_POST_LABEL,
+        icon: 'trash-outline',
+        isDestructive: true,
+        onPress: () => requestDelete(menu.post),
+      });
+    }
+    if (canReport(menu.post.authorUid, uid)) {
+      items.push(reportItem(postReportTarget(menu.post, menu.authorName)));
+    }
+    return items;
+  }, [menu, uid, requestDelete, reportItem]);
 
   return {
     menuFor,
+    reportFor,
     openPhoto,
     openPost,
     openAuthor,
     sheet: {
-      isVisible: menuPost !== null,
+      isVisible: menu !== null,
       items: sheetItems,
-      onClose: () => setMenuPost(null),
+      onClose: () => setMenu(null),
     },
   };
 }

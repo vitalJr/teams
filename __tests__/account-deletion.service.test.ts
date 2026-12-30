@@ -209,6 +209,20 @@ describe('deleteMyAccount', () => {
     });
   });
 
+  it('should delete the copies of the reports I made and of the reports against me (STEP-SOC-09)', async () => {
+    mockData['socialOut/alice/reports'] = { scrap_alice_s1: { authorUid: 'bob', reportId: 'r1' } };
+
+    await deleteMyAccount('secret');
+
+    expect(mockGet).toHaveBeenCalledWith('socialOut/alice/reports');
+    expect(writtenChanges()).toMatchObject({
+      'reportCopies/bob/r1': null,
+      'socialOut/alice/reports/scrap_alice_s1': null,
+      'reportCopies/alice': null,
+    });
+    expect(writtenChanges()).not.toHaveProperty('reports/bob/r1');
+  });
+
   it('should undo my likes on others’ posts with the counter −1 and drop stale entries (STEP-SOC-05)', async () => {
     mockData['socialOut/alice/likes'] = {
       p1: { postAuthorUid: 'bob' },

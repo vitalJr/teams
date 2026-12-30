@@ -4,6 +4,7 @@ import type {
   NavigatorScreenParams,
 } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { ReportTarget } from '../lib/reports';
 
 export type RootStackParamList = {
   Login: undefined;
@@ -93,6 +94,8 @@ export type RootStackParamList = {
   Post: { authorUid: string; postId: string; focusComposer?: boolean };
   /** Quem curtiu uma postagem (STEP-SOC-05, A38): lido ao abrir. */
   PostLikes: { authorUid: string; postId: string };
+  /** Denunciar um conteúdo de outra pessoa (modal, STEP-SOC-09, FR-SOC-015). */
+  Report: ReportTarget;
   Chat: { contactId: string; name: string };
   /** Chat do grupo (screens.md §25.2). `name`: o do resumo, até `chats/{g}` chegar. */
   GroupChat: { groupId: string; name: string };
