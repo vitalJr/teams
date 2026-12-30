@@ -8,12 +8,22 @@ import type {
   MyTestimonial,
   PendingTestimonial,
 } from '../src/lib/testimonials';
+import { lightColors } from '../src/components/theme';
 import { TestimonialFormScreen } from '../src/screens/social/TestimonialFormScreen';
 
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
+let mockPreventRemove: { isPrevented: boolean; onRemove: (event: any) => void } | null = null;
+jest.mock('@react-navigation/native', () => ({
+  usePreventRemove: (isPrevented: boolean, onRemove: (event: any) => void) => {
+    mockPreventRemove = { isPrevented, onRemove };
+  },
+}));
 jest.mock('@react-navigation/elements', () => ({ useHeaderHeight: () => 0 }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock('../src/hooks/usePublicProfiles', () => ({
+  usePublicProfiles: () => new Map([['ana', { name: 'Ana', photo: 'data:image/jpeg;base64,A' }]]),
 }));
 jest.mock('../src/hooks/useAuth', () => ({ useCurrentUser: () => ({ uid: 'me' }) }));
 jest.mock('../src/hooks/useConnection', () => ({ useIsOffline: () => false }));
@@ -136,6 +146,12 @@ describe('TestimonialFormScreen — new testimonial', () => {
     expect(shownTexts()).not.toContain('Apagar depoimento');
   });
 
+  it('should show the recipient avatar next to "Para {nome}" (R-SOC-8)', async () => {
+    await renderScreen();
+    const photo = findAll(node => node.props?.source?.uri === 'data:image/jpeg;base64,A')[0];
+    expect(photo).toBeDefined();
+  });
+
   it('should keep "Enviar" disabled while the text is empty or blank', async () => {
     await renderScreen();
     let { headerRoot } = await renderHeader();
@@ -184,6 +200,24 @@ describe('TestimonialFormScreen — new testimonial', () => {
     expect(shownTexts()).toContain('900/1000');
   });
 
+  it('should block closing and disable "Cancelar" while saving (R-SOC-6)', async () => {
+    mockIsSaving = true;
+    await renderScreen();
+    const { options, headerRoot } = await renderHeader();
+
+    expect(mockPreventRemove?.isPrevented).toBe(true);
+    expect(options.gestureEnabled).toBe(false);
+    expect(headerButton(headerRoot, 'Cancelar').props.accessibilityState.disabled).toBe(true);
+  });
+
+  it('should allow closing when not saving', async () => {
+    await renderScreen();
+    const { options } = await renderHeader();
+
+    expect(mockPreventRemove?.isPrevented).toBe(false);
+    expect(options.gestureEnabled).toBe(true);
+  });
+
   it('should close from "Cancelar"', async () => {
     await renderScreen();
     const { headerRoot } = await renderHeader();
@@ -204,6 +238,14 @@ describe('TestimonialFormScreen — editing', () => {
     expect(shownTexts()).toContain(
       'Ao salvar, o depoimento sai do perfil de Ana até Ana aprovar de novo.',
     );
+  });
+
+  it('should show the edit warning in the warning tone with the info icon (R-SOC-8)', async () => {
+    mockMine = { status: 'ready', data: { state: 'pending', testimonial: myPending }, retry: jest.fn() };
+    await renderScreen();
+
+    const icon = findAll(node => node.type === 'Ionicons' && node.props.name === 'information-circle-outline')[0];
+    expect(icon.props.color).toBe(lightColors.onWarningContainer);
   });
 
   it('should save an approved testimonial as an edit', async () => {

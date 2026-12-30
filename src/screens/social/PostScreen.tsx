@@ -18,10 +18,10 @@ import {
 import { useCurrentUser } from '../../hooks/useAuth';
 import { useAuthorDisplay } from '../../hooks/useAuthorDisplay';
 import { useIsOffline } from '../../hooks/useConnection';
-import { useContacts } from '../../hooks/useContacts';
 import { useDeleteComment } from '../../hooks/useDeleteComment';
-import { useDeletedUser } from '../../hooks/useDeletedUsers';
+import { useBecameTrueWhileOpen } from '../../hooks/useBecameTrueWhileOpen';
 import { useNow } from '../../hooks/useNow';
+import { useOwnerAccess } from '../../hooks/useOwnerAccess';
 import { usePost } from '../../hooks/usePost';
 import { usePostActions } from '../../hooks/usePostActions';
 import { usePostAuthors } from '../../hooks/usePostAuthors';
@@ -63,19 +63,34 @@ export function PostScreen({ navigation, route }: ScreenProps) {
   const { authorUid, postId } = route.params;
   const isOwn = authorUid === uid;
   const isOffline = useIsOffline();
-  const isAuthorDeleted = useDeletedUser(authorUid, { isLive: !isOwn });
-  const contacts = useContacts();
-  const isFormerContact =
-    !isOwn &&
-    contacts.status === 'ready' &&
-    !contacts.data.some(contact => contact.id === authorUid);
+  const {
+    isOwnerDeleted: isAuthorDeleted,
+    wasOwnerDeletedWhileOpen: wasAuthorDeletedWhileOpen,
+    isFormerContact,
+    wasRemovedWhileOpen,
+  } = useOwnerAccess(authorUid, isOwn);
   const live = usePost(authorUid, postId);
+  const wasDeniedWhileOpen = useBecameTrueWhileOpen(
+    live.status === 'ready' ? live.data.access === 'denied' : undefined,
+  );
 
   let body: React.ReactNode;
   if (isAuthorDeleted) {
-    body = <AccessNote icon="person-outline" message={ACCOUNT_DELETED_MESSAGE} />;
+    body = (
+      <AccessNote
+        icon="person-outline"
+        message={ACCOUNT_DELETED_MESSAGE}
+        isAnnounced={wasAuthorDeletedWhileOpen}
+      />
+    );
   } else if (isFormerContact || (live.status === 'ready' && live.data.access === 'denied')) {
-    body = <AccessNote icon="person-remove-outline" message={NOT_CONTACTS_MESSAGE} />;
+    body = (
+      <AccessNote
+        icon="person-remove-outline"
+        message={NOT_CONTACTS_MESSAGE}
+        isAnnounced={wasRemovedWhileOpen || wasDeniedWhileOpen}
+      />
+    );
   } else if (live.status === 'loading') {
     body = <PostListSkeleton />;
   } else if (live.status === 'error') {
@@ -128,6 +143,9 @@ function PostDetail({
   const { uid } = useCurrentUser();
   const now = useNow();
   const view = usePostComments(post);
+  const wereCommentsDeniedWhileOpen = useBecameTrueWhileOpen(
+    view.status === 'loading' ? undefined : view.status === 'denied',
+  );
   const actions = usePostActions(onDeleted);
   // A postagem apagada aparece pela escuta da tela; nada a tirar daqui.
   const likeFor = usePostLikes(useCallback(() => undefined, []));
@@ -214,7 +232,11 @@ function PostDetail({
             scrollToEndRequest={scrollToEndRequest}
           />
         ) : (
-          <CommentsState view={view} header={header} />
+          <CommentsState
+            view={view}
+            header={header}
+            isDeniedAnnounced={wereCommentsDeniedWhileOpen}
+          />
         )}
       </View>
       {view.status !== 'denied' && (
@@ -239,9 +261,11 @@ function PostDetail({
 function CommentsState({
   view,
   header,
+  isDeniedAnnounced,
 }: {
   view: Exclude<ReturnType<typeof usePostComments>, { status: 'ready' }>;
   header: React.ReactElement;
+  isDeniedAnnounced: boolean;
 }) {
   const styles = useThemedStyles(createStyles);
   return (
@@ -249,7 +273,11 @@ function CommentsState({
       {header}
       {view.status === 'error' && <ErrorState message={view.message} onRetry={view.retry} />}
       {view.status === 'denied' && (
-        <AccessNote icon="person-remove-outline" message={NOT_CONTACTS_MESSAGE} />
+        <AccessNote
+          icon="person-remove-outline"
+          message={NOT_CONTACTS_MESSAGE}
+          isAnnounced={isDeniedAnnounced}
+        />
       )}
     </View>
   );

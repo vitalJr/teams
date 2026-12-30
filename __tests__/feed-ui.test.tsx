@@ -2,6 +2,7 @@
 // social SOC-04): estados da aba, "O que há de novo?", "Novas postagens",
 // PostCard e o avatar "Meu perfil".
 import React, { act } from 'react';
+import { AccessibilityInfo } from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import { MyProfileButton } from '../src/components/social/MyProfileButton';
 import { PostCard } from '../src/components/social/PostCard';
@@ -189,6 +190,29 @@ describe('FeedTab', () => {
     act(() => buttonWithText('Novas postagens').props.onClick());
 
     expect(mockShowNewPosts).toHaveBeenCalled();
+  });
+
+  it('should announce "Novas postagens" once when new posts arrive with the tab open (R-SOC-3)', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    mockView = ready([post('p1')]);
+    await renderFeedTab();
+    mockView = ready([post('p1')], { newPostsCount: 1 });
+    await renderFeedTab();
+    mockView = ready([post('p1')], { newPostsCount: 2 });
+    await renderFeedTab();
+
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith('Novas postagens');
+    announce.mockRestore();
+  });
+
+  it('should not announce "Novas postagens" when the tab opens with them already waiting', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    mockView = ready([post('p1')], { newPostsCount: 2 });
+    await renderFeedTab();
+
+    expect(announce).not.toHaveBeenCalled();
+    announce.mockRestore();
   });
 
   it('should not show "Novas postagens" without new posts', async () => {

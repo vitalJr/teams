@@ -14,7 +14,7 @@ import {
   SEE_ALL_PHOTOS_LABEL,
 } from '../../lib/photos';
 import { social } from '../socialTokens';
-import { typography, type ColorTokens } from '../theme';
+import { spacing, typography, type ColorTokens } from '../theme';
 import { Button, InlineMessage } from '../ui';
 import { AlbumPhotoTile } from './AlbumPhotoTile';
 import { RETRY_LABEL, SectionCard } from './SectionCard';
@@ -81,12 +81,14 @@ export function PhotosCard({ ownerUid, ownerName }: PhotosCardProps) {
               />
             ))}
         </View>
-        <Button
-          title={SEE_ALL_PHOTOS_LABEL}
-          variant="text"
-          size="sm"
-          onPress={() => navigation.navigate('Photos', { ownerUid, name: ownerName })}
-        />
+        <View style={styles.actions}>
+          <Button
+            title={SEE_ALL_PHOTOS_LABEL}
+            variant="text"
+            size="sm"
+            onPress={() => navigation.navigate('Photos', { ownerUid, name: ownerName })}
+          />
+        </View>
       </>
     );
   }
@@ -102,4 +104,12 @@ const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
     empty: { ...typography.bodySmall, color: c.onSurfaceVariant },
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: social.album.gap },
+    // "Ver todas" à direita, como em Recados e Depoimentos (R-SOC-9).
+    actions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      gap: spacing.sm,
+    },
   });

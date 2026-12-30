@@ -1,6 +1,6 @@
 import React, { useCallback, useLayoutEffect, useState } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
-import { ProfileNote } from '../../components/contacts/ProfileNote';
+import { AccessNote } from '../../components/social/AccessNote';
 import { SocialProfileSkeleton } from '../../components/social/SocialProfileSkeleton';
 import { TestimonialItem } from '../../components/social/TestimonialItem';
 import { social } from '../../components/socialTokens';
@@ -17,9 +17,9 @@ import {
 import { useCurrentUser } from '../../hooks/useAuth';
 import { useAuthorDisplay } from '../../hooks/useAuthorDisplay';
 import { useIsOffline } from '../../hooks/useConnection';
-import { useContacts } from '../../hooks/useContacts';
-import { useDeletedUser } from '../../hooks/useDeletedUsers';
+import { useBecameTrueWhileOpen } from '../../hooks/useBecameTrueWhileOpen';
 import { useNow } from '../../hooks/useNow';
+import { useOwnerAccess } from '../../hooks/useOwnerAccess';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useReportItem } from '../../hooks/useReportItem';
 import {
@@ -80,12 +80,12 @@ export function TestimonialsScreen({ navigation, route }: ScreenProps) {
   const { ownerUid, name: openedWith } = route.params;
   const isOwn = ownerUid === uid;
   const isOffline = useIsOffline();
-  const isOwnerDeleted = useDeletedUser(ownerUid, { isLive: !isOwn });
-  const contacts = useContacts();
-  const isFormerContact =
-    !isOwn &&
-    contacts.status === 'ready' &&
-    !contacts.data.some(contact => contact.id === ownerUid);
+  const {
+    isOwnerDeleted,
+    wasOwnerDeletedWhileOpen,
+    isFormerContact,
+    wasRemovedWhileOpen,
+  } = useOwnerAccess(ownerUid, isOwn);
   const ownerName =
     usePublicProfiles([ownerUid]).get(ownerUid)?.name ?? openedWith;
   const openProfile = (authorUid: string, name: string) =>
@@ -106,10 +106,20 @@ export function TestimonialsScreen({ navigation, route }: ScreenProps) {
       />
     );
   } else if (isOwnerDeleted) {
-    body = <AccessNote icon="person-outline" message={ACCOUNT_DELETED_MESSAGE} />;
+    body = (
+      <AccessNote
+        icon="person-outline"
+        message={ACCOUNT_DELETED_MESSAGE}
+        isAnnounced={wasOwnerDeletedWhileOpen}
+      />
+    );
   } else if (isFormerContact) {
     body = (
-      <AccessNote icon="person-remove-outline" message={NOT_CONTACTS_MESSAGE} />
+      <AccessNote
+        icon="person-remove-outline"
+        message={NOT_CONTACTS_MESSAGE}
+        isAnnounced={wasRemovedWhileOpen}
+      />
     );
   } else {
     body = (
@@ -128,21 +138,6 @@ export function TestimonialsScreen({ navigation, route }: ScreenProps) {
     <View style={styles.screen}>
       <ConnectionBanner isVisible={isOffline} />
       {body}
-    </View>
-  );
-}
-
-function AccessNote({
-  icon,
-  message,
-}: {
-  icon: 'person-outline' | 'person-remove-outline';
-  message: string;
-}) {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <View style={styles.note} accessibilityLiveRegion="polite">
-      <ProfileNote icon={icon} message={message} />
     </View>
   );
 }
@@ -349,6 +344,9 @@ function ContactTestimonials({
   const styles = useThemedStyles(createStyles);
   const { uid } = useCurrentUser();
   const approvedView = useApprovedTestimonials(ownerUid);
+  const wasDeniedWhileOpen = useBecameTrueWhileOpen(
+    approvedView.status === 'loading' ? undefined : approvedView.status === 'denied',
+  );
   const mine = useMyTestimonialFor(ownerUid);
   const requestDelete = useDeleteTestimonial(ownerUid);
   const reportItem = useReportItem();
@@ -369,7 +367,11 @@ function ContactTestimonials({
   }
   if (approvedView.status === 'denied') {
     return (
-      <AccessNote icon="person-remove-outline" message={NOT_CONTACTS_MESSAGE} />
+      <AccessNote
+        icon="person-remove-outline"
+        message={NOT_CONTACTS_MESSAGE}
+        isAnnounced={wasDeniedWhileOpen}
+      />
     );
   }
 
@@ -525,7 +527,6 @@ const TEXT_INSET = sizes.avatar.md + spacing.ms;
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
-    note: { padding: spacing.md },
     segments: {
       padding: spacing.md,
       backgroundColor: c.surface,

@@ -12,7 +12,6 @@ import {
   myProfileButtonLabel,
   oldestOf,
   postAccessibilityLabel,
-  postCounterText,
   postPhotoHeight,
   unseenFeedEntries,
   type Post,
@@ -47,16 +46,6 @@ describe('canPublishPost', () => {
 
   it('should not allow publishing only spaces and no photo', () => {
     expect(canPublishPost('   \n ', false)).toBe(false);
-  });
-});
-
-describe('postCounterText', () => {
-  it('should hide the counter below 90% of 1000', () => {
-    expect(postCounterText('a'.repeat(899))).toBeNull();
-  });
-
-  it('should show the counter from 900 characters', () => {
-    expect(postCounterText('a'.repeat(900))).toBe('900/1000');
   });
 });
 

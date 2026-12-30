@@ -93,7 +93,6 @@ function CountButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
-      hitSlop={spacing.ms}
       style={styles.countButton}
     >
       <Text style={styles.count}>{text}</Text>
@@ -108,10 +107,10 @@ const createStyles = (c: ColorTokens) =>
       flexWrap: 'wrap',
       alignItems: 'center',
       columnGap: spacing.xs,
-      marginBottom: spacing.xs,
     },
+    // 48 de altura sem `hitSlop`: no Android o toque fora do pai não chega (R-SOC-5).
     countButton: {
-      minHeight: sizes.touchTarget / 2,
+      minHeight: sizes.touchTarget,
       justifyContent: 'center',
     },
     count: { ...typography.bodySmall, color: c.onSurfaceVariant },

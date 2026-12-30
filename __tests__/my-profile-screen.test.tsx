@@ -27,24 +27,28 @@ jest.mock('../src/hooks/useSocialProfile', () => ({
   useSocialProfile: (...args: unknown[]) => mockUseSocialProfile(...args),
 }));
 
+let mockCardOrder: string[] = [];
 let mockScrapsCardProps: any = null;
 let mockTestimonialsCardProps: any = null;
 let mockPhotosCardProps: any = null;
 jest.mock('../src/components/social/ScrapsCard', () => ({
   ScrapsCard: (props: any) => {
     mockScrapsCardProps = props;
+    mockCardOrder.push('Scraps');
     return null;
   },
 }));
 jest.mock('../src/components/social/TestimonialsCard', () => ({
   TestimonialsCard: (props: any) => {
     mockTestimonialsCardProps = props;
+    mockCardOrder.push('Testimonials');
     return null;
   },
 }));
 jest.mock('../src/components/social/PhotosCard', () => ({
   PhotosCard: (props: any) => {
     mockPhotosCardProps = props;
+    mockCardOrder.push('Photos');
     return null;
   },
 }));
@@ -52,6 +56,7 @@ let mockVisitorsCardRendered = false;
 jest.mock('../src/components/social/VisitorsCard', () => ({
   VisitorsCard: () => {
     mockVisitorsCardRendered = true;
+    mockCardOrder.push('Visitors');
     return null;
   },
 }));
@@ -130,6 +135,12 @@ describe('MyProfileScreen', () => {
     mockVisitorsCardRendered = false;
     await renderScreen();
     expect(mockVisitorsCardRendered).toBe(true);
+  });
+
+  it('should show the cards in the design order: Visitantes, Recados, Depoimentos, Fotos (R-SOC-1)', async () => {
+    mockCardOrder = [];
+    await renderScreen();
+    expect(mockCardOrder).toEqual(['Visitors', 'Scraps', 'Testimonials', 'Photos']);
   });
 
   it('should invite me to fill an empty profile', async () => {

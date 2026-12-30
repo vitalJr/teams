@@ -19,6 +19,8 @@ type InlineComposerProps = {
   maxLength: number;
   /** "n/limite" quando visível (a partir de 90%), ou `null`. */
   counterText: string | null;
+  /** No limite, o contador fica `onSurface` semibold, sem ser erro (design social §4). */
+  isAtLimit: boolean;
   canSend: boolean;
   isSending: boolean;
   onSend: () => void;
@@ -36,6 +38,7 @@ export function InlineComposer({
   placeholder,
   maxLength,
   counterText,
+  isAtLimit,
   canSend,
   isSending,
   onSend,
@@ -65,7 +68,9 @@ export function InlineComposer({
       />
       <View style={styles.footer}>
         {counterText !== null && (
-          <Text style={styles.counter}>{counterText}</Text>
+          <Text style={[styles.counter, isAtLimit && styles.counterAtLimit]}>
+            {counterText}
+          </Text>
         )}
         <Button
           title={SEND_LABEL}
@@ -115,4 +120,5 @@ const createStyles = (c: ColorTokens) =>
       gap: spacing.ms,
     },
     counter: { ...typography.caption, color: c.onSurfaceVariant },
+    counterAtLimit: { color: c.onSurface, fontWeight: '600' },
   });

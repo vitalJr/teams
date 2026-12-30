@@ -1,6 +1,6 @@
 # Prosa: área social (fase 5) — design
 
-> Responsável: `ui-designer-senior`. Criado em 2026-12-28 (STEP-SOC-00, parte de design). **Revisado em 2026-12-29** para a nova navegação principal (FR-SOC-018, BR-SOC-017, Q-SOC-3 a 8 = A): §3, §5 (SOC-02, 03, 04, 06 e o novo STEP-SOC-11), §6, §7, §9, §10, §11 e §12.
+> Responsável: `ui-designer-senior`. Criado em 2026-12-28 (STEP-SOC-00, parte de design). **Revisado em 2026-12-29** para a nova navegação principal (FR-SOC-018, BR-SOC-017, Q-SOC-3 a 8 = A): §3, §5 (SOC-02, 03, 04, 06 e o novo STEP-SOC-11), §6, §7, §9, §10, §11 e §12. **2026-12-30:** revisão do UI do STEP-SOC-10, parte 1 (§5, STEP-SOC-10) e §12.
 > Requisitos: [`docs/requirements/social`](../../requirements/social/README.md) (FR-SOC-001 a 018, BR-SOC-001 a 018, S-SOC-1 a 19 confirmadas). Dados: `docs/data-model/` (DM-15, em paralelo; este documento não define dados).
 > Base: design system do [design-refresh](../design-refresh/README.md) (tokens, componentes e padrões). Tokens novos: [`tokens/social.ts`](tokens/social.ts) (só tamanhos; **nenhuma cor nova**). Protótipo: [`prototype/index.html`](prototype/index.html) (`?s=<tela>&t=light|dark`). PDF para clientes: [social-design.pdf](social-design.pdf).
 
@@ -231,6 +231,41 @@ Conta ─► Editar perfil (SOC-01) · Privacidade ─► Compartilhar minhas vi
 
 Revisão das telas SOC contra este documento: tokens, estados, temas, fonte em 200%, leitor de tela e área de toque. Perfil completo na ordem: topo → Sobre → Visitantes (meu) → Recados → Depoimentos → Fotos → Postagens.
 
+#### Revisão do UI, parte 1 (2026-12-30, leitura do código no `master` ffb5723, STEP-SOC-00 a 09 e 11)
+
+Revisão feita lendo o código, sem rodar o app (regra do projeto), com o mesmo método das revisões STEP-DSG-10/11 (design-refresh §9). Telas: Novidades (cabeçalho, ícone de conversas, ponto "Meu perfil", "O que há de novo?", `PostCard`, "Novas postagens"), Nova postagem, Postagem e comentários, Curtidas, perfil social (meu e do contato) e os cartões, Recados, Depoimentos (lista e formulário), Fotos e visualizador, Visitantes, Denunciar, Conversas empilhada.
+
+- **Segue o design:** nenhuma cor fora dos tokens (sem hex/`rgb` em `src/screens/social`, `src/components/social`, `src/screens/home`), temas claro e escuro só por `ColorTokens`; tipografia e espaçamentos dos tokens; barra de 4 abas, Novidades como tela inicial, `backBehavior="firstRoute"` (voltar do Android, S-SOC-15); ícone de conversas com área 48, `chatbubble-outline`, `Badge` com "99+" e `maxFontScale.fixed`, rótulos "Conversas" / "1 não lida" / "{n} não lidas" / "mais de 99 não lidas"; ponto do avatar sem número; aviso D18 em Novidades e Conta; skeleton com atraso, `ErrorState` com "Tentar de novo" e "Suas conversas continuam no ícone acima."; "…" (48) + toque longo + `accessibilityActions`; `ActionSheet` só com o permitido; "Curtir" com forma preenchida e `selected`; item ao vivo com fade, tag "Novo", sem animação com "Reduzir movimento", pílulas e anúncio; Nova postagem com "Publicando…", saída bloqueada e "Descartar postagem?"; Denunciar com radios sem pré-seleção, aviso de bloqueio e botão destrutivo desabilitado até escolher. Pares de contraste: os do §7, todos AA (nenhum par novo).
+- **Desvios (nenhum bloqueia):**
+
+| ID | Tela | Onde | O que está errado | Correção | Gravidade |
+|---|---|---|---|---|---|
+| R-SOC-1 | Meu perfil | `src/screens/account/MyProfileScreen.tsx:46-49` | Visitantes recentes é o último cartão; o design pede topo → Sobre → **Visitantes** → Recados → Depoimentos → Fotos → Postagens | Mover `<VisitorsCard />` para antes de `<ScrapsCard … />` | menor · **corrigido** |
+| R-SOC-2 | Curtidas, Visitantes recentes | `src/screens/social/PostLikesScreen.tsx:36-76`, `src/screens/social/VisitorsScreen.tsx:34-82` | Sem `ConnectionBanner` (§4: faixa no topo das telas sociais) | Envolver o retorno num `View` (`flex: 1`) com `<ConnectionBanner isVisible={useIsOffline()} />` em cima, como `PhotosScreen.tsx:73-78` | menor · **corrigido** |
+| R-SOC-3 | Novidades | `src/screens/home/FeedTab.tsx:104-114` | A pílula "Novas postagens" não é anunciada (§10: anunciar uma vez) | Quando `view.newPostsCount` passa de 0 para mais de 0, `AccessibilityInfo.announceForAccessibility(NEW_POSTS_LABEL)` uma vez | menor · **corrigido** |
+| R-SOC-4 | Recados, Depoimentos, Postagem, Fotos (perda de acesso) | `src/components/social/AccessNote.tsx:18`; cópias locais em `src/screens/social/ScrapsScreen.tsx:103-116` e `TestimonialsScreen.tsx:135-148` | Só `accessibilityLiveRegion` (Android, e nem sempre num `View` recém-montado); no iOS "Vocês não são mais contatos." / "Esta conta foi excluída." não é anunciado (§4, §10). Mesmo caso do item 2 da DSG-11 | `AccessNote` anuncia a mensagem uma vez com `announceForAccessibility` quando aparece **com a tela já aberta** (não ao abrir já nesse estado), como `useContactProfile.ts:65-78`; trocar as duas cópias locais pelo `AccessNote` compartilhado | menor · **corrigido** |
+| R-SOC-5 | `PostCard` (Novidades, perfil, Postagem) | `src/components/social/PostLikesFooter.tsx:96, 113-116` | Contagem "12 curtidas" / "3 comentários" com 24 de altura + `hitSlop` 12: no Android o toque fora da linha `counts` (24) não chega, área real 24. É o único caminho por toque para a lista de Curtidas | `countButton`: `minHeight: sizes.touchTarget`, sem `hitSlop`; `counts`: tirar o `marginBottom` (a linha fica com 48; o cartão cresce cerca de 20 quando há contagem) | menor · **corrigido** |
+| R-SOC-6 | Denunciar, Escrever/Editar depoimento | `src/screens/social/ReportScreen.tsx:40-45`; `src/screens/social/TestimonialFormScreen.tsx:96-105` | Enviando, o voltar do Android e o gesto ainda fecham o modal (no Denunciar o "Cancelar" já fica desabilitado; no Depoimento nem isso). Padrão do app (Nova postagem, Editar perfil): saída bloqueada durante o envio | Nas duas telas: `usePreventRemove(isSending/isSaving, () => {})` e `gestureEnabled: !isSending`; no Depoimento, `cancelButtonFor(onClose, isSaving)` | menor · **corrigido** |
+| R-SOC-7 | Recados, Nova postagem, Depoimento | `src/components/social/InlineComposer.tsx:67-69`; `NewPostScreen.tsx:128`; `TestimonialFormScreen.tsx:135` | No limite o contador não fica `onSurface` semibold (§4); nos formulários o contador vai no `helperText` (à esquerda e lido como dica) | `TextField`: `showsCounter` aceita `counterFrom?: number` (mostra a partir da fração) e usar `showsCounter counterFrom={social.counterFrom}` no lugar do `helperText`; `InlineComposer` recebe `isAtLimit` e aplica `color: onSurface`, `fontWeight: '600'` | cosmético · **corrigido** |
+| R-SOC-8 | Escrever/Editar depoimento | `src/screens/social/TestimonialFormScreen.tsx:113-122` | Edição: `InlineMessage` `info`; o protótipo usa `warning` (o texto avisa que o depoimento sai do perfil). Escrever: falta o avatar 48 ao lado de "Para {nome}" | `tone="warning"` com `icon="information-circle-outline"`; `Avatar size="md"` (foto de `usePublicProfiles([ownerUid])`) em linha com o bloco "Para {nome}", `gap: spacing.ms` | cosmético · **corrigido** |
+| R-SOC-9 | Perfil: cartões Fotos e Visitantes | `src/components/social/PhotosCard.tsx:84-89`; `src/components/social/VisitorsCard.tsx:67-72` | "Ver todas" / "Ver todos" ocupam a largura do cartão (centralizados); em Recados e Depoimentos ficam à direita | Envolver o botão num `View` com o mesmo estilo `actions` do `ScrapsCard.tsx:141-147` | cosmético · **corrigido** |
+| R-SOC-10 | Perfil: cartão Visitantes | `src/components/social/VisitorsCard.tsx:88-89` | Nome em `body` e data em `bodySmall`; §8 pede nomes `labelSmall` e datas `caption` (como no protótipo) | `name`: `typography.labelSmall`; `date`: `typography.caption` | cosmético · **corrigido** |
+| R-SOC-11 | Postagem, `SocialItem` | `src/components/social/CommentList.tsx:249`; `src/components/social/SocialItem.tsx:196`; `src/components/socialTokens.ts` | Pílula de comentários a `spacing.sm` do composer (token `social.live.pillOffset` = `spacing.ms`); borda da citação como constante local; `socialTokens.ts` sem `quoteBorderWidth` e `live` | Acrescentar `quoteBorderWidth: 3` e `live: { pillOffset: spacing.ms }` ao `socialTokens.ts`, usar nos dois lugares | cosmético · **corrigido** |
+
+- **Ficam como estão (aceitos):**
+  1. Barras dos skeletons com alturas locais (`PostListSkeleton.tsx:61-66`, `SocialProfileSkeleton.tsx:70-71`): geometria de carregamento, sem cor nem texto; igual ao `SkeletonList`.
+  2. "Remover foto" com círculo de 36 (`IconButton sm`) em vez de 40: reuso do componente existente; o toque é 48 e fica dentro da prévia.
+  3. Contador do comentário fica `error` no limite (`MessageComposer`, o mesmo do chat): manter igual ao chat; o número aparece, então não depende só da cor.
+  4. Nome do autor (`PostCard`, `SocialItem`) tocável só na altura do texto, e avatar 32 nos comentários: é link em linha (exceção da WCAG 2.5.8), o avatar 48 do cartão também abre o perfil e o leitor de tela tem a ação "Ver perfil".
+  5. Fotos carregando com `SkeletonList` (linhas) e fundo `surface`: a grade não tem cartões; §4 aceita itens para listas.
+  6. Formulário de depoimento carregando com `LoadingView`: modal curto, só espera o texto atual.
+  7. `Button sm` com `hitSlop` dentro dos cartões: o cartão tem padding, então o toque não sai do pai no Android.
+  8. "Nova postagem" do perfil vazio (`ProfilePostsList.tsx:74-80`) na largura do cartão: ação única do cartão vazio, como "Preencher perfil".
+- **Lacunas de regra de negócio:** nenhuma.
+- **Decisões do dono (2026-12-30, "fazer o recomendado"):** (1) A: R-SOC-5 com a linha das contagens de 48 (o cartão cresce cerca de 20 quando há contagem); (2) A: corrigir R-SOC-1 a 11 agora, num commit só.
+- **Conferência das correções (2026-12-30, diff não commitado no `feat/social-final-review-step-soc-10`, 2828 testes):** as 11 seguem a correção pedida. Escolhas do desenvolvedor aceitas: R-SOC-4 tira a região viva do `AccessNote` e anuncia com `announceForAccessibility` nos dois sistemas (evita anúncio duplo no Android), só quando a perda acontece com a tela aberta (`useBecameTrueWhileOpen`, `useOwnerAccess`; abrir já nesse estado não anuncia); R-SOC-3 anuncia a cada vez que o número passa de 0 para mais de 0; R-SOC-8 com avatar `md` (48); R-SOC-6 fecha o modal num efeito depois de soltar o bloqueio (mesmo padrão da Nova postagem).
+- **Situação:** **sem desvios abertos**. Pode fechar depois da verificação do dono no aparelho: perfil completo (ordem), Curtidas e Visitantes sem internet, toque na contagem no Android, voltar do Android durante o envio em Denunciar e Depoimento, VoiceOver em "Novas postagens" e na perda de acesso, temas claro e escuro, fonte a 200%.
+
 ## 6. Componentes
 
 **Reutilizados sem mudança:** `Button`, `IconButton`, `Avatar`, `Badge`, `ListItem`, `ActionSheet`, `Alert` nativo, `Snackbar`, `InlineMessage`, `StateView` (`EmptyState`/`ErrorState`), `ConnectionBanner`, `SegmentedControl`, `SettingsGroup`/`SettingsSwitchRow`, `InAppNotice`, `TabHeader`, `TabBarIcon`, `NoticeBanner` (D18), `SearchField`, `ArchivedRow`, `ConversationListItem` e a lista de conversas inteira (só mudam de tela).
@@ -329,6 +364,8 @@ Só a escala existente: nome no perfil `headline`; título do cartão `title`; n
 
 Resolvidas em 2026-12-29: nome da aba (Q-SOC-8 = A, "Novidades") e faixa com o destino aberto (Q-SOC-7 = A, BR-SOC-013; desenhado no §4).
 
-1. **Para o DADOS (sem mudar regra):** a tag "Editado" em depoimento pendente só aparece se o DM-15 permitir saber que ele já foi aprovado antes; caso contrário, fica de fora.
-2. **Q-SOC-10** (S-SOC-20 e 21) continua aberta; não muda nenhuma tela.
-3. **Para a analista (pequena, não bloqueia):** o rótulo acessível foi escrito com singular e acima de 99 ("Conversas, 1 não lida", "Conversas, mais de 99 não lidas"); a FR-SOC-018 só cita "Conversas, N não lidas". Confirmar ou ajustar o texto da regra.
+Atualizado em 2026-12-30 (STEP-SOC-10): os três itens abaixo estão resolvidos.
+
+1. ~~Tag "Editado"~~: o DM-15 guarda `wasApproved`; a tag aparece (`TestimonialItem`).
+2. ~~Q-SOC-10~~: respondida (A) em 2026-12-29.
+3. ~~Rótulo acessível do ícone de conversas~~: registrado na FR-SOC-018 (ajustes do UI, 2026-12-29) e implementado assim.

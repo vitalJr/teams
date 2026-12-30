@@ -246,7 +246,7 @@ const createStyles = (c: ColorTokens) =>
     },
     pill: {
       position: 'absolute',
-      bottom: spacing.sm,
+      bottom: social.live.pillOffset,
       left: 0,
       right: 0,
       alignItems: 'center',

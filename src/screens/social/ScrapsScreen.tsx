@@ -1,10 +1,10 @@
 import React, { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { ProfileNote } from '../../components/contacts/ProfileNote';
+import { AccessNote } from '../../components/social/AccessNote';
 import { InlineComposer } from '../../components/social/InlineComposer';
 import { ScrapList } from '../../components/social/ScrapList';
 import { SocialProfileSkeleton } from '../../components/social/SocialProfileSkeleton';
-import { spacing, type ColorTokens } from '../../components/theme';
+import type { ColorTokens } from '../../components/theme';
 import {
   ActionSheet,
   ConnectionBanner,
@@ -15,8 +15,9 @@ import { useCurrentUser } from '../../hooks/useAuth';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useContacts } from '../../hooks/useContacts';
 import { useDeleteScrap } from '../../hooks/useDeleteScrap';
-import { useDeletedUser } from '../../hooks/useDeletedUsers';
+import { useBecameTrueWhileOpen } from '../../hooks/useBecameTrueWhileOpen';
 import { useNow } from '../../hooks/useNow';
+import { useOwnerAccess } from '../../hooks/useOwnerAccess';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useReportItem } from '../../hooks/useReportItem';
 import { useScraps } from '../../hooks/useScraps';
@@ -57,12 +58,12 @@ export function ScrapsScreen({ navigation, route }: ScreenProps) {
   const { ownerUid, name: openedWith } = route.params;
   const isOwn = ownerUid === uid;
   const isOffline = useIsOffline();
-  const isOwnerDeleted = useDeletedUser(ownerUid, { isLive: !isOwn });
-  const contacts = useContacts();
-  const isFormerContact =
-    !isOwn &&
-    contacts.status === 'ready' &&
-    !contacts.data.some(contact => contact.id === ownerUid);
+  const {
+    isOwnerDeleted,
+    wasOwnerDeletedWhileOpen,
+    isFormerContact,
+    wasRemovedWhileOpen,
+  } = useOwnerAccess(ownerUid, isOwn);
   const ownerName = usePublicProfiles([ownerUid]).get(ownerUid)?.name ?? openedWith;
 
   useLayoutEffect(() => {
@@ -73,10 +74,20 @@ export function ScrapsScreen({ navigation, route }: ScreenProps) {
 
   let body: React.ReactNode;
   if (isOwnerDeleted) {
-    body = <AccessNote icon="person-outline" message={ACCOUNT_DELETED_MESSAGE} />;
+    body = (
+      <AccessNote
+        icon="person-outline"
+        message={ACCOUNT_DELETED_MESSAGE}
+        isAnnounced={wasOwnerDeletedWhileOpen}
+      />
+    );
   } else if (isFormerContact) {
     body = (
-      <AccessNote icon="person-remove-outline" message={NOT_CONTACTS_MESSAGE} />
+      <AccessNote
+        icon="person-remove-outline"
+        message={NOT_CONTACTS_MESSAGE}
+        isAnnounced={wasRemovedWhileOpen}
+      />
     );
   } else {
     body = (
@@ -100,21 +111,6 @@ export function ScrapsScreen({ navigation, route }: ScreenProps) {
   );
 }
 
-function AccessNote({
-  icon,
-  message,
-}: {
-  icon: 'person-outline' | 'person-remove-outline';
-  message: string;
-}) {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <View style={styles.note} accessibilityLiveRegion="polite">
-      <ProfileNote icon={icon} message={message} />
-    </View>
-  );
-}
-
 function ScrapsBody({
   ownerUid,
   ownerName,
@@ -130,6 +126,9 @@ function ScrapsBody({
 }) {
   const { uid } = useCurrentUser();
   const { view, loadMore, removeLocally } = useScraps(ownerUid);
+  const wasDeniedWhileOpen = useBecameTrueWhileOpen(
+    view.status === 'loading' ? undefined : view.status === 'denied',
+  );
   const requestDelete = useDeleteScrap(ownerUid, removeLocally);
   const reportItem = useReportItem();
   const [menuScrap, setMenuScrap] = useState<Scrap | null>(null);
@@ -164,7 +163,11 @@ function ScrapsBody({
   }
   if (view.status === 'denied') {
     return (
-      <AccessNote icon="person-remove-outline" message={NOT_CONTACTS_MESSAGE} />
+      <AccessNote
+        icon="person-remove-outline"
+        message={NOT_CONTACTS_MESSAGE}
+        isAnnounced={wasDeniedWhileOpen}
+      />
     );
   }
 
@@ -252,6 +255,7 @@ function ScrapComposer({
       placeholder={scrapPlaceholder(ownerName)}
       maxLength={SCRAP_MAX_LENGTH}
       counterText={scrapCounterText(text)}
+      isAtLimit={text.length >= SCRAP_MAX_LENGTH}
       canSend={canSendScrap(text)}
       isSending={isSending}
       autoFocus={autoFocus}
@@ -271,5 +275,4 @@ function ScrapComposer({
 const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
-    note: { padding: spacing.md },
   });

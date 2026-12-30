@@ -43,8 +43,6 @@ export const POST_WRITE_TIMEOUT_MS = 15000;
 export const PREVIEW_MAX_SIDE = 480;
 /** Prévia: até 40 KiB = 54.639 caracteres com o prefixo (rules-design §30). */
 export const PREVIEW_MAX_LENGTH = 54639;
-/** O contador aparece a partir de 90% do limite (design social §4). */
-export const POST_COUNTER_FROM = 0.9;
 
 export const FEED_TITLE = 'Novidades';
 export const NEW_POST_TITLE = 'Nova postagem';
@@ -93,12 +91,6 @@ export const normalizedPostText = (text: string): string => text.trim();
 export const canPublishPost = (text: string, hasPhoto: boolean): boolean =>
   hasPhoto || normalizedPostText(text) !== '';
 
-/** Contador do campo a partir de 90% do limite, ou `null` (design social §4). */
-export function postCounterText(text: string): string | null {
-  return text.length >= POST_MAX_LENGTH * POST_COUNTER_FROM
-    ? `${text.length}/${POST_MAX_LENGTH}`
-    : null;
-}
 
 /** Ainda dentro dos 30 s desde a última postagem (relógio do servidor). */
 export const isWithinPostInterval = (

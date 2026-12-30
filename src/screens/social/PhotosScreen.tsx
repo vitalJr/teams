@@ -20,10 +20,10 @@ import {
 } from '../../components/ui';
 import { useCurrentUser } from '../../hooks/useAuth';
 import { useIsOffline } from '../../hooks/useConnection';
-import { useContacts } from '../../hooks/useContacts';
-import { useDeletedUser } from '../../hooks/useDeletedUsers';
 import { useNow } from '../../hooks/useNow';
+import { useBecameTrueWhileOpen } from '../../hooks/useBecameTrueWhileOpen';
 import { useOpenAlbumPhoto } from '../../hooks/useOpenAlbumPhoto';
+import { useOwnerAccess } from '../../hooks/useOwnerAccess';
 import { usePhotoAlbum } from '../../hooks/usePhotoAlbum';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
@@ -49,12 +49,12 @@ export function PhotosScreen({ navigation, route }: RootScreenProps<'Photos'>) {
   const { ownerUid, name: openedWith } = route.params;
   const isOwn = ownerUid === uid;
   const isOffline = useIsOffline();
-  const isOwnerDeleted = useDeletedUser(ownerUid, { isLive: !isOwn });
-  const contacts = useContacts();
-  const isFormerContact =
-    !isOwn &&
-    contacts.status === 'ready' &&
-    !contacts.data.some(contact => contact.id === ownerUid);
+  const {
+    isOwnerDeleted,
+    wasOwnerDeletedWhileOpen,
+    isFormerContact,
+    wasRemovedWhileOpen,
+  } = useOwnerAccess(ownerUid, isOwn);
   const ownerName = usePublicProfiles([ownerUid]).get(ownerUid)?.name ?? openedWith;
 
   useLayoutEffect(() => {
@@ -63,9 +63,21 @@ export function PhotosScreen({ navigation, route }: RootScreenProps<'Photos'>) {
 
   let body: React.ReactNode;
   if (isOwnerDeleted) {
-    body = <AccessNote icon="person-outline" message={ACCOUNT_DELETED_MESSAGE} />;
+    body = (
+      <AccessNote
+        icon="person-outline"
+        message={ACCOUNT_DELETED_MESSAGE}
+        isAnnounced={wasOwnerDeletedWhileOpen}
+      />
+    );
   } else if (isFormerContact) {
-    body = <AccessNote icon="person-remove-outline" message={NOT_CONTACTS_MESSAGE} />;
+    body = (
+      <AccessNote
+        icon="person-remove-outline"
+        message={NOT_CONTACTS_MESSAGE}
+        isAnnounced={wasRemovedWhileOpen}
+      />
+    );
   } else {
     body = <PhotoGrid ownerUid={ownerUid} ownerName={ownerName} />;
   }
@@ -82,6 +94,9 @@ function PhotoGrid({ ownerUid, ownerName }: { ownerUid: string; ownerName: strin
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const { view, loadMore } = usePhotoAlbum(ownerUid);
+  const wasDeniedWhileOpen = useBecameTrueWhileOpen(
+    view.status === 'loading' ? undefined : view.status === 'denied',
+  );
   const openPhoto = useOpenAlbumPhoto(ownerName);
   const now = useNow();
   const { width: windowWidth } = useWindowDimensions();
@@ -98,7 +113,13 @@ function PhotoGrid({ ownerUid, ownerName }: { ownerUid: string; ownerName: strin
     return <ErrorState message={view.message} onRetry={view.retry} />;
   }
   if (view.status === 'denied') {
-    return <AccessNote icon="person-remove-outline" message={NOT_CONTACTS_MESSAGE} />;
+    return (
+      <AccessNote
+        icon="person-remove-outline"
+        message={NOT_CONTACTS_MESSAGE}
+        isAnnounced={wasDeniedWhileOpen}
+      />
+    );
   }
   if (view.photos.length === 0) {
     return <EmptyState icon="images-outline" title={NO_PHOTOS_TITLE} />;

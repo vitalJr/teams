@@ -3,6 +3,7 @@
 // autor e "Denunciar" no recado de outra pessoa (STEP-SOC-09),
 // "Ver mais", tag "Novo" e os estados de acesso.
 import React, { act } from 'react';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import type { ScrapsView } from '../src/hooks/useScraps';
 import type { Scrap } from '../src/lib/scraps';
@@ -23,8 +24,10 @@ jest.mock('../src/hooks/useContacts', () => ({
   }),
 }));
 let mockIsOwnerDeleted = false;
+let mockWasDeletedWhileOpen = false;
 jest.mock('../src/hooks/useDeletedUsers', () => ({
   useDeletedUser: () => mockIsOwnerDeleted,
+  useWasDeletedWhileOpen: () => mockWasDeletedWhileOpen,
 }));
 jest.mock('../src/hooks/usePublicProfiles', () => ({
   usePublicProfiles: () =>
@@ -134,6 +137,7 @@ beforeEach(() => {
   mockView = ready();
   mockContactIds = ['ana', 'carla'];
   mockIsOwnerDeleted = false;
+  mockWasDeletedWhileOpen = false;
   mockIsSending = false;
   mockSheetProps = null;
   mockSend.mockResolvedValue(true);
@@ -185,6 +189,18 @@ describe('ScrapsScreen on a contact’s profile', () => {
     expect(shownTexts()).not.toContain('/500');
     await act(async () => composerInput().props.onChangeText('a'.repeat(450)));
     expect(shownTexts()).toContain('450/500');
+  });
+
+  it('should make the counter semibold only at the 500 limit (R-SOC-7)', async () => {
+    const counterWeight = (text: string) =>
+      StyleSheet.flatten(
+        findAll(node => node.type === 'Text' && textsOf(node).join('') === text)[0]?.props.style,
+      )?.fontWeight;
+    await renderScreen();
+    await act(async () => composerInput().props.onChangeText('a'.repeat(499)));
+    expect(counterWeight('499/500')).not.toBe('600');
+    await act(async () => composerInput().props.onChangeText('a'.repeat(500)));
+    expect(counterWeight('500/500')).toBe('600');
   });
 
   it('should focus the field when opened from "Escrever recado"', async () => {
@@ -315,6 +331,41 @@ describe('ScrapsScreen access states (FR-SOC-002)', () => {
     mockIsOwnerDeleted = true;
     await renderScreen();
     expect(shownTexts()).toContain('Esta conta foi excluída.');
+  });
+
+  it('should announce "Vocês não são mais contatos." once when the contact is removed with the screen open (R-SOC-4)', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await renderScreen();
+    mockContactIds = ['carla'];
+    await renderScreen();
+    await renderScreen();
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith('Vocês não são mais contatos.');
+  });
+
+  it('should not announce when the screen opens already without access', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    mockContactIds = ['carla'];
+    await renderScreen();
+    expect(shownTexts()).toContain('Vocês não são mais contatos.');
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('should announce when the rules start denying the reading with the screen open', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await renderScreen();
+    mockView = { status: 'denied' };
+    await renderScreen();
+    expect(announce).toHaveBeenCalledWith('Vocês não são mais contatos.');
+  });
+
+  it('should announce "Esta conta foi excluída." when the account is deleted with the screen open', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    mockIsOwnerDeleted = true;
+    mockWasDeletedWhileOpen = true;
+    await renderScreen();
+    expect(announce).toHaveBeenCalledWith('Esta conta foi excluída.');
+    announce.mockRestore();
   });
 
   it('should show the error with "Tentar de novo"', async () => {

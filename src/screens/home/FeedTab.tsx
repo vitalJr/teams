@@ -1,5 +1,5 @@
-import React, { useMemo, useRef } from 'react';
-import { StyleSheet, View, type FlatList } from 'react-native';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { AccessibilityInfo, StyleSheet, View, type FlatList } from 'react-native';
 import { FeedPromptCard } from '../../components/social/FeedPromptCard';
 import { NewItemsPill } from '../../components/social/NewItemsPill';
 import { PostList } from '../../components/social/PostList';
@@ -8,6 +8,7 @@ import { social } from '../../components/socialTokens';
 import type { ColorTokens } from '../../components/theme';
 import { ActionSheet, EmptyState, ErrorState } from '../../components/ui';
 import { useCurrentUser } from '../../hooks/useAuth';
+import { useBecameTrueWhileOpen } from '../../hooks/useBecameTrueWhileOpen';
 import { useFeed } from '../../hooks/useFeed';
 import { useKnownPostCounters } from '../../hooks/useKnownPostCounters';
 import { useNow } from '../../hooks/useNow';
@@ -44,6 +45,15 @@ export function FeedTab({ navigation }: HomeTabScreenProps<'Feed'>) {
   const me = authorOf({ authorUid: uid });
   const now = useNow();
   const listRef = useRef<FlatList<Post>>(null);
+  const hasNewPostsWhileOpen = useBecameTrueWhileOpen(
+    view.status === 'ready' ? view.newPostsCount > 0 : undefined,
+  );
+  // A pílula entra sem foco: anuncia uma vez a cada vez que aparece (§10).
+  useEffect(() => {
+    if (hasNewPostsWhileOpen) {
+      AccessibilityInfo.announceForAccessibility(NEW_POSTS_LABEL);
+    }
+  }, [hasNewPostsWhileOpen]);
   const openNewPost = (source?: 'library') =>
     navigation.navigate('NewPost', source === undefined ? undefined : { source });
 

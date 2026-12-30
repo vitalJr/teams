@@ -6,6 +6,7 @@ import {
   submitButtonFor,
 } from '../../components/social/ModalHeaderButtons';
 import { NewPostPhotoPreview } from '../../components/social/NewPostPhotoPreview';
+import { social } from '../../components/socialTokens';
 import { spacing, typography, type ColorTokens } from '../../components/theme';
 import {
   Avatar,
@@ -31,7 +32,6 @@ import {
   POST_AUDIENCE_TEXT,
   POST_MAX_LENGTH,
   POST_PLACEHOLDER,
-  postCounterText,
   PUBLISH_LABEL,
   PUBLISHING_LABEL,
 } from '../../lib/posts';
@@ -125,7 +125,8 @@ export function NewPostScreen({ navigation, route }: ScreenProps) {
             visibleLines={6}
             autoFocus={route.params?.source !== 'library'}
             editable={!isPublishing}
-            helperText={postCounterText(form.text) ?? undefined}
+            showsCounter
+            counterFrom={social.counterFrom}
           />
           {form.photo !== null && (
             <NewPostPhotoPreview

@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useState } from 'react';
+import { usePreventRemove } from '@react-navigation/native';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { cancelButtonFor } from '../../components/social/ModalHeaderButtons';
 import { spacing, typography, type ColorTokens } from '../../components/theme';
@@ -36,10 +37,20 @@ export function ReportScreen({ navigation, route }: ScreenProps) {
   const isOffline = useIsOffline();
   const { send, isSending, errorMessage, isAuthorBlocked } = useSendReport(target);
   const [reason, setReason] = useState<ReportReason | null>(null);
+  const [isSent, setIsSent] = useState(false);
+
+  // Enviando, nem o voltar do Android nem o gesto fecham (R-SOC-6).
+  usePreventRemove(isSending, () => undefined);
+
+  // Fecha depois de renderizar sem o bloqueio acima.
+  useEffect(() => {
+    if (isSent) navigation.goBack();
+  }, [isSent, navigation]);
 
   useLayoutEffect(() => {
     navigation.setOptions({
       title: reportTitle(target.contentType),
+      gestureEnabled: !isSending,
       headerLeft: cancelButtonFor(() => navigation.goBack(), isSending),
     });
   }, [navigation, target.contentType, isSending]);
@@ -51,10 +62,8 @@ export function ReportScreen({ navigation, route }: ScreenProps) {
     // Vinda das abas (Novidades), a tela volta para elas junto com o aviso.
     const { routes, index } = navigation.getState();
     send(reason, { isAboveTabBar: routes[index - 1]?.name === 'Home' })
-      .then(isSent => {
-        if (isSent) {
-          navigation.goBack();
-        }
+      .then(isDone => {
+        if (isDone) setIsSent(true);
       })
       .catch(error => console.error(error));
   };

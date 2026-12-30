@@ -30,8 +30,6 @@ export type TestimonialsSegment = 'approved' | 'pending';
 export const TESTIMONIAL_MAX_LENGTH = 1000;
 /** Prazo do envio, da aprovação e da exclusão (§9 dos requisitos sociais). */
 export const TESTIMONIAL_WRITE_TIMEOUT_MS = 15000;
-/** O contador aparece a partir de 90% do limite (design social §4). */
-const COUNTER_FROM = 0.9;
 
 export const TESTIMONIALS_CARD_TITLE = 'Depoimentos';
 export const MY_TESTIMONIALS_TITLE = 'Meus depoimentos';
@@ -175,12 +173,6 @@ export function buildTestimonialDeletion({
 /** "Enviar"/"Salvar" desativado com o texto vazio ou só com espaços. */
 export const canSendTestimonial = (text: string): boolean => text.trim() !== '';
 
-/** Contador do campo a partir de 90% do limite, ou `null`. */
-export function testimonialCounterText(text: string): string | null {
-  return text.length >= TESTIMONIAL_MAX_LENGTH * COUNTER_FROM
-    ? `${text.length}/${TESTIMONIAL_MAX_LENGTH}`
-    : null;
-}
 
 /** Aprovados: aprovados mais recentemente primeiro (BR-SOC-004). */
 export const sortApproved = (
