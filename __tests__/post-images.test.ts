@@ -3,8 +3,11 @@
 import {
   discardPostImages,
   downloadPostPhoto,
+  forgetPostImages,
   getPostPhoto,
   loadPostPreview,
+  rememberPostPreviews,
+  subscribeForgottenPosts,
 } from '../src/modules/social/post-images';
 
 const mockReadPostPreview = jest.fn();
@@ -84,5 +87,36 @@ describe('downloadPostPhoto (A36)', () => {
     discardPostImages();
 
     expect(getPostPhoto('ana', 'p1')).toBeUndefined();
+  });
+});
+
+describe('rememberPostPreviews (album, STEP-SOC-07)', () => {
+  it('should keep album previews so the post list does not download them again', async () => {
+    rememberPostPreviews([{ authorUid: 'ana', id: 'p1', image: PREVIEW }]);
+
+    await expect(loadPostPreview('ana', 'p1', true)).resolves.toBe(PREVIEW);
+    expect(mockCachePreview).toHaveBeenCalledWith('ana.p1', PREVIEW);
+    expect(mockReadPostPreview).not.toHaveBeenCalled();
+  });
+
+  it('should not write the same preview twice in a session', () => {
+    rememberPostPreviews([{ authorUid: 'ana', id: 'p1', image: PREVIEW }]);
+    rememberPostPreviews([{ authorUid: 'ana', id: 'p1', image: PREVIEW }]);
+
+    expect(mockCachePreview).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('subscribeForgottenPosts', () => {
+  it('should tell listeners which post was forgotten until they unsubscribe', () => {
+    const listener = jest.fn();
+    const unsubscribe = subscribeForgottenPosts(listener);
+
+    forgetPostImages('ana', 'p1');
+    unsubscribe();
+    forgetPostImages('ana', 'p2');
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith('ana', 'p1');
   });
 });

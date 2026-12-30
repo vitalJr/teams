@@ -1,10 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React from 'react';
-import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import React, { type ReactNode } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IMAGE_LOAD_FAILED_SHORT_TEXT } from '../../lib/image-message';
-import { iconSize, media, sizes, spacing, typography } from '../theme';
-import { IconButton } from '../ui';
+import { iconSize, media, radius, sizes, spacing, typography } from '../theme';
+import { IconButton, type IconName } from '../ui';
 
 type ViewerTopBarProps = {
   onClose: () => void;
@@ -49,30 +55,54 @@ type ViewerBottomBarProps = {
   spokenDetails: string;
   /** Altura da barra, para o aviso de "Salvar" aparecer acima dela. */
   onLayout?: (event: LayoutChangeEvent) => void;
+  /** Botão abaixo do texto (ex.: "Ver postagem" do álbum). */
+  action?: ReactNode;
 };
 
-/** Barra de baixo: legenda (até 4 linhas) e autor com a data. */
+/** Barra de baixo: legenda (até 4 linhas), autor com a data e um botão opcional. */
 export function ViewerBottomBar({
   caption,
   metaLine,
   spokenDetails,
   onLayout,
+  action,
 }: ViewerBottomBarProps) {
   const insets = useSafeAreaInsets();
   return (
     <View
-      accessible
-      accessibilityLabel={spokenDetails}
       onLayout={onLayout}
       style={[styles.bottom, { paddingBottom: spacing.ms + insets.bottom }]}
     >
-      {caption !== '' && (
-        <Text numberOfLines={4} style={styles.caption}>
-          {caption}
-        </Text>
-      )}
-      <Text style={styles.meta}>{metaLine}</Text>
+      <View accessible accessibilityLabel={spokenDetails} style={styles.details}>
+        {caption !== '' && (
+          <Text numberOfLines={4} style={styles.caption}>
+            {caption}
+          </Text>
+        )}
+        <Text style={styles.meta}>{metaLine}</Text>
+      </View>
+      {action}
     </View>
+  );
+}
+
+type ViewerActionButtonProps = {
+  label: string;
+  icon: IconName;
+  onPress: () => void;
+};
+
+/** Botão largo sobre a foto, na barra de baixo (design social SOC-07). */
+export function ViewerActionButton({ label, icon, onPress }: ViewerActionButtonProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
+    >
+      <Ionicons name={icon} size={iconSize.md} color={media.onBackground} />
+      <Text style={styles.actionLabel}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -107,11 +137,24 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    gap: spacing.xs,
+    gap: spacing.ms,
     paddingTop: spacing.ms,
     paddingHorizontal: spacing.md,
     backgroundColor: media.controlScrim,
   },
+  details: { gap: spacing.xs },
+  action: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: sizes.touchTarget,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    backgroundColor: media.controlSurface,
+  },
+  actionPressed: { opacity: 0.7 },
+  actionLabel: { ...typography.label, color: media.onBackground },
   caption: { ...typography.body, color: media.onBackground },
   meta: { ...typography.bodySmall, color: media.onBackground },
   error: {

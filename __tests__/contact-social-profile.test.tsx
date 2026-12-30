@@ -31,6 +31,7 @@ jest.mock('../src/components/contacts/ContactActionsSheet', () => ({
 
 let mockScrapsCardProps: any = null;
 let mockTestimonialsCardProps: any = null;
+let mockPhotosCardProps: any = null;
 jest.mock('../src/components/social/ScrapsCard', () => ({
   ScrapsCard: (props: any) => {
     mockScrapsCardProps = props;
@@ -40,6 +41,12 @@ jest.mock('../src/components/social/ScrapsCard', () => ({
 jest.mock('../src/components/social/TestimonialsCard', () => ({
   TestimonialsCard: (props: any) => {
     mockTestimonialsCardProps = props;
+    return null;
+  },
+}));
+jest.mock('../src/components/social/PhotosCard', () => ({
+  PhotosCard: (props: any) => {
+    mockPhotosCardProps = props;
     return null;
   },
 }));
@@ -142,6 +149,11 @@ describe('ContactProfileContent for a contact', () => {
       ownerName: 'Ana Souza',
       isOwn: false,
     });
+  });
+
+  it('should show the Fotos card of the contact (STEP-SOC-07)', async () => {
+    await renderContent();
+    expect(mockPhotosCardProps).toEqual({ ownerUid: 'ana', ownerName: 'Ana Souza' });
   });
 
   it('should leave the Recados and Depoimentos cards out when the access is denied', async () => {

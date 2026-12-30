@@ -255,6 +255,8 @@ export const media = {
   onBackground: '#FFFFFF',
   /** Sobreposição atrás de controles sobre a foto (legenda, botões). */
   controlScrim: 'rgba(0, 0, 0, 0.55)',
+  /** Fundo de um botão sobre a foto ("Ver postagem", design social SOC-07). */
+  controlSurface: 'rgba(255, 255, 255, 0.16)',
 } as const;
 
 /* ------------------------------------------------------------------ */

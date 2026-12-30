@@ -1,12 +1,15 @@
-// Postagens no banco (STEP-SOC-04): W38, W39, A34 (Novidades), A35, A37, W49.
+// Postagens no banco (STEP-SOC-04): W38, W39, A34 (Novidades), A35, A37, W49;
+// álbum A41 (STEP-SOC-07).
 import {
   deletePost,
   publishPost,
   readFanOutReaders,
   readFeedPage,
+  readOlderPhotos,
   readPost,
   removeFeedEntry,
   subscribeFeedArrivals,
+  subscribeLatestPhotos,
   subscribePhotoCount,
 } from '../src/modules/social/posts.service';
 
@@ -201,5 +204,66 @@ describe('subscribePhotoCount (A37)', () => {
     mockListeners[0]?.onData(snapshotOf({ count: 7, lastPostId: 'p', updatedAt: 1 }));
 
     expect(onData).toHaveBeenCalledWith(7);
+  });
+});
+
+describe('subscribeLatestPhotos (A41)', () => {
+  const PREVIEW = 'data:image/jpeg;base64,AAAA';
+
+  it('should listen to the 12 newest previews ordered by createdAt (rule: at most 24)', () => {
+    subscribeLatestPhotos('ana', jest.fn(), jest.fn());
+
+    expect(mockListeners[0]?.target).toEqual({
+      path: 'postPreviews/ana',
+      constraints: [
+        { kind: 'orderByChild', value: 'createdAt' },
+        { kind: 'limitToLast', value: 12 },
+      ],
+    });
+  });
+
+  it('should deliver the photos with the post id and the owner, skipping invalid ones', () => {
+    const onData = jest.fn();
+    subscribeLatestPhotos('ana', onData, jest.fn());
+    mockListeners[0]?.onData(
+      snapshotOf({
+        p1: { image: PREVIEW, createdAt: 10 },
+        p2: { image: 'not-a-jpeg', createdAt: 20 },
+      }),
+    );
+
+    expect(onData).toHaveBeenCalledWith([
+      { id: 'p1', authorUid: 'ana', createdAt: 10, image: PREVIEW },
+    ]);
+  });
+});
+
+describe('readOlderPhotos (A41)', () => {
+  const PREVIEW = 'data:image/jpeg;base64,AAAA';
+
+  it('should read the 12 photos before the cursor without repeating it', async () => {
+    mockGet.mockResolvedValueOnce(
+      snapshotOf({
+        p1: { image: PREVIEW, createdAt: 1 },
+        p2: { image: PREVIEW, createdAt: 2 },
+      }),
+    );
+
+    const photos = await readOlderPhotos('ana', {
+      id: 'p2',
+      authorUid: 'ana',
+      createdAt: 2,
+      image: PREVIEW,
+    });
+
+    expect(mockGet.mock.calls[0]?.[0]).toEqual({
+      path: 'postPreviews/ana',
+      constraints: [
+        { kind: 'orderByChild', value: 'createdAt' },
+        { kind: 'endAt', value: 2, key: 'p2' },
+        { kind: 'limitToLast', value: 13 },
+      ],
+    });
+    expect(photos.map(photo => photo.id)).toEqual(['p1']);
   });
 });

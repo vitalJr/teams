@@ -59,13 +59,31 @@ export type RootStackParamList = {
    * Foto completa de uma postagem (A36): baixada ao abrir, só na memória da
    * sessão. O resto é o que a tela exibe.
    */
-  PostPhotoViewer: {
-    authorUid: string;
-    postId: string;
-    authorName: string;
-    text: string;
-    createdAt: number;
-  };
+  PostPhotoViewer:
+    | {
+        authorUid: string;
+        postId: string;
+        authorName: string;
+        text: string;
+        createdAt: number;
+        source?: undefined;
+      }
+    | {
+        /**
+         * Aberta pelo álbum (STEP-SOC-07): o texto vem da postagem, lida ao
+         * abrir, e a tela ganha "Ver postagem".
+         */
+        authorUid: string;
+        postId: string;
+        authorName: string;
+        createdAt: number;
+        source: 'album';
+      };
+  /**
+   * Fotos de um perfil (STEP-SOC-07): "Minhas fotos" quando `ownerUid` sou
+   * eu. `name`: o exibido no perfil de origem.
+   */
+  Photos: { ownerUid: string; name: string };
   /**
    * Postagem com os comentários (STEP-SOC-06). `focusComposer`: aberta por
    * "Comentar", com o teclado aberto.

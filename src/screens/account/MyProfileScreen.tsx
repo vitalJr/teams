@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ScrapsCard } from '../../components/social/ScrapsCard';
+import { PhotosCard } from '../../components/social/PhotosCard';
 import { TestimonialsCard } from '../../components/social/TestimonialsCard';
 import { SocialProfileView } from '../../components/social/SocialProfileView';
 import type { ColorTokens } from '../../components/theme';
@@ -43,6 +44,7 @@ export function MyProfileScreen({ navigation }: RootScreenProps<'MyProfile'>) {
           <>
             <ScrapsCard ownerUid={uid} ownerName={name} isOwn />
             <TestimonialsCard ownerUid={uid} ownerName={name} isOwn />
+            <PhotosCard ownerUid={uid} ownerName={name} />
           </>
         }
         action={

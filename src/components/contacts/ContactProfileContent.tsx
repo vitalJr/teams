@@ -8,6 +8,7 @@ import { sizes, spacing, type ColorTokens } from '../theme';
 import { Button, ProfileHeader } from '../ui';
 import { ChatOptionsButton } from '../chat/ChatOptionsButton';
 import { ScrapsCard } from '../social/ScrapsCard';
+import { PhotosCard } from '../social/PhotosCard';
 import { TestimonialsCard } from '../social/TestimonialsCard';
 import { SocialProfileView } from '../social/SocialProfileView';
 import { NOT_CONTACTS_MESSAGE } from '../../lib/contact-profile';
@@ -120,6 +121,7 @@ function SocialContactProfile({
               ownerName={details.name}
               isOwn={false}
             />
+            <PhotosCard ownerUid={uid} ownerName={details.name} />
           </>
         }
         action={

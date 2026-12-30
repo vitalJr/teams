@@ -17,6 +17,15 @@ export const social = {
   },
   /** Foto da postagem: largura do cartão, proporção original, nunca recortada. */
   postPhoto: { maxHeight: 320, radius: radius.md },
+  /** Grade de Fotos: 2 colunas 4:3 na tela; 3 colunas e 6 fotos no cartão do perfil. */
+  album: {
+    columns: 2,
+    previewColumns: 3,
+    previewCount: 6,
+    aspectRatio: 4 / 3,
+    gap: spacing.sm,
+    radius: radius.md,
+  },
   /** Ponto do avatar "Meu perfil" (depoimentos pendentes): diâmetro e borda `surface`. */
   avatarDot: { size: 10, borderWidth: 2 },
 } as const;
