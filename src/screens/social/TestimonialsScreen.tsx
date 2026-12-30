@@ -21,6 +21,7 @@ import { useContacts } from '../../hooks/useContacts';
 import { useDeletedUser } from '../../hooks/useDeletedUsers';
 import { useNow } from '../../hooks/useNow';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
+import { useReportItem } from '../../hooks/useReportItem';
 import {
   useApproveTestimonial,
   useDeleteTestimonial,
@@ -35,6 +36,7 @@ import { useThemedStyles } from '../../hooks/useTheme';
 import { NOT_CONTACTS_MESSAGE } from '../../lib/contact-profile';
 import { formatSocialDate } from '../../lib/dates';
 import { ACCOUNT_DELETED_MESSAGE } from '../../lib/deleted-users';
+import { testimonialReportTarget } from '../../lib/reports';
 import {
   APPROVE_LABEL,
   APPROVED_SEGMENT_LABEL,
@@ -57,7 +59,13 @@ import {
 import type { RootScreenProps } from '../../navigation/types';
 
 type ScreenProps = RootScreenProps<'Testimonials'>;
-type Authored = { authorUid: string; authorName: string };
+/** Depoimento de outra pessoa com o "…" aberto; `isPending`: só "Denunciar". */
+type TestimonialMenu = {
+  authorUid: string;
+  authorName: string;
+  text: string;
+  isPending: boolean;
+};
 
 const NO_ARRIVALS: ReadonlySet<string> = new Set();
 
@@ -154,7 +162,8 @@ function MyTestimonials({
   const approvedView = useApprovedTestimonials(uid);
   const { approve, approvingId } = useApproveTestimonial();
   const requestDelete = useDeleteTestimonial(uid);
-  const [menuTestimonial, setMenuTestimonial] = useState<Authored | null>(null);
+  const reportItem = useReportItem();
+  const [menuTestimonial, setMenuTestimonial] = useState<TestimonialMenu | null>(null);
   const pending = pendingView.status === 'ready' ? pendingView.pending : [];
   const approved = approvedView.status === 'ready' ? approvedView.approved : [];
   const authorOf = useAuthorDisplay([...pending, ...approved]);
@@ -202,6 +211,17 @@ function MyTestimonials({
                 author.isContact
                   ? () => onOpenProfile(testimonial.authorUid, author.name)
                   : undefined
+              }
+              onOpenMenu={() =>
+                setMenuTestimonial({
+                  authorUid: testimonial.authorUid,
+                  authorName: author.name,
+                  text: testimonial.text,
+                  isPending: true,
+                })
+              }
+              onReport={
+                reportItem(testimonialReportTarget(testimonial, uid, author.name)).onPress
               }
               actions={
                 <>
@@ -259,7 +279,12 @@ function MyTestimonials({
                 setMenuTestimonial({
                   authorUid: testimonial.authorUid,
                   authorName: author.name,
+                  text: testimonial.text,
+                  isPending: false,
                 })
+              }
+              onReport={
+                reportItem(testimonialReportTarget(testimonial, uid, author.name)).onPress
               }
             />
           );
@@ -284,12 +309,20 @@ function MyTestimonials({
           menuTestimonial === null
             ? []
             : [
-                {
-                  label: DELETE_TESTIMONIAL_LABEL,
-                  icon: 'trash-outline',
-                  isDestructive: true,
-                  onPress: () => requestDelete(menuTestimonial),
-                },
+                // O pendente já tem "Aprovar" e "Apagar" na linha.
+                ...(menuTestimonial.isPending
+                  ? []
+                  : [
+                      {
+                        label: DELETE_TESTIMONIAL_LABEL,
+                        icon: 'trash-outline' as const,
+                        isDestructive: true,
+                        onPress: () => requestDelete(menuTestimonial),
+                      },
+                    ]),
+                reportItem(
+                  testimonialReportTarget(menuTestimonial, uid, menuTestimonial.authorName),
+                ),
               ]
         }
         onClose={() => setMenuTestimonial(null)}
@@ -318,7 +351,9 @@ function ContactTestimonials({
   const approvedView = useApprovedTestimonials(ownerUid);
   const mine = useMyTestimonialFor(ownerUid);
   const requestDelete = useDeleteTestimonial(ownerUid);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const reportItem = useReportItem();
+  // "…" aberto: no meu depoimento (`'mine'`) ou no de outra pessoa.
+  const [menu, setMenu] = useState<'mine' | TestimonialMenu | null>(null);
   const approved = approvedView.status === 'ready' ? approvedView.approved : [];
   const authorOf = useAuthorDisplay(approved);
   const now = useNow();
@@ -342,7 +377,7 @@ function ContactTestimonials({
   const myPending =
     myTestimonial.state === 'pending' ? myTestimonial.testimonial : null;
   const hasMine = myTestimonial.state !== 'none';
-  const menuItems: ActionSheetItem[] = [
+  const myMenuItems: ActionSheetItem[] = [
     {
       label: EDIT_TESTIMONIAL_TITLE,
       icon: 'create-outline',
@@ -404,15 +439,37 @@ function ContactTestimonials({
                   ? () => onOpenProfile(testimonial.authorUid, author.name)
                   : undefined
               }
-              onOpenMenu={isMine ? () => setIsMenuOpen(true) : undefined}
+              onOpenMenu={
+                isMine
+                  ? () => setMenu('mine')
+                  : () =>
+                      setMenu({
+                        authorUid: testimonial.authorUid,
+                        authorName: author.name,
+                        text: testimonial.text,
+                        isPending: false,
+                      })
+              }
+              onReport={
+                isMine
+                  ? undefined
+                  : reportItem(testimonialReportTarget(testimonial, ownerUid, author.name))
+                      .onPress
+              }
             />
           );
         }}
       />
       <ActionSheet
-        isVisible={isMenuOpen}
-        items={menuItems}
-        onClose={() => setIsMenuOpen(false)}
+        isVisible={menu !== null}
+        items={
+          menu === null
+            ? []
+            : menu === 'mine'
+              ? myMenuItems
+              : [reportItem(testimonialReportTarget(menu, ownerUid, menu.authorName))]
+        }
+        onClose={() => setMenu(null)}
       />
     </>
   );

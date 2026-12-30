@@ -95,6 +95,7 @@ export function ProfilePostsList({
         now={now}
         authorOf={authorOf}
         menuFor={actions.menuFor}
+        reportFor={actions.reportFor}
         onOpenPhoto={actions.openPhoto}
         onPressAuthor={() => undefined}
         likeFor={likeFor}

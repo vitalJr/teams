@@ -41,6 +41,7 @@ import { ChatMemberSchema } from '../groups/group.schema';
 import { discardPostImages } from '../social/post-images';
 import { readComment, readMyComments } from '../social/comments.service';
 import { readIsLiked, readMyLikes } from '../social/likes.service';
+import { readMyReports } from '../social/reports.service';
 import { readMyVisitedOwnerUids } from '../social/visits.service';
 import { clearPreviewCache } from '../social/preview-cache';
 import { parseWrittenScraps } from '../social/scraps.schema';
@@ -302,6 +303,7 @@ async function readDeletionInput(
     writtenLikes,
     writtenComments,
     visitedOwnerUids,
+    myReports,
   ] = await Promise.all([
     readKeys(`contacts/${uid}`),
     readKeys(`contactRequests/${uid}`),
@@ -314,6 +316,8 @@ async function readDeletionInput(
     readWrittenComments(uid),
     // `socialOut/me/visits`: perfis que visitei (STEP-SOC-08).
     readMyVisitedOwnerUids(uid),
+    // `socialOut/me/reports`: denúncias que fiz (STEP-SOC-09).
+    readMyReports(uid),
   ]);
   const groups = await Promise.all(
     chatIds.filter(isGroupChatId).map(groupId => readGroup(uid, groupId)),
@@ -331,6 +335,7 @@ async function readDeletionInput(
     writtenLikes,
     writtenComments,
     visitedOwnerUids,
+    myReports,
     timestamp: serverTimestamp(),
     counterIncrement: increment,
   };

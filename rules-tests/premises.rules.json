@@ -127,6 +127,12 @@
           "$other": { ".validate": false }
         }
       }
+    },
+    "v15Copies": {
+      "$id": {
+        ".write": "auth != null",
+        ".validate": "newData.isString() && newData.val() === root.child('v15Sources').child($id).val()"
+      }
     }
   }
 }

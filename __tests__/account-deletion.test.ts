@@ -51,6 +51,7 @@ describe('buildAccountDeletionUpdate', () => {
       'comments/alice': null,
       'visitSettings/alice': null,
       'visits/alice': null,
+      'reportCopies/alice': null,
       'userEmails/alice,silva@example,com': null,
       'deletedUsers/alice': { deletedAt: TIMESTAMP },
     });
@@ -65,6 +66,30 @@ describe('buildAccountDeletionUpdate', () => {
     expect(changes['socialOut/alice/visits/bob']).toBeNull();
     expect(changes['visits/carol/alice']).toBeNull();
     expect(changes['socialOut/alice/visits/carol']).toBeNull();
+  });
+
+  it('should remove the copies of my reports and my socialOut entries, keeping reports (STEP-SOC-09)', () => {
+    const changes = buildAccountDeletionUpdate(
+      baseInput({
+        myReports: [
+          { contentKey: 'scrap_alice_s1', authorUid: 'bob', reportId: 'r1' },
+          { contentKey: 'testimonial_dave_carol', authorUid: 'carol', reportId: 'r2' },
+        ],
+      }),
+    );
+
+    expect(changes['reportCopies/bob/r1']).toBeNull();
+    expect(changes['socialOut/alice/reports/scrap_alice_s1']).toBeNull();
+    expect(changes['reportCopies/carol/r2']).toBeNull();
+    expect(changes['socialOut/alice/reports/testimonial_dave_carol']).toBeNull();
+    expect(Object.keys(changes).some(path => path.startsWith('reports/'))).toBe(false);
+  });
+
+  it('should delete the copies of the reports against me as a whole node, without reading them', () => {
+    const changes = buildAccountDeletionUpdate(baseInput());
+
+    expect(changes['reportCopies/alice']).toBeNull();
+    expect(changes).not.toHaveProperty('reports/alice');
   });
 
   it('should never write a path inside visits/me for a visit to myself', () => {

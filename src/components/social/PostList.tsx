@@ -21,7 +21,9 @@ type PostListProps = {
   empty?: ReactElement;
   now: number;
   authorOf: (post: Post) => PostAuthor;
-  menuFor: (post: Post) => (() => void) | undefined;
+  menuFor: (post: Post, authorName: string) => (() => void) | undefined;
+  /** "Denunciar" no leitor de tela; `undefined` = postagem minha (SOC-09). */
+  reportFor?: (post: Post, authorName: string) => (() => void) | undefined;
   onOpenPhoto: (post: Post, authorName: string) => void;
   onPressAuthor: (post: Post, authorName: string) => void;
   /** Curtidas do cartão (rodapé, STEP-SOC-05). */
@@ -46,6 +48,7 @@ export function PostList({
   now,
   authorOf,
   menuFor,
+  reportFor,
   onOpenPhoto,
   onPressAuthor,
   likeFor,
@@ -84,7 +87,8 @@ export function PostList({
             onPressAuthor={
               author.canOpen ? () => onPressAuthor(post, author.name) : undefined
             }
-            onOpenMenu={menuFor(post)}
+            onOpenMenu={menuFor(post, author.name)}
+            onReport={reportFor?.(post, author.name)}
             onOpenPhoto={() => onOpenPhoto(post, author.name)}
             footer={
               <PostLikesFooter

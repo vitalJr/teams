@@ -157,6 +157,15 @@ async function seedAliceWorld(extraContacts = 0) {
     'socialOut/bob/visits/alice': true,
     'visits/bob/alice': { visitedAt: 1 },
     'socialOut/alice/visits/bob': true,
+    // STEP-SOC-09 (Q-SOC-1 = C): Bob reported Alice (the copy goes with
+    // reportCopies/alice) and Alice reported Bob (her copy and entry go);
+    // both records in `reports` stay.
+    'reports/alice/rA': { contentType: 'scrap', reason: 'spam', createdAt: 1 },
+    'reportCopies/alice/rA': { reporterUid: 'bob', contentId: 'sA', ownerUid: 'bob', text: 'x' },
+    'socialOut/bob/reports/scrap_bob_sA': { authorUid: 'alice', reportId: 'rA' },
+    'reports/bob/rB': { contentType: 'scrap', reason: 'other', createdAt: 1 },
+    'reportCopies/bob/rB': { reporterUid: 'alice', contentId: 'sB', ownerUid: 'alice', text: 'y' },
+    'socialOut/alice/reports/scrap_alice_sB': { authorUid: 'bob', reportId: 'rB' },
     [`chats/${G1}`]: { name: 'G1', createdAt: 1, createdBy: 'alice' },
     [`chatMembers/${G1}/alice`]: member('admin', 3, 'alice'),
     [`chatMembers/${G1}/bob`]: member('member', 1, 'bob'),
@@ -222,6 +231,9 @@ function w30(extraContacts = 0): Record<string, unknown> {
     'visits/alice': null,
     'visits/bob/alice': null,
     'socialOut/alice/visits/bob': null,
+    'reportCopies/alice': null,
+    'reportCopies/bob/rB': null,
+    'socialOut/alice/reports/scrap_alice_sB': null,
     'contacts/bob/alice': null,
     'sentRequests/dave/alice': null,
     'contactRequests/carol/alice': null,
@@ -295,6 +307,11 @@ async function appW30(): Promise<Record<string, unknown>> {
     chatIds,
     groups,
     visitedOwnerUids: Object.keys(await childrenOf('socialOut/alice/visits')),
+    myReports: Object.entries(await childrenOf('socialOut/alice/reports')).map(([contentKey, value]) => ({
+      contentKey,
+      authorUid: value.authorUid as string,
+      reportId: value.reportId as string,
+    })),
     timestamp: NOW,
   });
 }
@@ -397,6 +414,7 @@ describe('W30: the whole deletion', () => {
     'comments/alice',
     'visitSettings/alice',
     'visits/alice',
+    'reportCopies/alice',
   ]) {
     it(`should deny the marker when ${ownList} is left behind`, async () => {
       await assertFails(deleteAlice(without(w30(), ownList)));
@@ -405,6 +423,19 @@ describe('W30: the whole deletion', () => {
 
   it('should deny the marker when a visit Alice made is left behind (STEP-SOC-08)', async () => {
     await assertFails(deleteAlice(without(w30(), 'visits/bob/alice', 'socialOut/alice/visits/bob')));
+  });
+
+  it('should deny the marker when the copy of a report Alice made is left behind (STEP-SOC-09)', async () => {
+    await assertFails(deleteAlice(without(w30(), 'reportCopies/bob/rB', 'socialOut/alice/reports/scrap_alice_sB')));
+    await assertFails(deleteAlice(without(w30(), 'reportCopies/bob/rB')));
+  });
+
+  it('should keep both report records with only type, reason and date (Q-SOC-1 = C)', async () => {
+    await assertSucceeds(deleteAlice());
+    assert.deepEqual(await readRaw('reports/alice/rA'), { contentType: 'scrap', reason: 'spam', createdAt: 1 });
+    assert.deepEqual(await readRaw('reports/bob/rB'), { contentType: 'scrap', reason: 'other', createdAt: 1 });
+    assert.equal(await readRaw('reportCopies/alice'), null);
+    assert.equal(await readRaw('reportCopies/bob/rB'), null);
   });
 
   it('should deny the marker alone, without the clean-up', async () => {

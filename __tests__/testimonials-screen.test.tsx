@@ -1,6 +1,6 @@
 // Tela Depoimentos (STEP-SOC-03, FR-SOC-005, FR-SOC-006, design social §5):
 // Meus depoimentos (Aprovados | Pendentes) e Depoimentos de {nome}, com os
-// estados de acesso.
+// estados de acesso. "Denunciar" no depoimento de outra pessoa (STEP-SOC-09).
 import React, { act } from 'react';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import type {
@@ -57,6 +57,15 @@ jest.mock('../src/hooks/useTestimonialActions', () => ({
   useApproveTestimonial: () => ({ approve: mockApprove, approvingId: mockApprovingId }),
   useDeleteTestimonial: () => mockRequestDelete,
 }));
+const mockOpenReport = jest.fn();
+jest.mock('../src/hooks/useReportItem', () => ({
+  useReportItem: () => (target: unknown) => ({
+    label: 'Denunciar',
+    icon: 'flag-outline',
+    isDestructive: true,
+    onPress: () => mockOpenReport(target),
+  }),
+}));
 let mockSheetProps: any = null;
 jest.mock('../src/components/ui/ActionSheet', () => ({
   ActionSheet: (props: any) => {
@@ -103,6 +112,13 @@ const buttonWithText = (text: string) =>
   findAll(node => node.props?.accessibilityRole === 'button' && textsOf(node).join('') === text)[0];
 const menuButtons = () =>
   findAll(node => node.props?.accessibilityRole === 'button' && node.props?.accessibilityLabel === 'Mais opções');
+const itemsWithAction = (label: string) =>
+  findAll(
+    node =>
+      node.props?.accessible &&
+      typeof node.props?.onAccessibilityAction === 'function' &&
+      (node.props?.accessibilityActions ?? []).some((action: any) => action.name === label),
+  );
 const selectedSegment = () =>
   textsOf(
     findAll(node => node.props?.accessibilityRole === 'tab' && node.props?.accessibilityState?.selected)[0],
@@ -191,12 +207,53 @@ describe('TestimonialsScreen — Meus depoimentos', () => {
     );
   });
 
-  it('should offer only "Apagar depoimento" in the menu of an approved testimonial', async () => {
+  it('should offer "Apagar depoimento" and "Denunciar" in the menu of an approved testimonial', async () => {
     await renderScreen('me');
     await press(menuButtons()[0]);
-    expect(mockSheetProps.items.map((item: any) => item.label)).toEqual(['Apagar depoimento']);
+    expect(mockSheetProps.items.map((item: any) => item.label)).toEqual(['Apagar depoimento', 'Denunciar']);
     await act(async () => mockSheetProps.items[0].onPress());
-    expect(mockRequestDelete).toHaveBeenCalledWith({ authorUid: 'carla', authorName: 'Carla Dias' });
+    expect(mockRequestDelete).toHaveBeenCalledWith(
+      expect.objectContaining({ authorUid: 'carla', authorName: 'Carla Dias' }),
+    );
+  });
+
+  it('should report an approved testimonial with its text, keyed by the author (W48)', async () => {
+    await renderScreen('me');
+    await press(menuButtons()[0]);
+    await act(async () => mockSheetProps.items[1].onPress());
+    expect(mockOpenReport).toHaveBeenCalledWith({
+      contentType: 'testimonial',
+      authorUid: 'carla',
+      authorName: 'Carla Dias',
+      ownerUid: 'me',
+      contentId: 'carla',
+      text: 'aprovado de Carla',
+    });
+  });
+
+  it('should offer only "Denunciar" in the menu of a pending testimonial (Aprovar and Apagar stay inline)', async () => {
+    await renderScreen('me', { segment: 'pending' });
+    expect(menuButtons()).toHaveLength(2);
+    await press(menuButtons()[1]);
+    expect(mockSheetProps.items.map((item: any) => item.label)).toEqual(['Denunciar']);
+    await act(async () => mockSheetProps.items[0].onPress());
+    expect(mockOpenReport).toHaveBeenCalledWith(
+      expect.objectContaining({ contentType: 'testimonial', authorUid: 'rafael', text: 'pendente de Rafael' }),
+    );
+  });
+
+  it('should offer "Denunciar" in the accessibility actions of pending and approved testimonials', async () => {
+    await renderScreen('me');
+    expect(itemsWithAction('Denunciar')).toHaveLength(1);
+    await press(segmentTab('Pendentes (2)'));
+    const pendingItems = itemsWithAction('Denunciar');
+    expect(pendingItems).toHaveLength(2);
+    await act(async () =>
+      pendingItems[1].props.onAccessibilityAction({ nativeEvent: { actionName: 'Denunciar' } }),
+    );
+    expect(mockOpenReport).toHaveBeenCalledWith(
+      expect.objectContaining({ contentType: 'testimonial', authorUid: 'rafael' }),
+    );
   });
 
   it('should show the empty texts of each segment', async () => {
@@ -241,14 +298,14 @@ describe('TestimonialsScreen — Depoimentos de {nome}', () => {
     expect(texts).toContain('Editar meu depoimento');
   });
 
-  it('should offer "Editar depoimento" and "Apagar depoimento" only on my own item', async () => {
+  it('should offer "Editar depoimento" and "Apagar depoimento" on my own item', async () => {
     mockMine = {
       status: 'ready',
       data: { state: 'pending', testimonial: pending('me', 'Paula') },
       retry: jest.fn(),
     };
     await renderScreen('ana');
-    expect(menuButtons()).toHaveLength(1);
+    expect(menuButtons()).toHaveLength(2);
     await press(menuButtons()[0]);
     expect(mockSheetProps.items.map((item: any) => item.label)).toEqual([
       'Editar depoimento',
@@ -256,6 +313,22 @@ describe('TestimonialsScreen — Depoimentos de {nome}', () => {
     ]);
     await act(async () => mockSheetProps.items[1].onPress());
     expect(mockRequestDelete).toHaveBeenCalledWith({ authorUid: 'me', authorName: 'Você' });
+  });
+
+  it('should offer only "Denunciar" on the approved testimonial of another person', async () => {
+    await renderScreen('ana');
+    expect(menuButtons()).toHaveLength(1);
+    await press(menuButtons()[0]);
+    expect(mockSheetProps.items.map((item: any) => item.label)).toEqual(['Denunciar']);
+    await act(async () => mockSheetProps.items[0].onPress());
+    expect(mockOpenReport).toHaveBeenCalledWith({
+      contentType: 'testimonial',
+      authorUid: 'carla',
+      authorName: 'Carla Dias',
+      ownerUid: 'ana',
+      contentId: 'carla',
+      text: 'aprovado de Carla',
+    });
   });
 
   it('should offer "Editar meu depoimento" when mine is already approved', async () => {

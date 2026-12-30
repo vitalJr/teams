@@ -27,6 +27,7 @@ import { usePostActions } from '../../hooks/usePostActions';
 import { usePostAuthors } from '../../hooks/usePostAuthors';
 import { usePostComments } from '../../hooks/usePostComments';
 import { usePostLikes } from '../../hooks/usePostLikes';
+import { useReportItem } from '../../hooks/useReportItem';
 import { useSendComment } from '../../hooks/useSendComment';
 import { useThemedStyles } from '../../hooks/useTheme';
 import {
@@ -44,6 +45,7 @@ import { NOT_CONTACTS_MESSAGE } from '../../lib/contact-profile';
 import { formatSocialDate } from '../../lib/dates';
 import { ACCOUNT_DELETED_MESSAGE } from '../../lib/deleted-users';
 import type { Post } from '../../lib/posts';
+import { canReport, commentReportTarget } from '../../lib/reports';
 import type { RootScreenProps } from '../../navigation/types';
 
 type ScreenProps = RootScreenProps<'Post'>;
@@ -131,6 +133,7 @@ function PostDetail({
   const likeFor = usePostLikes(useCallback(() => undefined, []));
   const postAuthor = usePostAuthors(useMemo(() => [post], [post]))(post);
   const requestDelete = useDeleteComment(post);
+  const reportItem = useReportItem();
   const [menuComment, setMenuComment] = useState<Comment | null>(null);
   const [focusRequest, setFocusRequest] = useState(0);
   const [scrollToEndRequest, setScrollToEndRequest] = useState(0);
@@ -147,7 +150,8 @@ function PostDetail({
       onPressAuthor={
         post.authorUid === uid ? undefined : () => onOpenProfile(post.authorUid, postAuthor.name)
       }
-      onOpenMenu={actions.menuFor(post)}
+      onOpenMenu={actions.menuFor(post, postAuthor.name)}
+      onReport={actions.reportFor(post, postAuthor.name)}
       onOpenPhoto={() => actions.openPhoto(post, postAuthor.name)}
       footer={
         <PostLikesFooter
@@ -162,17 +166,21 @@ function PostDetail({
     />
   );
 
-  const menuItems: ActionSheetItem[] =
-    menuComment === null
-      ? []
-      : [
-          {
-            label: DELETE_COMMENT_LABEL,
-            icon: 'trash-outline',
-            isDestructive: true,
-            onPress: () => requestDelete(menuComment),
-          },
-        ];
+  // Só o permitido (design social §4): "Apagar comentário" e/ou "Denunciar" (SOC-09).
+  const menuItems: ActionSheetItem[] = [];
+  if (menuComment !== null && canDeleteComment(menuComment, post.authorUid, uid)) {
+    menuItems.push({
+      label: DELETE_COMMENT_LABEL,
+      icon: 'trash-outline',
+      isDestructive: true,
+      onPress: () => requestDelete(menuComment),
+    });
+  }
+  if (menuComment !== null && canReport(menuComment.authorUid, uid)) {
+    menuItems.push(
+      reportItem(commentReportTarget(menuComment, post, authorOf(menuComment).name)),
+    );
+  }
 
   return (
     <>
@@ -187,8 +195,14 @@ function PostDetail({
             accessibilityLabelOf={comment =>
               commentAccessibilityLabel(authorOf(comment).name, dateOf(comment), comment.text)
             }
+            reportFor={comment =>
+              canReport(comment.authorUid, uid)
+                ? reportItem(commentReportTarget(comment, post, authorOf(comment).name)).onPress
+                : undefined
+            }
             menuFor={comment =>
-              canDeleteComment(comment, post.authorUid, uid)
+              canDeleteComment(comment, post.authorUid, uid) ||
+              canReport(comment.authorUid, uid)
                 ? () => setMenuComment(comment)
                 : undefined
             }

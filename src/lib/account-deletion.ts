@@ -3,6 +3,7 @@ import { leaveOutcome, type MemberRecord } from './group-info';
 import { emailKey, peerUid } from './keys';
 import type { MyCommentRef } from './comments';
 import type { MyLikeRef } from './likes';
+import { buildMyReportsRemoval, type MyReportRef } from './reports';
 import type { WrittenScrapRef } from './scraps';
 
 export const DELETE_ACCOUNT_TITLE = 'Excluir conta';
@@ -46,6 +47,8 @@ export type AccountDeletionInput = {
   writtenComments?: readonly WrittenComment[];
   /** Donos dos perfis que visitei (`socialOut/me/visits`, STEP-SOC-08). */
   visitedOwnerUids?: readonly string[];
+  /** Denúncias que fiz (`socialOut/me/reports`, STEP-SOC-09): as cópias saem. */
+  myReports?: readonly MyReportRef[];
   /** `serverTimestamp()`: recebido de fora para a função continuar pura. */
   timestamp: object;
   /** `increment(delta)` do SDK; obrigatório quando há curtida ou comentário a desfazer. */
@@ -90,6 +93,9 @@ const OWN_NODES = [
   // STEP-SOC-08: a minha escolha e a minha lista de visitantes.
   'visitSettings',
   'visits',
+  // STEP-SOC-09 (Q-SOC-1 = C): as cópias das denúncias contra mim saem
+  // inteiras, sem ler; `reports/me` (tipo, motivo, data) fica.
+  'reportCopies',
 ] as const;
 
 /**
@@ -151,6 +157,8 @@ export function buildAccountDeletionUpdate(
       changes[`visits/${ownerUid}/${myUid}`] = null;
       changes[`socialOut/${myUid}/visits/${ownerUid}`] = null;
     });
+  // STEP-SOC-09: as cópias das denúncias que fiz; `reports/{a}/{id}` fica.
+  Object.assign(changes, buildMyReportsRemoval(myUid, input.myReports ?? []));
   changes[`deletedUsers/${myUid}`] = { deletedAt: timestamp };
   return changes;
 }

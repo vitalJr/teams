@@ -1,5 +1,6 @@
 // Tela Recados (STEP-SOC-02, FR-SOC-003, FR-SOC-004, design social §5):
-// campo no topo (não no meu perfil), itens, "…" só para dono e autor,
+// campo no topo (não no meu perfil), itens, "…" com "Apagar" para dono e
+// autor e "Denunciar" no recado de outra pessoa (STEP-SOC-09),
 // "Ver mais", tag "Novo" e os estados de acesso.
 import React, { act } from 'react';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
@@ -49,6 +50,15 @@ const mockRequestDelete = jest.fn();
 jest.mock('../src/hooks/useDeleteScrap', () => ({
   useDeleteScrap: () => mockRequestDelete,
 }));
+const mockOpenReport = jest.fn();
+jest.mock('../src/hooks/useReportItem', () => ({
+  useReportItem: () => (target: unknown) => ({
+    label: 'Denunciar',
+    icon: 'flag-outline',
+    isDestructive: true,
+    onPress: () => mockOpenReport(target),
+  }),
+}));
 let mockSheetProps: any = null;
 jest.mock('../src/components/ui/ActionSheet', () => ({
   ActionSheet: (props: any) => {
@@ -96,6 +106,14 @@ const sendButton = () =>
   findAll(node => node.props?.accessibilityRole === 'button' && textsOf(node).join('').includes('Envia'))[0];
 const menuButtons = () =>
   findAll(node => node.props?.accessibilityRole === 'button' && node.props?.accessibilityLabel === 'Mais opções');
+
+const itemsWithAction = (label: string) =>
+  findAll(
+    node =>
+      node.props?.accessible &&
+      typeof node.props?.onAccessibilityAction === 'function' &&
+      (node.props?.accessibilityActions ?? []).some((action: any) => action.name === label),
+  );
 
 async function renderScreen(ownerUid = 'ana', extra: Record<string, unknown> = {}) {
   await act(async () => {
@@ -192,14 +210,37 @@ describe('ScrapsScreen on a contact’s profile', () => {
     expect(rafaelLink).toHaveLength(0);
   });
 
-  it('should show "…" only on my own scrap when the profile is someone else’s', async () => {
+  it('should offer only "Apagar recado" on my own scrap when the profile is someone else’s', async () => {
     await renderScreen();
-    expect(menuButtons()).toHaveLength(1);
-    await act(async () => menuButtons()[0].props.onClick());
+    expect(menuButtons()).toHaveLength(3);
+    await act(async () => menuButtons()[2].props.onClick());
     expect(mockSheetProps.isVisible).toBe(true);
     expect(mockSheetProps.items.map((item: any) => item.label)).toEqual(['Apagar recado']);
     await act(async () => mockSheetProps.items[0].onPress());
     expect(mockRequestDelete).toHaveBeenCalledWith(fromMe);
+  });
+
+  it('should offer only "Denunciar" on a scrap of a third person (FR-SOC-015)', async () => {
+    await renderScreen();
+    await act(async () => menuButtons()[1].props.onClick());
+    expect(mockSheetProps.items.map((item: any) => item.label)).toEqual(['Denunciar']);
+    await act(async () => mockSheetProps.items[0].onPress());
+    expect(mockOpenReport).toHaveBeenCalledWith({
+      contentType: 'scrap',
+      authorUid: 'rafael',
+      authorName: 'Rafael Moura',
+      ownerUid: 'ana',
+      contentId: 's2',
+      text: 'texto s2',
+    });
+  });
+
+  it('should offer "Denunciar" in the accessibility actions only on scraps of other people', async () => {
+    await renderScreen();
+    const items = itemsWithAction('Denunciar');
+    expect(items).toHaveLength(2);
+    await act(async () => items[1].props.onAccessibilityAction({ nativeEvent: { actionName: 'Denunciar' } }));
+    expect(mockOpenReport).toHaveBeenCalledWith(expect.objectContaining({ contentId: 's2' }));
   });
 
   it('should load more with "Ver mais recados"', async () => {
@@ -235,6 +276,18 @@ describe('ScrapsScreen on my own profile ("Meus recados")', () => {
   it('should show "…" on every scrap, so I can delete any of them', async () => {
     await renderScreen('me');
     expect(menuButtons()).toHaveLength(3);
+  });
+
+  it('should offer "Apagar recado" and "Denunciar" on a scrap someone wrote to me', async () => {
+    await renderScreen('me');
+    await act(async () => menuButtons()[0].props.onClick());
+    expect(mockSheetProps.items.map((item: any) => item.label)).toEqual(['Apagar recado', 'Denunciar']);
+  });
+
+  it('should not offer "Denunciar" on my own scrap', async () => {
+    await renderScreen('me');
+    await act(async () => menuButtons()[2].props.onClick());
+    expect(mockSheetProps.items.map((item: any) => item.label)).toEqual(['Apagar recado']);
   });
 
   it('should tag a scrap that arrived live with "Novo" (BR-SOC-013)', async () => {

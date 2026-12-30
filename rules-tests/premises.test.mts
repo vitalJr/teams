@@ -1,4 +1,4 @@
-// Premissas da plataforma (data-model §10, rules-tests.md §0, rules-design §39.3): V1, V2, V3, V4, V5, V6 e V12.
+// Premissas da plataforma (data-model §10, rules-tests.md §0, rules-design §39.3): V1, V2, V3, V4, V5, V6, V12 e V15.
 // Testam o comportamento das Security Rules do RTDB, não as regras do app: usam
 // rules-tests/premises.rules.json num namespace separado do emulador, para não
 // interferir com database.rules.test.mts (que roda em paralelo no namespace padrão).
@@ -395,5 +395,20 @@ describe('V12: chave calculada a partir de newData/data (DM-15, rules-design §3
     await seed({ 'v12Keys/scrap_s1': true });
     await assertSucceeds(db('bob').ref('v12Pairs/bob/x').set({ type: 'scrap', id: 's1' }));
     await assertFails(db('bob').ref('v12Pairs/bob/x').set({ type: 'post', id: 's1' }));
+  });
+});
+
+describe('V15: comparação de strings de ~55 mil caracteres (cópia da prévia na denúncia, rules-design §39.3)', () => {
+  const PREVIEW = `data:image/jpeg;base64,${'A'.repeat(54616)}`;
+
+  it('should accept an exact copy of a string at the preview limit', async () => {
+    assert.equal(PREVIEW.length, 54639);
+    await seed({ 'v15Sources/p1': PREVIEW });
+    await assertSucceeds(db('bob').ref('v15Copies/p1').set(PREVIEW));
+  });
+
+  it('should deny a copy that differs only in the last character', async () => {
+    await seed({ 'v15Sources/p1': PREVIEW });
+    await assertFails(db('bob').ref('v15Copies/p1').set(`${PREVIEW.slice(0, -1)}B`));
   });
 });

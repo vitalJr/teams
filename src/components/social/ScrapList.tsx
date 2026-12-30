@@ -32,6 +32,8 @@ type ScrapListProps = {
   accessibilityLabelOf: (scrap: Scrap) => string;
   /** `undefined` = sem "…" neste recado. */
   menuFor: (scrap: Scrap) => (() => void) | undefined;
+  /** "Denunciar" no leitor de tela; `undefined` = conteúdo meu (SOC-09). */
+  reportFor?: (scrap: Scrap) => (() => void) | undefined;
   onPressAuthor: (scrap: Scrap, author: ScrapAuthorDisplay) => void;
   hasMore: boolean;
   isLoadingMore: boolean;
@@ -54,6 +56,7 @@ export function ScrapList({
   dateOf,
   accessibilityLabelOf,
   menuFor,
+  reportFor,
   onPressAuthor,
   hasMore,
   isLoadingMore,
@@ -128,6 +131,7 @@ export function ScrapList({
                     : undefined
                 }
                 onOpenMenu={menuFor(scrap)}
+                onReport={reportFor?.(scrap)}
               />
             </View>
           );
