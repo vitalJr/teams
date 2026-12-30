@@ -84,6 +84,8 @@ export type RootStackParamList = {
    * eu. `name`: o exibido no perfil de origem.
    */
   Photos: { ownerUid: string; name: string };
+  /** Meus visitantes recentes (STEP-SOC-08, A42): só com o compartilhamento ligado. */
+  Visitors: undefined;
   /**
    * Postagem com os comentários (STEP-SOC-06). `focusComposer`: aberta por
    * "Comentar", com o teclado aberto.

@@ -739,6 +739,46 @@ describe('collectMyData — testimonials (STEP-SOC-03, BR-SOC-015)', () => {
   });
 });
 
+describe('collectMyData — visits (STEP-SOC-08, BR-SOC-015)', () => {
+  it('should export the visit setting off and no visits by default', async () => {
+    const data = await collect();
+    expect(data.visits).toEqual({ shareVisits: false, made: [] });
+  });
+
+  it('should export my visit setting', async () => {
+    mockTree.visitSettings = { me: { shareVisits: true, updatedAt: 1 } };
+    const data = await collect();
+    expect(data.visits.shareVisits).toBe(true);
+  });
+
+  it('should export the visits I made by id, naming the profile as the app does, oldest first', async () => {
+    mockTree.socialOut = { me: { visits: { ana: true, zed: true, carla: true, gone: true, old: true } } };
+    mockTree.visits = {
+      ana: { me: { visitedAt: 9000 } },
+      zed: { me: { visitedAt: 5000 } },
+      carla: { me: { visitedAt: 6000 } },
+      gone: { me: { visitedAt: 7000 } },
+    };
+    const data = await collect();
+    expect(data.visits.made).toEqual([
+      { profile: 'Zed Copia', visitedAt: new Date(5000).toISOString() },
+      { profile: 'Perfil de outra pessoa', visitedAt: new Date(6000).toISOString() },
+      { profile: 'Usuário excluído', visitedAt: new Date(7000).toISOString() },
+      { profile: 'Ana Nova', visitedAt: new Date(9000).toISOString() },
+    ]);
+    expect(mockReads.map(read => read.path)).toEqual(
+      expect.arrayContaining(['visitSettings/me', 'socialOut/me/visits', 'visits/ana/me', 'visits/old/me']),
+    );
+  });
+
+  it('should never put a uid in the exported visits', async () => {
+    mockTree.socialOut = { me: { visits: { carla: true } } };
+    mockTree.visits = { carla: { me: { visitedAt: 6000 } } };
+    const data = await collect();
+    expect(JSON.stringify(data.visits)).not.toContain('carla');
+  });
+});
+
 describe('collectMyData — posts (STEP-SOC-04, BR-SOC-015)', () => {
   const PREVIEW = 'data:image/jpeg;base64,PREVIEW';
   const post = (createdAt: number, extra: Record<string, unknown> = {}) => ({

@@ -32,6 +32,7 @@ import { PublicProfileSchema } from '../profile/profile.schema';
 import { CommentSchema } from '../social/comments.schema';
 import { PostPreviewSchema, PostSchema } from '../social/posts.schema';
 import { ScrapSchema } from '../social/scraps.schema';
+import { parseVisitedAt } from '../social/visits.schema';
 import {
   parseApproved,
   parsePending,
@@ -279,6 +280,27 @@ export async function readWrittenComments(
     },
   );
   return comments.flat();
+}
+
+/**
+ * Visitas que fiz (`socialOut/me/visits`), cada uma por id: o visitante lê a
+ * própria sempre. Apagada = pular (STEP-SOC-08, BR-SOC-015).
+ */
+export async function readMadeVisits(
+  myUid: string,
+  ownerUids: readonly string[],
+): Promise<{ ownerUid: string; visitedAt: number }[]> {
+  const visits = await mapWithConcurrency(
+    ownerUids,
+    EXPORT_READS_IN_FLIGHT,
+    async ownerUid => {
+      const visitedAt = parseVisitedAt(
+        await readValueIfAllowed(`visits/${ownerUid}/${myUid}`),
+      );
+      return visitedAt === null ? [] : [{ ownerUid, visitedAt }];
+    },
+  );
+  return visits.flat();
 }
 
 /** Depoimento no arquivo: os campos comuns e a situação. */

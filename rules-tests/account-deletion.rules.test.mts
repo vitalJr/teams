@@ -150,6 +150,13 @@ async function seedAliceWorld(extraContacts = 0) {
     'feed/alice/p1': { authorUid: 'alice', createdAt: 1 },
     'feed/bob/p1': { authorUid: 'alice', createdAt: 1 },
     'socialRate/alice/post': { at: 1, id: 'p1' },
+    // STEP-SOC-08: Alice shares visits; Bob visited her (his entry stays, loose)
+    // and she visited Bob (her visit and entry go in the W30).
+    'visitSettings/alice': { shareVisits: true, updatedAt: 1 },
+    'visits/alice/bob': { visitedAt: 1 },
+    'socialOut/bob/visits/alice': true,
+    'visits/bob/alice': { visitedAt: 1 },
+    'socialOut/alice/visits/bob': true,
     [`chats/${G1}`]: { name: 'G1', createdAt: 1, createdBy: 'alice' },
     [`chatMembers/${G1}/alice`]: member('admin', 3, 'alice'),
     [`chatMembers/${G1}/bob`]: member('member', 1, 'bob'),
@@ -211,6 +218,10 @@ function w30(extraContacts = 0): Record<string, unknown> {
     'feed/alice': null,
     'likes/alice': null,
     'comments/alice': null,
+    'visitSettings/alice': null,
+    'visits/alice': null,
+    'visits/bob/alice': null,
+    'socialOut/alice/visits/bob': null,
     'contacts/bob/alice': null,
     'sentRequests/dave/alice': null,
     'contactRequests/carol/alice': null,
@@ -283,6 +294,7 @@ async function appW30(): Promise<Record<string, unknown>> {
     sentToUids: Object.keys(await childrenOf('sentRequests/alice')),
     chatIds,
     groups,
+    visitedOwnerUids: Object.keys(await childrenOf('socialOut/alice/visits')),
     timestamp: NOW,
   });
 }
@@ -383,11 +395,17 @@ describe('W30: the whole deletion', () => {
     'feed/alice',
     'likes/alice',
     'comments/alice',
+    'visitSettings/alice',
+    'visits/alice',
   ]) {
     it(`should deny the marker when ${ownList} is left behind`, async () => {
       await assertFails(deleteAlice(without(w30(), ownList)));
     });
   }
+
+  it('should deny the marker when a visit Alice made is left behind (STEP-SOC-08)', async () => {
+    await assertFails(deleteAlice(without(w30(), 'visits/bob/alice', 'socialOut/alice/visits/bob')));
+  });
 
   it('should deny the marker alone, without the clean-up', async () => {
     await assertFails(db('alice').ref('deletedUsers/alice').set({ deletedAt: NOW }));

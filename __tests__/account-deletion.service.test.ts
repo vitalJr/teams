@@ -195,6 +195,20 @@ describe('deleteMyAccount', () => {
     });
   });
 
+  it('should delete the visits I made, my visitors and my visit setting (STEP-SOC-08)', async () => {
+    mockData['socialOut/alice/visits'] = { bob: true };
+
+    await deleteMyAccount('secret');
+
+    expect(mockGet).toHaveBeenCalledWith('socialOut/alice/visits');
+    expect(writtenChanges()).toMatchObject({
+      'visits/bob/alice': null,
+      'socialOut/alice/visits/bob': null,
+      'visits/alice': null,
+      'visitSettings/alice': null,
+    });
+  });
+
   it('should undo my likes on others’ posts with the counter −1 and drop stale entries (STEP-SOC-05)', async () => {
     mockData['socialOut/alice/likes'] = {
       p1: { postAuthorUid: 'bob' },

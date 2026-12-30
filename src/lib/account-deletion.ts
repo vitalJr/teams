@@ -44,6 +44,8 @@ export type AccountDeletionInput = {
    * saem e descem o contador da postagem (−k por postagem).
    */
   writtenComments?: readonly WrittenComment[];
+  /** Donos dos perfis que visitei (`socialOut/me/visits`, STEP-SOC-08). */
+  visitedOwnerUids?: readonly string[];
   /** `serverTimestamp()`: recebido de fora para a função continuar pura. */
   timestamp: object;
   /** `increment(delta)` do SDK; obrigatório quando há curtida ou comentário a desfazer. */
@@ -85,6 +87,9 @@ const OWN_NODES = [
   'likes',
   // STEP-SOC-06: comentários nas minhas postagens.
   'comments',
+  // STEP-SOC-08: a minha escolha e a minha lista de visitantes.
+  'visitSettings',
+  'visits',
 ] as const;
 
 /**
@@ -139,6 +144,13 @@ export function buildAccountDeletionUpdate(
     Object.assign(changes, writtenLikeRemoval(like, input));
   });
   Object.assign(changes, writtenCommentsRemoval(input));
+  // STEP-SOC-08: o visitante sempre pode apagar a própria visita, sem ler antes.
+  (input.visitedOwnerUids ?? [])
+    .filter(ownerUid => ownerUid !== myUid)
+    .forEach(ownerUid => {
+      changes[`visits/${ownerUid}/${myUid}`] = null;
+      changes[`socialOut/${myUid}/visits/${ownerUid}`] = null;
+    });
   changes[`deletedUsers/${myUid}`] = { deletedAt: timestamp };
   return changes;
 }

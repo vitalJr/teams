@@ -11,6 +11,7 @@ import { useCurrentUser } from '../../hooks/useAuth';
 import { useBlockedUsers } from '../../hooks/useBlockedUsers';
 import { useMyProfile } from '../../hooks/useMyProfile';
 import { usePrivacySwitches } from '../../hooks/usePrivacySwitches';
+import { useVisitSharingSwitch } from '../../hooks/useVisitSharingSwitch';
 import { usePublicProfiles } from '../../hooks/usePublicProfiles';
 import { useSnackbar } from '../../hooks/useSnackbar';
 import { useThemedStyles } from '../../hooks/useTheme';
@@ -21,6 +22,7 @@ import {
 } from '../../lib/account-deletion';
 import { confirmDestructive } from '../../lib/confirm';
 import { toUserMessage } from '../../lib/errors';
+import { privacyFooterWithVisits, SHARE_VISITS_TITLE } from '../../lib/visits';
 import { signOut } from '../../modules/auth/auth.service';
 import type {
   HomeTabParamList,
@@ -40,9 +42,20 @@ export function AccountTab({
   const myPhoto = usePublicProfiles([uid]).get(uid)?.photo;
   const blockedUsers = useBlockedUsers();
   const privacy = usePrivacySwitches();
+  const visitSharing = useVisitSharingSwitch();
+  const hasPrivacyError =
+    privacy.status === 'error' || visitSharing.status === 'error';
   const showSnackbar = useSnackbar();
   const successMessage = returnedSuccessMessage(route.params);
   const openEditProfile = () => navigation.navigate('EditProfile');
+  const retryPrivacy = () => {
+    if (privacy.status === 'error') {
+      privacy.retry();
+    }
+    if (visitSharing.status === 'error') {
+      visitSharing.retry();
+    }
+  };
 
   // Aqui, e não nas telas de pilha, para o aviso ficar acima da tab bar.
   useEffect(() => {
@@ -84,13 +97,15 @@ export function AccountTab({
       <SettingsGroup
         label="Privacidade"
         footer={
-          privacy.status === 'error'
+          hasPrivacyError
             ? 'Não foi possível carregar suas preferências.'
-            : 'Se você desligar, também não verá essas informações dos seus contatos.'
+            : privacyFooterWithVisits(
+                'Se você desligar, também não verá essas informações dos seus contatos.',
+              )
         }
         footerAction={
-          privacy.status === 'error'
-            ? { title: 'Tentar de novo', onPress: privacy.retry }
+          hasPrivacyError
+            ? { title: 'Tentar de novo', onPress: retryPrivacy }
             : undefined
         }
       >
@@ -110,6 +125,15 @@ export function AccountTab({
           value={privacy.readReceipts.value}
           onValueChange={privacy.readReceipts.onValueChange}
           disabled={privacy.readReceipts.isDisabled}
+          hasDivider
+        />
+        <SettingsSwitchRow
+          icon="people-outline"
+          title={SHARE_VISITS_TITLE}
+          accessibilityLabel={SHARE_VISITS_TITLE}
+          value={visitSharing.value}
+          onValueChange={visitSharing.onValueChange}
+          disabled={visitSharing.isDisabled}
           hasDivider
         />
         <SettingsRow

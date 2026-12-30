@@ -1,6 +1,7 @@
 import { useNavigation } from '@react-navigation/native';
 import React, { useCallback, useLayoutEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useRecordVisit } from '../../hooks/useRecordVisit';
 import { useSocialProfile } from '../../hooks/useSocialProfile';
 import { useThemedStyles } from '../../hooks/useTheme';
 import type { ContactProfileDetails } from '../../lib/contact-profile';
@@ -102,6 +103,7 @@ function SocialContactProfile({
   onBlock,
 }: Omit<ContactProfileContentProps, 'isContact' | 'announcesChanges'>) {
   const socialProfile = useSocialProfile(uid);
+  useRecordVisit(uid);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   useContactMenuButton(useCallback(() => setIsMenuOpen(true), []));
 

@@ -98,6 +98,12 @@ export type ExportedWrittenScrap = { profile: string; sentAt: string; text: stri
  */
 export type ExportedWrittenComment = { post: string; sentAt: string; text: string };
 
+/** Visita que fiz (STEP-SOC-08, BR-SOC-015): o perfil como o app mostra, sem uid. */
+export type ExportedMadeVisit = { profile: string; visitedAt: string };
+
+/** Visitas no arquivo: a minha escolha e as que fiz (as recebidas não entram). */
+export type ExportedVisits = { shareVisits: boolean; made: ExportedMadeVisit[] };
+
 /** Postagem minha no arquivo (STEP-SOC-04, BR-SOC-015): com foto, só a prévia. */
 export type ExportedPost = {
   publishedAt: string;
@@ -224,6 +230,8 @@ export type DataExport = {
   posts: ExportedPost[];
   /** Comentários que escrevi (STEP-SOC-06, BR-SOC-015), mais antigo primeiro. */
   comments: ExportedWrittenComment[];
+  /** Visitas (STEP-SOC-08, BR-SOC-015): a configuração e as que fiz. */
+  visits: ExportedVisits;
   contacts: ExportedContact[];
   blockedUsers: ExportedBlock[];
   requests: {
