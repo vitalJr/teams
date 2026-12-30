@@ -1,7 +1,7 @@
 # Teams — índice de requisitos
 
-> Atualizado em 2026-12-28. Responsável: `business-analyst-senior`.
-> **Status (2026-12-28): fase 5 planejada.** Fases 1 a 4 e renovação de design (STEP-DSG-01 a 12) concluídas (`master` 37739fa, PR #79). Nova fase 5: [portfolio-and-ci](portfolio-and-ci/README.md) (STEP-QLT-01 e 02, P-01 e P-02, pronto para desenvolvimento) e depois a [área social](social/README.md) inspirada no Orkut (STEP-SOC-00 a 10). **Perguntas em aberto:** Q-SOC-2 (confirmar S-SOC-1 a 14; bloqueia o STEP-SOC-01) e Q-SOC-1 (bloqueia só o STEP-SOC-09). Propostas P-03 a P-10 não decididas ([proposals](proposals/2026-12-28-pos-fase-4.md)). STEP-REQ-02 cancelado em 2026-12-28. Limitações aceitas continuam registradas (por exemplo L-PRS-1, L-MSG-2, L-DEL-1 a 4).
+> Atualizado em 2026-12-30. Responsável: `business-analyst-senior`.
+> **Status (2026-12-30): fase 5 concluída.** STEP-QLT-01 e 02 (PRs #80, #81) e a [área social](social/README.md) (STEP-SOC-00 a 11) concluídos: STEP-SOC-09 no PR #95 (merge `ffb5723`, regras publicadas em `teams-fc3ac` em 2026-12-30); STEP-SOC-10 aprovado pelo dono em 2026-12-30, PR em preparação. Sem perguntas em aberto. Propostas P-03 a P-10 continuam não decididas ([proposals](proposals/2026-12-28-pos-fase-4.md)). Histórico (2026-12-28): fase 5 planejada. Fases 1 a 4 e renovação de design (STEP-DSG-01 a 12) concluídas (`master` 37739fa, PR #79). Nova fase 5: [portfolio-and-ci](portfolio-and-ci/README.md) (STEP-QLT-01 e 02, P-01 e P-02, pronto para desenvolvimento) e depois a [área social](social/README.md) inspirada no Orkut (STEP-SOC-00 a 10). **Perguntas em aberto:** Q-SOC-2 (confirmar S-SOC-1 a 14; bloqueia o STEP-SOC-01) e Q-SOC-1 (bloqueia só o STEP-SOC-09). Propostas P-03 a P-10 não decididas ([proposals](proposals/2026-12-28-pos-fase-4.md)). STEP-REQ-02 cancelado em 2026-12-28. Limitações aceitas continuam registradas (por exemplo L-PRS-1, L-MSG-2, L-DEL-1 a 4).
 
 ## 1. Contexto e restrições
 
@@ -65,7 +65,7 @@ A linha de base do comportamento atual está em [`current/`](current/README.md) 
 | 3 | novo (2026-12-18) | Seletor de emojis no chat, como no WhatsApp | [emoji-picker](emoji-picker/README.md) | **Cancelado** em 2026-12-18 (emojis já vêm do teclado do aparelho; achados em L-DLV-4) |
 | 4 | #1 | Exclusão de conta | [account-deletion](account-deletion/README.md) | **Concluído** em 2026-12-28: STEP-DEL-01 (PR #75, f5f9154), STEP-DEL-02 e 03 (PR #76, e42598e), STEP-DSG-11 (revisão visual); regras publicadas |
 | 5 | P-01, P-02 | README do portfólio e CI | [portfolio-and-ci](portfolio-and-ci/README.md) | Pronto para desenvolvimento (2026-12-28) |
-| 5 | novo (2026-12-28) | Área social inspirada no Orkut | [social](social/README.md) | Requisitos escritos; aguarda Q-SOC-2 (e Q-SOC-1 para o SOC-09) |
+| 5 | novo (2026-12-28) | Área social inspirada no Orkut | [social](social/README.md) | **Concluído** em 2026-12-30: STEP-SOC-00 a 09 e SOC-11 (PRs #83 a #95; SOC-09 no PR #95, merge `ffb5723`); STEP-SOC-10 aprovado pelo dono, PR em preparação |
 
 **Por que esta ordem:**
 - **Fase 1 — chat do dia a dia.** É o que mais aparece para quem avalia o portfólio. A estrutura de dados de grupos vem primeiro porque não lidas, presença e edição dependem da chave das conversas.
@@ -266,14 +266,14 @@ Pedidos do usuário em 2026-12-28: "o que tem para ser feito mais neste projeto 
 
 | Onda | Passos (paralelos dentro da onda) | Depende de | Dados (DM) | Bloqueado por |
 |---|---|---|---|---|
-| 20 | STEP-QLT-01 (README e as-is) · STEP-QLT-02 (CI) | fase 4 | — | — |
-| 21 | STEP-SOC-00 (modelo de dados DM-15 e direção visual; só documentos) | onda 20 | DM-15 (desenho) | Q-SOC-2 |
-| 22 | STEP-SOC-01 (perfil rico e perfil social) | SOC-00 | DM-15 | — |
-| 23 | STEP-SOC-02 (recados) · STEP-SOC-03 (depoimentos) · STEP-SOC-08 (visitantes) | SOC-01 | DM-15 | — |
-| 24 | STEP-SOC-04 (postagens, Novidades, aba nova) | SOC-01 | DM-15 | — |
-| 25 | STEP-SOC-05 (curtidas) · STEP-SOC-06 (comentários) · STEP-SOC-07 (Fotos) | SOC-04 | DM-15 (SOC-07 sem dado novo) | — |
-| 26 | STEP-SOC-09 (denúncia) | SOC-02, 03, 04, 06 | DM-15 | Q-SOC-1 |
-| 27 | STEP-SOC-10 (revisão visual final e README) | SOC-01 a 09 | — | — |
+| 20 | ~~STEP-QLT-01~~ (README e as-is) · ~~STEP-QLT-02~~ (CI) (concluídos, PRs #80, #81) | fase 4 | — | — |
+| 21 | ~~STEP-SOC-00~~ (modelo de dados DM-15 e direção visual; só documentos; concluído, PR #83) | onda 20 | DM-15 (desenho) | Q-SOC-2 |
+| 22 | ~~STEP-SOC-01~~ (perfil rico e perfil social; PR #84) | SOC-00 | DM-15 | — |
+| 23 | ~~STEP-SOC-02~~ (recados; PR #85) · ~~STEP-SOC-03~~ (depoimentos; PR #86) · ~~STEP-SOC-08~~ (visitantes; PR #93) | SOC-01 | DM-15 | — |
+| 24 | ~~STEP-SOC-04~~ (postagens, Novidades, aba nova; PR #87) · ~~STEP-SOC-11~~ (área social como tela inicial; PR #88) | SOC-01 | DM-15 | — |
+| 25 | ~~STEP-SOC-05~~ (curtidas; PR #89) · ~~STEP-SOC-06~~ (comentários; PR #90) · ~~STEP-SOC-07~~ (Fotos; PR #92) | SOC-04 | DM-15 (SOC-07 sem dado novo) | — |
+| 26 | ~~STEP-SOC-09~~ (denúncia; concluído em 2026-12-30, PR #95, merge `ffb5723`; regras publicadas em `teams-fc3ac`; teste do dono aprovado) | SOC-02, 03, 04, 06 | DM-15 | Q-SOC-1 |
+| 27 | STEP-SOC-10 (revisão visual final e README; implementado, 11 desvios R-SOC-1 a 11 corrigidos, teste do dono aprovado em 2026-12-30, PR em preparação) | SOC-01 a 09 | — | — |
 
 **Ordem sequencial recomendada:** QLT-01 → QLT-02 → SOC-00 → SOC-01 → SOC-02 → SOC-03 → SOC-04 → SOC-05 → SOC-06 → SOC-07 → SOC-08 → SOC-09 → SOC-10. Motivo: CI antes da maior mudança de regras desde a fase 3; perfil como base; textos antes de fotos; feed e fotos (cota) antes do que se apoia neles; visitas e denúncia, mais sensíveis, no fim.
 
@@ -343,6 +343,8 @@ Situação em 2026-12-27: onda 16 concluída e STEP-GRP-03 aprovado. Revisão do
 **2026-12-28:** STEP-REQ-02 cancelado pelo usuário.
 
 **Fase 5 (2026-12-28):** abertas **Q-SOC-1** (denúncias na exclusão de conta; bloqueia só o STEP-SOC-09) e **Q-SOC-2** (confirmar S-SOC-1 a 14; bloqueia o STEP-SOC-01) em [social §15](social/README.md#15-perguntas-em-aberto). STEP-QLT-01 e 02 sem perguntas. P-03 a P-10 aguardam decisão do usuário (não bloqueiam nada).
+
+**Fase 5 (2026-12-30):** Q-SOC-1 a Q-SOC-11 respondidas; fase 5 concluída (STEP-SOC-10 com PR em preparação). P-03 a P-10 continuam não decididas.
 
 ## 8. Suposições (todas confirmadas em 2026-12-10, Q16 = A)
 
@@ -461,3 +463,4 @@ Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora d
 | 2026-12-28 | **STEP-DSG-12 concluído; STEP-REQ-02 cancelado (DSG, REQ)** | PR #78 mergeado (`master` f32555b): STEP-DSG-12 e a renovação de design concluídos. Decisão do usuário sobre o STEP-REQ-02: "não vou fazer essas alterações", "poe cancelar nos requistos". Cancelados FR-REQ-006, BR-REQ-005, BR-REQ-007, BR-REQ-009 e `declinedRequests` ([contact-requests](contact-requests/README.md)). Nada resta a fazer nos requisitos. |
 | 2026-12-28 | **Propostas pós-fase 4 (P-01 a P-10)** | Pedido do usuário: "o que tem para ser feito mais neste projeto do que foi planejado". Propostas em [proposals/2026-12-28-pos-fase-4.md](proposals/2026-12-28-pos-fase-4.md). Aprovadas P-01 e P-02 (13A), README em inglês; P-03 a P-10 não decididas. Criado [portfolio-and-ci](portfolio-and-ci/README.md) (STEP-QLT-01 e 02). |
 | 2026-12-28 | **Fase 5 — área social inspirada no Orkut (SOC)** | Respostas do usuário: "1A 2A 3A 4A 5B 6A 7A 8A 9B 10A 12A 13A 14A", "6 limite por pessoa 50 fotos.", "11A". Só contatos; perfil + Novidades; sem comunidades, avaliações e fã; visitantes opt-in e recíprocos; 1 foto por postagem e 50 por pessoa; álbum automático; não contato com nome e iniciais; denúncia que esconde, bloqueia e grava para o console; exclusão apaga todo o conteúdo social; 1 depoimento por autor com nova aprovação ao editar; curtidas só em postagens; README e CI antes; aba nova. Criado [social](social/README.md) (FR-SOC-001 a 017, BR-SOC-001 a 016, STEP-SOC-00 a 10) e a §4.6 (ondas 20 a 27). Abertas Q-SOC-1 e Q-SOC-2. |
+| 2026-12-30 | **STEP-SOC-09 concluído; STEP-SOC-10 implementado; fase 5 concluída (SOC)** | STEP-SOC-09: PR #95 mergeado (merge `ffb5723`), regras publicadas em `teams-fc3ac` em 2026-12-30, teste do dono aprovado. STEP-SOC-10: revisão do UI com 11 desvios (R-SOC-1 a 11), todos corrigidos (R-SOC-5 = A, escopo = A; "fazer o recomendado"); README atualizado; sem mudança de regras; teste do dono aprovado ("ja testei pode abrir o PR"); PR em preparação. Área social e fase 5 concluídas; P-03 a P-10 não decididas. |

@@ -1,6 +1,7 @@
 // Curtidas na tela (STEP-SOC-05, FR-SOC-010, design social SOC-05 e §10):
 // botão "Curtir", rodapé do cartão e a tela "Curtidas".
 import React, { act } from 'react';
+import { StyleSheet } from 'react-native';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import { LikeButton } from '../src/components/social/LikeButton';
 import { PostLikesFooter } from '../src/components/social/PostLikesFooter';
@@ -12,6 +13,9 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 let mockView: LikesListView = { status: 'loading' };
+let mockIsOffline = false;
+jest.mock('../src/hooks/useConnection', () => ({ useIsOffline: () => mockIsOffline }));
+jest.mock('../src/hooks/useReduceMotion', () => ({ useReduceMotion: () => true }));
 jest.mock('../src/hooks/useLikesList', () => ({ useLikesList: () => mockView }));
 jest.mock('../src/hooks/useAuthorDisplay', () => ({
   useAuthorDisplay: () => (item: { authorUid: string; authorName: string }) =>
@@ -32,9 +36,18 @@ const pressableLabeled = (label: string) =>
 const iconNames = () =>
   findAll(node => node.type === 'Ionicons').map(node => node.props.name as string);
 
+const offlineBannerIsShown = () =>
+  (root.container.queryAll(
+    (node: any) =>
+      node.props?.accessibilityElementsHidden !== undefined &&
+      textsOf(node).join('').includes('Sem conexão. Tentando reconectar'),
+  ) as any[])[0]?.props.accessibilityElementsHidden === false;
+
 beforeEach(() => {
   root = createRoot();
   mockView = { status: 'loading' };
+
+  mockIsOffline = false;
 });
 
 afterEach(() => {
@@ -81,6 +94,15 @@ describe('PostLikesFooter', () => {
     expect(shownTexts()).toContain('Curtir');
   });
 
+  it('should give the likes count a 48 tall touch area without hitSlop (R-SOC-5)', async () => {
+    await renderFooter(12);
+
+    const countButton = pressableLabeled('12 curtidas, ver quem curtiu');
+    const style = StyleSheet.flatten(countButton.props.style);
+    expect(style.minHeight).toBe(48);
+    expect(countButton.props.hitSlop).toBeUndefined();
+  });
+
   it('should show "1 curtida" in the singular', async () => {
     await renderFooter(1);
 
@@ -110,6 +132,22 @@ describe('PostLikesScreen', () => {
         />,
       ),
     );
+
+  it('should show the "Sem conexão" banner above the list when offline (R-SOC-2)', async () => {
+    mockIsOffline = true;
+    mockView = { status: 'ready', likes: [{ uid: 'bob', authorName: 'Bob', createdAt: 1 }] };
+    await renderScreen();
+
+    expect(offlineBannerIsShown()).toBe(true);
+    expect(shownTexts()).toContain('Bob Lima');
+  });
+
+  it('should keep the "Sem conexão" banner hidden when online', async () => {
+    mockView = { status: 'ready', likes: [] };
+    await renderScreen();
+
+    expect(offlineBannerIsShown()).toBe(false);
+  });
 
   it('should show the error with retry', async () => {
     const retry = jest.fn();

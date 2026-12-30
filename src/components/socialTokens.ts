@@ -28,4 +28,10 @@ export const social = {
   },
   /** Ponto do avatar "Meu perfil" (depoimentos pendentes): diâmetro e borda `surface`. */
   avatarDot: { size: 10, borderWidth: 2 },
+  /** Linha da citação do depoimento (borda esquerda `primary`). */
+  quoteBorderWidth: 3,
+  /** Contador de caracteres aparece a partir desta fração do limite (perfil rico: sempre). */
+  counterFrom: 0.9,
+  /** Item novo com a tela aberta: pílula "{n} novos …" a esta distância do composer. */
+  live: { pillOffset: spacing.ms },
 } as const;

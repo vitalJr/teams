@@ -15,6 +15,9 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('../src/hooks/useNow', () => ({
   useNow: () => new Date(2026, 11, 30, 12).getTime(),
 }));
+let mockIsOffline = false;
+jest.mock('../src/hooks/useConnection', () => ({ useIsOffline: () => mockIsOffline }));
+jest.mock('../src/hooks/useReduceMotion', () => ({ useReduceMotion: () => true }));
 let mockView: RecentVisitorsView = { status: 'hidden' };
 jest.mock('../src/hooks/useRecentVisitors', () => ({
   useRecentVisitors: () => mockView,
@@ -46,10 +49,19 @@ const buttonWithText = (text: string) =>
       textsOf(node).join('').includes(text),
   ) as any[])[0];
 
+const offlineBannerIsShown = () =>
+  (root.container.queryAll(
+    (node: any) =>
+      node.props?.accessibilityElementsHidden !== undefined &&
+      textsOf(node).join('').includes('Sem conexão. Tentando reconectar'),
+  ) as any[])[0]?.props.accessibilityElementsHidden === false;
+
 beforeEach(() => {
   root = createRoot();
   jest.clearAllMocks();
   mockView = { status: 'hidden' };
+
+  mockIsOffline = false;
 });
 
 afterEach(() => {
@@ -109,6 +121,20 @@ describe('VisitorsScreen', () => {
       );
     });
   };
+
+  it('should show the "Sem conexão" banner above the list when offline (R-SOC-2)', async () => {
+    mockIsOffline = true;
+    mockView = { status: 'ready', visitors: FOUR_VISITORS };
+    await renderScreen();
+    expect(offlineBannerIsShown()).toBe(true);
+    expect(shownTexts()).toContain('Elisa Martins');
+  });
+
+  it('should keep the "Sem conexão" banner hidden when online', async () => {
+    mockView = { status: 'ready', visitors: FOUR_VISITORS };
+    await renderScreen();
+    expect(offlineBannerIsShown()).toBe(false);
+  });
 
   it('should list the visits with date and time and the 20 / 30 days footer', async () => {
     mockView = { status: 'ready', visitors: FOUR_VISITORS };

@@ -1,6 +1,6 @@
 # Prosa (teams)
 
-**A real-time chat app for iOS and Android, with 1:1 and group conversations, built with React Native, Expo, TypeScript and Firebase.**
+**A social app for iOS and Android, with an Orkut-inspired social area for your contacts and real-time 1:1 and group chats, built with React Native, Expo, TypeScript and Firebase.**
 
 ![React Native](https://img.shields.io/badge/React_Native-0.88-61DAFB?logo=react&logoColor=white)
 ![Expo](https://img.shields.io/badge/Expo-SDK_58-000020?logo=expo&logoColor=white)
@@ -11,7 +11,7 @@
 
 ## Overview
 
-Prosa is a messaging app inspired by Microsoft Teams. You create an account, send a contact request to someone by e-mail and, once they accept, you can chat with them in real time, one to one or in groups, with text and compressed images. The app's interface is in Portuguese.
+Prosa started as a messaging app inspired by Microsoft Teams and grew into a small social network inspired by the old Orkut. You create an account, send a contact request to someone by e-mail and, once they accept, you see each other's social profile, scraps, testimonials and posts, and you can chat in real time, one to one or in groups, with text and compressed images. The app opens on **Novidades** (news), the social feed; your conversations are one tap away. The app's interface is in Portuguese.
 
 It is a portfolio project with deliberate constraints:
 
@@ -26,12 +26,25 @@ Because there is no server, every business rule that protects another user's dat
 - Sign up, log in, password reset and sign out (with confirmation).
 - E-mail verification with an in-app reminder. Passwords need at least 8 characters.
 - Change your password from the **Conta** (account) tab.
-- **Delete your account:** you confirm with your current password, and one atomic write removes your data. Other users then see "Usuário excluído" (deleted user) in place of your name.
-- **"Baixar meus dados" (download my data):** exports your profile, contacts, blocked users, requests and the messages you can see to a `.json` file that is created on your device and shared through the system share sheet.
+- **Delete your account:** you confirm with your current password, and one atomic write removes your data, including all your social content: your social profile, posts and photos with their likes and comments, the scraps and testimonials you received, the scraps, testimonials, comments, likes and visits you left on other people's profiles and posts (counters are adjusted), and your visitor list. Other users then see "Usuário excluído" (deleted user) in place of your name.
+- **"Baixar meus dados" (download my data):** exports your profile, contacts, blocked users, requests, the messages you can see and your social content (social profile, your posts with their like and comment counts, scraps and testimonials you received and wrote, your comments, your visit setting and the visits you made) to a `.json` file that is created on your device and shared through the system share sheet.
 
 ### Profile
 - Display name and a compact profile photo. Accounts without a profile see a "Complete your profile" screen.
 - Profiles are visible only to your contacts and to people in a pending request with you.
+
+### Social area (home screen)
+Everything in the social area is visible to your contacts only. Blocked users and deleted accounts see nothing.
+- **Novidades (news):** the first tab and the screen the app opens on. It shows your posts and your contacts' posts, newest first, with a "What's new?" prompt to post. A "Novas postagens" (new posts) pill appears when contacts post, so the list never jumps while you read. The header has "New post", your profile (with a dot for pending testimonials) and the **conversations icon** with the number of conversations with unread messages.
+- **Rich social profile:** a profile page with "Sobre mim" (about me), "Humor" (mood) and "Interesses" (interests), plus cards for recent visitors, scraps, testimonials, photos and posts.
+- **Scraps (recados):** public notes that contacts write on your profile, newest first. You can delete any scrap on your profile; authors can delete their own.
+- **Testimonials (depoimentos):** a contact writes about you, and it appears on your profile only after you approve it. Editing an approved testimonial sends it back for approval.
+- **Posts:** text and/or one photo (compressed on the device), on your profile and in your contacts' feed. Posts are not edited, only deleted.
+- **Likes and comments:** one like per person per post, with a list of who liked it, and short comments in the post screen. New scraps, testimonials and comments show up live while the screen is open.
+- **Automatic photo album:** the "Fotos" section collects the photos of your posts (up to 50 posts with a photo per person).
+- **Recent visitors (opt-in):** off by default. When you and a contact both turn on "Compartilhar minhas visitas" (share my visits), you see who opened your profile in the last 30 days. Turning it off deletes your visits and your visitor list.
+- **Report and block:** report a scrap, testimonial, post or comment from someone else. The report blocks the author and keeps a copy of the content for review by the project owner in the Firebase console.
+- **In-app notices** for a new scrap, a testimonial waiting for approval and a new comment on your post.
 
 ### Contacts and blocking
 - Send contact requests by e-mail. Received and sent requests have their own tab (**Pedidos**).
@@ -54,7 +67,8 @@ Because there is no server, every business rule that protects another user's dat
 - Privacy settings to hide your online status and your read receipts. Both settings work both ways: if you hide yours, you don't see other people's.
 
 ### Conversations
-- Unread counters per conversation and badges on the tabs.
+- The conversation list opens from the conversations icon on Novidades, with "Back" to the feed. The tab bar is Novidades, Contatos (contacts), Pedidos (requests) and Conta (account).
+- Unread counters per conversation, the number of conversations with unread messages on the conversations icon, and badges on the tabs.
 - Search that filters conversations and contacts as you type.
 - Archive and unarchive conversations (with undo) in a separate **Arquivadas** (archived) list.
 - Clear a conversation's history for yourself.
@@ -89,10 +103,10 @@ src/
   config/        # single Firebase initialization and client config
   lib/           # pure utilities with no business rules (keys, errors, dates, validation, listeners)
   modules/       # services and Zod schemas per domain
-    account/  auth/  chat/  connection/  contacts/  export/  groups/  notices/  presence/  profile/  users/
+    account/  auth/  chat/  connection/  contacts/  export/  groups/  notices/  presence/  profile/  social/  users/
   hooks/         # session (AuthProvider), real-time subscriptions, async actions
   navigation/    # typed routes, root navigator, global watchers (presence, in-app notices)
-  screens/       # screens grouped by area (auth, home tabs, chat, groups, contacts, account)
+  screens/       # screens grouped by area (auth, home tabs, social, chat, groups, contacts, account)
   components/    # shared UI, theme tokens (light/dark)
 database.rules.json   # Realtime Database Security Rules
 rules-tests/          # Security Rules tests (Firebase Emulator)
@@ -116,6 +130,7 @@ Top-level paths:
 | Contacts | `contactRequests`, `sentRequests`, `contacts`, `blocks` |
 | Conversations | `conversations` (per-user list and unread count), `chats` and `chatMembers` (groups), `messages`, `attachments` (full-size images), `hiddenMessages` ("delete for me") |
 | Real-time status | `presence`, `typing`, `chatReads` (read receipts), `privacySettings` |
+| Social area | `socialProfiles`, `scraps`, `testimonialsPending`, `testimonialsApproved`, `posts`, `postPhotos`, `postPreviews`, `photoCounts`, `feed` (one entry per reader), `likes`, `comments`, `visitSettings`, `visits`, `reports` and `reportCopies`, `socialOut` (index of what you wrote) and `socialRate` (minimum intervals between scraps, posts and comments) |
 
 Timestamps are always set by the server. The full model, with keys, write sets, rules design and retention, is in [`docs/data-model/`](docs/data-model/README.md).
 
@@ -125,6 +140,7 @@ Timestamps are always set by the server. The full model, with keys, write sets, 
 - **Rules tests** in [`rules-tests/`](rules-tests/) cover allowed cases and abuse cases. They run on the Firebase Emulator with the `demo-teams` project, so they never touch the real project.
 - **Unit tests** (Jest) in [`__tests__/`](__tests__/) cover services, hooks, schemas and utilities.
 - **Strict TypeScript** and **ESLint** (`@react-native` config).
+- **Continuous integration:** GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs typecheck, lint, unit tests and the Security Rules tests on every pull request to `master`.
 
 ## Getting started
 
@@ -179,10 +195,7 @@ The documents are written in Portuguese.
 - [x] **Phase 3, advanced features:** group chats, images, edit and delete messages, archiving and clearing conversations, presence, typing indicator, read receipts and in-app notifications.
 - [x] **Phase 4, account deletion:** delete your account and "Baixar meus dados" (download my data).
 - [x] Design refresh: design system with light and dark themes across all screens.
-
-**Next (phase 5)**
-- [ ] Portfolio and CI: this README, and GitHub Actions running the four quality checks on every pull request.
-- [ ] Social area inspired by the old Orkut, visible to contacts only: a social profile page with "about me", scraps (public notes on a profile), testimonials that the owner approves, recent visitors, and posts with a photo that contacts can like and comment on, in a "news" feed. It will run on the same zero-cost stack.
+- [x] **Phase 5, portfolio, CI and social area:** this README, GitHub Actions running the four quality checks on every pull request, and the Orkut-inspired social area (rich profile, scraps, testimonials, posts with a photo, likes, comments, photo album, recent visitors, report and block), now the app's home screen, on the same zero-cost stack.
 
 ## Author
 

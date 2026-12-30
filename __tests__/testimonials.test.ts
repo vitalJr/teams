@@ -13,7 +13,6 @@ import {
   sortApproved,
   sortPending,
   testimonialAccessibilityLabel,
-  testimonialCounterText,
   withoutHiddenAuthors,
   type ApprovedTestimonial,
   type PendingTestimonial,
@@ -160,12 +159,6 @@ describe('form helpers', () => {
     expect(canSendTestimonial('')).toBe(false);
     expect(canSendTestimonial('   ')).toBe(false);
     expect(canSendTestimonial(' oi ')).toBe(true);
-  });
-
-  it('should show the counter only from 90% of the 1000 limit', () => {
-    expect(testimonialCounterText('a'.repeat(899))).toBeNull();
-    expect(testimonialCounterText('a'.repeat(900))).toBe('900/1000');
-    expect(testimonialCounterText('a'.repeat(1000))).toBe('1000/1000');
   });
 });
 

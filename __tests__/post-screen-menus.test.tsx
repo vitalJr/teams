@@ -12,7 +12,10 @@ jest.mock('@react-navigation/elements', () => ({ useHeaderHeight: () => 0 }));
 jest.mock('../src/hooks/useAuth', () => ({ useCurrentUser: () => ({ uid: 'me' }) }));
 jest.mock('../src/hooks/useConnection', () => ({ useIsOffline: () => false }));
 jest.mock('../src/hooks/useNow', () => ({ useNow: () => 1 }));
-jest.mock('../src/hooks/useDeletedUsers', () => ({ useDeletedUser: () => false }));
+jest.mock('../src/hooks/useDeletedUsers', () => ({
+  useDeletedUser: () => false,
+  useWasDeletedWhileOpen: () => false,
+}));
 jest.mock('../src/hooks/useContacts', () => ({
   useContacts: () => ({ status: 'ready', data: [{ id: 'ana', name: 'ana', email: '', createdAt: 1 }] }),
 }));

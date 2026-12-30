@@ -43,10 +43,10 @@ export function MyProfileScreen({ navigation }: RootScreenProps<'MyProfile'>) {
         onFill={openEditProfile}
         sections={
           <>
+            <VisitorsCard />
             <ScrapsCard ownerUid={uid} ownerName={name} isOwn />
             <TestimonialsCard ownerUid={uid} ownerName={name} isOwn />
             <PhotosCard ownerUid={uid} ownerName={name} />
-            <VisitorsCard />
           </>
         }
         action={

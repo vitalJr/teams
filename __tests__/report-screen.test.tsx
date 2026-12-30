@@ -7,6 +7,12 @@ import type { ReportTarget } from '../src/lib/reports';
 import { ReportScreen } from '../src/screens/social/ReportScreen';
 
 jest.mock('@expo/vector-icons/Ionicons', () => 'Ionicons');
+let mockPreventRemove: { isPrevented: boolean; onRemove: (event: any) => void } | null = null;
+jest.mock('@react-navigation/native', () => ({
+  usePreventRemove: (isPrevented: boolean, onRemove: (event: any) => void) => {
+    mockPreventRemove = { isPrevented, onRemove };
+  },
+}));
 jest.mock('@react-navigation/elements', () => ({ useHeaderHeight: () => 0 }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -202,6 +208,20 @@ it('should show the Snackbar above the tab bar when it came from Novidades', asy
   await press(radio('Spam'));
   await press(submitButton());
   expect(mockShowSnackbar).toHaveBeenCalledWith(expect.objectContaining({ isAboveTabBar: true }));
+});
+
+it('should block closing by back button or gesture while sending (R-SOC-6)', async () => {
+  mockSendReport.mockReturnValue(new Promise(() => undefined));
+  await renderScreen();
+  expect(mockPreventRemove?.isPrevented).toBe(false);
+  expect(setOptions.mock.calls.at(-1)?.[0].gestureEnabled).toBe(true);
+
+  await press(radio('Spam'));
+  await press(submitButton());
+
+  expect(mockPreventRemove?.isPrevented).toBe(true);
+  expect(setOptions.mock.calls.at(-1)?.[0].gestureEnabled).toBe(false);
+  expect(goBack).not.toHaveBeenCalled();
 });
 
 it('should keep the screen open with the message when there is no connection', async () => {

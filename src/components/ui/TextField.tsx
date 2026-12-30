@@ -37,10 +37,12 @@ export type TextFieldProps = Omit<TextInputProps, 'style'> & {
   /** Elemento à direita, dentro do campo (ex.: mostrar senha). */
   trailing?: ReactNode;
   /**
-   * Contador "n/limite" sempre visível abaixo do campo, à direita (perfil
-   * rico, design social §4). Usa `value` e `maxLength`.
+   * Contador "n/limite" abaixo do campo, à direita (design social §4). Usa
+   * `value` e `maxLength`.
    */
   showsCounter?: boolean;
+  /** Fração do limite a partir da qual o contador aparece (padrão: sempre). */
+  counterFrom?: number;
   /** Linhas visíveis de um campo `multiline` (padrão: 1). */
   visibleLines?: number;
   ref?: Ref<TextFieldRef>;
@@ -57,6 +59,7 @@ export function TextField({
   leadingIcon,
   trailing,
   showsCounter = false,
+  counterFrom = 0,
   visibleLines = 1,
   editable = true,
   onFocus,
@@ -68,7 +71,12 @@ export function TextField({
   const { colors } = useTheme();
   const [isFocused, setIsFocused] = useState(false);
   const hasError = Boolean(errorText);
-  const counter = counterOf(showsCounter, inputProps.value, inputProps.maxLength);
+  const counter = counterOf(
+    showsCounter,
+    counterFrom,
+    inputProps.value,
+    inputProps.maxLength,
+  );
   const linesStyle =
     visibleLines > 1
       ? {
@@ -150,6 +158,7 @@ export function TextField({
 /** "n/limite"; no limite fica `onSurface` semibold, sem ser erro (design social §4). */
 function counterOf(
   showsCounter: boolean,
+  counterFrom: number,
   value: string | undefined,
   maxLength: number | undefined,
 ): { text: string; isAtLimit: boolean } | null {
@@ -157,6 +166,9 @@ function counterOf(
     return null;
   }
   const length = (value ?? '').length;
+  if (length < maxLength * counterFrom) {
+    return null;
+  }
   return { text: `${length}/${maxLength}`, isAtLimit: length >= maxLength };
 }
 

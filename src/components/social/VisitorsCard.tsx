@@ -64,12 +64,14 @@ export function VisitorsCard() {
             </View>
           );
         })}
-        <Button
-          title={SEE_ALL_VISITORS_LABEL}
-          variant="text"
-          size="sm"
-          onPress={() => navigation.navigate('Visitors')}
-        />
+        <View style={styles.actions}>
+          <Button
+            title={SEE_ALL_VISITORS_LABEL}
+            variant="text"
+            size="sm"
+            onPress={() => navigation.navigate('Visitors')}
+          />
+        </View>
       </>
     );
   }
@@ -85,6 +87,14 @@ const createStyles = (c: ColorTokens) =>
   StyleSheet.create({
     empty: { ...typography.bodySmall, color: c.onSurfaceVariant },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    name: { ...typography.body, color: c.onSurface, flex: 1 },
-    date: { ...typography.bodySmall, color: c.onSurfaceVariant },
+    name: { ...typography.labelSmall, color: c.onSurface, flex: 1 },
+    date: { ...typography.caption, color: c.onSurfaceVariant },
+    // "Ver todos" à direita, como em Recados e Depoimentos (R-SOC-9).
+    actions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      gap: spacing.sm,
+    },
   });

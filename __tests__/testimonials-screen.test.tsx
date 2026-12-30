@@ -31,6 +31,7 @@ jest.mock('../src/hooks/useContacts', () => ({
 let mockIsOwnerDeleted = false;
 jest.mock('../src/hooks/useDeletedUsers', () => ({
   useDeletedUser: () => mockIsOwnerDeleted,
+  useWasDeletedWhileOpen: () => false,
 }));
 jest.mock('../src/hooks/usePublicProfiles', () => ({
   usePublicProfiles: () =>

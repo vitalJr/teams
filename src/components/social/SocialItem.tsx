@@ -2,6 +2,7 @@ import React, { useEffect, useRef, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { useThemedStyles } from '../../hooks/useTheme';
+import { social } from '../socialTokens';
 import { motion, sizes, spacing, typography, type ColorTokens } from '../theme';
 import { Avatar, IconButton } from '../ui';
 import { StatusTag } from './StatusTag';
@@ -175,7 +176,7 @@ const createStyles = (c: ColorTokens) =>
     date: { ...typography.caption, color: c.onSurfaceVariant },
     text: { ...typography.body, color: c.onSurface },
     quote: {
-      borderLeftWidth: QUOTE_BORDER_WIDTH,
+      borderLeftWidth: social.quoteBorderWidth,
       borderLeftColor: c.primary,
       paddingLeft: spacing.ms,
       marginTop: spacing.xs,
@@ -191,6 +192,3 @@ const createStyles = (c: ColorTokens) =>
       paddingBottom: spacing.ms,
     },
   });
-
-/** Linha da citação do depoimento (tokens `quoteBorderWidth`). */
-const QUOTE_BORDER_WIDTH = 3;
