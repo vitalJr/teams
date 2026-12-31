@@ -1,8 +1,11 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
-import { useThemedStyles } from '../../hooks/useTheme';
+import { useTheme, useThemedStyles } from '../../hooks/useTheme';
+import { withMutedSuffix } from '../../lib/mute';
 import {
+  iconSize,
   maxFontScale,
   motion,
   sizes,
@@ -35,13 +38,20 @@ type ChatHeaderTitleProps = {
    * e sem toque; o rótulo é só o nome.
    */
   isDeleted?: boolean;
+  /** Silenciada (FR-MUT-001): sino depois do nome e ", silenciada" no rótulo. */
+  isMuted?: boolean;
 };
 
 /** Título do chat: avatar + nome em 1 linha e, se houver, o subtítulo (o texto completo vai no rótulo acessível). */
 export function ChatHeaderTitle(props: ChatHeaderTitleProps) {
   const { isDeleted = false } = props;
   return isDeleted ? (
-    <HeaderTitleContent name={props.name} uid={props.uid} isDeleted />
+    <HeaderTitleContent
+      name={props.name}
+      uid={props.uid}
+      isDeleted
+      isMuted={props.isMuted}
+    />
   ) : (
     <HeaderTitleContent {...props} />
   );
@@ -57,16 +67,20 @@ function HeaderTitleContent({
   accessibilityHint = OPEN_PROFILE_HINT,
   typingText,
   isDeleted = false,
+  isMuted = false,
 }: ChatHeaderTitleProps) {
   const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
   const isTyping = typingText !== undefined;
   const hasSubtitle = subtitle !== undefined || isTyping;
   // O cabeçalho nativo tem altura fixa: duas linhas só cabem até 1,15× (D37).
   const fontScaleLimit = hasSubtitle ? maxFontScale.header : undefined;
   const spokenSubtitle = isTyping ? typingSpokenText(typingText) : subtitle;
-  const label =
+  const label = withMutedSuffix(
     accessibilityLabel ??
-    (spokenSubtitle === undefined ? name : `${name}, ${spokenSubtitle}`);
+      (spokenSubtitle === undefined ? name : `${name}, ${spokenSubtitle}`),
+    isMuted,
+  );
   const content = (
     <>
       <Avatar
@@ -77,13 +91,24 @@ function HeaderTitleContent({
         isDeleted={isDeleted}
       />
       <View style={styles.texts}>
-        <Text
-          numberOfLines={1}
-          maxFontSizeMultiplier={fontScaleLimit}
-          style={styles.name}
-        >
-          {name}
-        </Text>
+        <View style={styles.nameLine}>
+          <Text
+            numberOfLines={1}
+            maxFontSizeMultiplier={fontScaleLimit}
+            style={styles.name}
+          >
+            {name}
+          </Text>
+          {isMuted && (
+            <Ionicons
+              testID="muted-mark"
+              accessible={false}
+              name="notifications-off"
+              size={iconSize.sm}
+              color={colors.onSurfaceVariant}
+            />
+          )}
+        </View>
         {isTyping ? (
           <Text
             numberOfLines={1}
@@ -175,7 +200,9 @@ const createStyles = (c: ColorTokens) =>
     pressable: { minHeight: sizes.touchTarget },
     pressed: { opacity: stateOpacity.pressed },
     texts: { flexShrink: 1 },
-    name: { ...typography.title, color: c.onSurface },
+    // O nome corta com "…" antes de o sino sair da linha.
+    nameLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    name: { ...typography.title, color: c.onSurface, flexShrink: 1 },
     subtitle: { ...typography.caption, color: c.onSurfaceVariant },
     typing: { ...typography.caption, color: c.primary },
   });

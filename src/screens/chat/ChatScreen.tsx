@@ -37,6 +37,7 @@ import { useContactPrivacySettings } from '../../hooks/useContactPrivacySettings
 import { useChatMessages } from '../../hooks/useChatMessages';
 import { useChatPartnerCopy } from '../../hooks/useChatPartnerCopy';
 import { useClearConversation } from '../../hooks/useClearConversation';
+import { useChatMute } from '../../hooks/useConversationMute';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useImageSend } from '../../hooks/useImageSend';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
@@ -141,12 +142,19 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
       onStarted: () => navigation.goBack(),
     });
   }, [navigation, confirmClear, chatId]);
+  // Vale em somente leitura e com bloqueio; o W50 precisa do resumo.
+  const mute = useChatMute(
+    chatId,
+    summary.status === 'ready' ? summary.data : undefined,
+  );
   const contactMenu = useChatContactMenu(
     { id: contactId, name },
     {
       canRemove: !isReadOnly,
       canBlock: !isBlocked,
       onViewProfile: openProfile,
+      onToggleMute: mute.onToggleMute,
+      isMuted: mute.isMuted,
       // Vale em somente leitura e com bloqueio; o W19 precisa do resumo.
       onClearConversation:
         summary.status === 'ready' && summary.data !== null
@@ -205,6 +213,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
         typingText,
         onPress: openProfile,
         isDeleted: isPartnerDeleted,
+        isMuted: mute.isMuted,
       }),
       // Sem "…" na conta excluída, com o mesmo espaço para o título não pular.
       headerRight: isPartnerDeleted
@@ -221,6 +230,7 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
     openProfile,
     contactMenu.open,
     isPartnerDeleted,
+    mute.isMuted,
   ]);
 
   const isNewChat = live.status === 'ready' && isEmpty;

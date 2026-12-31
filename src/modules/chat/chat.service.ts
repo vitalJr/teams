@@ -15,6 +15,7 @@ import {
 } from 'firebase/database';
 import { db } from '../../config/firebase';
 import { isArchived } from '../../lib/archive';
+import { isMuted } from '../../lib/mute';
 import { buildClearConversationUpdate } from '../../lib/clear-conversation';
 import { combineSubscriptions } from '../../lib/combine-subscriptions';
 import { AppError, isPermissionDenied } from '../../lib/errors';
@@ -958,12 +959,15 @@ export type ChatPartnerCopy = {
   name?: string;
   email?: string;
   lastMessageId?: string;
+  /** Silenciada (W50): a marca no título e o item do "Mais opções" (FR-MUT-001). */
+  mutedAt?: number;
 };
 
 const ChatPartnerCopySchema = ConversationSchema.pick({
   name: true,
   email: true,
   lastMessageId: true,
+  mutedAt: true,
 }).partial({ lastMessageId: true });
 
 /**
@@ -1134,13 +1138,20 @@ export function toDirectConversations(
 
 /**
  * Quantas conversas têm não lidas: o badge da aba conta conversas, não
- * mensagens (S-UNR-2), e não conta as arquivadas (BR-MSG-008, D-MSG-1).
+ * mensagens (S-UNR-2), e não conta as arquivadas (BR-MSG-008, D-MSG-1) nem as
+ * silenciadas (BR-MUT-004).
  */
 export function countUnreadConversations(
-  conversations: readonly Pick<Conversation, 'unreadCount' | 'archivedAt'>[],
+  conversations: readonly Pick<
+    Conversation,
+    'unreadCount' | 'archivedAt' | 'mutedAt'
+  >[],
 ): number {
   return conversations.filter(
-    conversation => conversation.unreadCount > 0 && !isArchived(conversation),
+    conversation =>
+      conversation.unreadCount > 0 &&
+      !isArchived(conversation) &&
+      !isMuted(conversation),
   ).length;
 }
 

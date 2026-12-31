@@ -10,6 +10,9 @@ type ChatMenuOptions = {
   canBlock: boolean;
   /** "Ver perfil": sempre presente, então o menu nunca fica vazio (screens.md §12.1). */
   onViewProfile: () => void;
+  /** "Silenciar" / "Reativar avisos": só quando o meu resumo existe (W50). */
+  onToggleMute?: () => void;
+  isMuted?: boolean;
   /** "Apagar conversa" (screens.md §24.6): só quando o meu resumo existe (W19). */
   onClearConversation?: () => void;
 };
@@ -20,7 +23,14 @@ type ChatMenuOptions = {
  */
 export function useChatContactMenu(
   contact: { id: string; name: string },
-  { canRemove, canBlock, onViewProfile, onClearConversation }: ChatMenuOptions,
+  {
+    canRemove,
+    canBlock,
+    onViewProfile,
+    onToggleMute,
+    isMuted,
+    onClearConversation,
+  }: ChatMenuOptions,
 ) {
   const removeContact = useRemoveContact();
   const { confirmBlock } = useBlockUser();
@@ -33,6 +43,8 @@ export function useChatContactMenu(
     sheet: {
       contactName: isOpen ? contact.name : null,
       onViewProfile,
+      onToggleMute,
+      isMuted,
       onRemove: canRemove ? () => removeContact(contact) : undefined,
       // O nome do cabeçalho aparece na confirmação; a cópia guardada vem do
       // resumo ou do contato (W9).

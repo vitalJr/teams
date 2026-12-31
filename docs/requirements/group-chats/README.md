@@ -32,7 +32,7 @@
 ## 4. Escopo
 
 **Inclui:** criar grupo; nome do grupo e renomear; adicionar e remover membros; sair; administradores; mensagens de sistema; todas as funcionalidades de chat da fase 1 aplicadas a grupos.
-**Fora do escopo:** foto do grupo (o avatar do grupo usa as iniciais do nome, BR-DSG-001); link de convite; grupos públicos; menções (@nome); enquetes; chamadas de voz e vídeo.
+**Fora do escopo:** foto do grupo (o avatar do grupo usa as iniciais do nome, BR-DSG-001); link de convite; grupos públicos; menções (@nome) — aprovadas na fase 6, ver [mentions](../mentions/README.md); enquetes; chamadas de voz e vídeo.
 
 ## 5. Fluxos
 

@@ -5,13 +5,10 @@ import {
   conversationPreview,
   type MessagePreview,
 } from '../../lib/format';
+import { withMutedSuffix } from '../../lib/mute';
 import { typingSpokenText } from '../../lib/typing';
-import {
-  Avatar,
-  Badge,
-  ListItem,
-  type ListItemAccessibilityAction,
-} from '../ui';
+import { Avatar, ListItem, type ListItemAccessibilityAction } from '../ui';
+import { ConversationRowMarks } from './ConversationRowMarks';
 
 type ConversationListItemProps = {
   name: string;
@@ -43,6 +40,8 @@ type ConversationListItemProps = {
   typingText?: string;
   /** Conta excluída: avatar genérico (D22, §16.1). */
   isDeleted?: boolean;
+  /** Silenciada (FR-MUT-001): sino, contador cinza, data sem destaque e ", silenciada" no rótulo. */
+  isMuted?: boolean;
 };
 
 const EMPTY_PREVIEW = '\u00A0';
@@ -64,17 +63,22 @@ export function ConversationListItem({
   spokenName = name,
   typingText,
   isDeleted = false,
+  isMuted = false,
 }: ConversationListItemProps) {
   const preview =
     typingText === undefined
       ? givenPreview ?? conversationPreview(lastMessage, myUid)
       : { text: typingText, spokenText: typingSpokenText(typingText) };
-  const label = conversationAccessibilityLabel({
-    name: spokenName,
-    unreadCount,
-    preview: preview.spokenText,
-    spokenDate: formatSpokenListDate(updatedAt, now),
-  });
+  const label = withMutedSuffix(
+    conversationAccessibilityLabel({
+      name: spokenName,
+      unreadCount,
+      preview: preview.spokenText,
+      spokenDate: formatSpokenListDate(updatedAt, now),
+    }),
+    isMuted,
+  );
+  const isUnread = unreadCount > 0;
 
   return (
     <ListItem
@@ -88,8 +92,13 @@ export function ConversationListItem({
       subtitleIcon={preview.icon}
       isSubtitleHighlighted={typingText !== undefined}
       isSubtitleItalic={preview.isItalic}
-      trailing={unreadCount > 0 ? <Badge count={unreadCount} /> : undefined}
-      isUnread={unreadCount > 0}
+      trailing={
+        isUnread || isMuted ? (
+          <ConversationRowMarks unreadCount={unreadCount} isMuted={isMuted} />
+        ) : undefined
+      }
+      isUnread={isUnread}
+      isMetaHighlighted={isUnread && !isMuted}
       accessibilityLabel={label}
       onPress={onPress}
       onLongPress={onLongPress}

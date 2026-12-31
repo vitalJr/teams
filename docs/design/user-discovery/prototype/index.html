@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Prosa — protótipo estático da fase 7 (encontrar pessoas)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Protótipo estático usado para gerar as imagens de docs/design/user-discovery/.
+  Uso: index.html?s=<tela>&t=<light|dark>. Sem parâmetro: galeria.
+  base.css e icons-base.js = cópia dos do protótipo social (mesmos tokens de src/components/theme.ts).
+-->
+<link rel="stylesheet" href="base.css">
+<style>
+.navh .t{margin-right:0}
+.pane{flex:1;overflow:hidden;background:var(--surface);position:relative;display:flex;flex-direction:column}
+.fieldwrap{padding:8px 16px 12px;background:var(--surface);flex:none}
+.sfield{height:48px;border-radius:999px;background:var(--surfaceVariant);display:flex;align-items:center;gap:8px;padding:0 4px 0 14px;color:var(--onSurfaceVariant);font-size:16px}
+.sfield.focus{box-shadow:inset 0 0 0 2px var(--primary)}
+.sfield .v{flex:1;color:var(--onSurface)}.sfield .ph{flex:1}
+.sfield .caret{display:inline-block;width:2px;height:20px;background:var(--primary);vertical-align:-4px;margin-left:1px}
+.clr{width:48px;height:48px;display:flex;align-items:center;justify-content:center;color:var(--onSurfaceVariant)}
+.hint{display:flex;gap:8px;align-items:flex-start;padding:4px 20px 8px;font-size:14px;line-height:20px;color:var(--onSurfaceVariant)}
+.hint.err{color:var(--error)}
+.sec{padding:16px 16px 4px;font-size:12px;line-height:16px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--onSurfaceVariant)}
+.pr{display:flex;gap:12px;padding:12px 16px 0;position:relative}
+.pr .txt{flex:1;min-width:0;padding-bottom:12px}
+.pr .nm{font-size:17px;line-height:22px;font-weight:600}
+.pr .sub{font-size:14px;line-height:20px;color:var(--onSurfaceVariant);display:flex;gap:4px;align-items:center;margin-top:2px}
+.pr .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center}
+.pr:after{content:"";position:absolute;left:76px;right:0;bottom:0;height:1px;background:var(--outlineVariant)}
+.pr .chev{color:var(--outline);align-self:center;margin-top:-12px}
+.samenote{margin:8px 16px;padding:12px;border-radius:12px;background:var(--surfaceVariant);color:var(--onSurface);font-size:14px;line-height:20px;display:flex;gap:10px;align-items:flex-start}
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:40px 32px}
+.empty .ic{width:72px;height:72px;border-radius:999px;background:var(--primaryContainer);color:var(--onPrimaryContainer);display:flex;align-items:center;justify-content:center;margin-bottom:4px}
+.empty .ic.err{background:var(--errorContainer);color:var(--onErrorContainer)}
+.invite{margin:4px 16px 8px;border-radius:12px;background:var(--primaryContainer);color:var(--onPrimaryContainer);padding:12px 12px 4px;display:flex;gap:12px}
+.invite .btn.text{color:var(--primary);padding:0 12px}
+.sk2{background:var(--surfaceVariant);border-radius:8px}
+.emailbox{padding:0 16px}
+.sublabel{font-size:14px;line-height:20px;color:var(--onSurfaceVariant)}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="icons-base.js"></script>
+<script>
+Object.assign(P,{
+ searchP:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+ info2:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/>',
+ people2:'<circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 13.6c2.8 0 5 1.9 5 4.9"/>',
+ xc:'<circle cx="12" cy="12" r="9" fill="currentColor" stroke="none" opacity=".85"/><path stroke="var(--surfaceVariant)" d="m9 9 6 6M15 9l-6 6"/>',
+ checkc:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+ news:'<rect x="3" y="4" width="14.5" height="16" rx="2"/><path d="M17.5 8H21v10a2 2 0 0 1-2 2h-1.5M6.5 8h7.5M6.5 12h7.5M6.5 16h4.5"/>',
+});
+const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24">${P[n]}</svg>`;
+const AVC=['#5458AF','#1F5FBF','#00695C','#2E7D32','#AD1457','#A8430F','#7B1FA2','#455A64'];
+const av=(ini,ci,s=48)=>`<div class="av av${s}" style="background:${AVC[ci]}" aria-hidden="true">${ini}</div>`;
+const status=()=>`<div class="status" style="background:var(--surface)"><span>9:41</span><span class="sys"><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor"/></svg><span class="bat"></span></span></div>`;
+const home=()=>`<div class="homeind" style="background:var(--surface)"></div>`;
+const navh=t=>`<div class="navh"><div class="iconbtn primary">${ic('back')}</div><div class="t">${t}</div><div style="width:48px"></div></div>`;
+const snack=(txt,act='',icon='')=>`<div class="snack" style="bottom:48px;z-index:4">${icon?ic(icon,'s20'):''}<span>${txt}</span>${act?`<b>${act}</b>`:''}</div>`;
+const offline=()=>`<div class="offline">${ic('offline','s20')}<span>Sem conexão com a internet.</span></div>`;
+const field=(v='',{focus=true}={})=>`<div class="fieldwrap"><div class="sfield ${focus?'focus':''}">${ic('searchP','s20')}${v?`<span class="v">${v}<span class="caret"></span></span><span class="clr" title="Limpar">${ic('xc','s20')}</span>`:`<span class="ph">Nome ou e-mail</span>`}</div></div>`;
+const hint=(t,err=false,icon='info2')=>`<div class="hint ${err?'err':''}">${ic(icon,'s20')}<span>${t}</span></div>`;
+// p: {ini,ci,name,state:'send'|'sending'|'sent'|'respond'|'contact', reason}
+const person=p=>{let sub='',acts='',chev='';
+ if(p.reason) sub=`<div class="sub">${ic('people2','s16')}<span>${p.reason}</span></div>`;
+ if(p.state==='sent') sub+=`<div class="sub">${ic('time','s16')}<span>Pedido enviado</span></div>`;
+ if(p.state==='contact'){sub+=`<div class="sub">${ic('checkc','s16')}<span>Contato</span></div>`;chev=`<span class="chev">${ic('chev','s20')}</span>`;}
+ if(p.state==='send') acts=`<div class="btn tonal sm">${ic('personAdd','s20')}Enviar pedido</div>`;
+ if(p.state==='sending') acts=`<div class="btn tonal sm" style="opacity:.6">Enviando…</div>`;
+ if(p.state==='respond') acts=`<div class="btn tonal sm">${ic('mail','s20')}Responder pedido</div>`;
+ if(p.dismiss) acts+=`<div class="btn text sm">Dispensar</div>`;
+ return `<div class="pr">${av(p.ini,p.ci)}<div class="txt"><div class="nm">${p.name}</div>${sub}${acts?`<div class="acts">${acts}</div>`:''}</div>${chev}</div>`;};
+const screen=(body,over='',{off=false,v='',focus=true}={})=>status()+navh('Adicionar contato')+(off?offline():'')+`<div class="pane">${field(v,{focus})}${body}</div>`+home()+over;
+
+const SUG=[{ini:'BL',ci:1,name:'Bruno Lima',reason:'Está em 2 grupos com você',state:'send',dismiss:true},{ini:'CD',ci:4,name:'Carla Dias',reason:'Está no grupo Projeto Feira',state:'send',dismiss:true},{ini:'RM',ci:7,name:'Rafael Moura',reason:'Está no grupo Trilha de sábado',state:'send',dismiss:true}];
+const INVITE=`<div class="invite">${ic('searchP','s20')}<div style="flex:1"><div class="labelSmall">Quer que outras pessoas encontrem você pelo nome?</div><div class="bodySmall" style="margin-top:2px">Pessoas que não são seus contatos poderão ver seu nome e enviar pedidos.</div><div style="display:flex;gap:4px;margin:4px 0 0 -12px"><span class="btn text sm">Ligar</span><span class="btn text sm">Agora não</span></div></div></div>`;
+const EMPTYHINT=hint('Digite o nome de alguém ou o e-mail completo.');
+
+const S={};
+/* DSC-01 */
+const privacy=(on=false,extra='',dis=false)=>status()+`<div class="navh"><div style="width:48px"></div><div class="t">Conta</div><div style="width:48px"></div></div><div class="pane" style="background:var(--background)"><div class="sectionlabel">Privacidade</div><div class="group"><div class="row56">${ic('eye')}<span>Online e visto por último</span><span class="sw"></span></div><div class="row56">${ic('checkDone')}<span>Confirmações de leitura</span><span class="sw"></span></div><div class="row56">${ic('people')}<span>Compartilhar minhas visitas</span><span class="sw off"></span></div><div class="row56" style="min-height:76px;align-items:center">${ic('searchP')}<span style="flex:1;display:flex;flex-direction:column;padding:10px 0"><span>Aparecer na busca e nas sugestões</span><span class="sublabel">Pessoas que não são seus contatos poderão ver seu nome e enviar pedidos.</span></span><span class="sw ${on?'':'off'} ${dis?'dis':''}"></span></div><div class="row56">${ic('ban')}<span>Usuários bloqueados</span><span class="rowchev">${ic('chev','s20')}</span></div></div><div class="gfoot">Se você desligar, também não verá essas informações dos seus contatos. As visitas ficam guardadas por 30 dias.</div></div>${extra}`+home();
+S['dsc01-privacy-off']=()=>privacy(false);
+S['dsc01-privacy-on']=()=>privacy(true);
+S['dsc01-privacy-offline']=()=>privacy(false,snack('Sem conexão com a internet.','','offline'));
+S['dsc01-invite']=()=>screen(EMPTYHINT+INVITE,'',{focus:false});
+S['dsc01-invite-done']=()=>screen(EMPTYHINT,snack('Agora você aparece na busca e nas sugestões.'),{focus:false});
+/* DSC-02 */
+S['dsc02-empty-field']=()=>screen(EMPTYHINT);
+S['dsc02-short']=()=>screen(hint('Digite pelo menos 3 letras.'),'',{v:'an'});
+S['dsc02-loading']=()=>screen([1,2,3].map(()=>`<div class="pr"><div class="sk2" style="width:48px;height:48px;border-radius:999px;flex:none"></div><div class="txt"><div class="sk2" style="height:18px;width:55%"></div><div class="sk2" style="height:36px;width:140px;border-radius:999px;margin-top:10px"></div></div></div>`).join(''),'',{v:'ana'});
+const RES=[{ini:'AS',ci:0,name:'Ana Souza',state:'contact'},{ini:'AS',ci:5,name:'Ana Souza',state:'send'},{ini:'AC',ci:2,name:'Ana Clara Ribeiro',state:'sent'},{ini:'AM',ci:6,name:'Mariana Andrade',state:'respond'},{ini:'LA',ci:3,name:'Luana Anastácio',state:'send'}];
+S['dsc02-results']=()=>screen(RES.map(person).join(''),'',{v:'ana'});
+S['dsc02-same-name']=()=>screen(`<div class="samenote">${ic('info2','s20')}<span>Há mais de uma pessoa com este nome. Se não tiver certeza, use o e-mail.</span></div>`+[{ini:'AS',ci:0,name:'Ana Souza',state:'send'},{ini:'AS',ci:5,name:'Ana Souza',state:'send'}].map(person).join(''),'',{v:'ana souza'});
+S['dsc02-sent']=()=>screen([RES[0],{...RES[1],state:'sent'},RES[2],RES[3]].map(person).join(''),snack('Pedido enviado com sucesso! Aguarde até o usuário aceitar.','Ver enviados'),{v:'ana'});
+S['dsc02-sending']=()=>screen([RES[0],{...RES[1],state:'sending'},RES[2]].map(person).join(''),'',{v:'ana'});
+S['dsc02-more20']=()=>screen([{ini:'MA',ci:1,name:'Maria Alves',state:'send'},{ini:'MB',ci:3,name:'Maria Barros',state:'send'},{ini:'MC',ci:4,name:'Maria Costa',state:'send'},{ini:'MD',ci:6,name:'Maria Duarte',state:'send'}].map(person).join('')+`<div class="hint" style="padding:12px 20px">${ic('info2','s20')}<span>Mostrando os 20 primeiros. Digite mais letras para refinar.</span></div>`,'',{v:'mar'});
+S['dsc02-none']=()=>screen(`<div class="empty"><div class="ic">${ic('searchP','s32')}</div><div class="title">Ninguém encontrado com esse nome.</div><div class="bodySmall muted">Só aparecem pessoas que escolheram aparecer na busca. Se souber o e-mail, digite o e-mail completo.</div></div>`,'',{v:'zelind'});
+S['dsc02-offline']=()=>screen(`<div class="empty"><div class="ic err">${ic('offline','s32')}</div><div class="title">Sem conexão com a internet.</div></div>`,'',{v:'ana',off:true});
+S['dsc02-error']=()=>screen(`<div class="empty"><div class="ic err">${ic('alert','s32')}</div><div class="title">Não foi possível buscar agora. Tente de novo.</div><div class="btn filled" style="width:auto;margin-top:8px">${ic('refresh','s20')}Tentar de novo</div></div>`,'',{v:'ana'});
+S['dsc02-email']=()=>screen(`<div class="emailbox"><div class="btn filled">${ic('personAdd','s20')}Enviar pedido</div></div>`,'',{v:'ana.souza@email.com'});
+S['dsc02-email-error']=()=>screen(`<div class="emailbox">${hint('Não encontramos ninguém com esse e-mail.',true,'alert').replace('class="hint err"','class="hint err" style="padding:0 4px 12px"')}<div class="btn filled">${ic('personAdd','s20')}Enviar pedido</div></div>`,'',{v:'ana@emial.com'});
+S['dsc02-limit']=()=>screen(RES.slice(1,3).map(person).join(''),snack('Você tem muitos pedidos pendentes. Aguarde respostas ou cancele alguns.'),{v:'ana'});
+S['dsc02-blocked']=()=>screen(RES.slice(1,3).map(person).join(''),snack('Não é possível enviar um pedido para esta pessoa agora.'),{v:'ana'});
+S['dsc02-sent-list']=()=>status()+`<div class="navh"><div style="width:48px"></div><div class="t">Pedidos</div><div style="width:48px"></div></div><div style="padding:8px 16px;background:var(--surface)"><div class="seg" style="margin:0"><div>Recebidos</div><div class="on">Enviados (2)</div></div></div><div class="pane">${[['AS',5,'Ana Souza','',"agora"],['RT',1,'Rita Torres','rita@email.com','há 2 dias']].map(r=>`<div class="pr">${av(r[0],r[1])}<div class="txt"><div style="display:flex;justify-content:space-between"><span class="nm">${r[2]}</span><span class="caption muted">${r[4]}</span></div>${r[3]?`<div class="sub">${r[3]}</div>`:''}<div class="acts"><div class="btn text sm" style="padding:0">Cancelar</div></div></div></div>`).join('')}</div>`+home();
+/* DSC-03 */
+S['dsc03-suggestions']=()=>screen(EMPTYHINT+`<div class="sec">Sugestões</div>`+SUG.map(person).join(''),'',{focus:false});
+S['dsc03-suggestions-invite']=()=>screen(EMPTYHINT+INVITE+`<div class="sec">Sugestões</div>`+SUG.slice(0,2).map(person).join(''),'',{focus:false});
+S['dsc03-dismissed']=()=>screen(EMPTYHINT+`<div class="sec">Sugestões</div>`+[SUG[0],SUG[2]].map(person).join(''),snack('Sugestão dispensada.','Desfazer'),{focus:false});
+S['dsc03-sent']=()=>screen(EMPTYHINT+`<div class="sec">Sugestões</div>`+[{...SUG[0],state:'sent',dismiss:false},SUG[1],SUG[2]].map(person).join(''),snack('Pedido enviado com sucesso! Aguarde até o usuário aceitar.','Ver enviados'),{focus:false});
+S['dsc03-loading']=()=>screen(EMPTYHINT+`<div class="sec">Sugestões</div>`+[1,2].map(()=>`<div class="pr"><div class="sk2" style="width:48px;height:48px;border-radius:999px;flex:none"></div><div class="txt"><div class="sk2" style="height:18px;width:50%"></div><div class="sk2" style="height:14px;width:70%;margin-top:8px"></div></div></div>`).join(''),'',{focus:false});
+S['dsc03-offline']=()=>screen(EMPTYHINT,'',{focus:false,off:true});
+
+const q=new URLSearchParams(location.search);const s=q.get('s');const t=q.get('t')||'light';
+const root=document.getElementById('root');
+const phone=(id,th)=>`<div class="phone" data-theme="${th}">${S[id]()}</div>`;
+if(s){document.body.style.background='transparent';root.innerHTML=phone(s,t);}
+else root.innerHTML=`<div class="gallery">${Object.keys(S).map(k=>`<div><div class="cap">${k}</div>${phone(k,'light')}</div>`).join('')}</div>`;
+</script>
+</body>
+</html>

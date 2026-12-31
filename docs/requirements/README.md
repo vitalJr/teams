@@ -1,7 +1,7 @@
 # Teams — índice de requisitos
 
-> Atualizado em 2026-12-30. Responsável: `business-analyst-senior`.
-> **Status (2026-12-30): fase 5 concluída.** STEP-QLT-01 e 02 (PRs #80, #81) e a [área social](social/README.md) (STEP-SOC-00 a 11) concluídos: STEP-SOC-09 no PR #95 (merge `ffb5723`, regras publicadas em `teams-fc3ac` em 2026-12-30); STEP-SOC-10 aprovado pelo dono em 2026-12-30, PR em preparação. Sem perguntas em aberto. Propostas P-03 a P-10 continuam não decididas ([proposals](proposals/2026-12-28-pos-fase-4.md)). Histórico (2026-12-28): fase 5 planejada. Fases 1 a 4 e renovação de design (STEP-DSG-01 a 12) concluídas (`master` 37739fa, PR #79). Nova fase 5: [portfolio-and-ci](portfolio-and-ci/README.md) (STEP-QLT-01 e 02, P-01 e P-02, pronto para desenvolvimento) e depois a [área social](social/README.md) inspirada no Orkut (STEP-SOC-00 a 10). **Perguntas em aberto:** Q-SOC-2 (confirmar S-SOC-1 a 14; bloqueia o STEP-SOC-01) e Q-SOC-1 (bloqueia só o STEP-SOC-09). Propostas P-03 a P-10 não decididas ([proposals](proposals/2026-12-28-pos-fase-4.md)). STEP-REQ-02 cancelado em 2026-12-28. Limitações aceitas continuam registradas (por exemplo L-PRS-1, L-MSG-2, L-DEL-1 a 4).
+> Atualizado em 2026-12-31. Responsável: `business-analyst-senior`.
+> **Status (2026-12-31): fase 6 planejada** — [silenciar conversa](mute-conversations/README.md) (P-06, STEP-MUT-01) , [fixar conversas](pinned-conversations/README.md) (P-05, STEP-PIN-01) e [menções em grupos](mentions/README.md) (P-08, STEP-MEN-01 e 02), aprovadas em 2026-12-31; requisitos escritos, sem perguntas em aberto; STEP-MUT-01 implementado e aprovado pelo dono em 2026-12-31 (regras publicadas em `teams-fc3ac`; PR em preparação). Respostas Q-MUT, Q-PIN e Q-MEN confirmadas pelo usuário ("sim", 2026-12-31); modelo de dados e design da fase 6 iniciados. **Fase 7 aprovada:** [encontrar pessoas](user-discovery/README.md) (STEP-DSC-01 a 03), depois da fase 6; Q-DSC-1 a 14 = A ("todas recomendadas"); Q-DSC-15 = A; sem perguntas em aberto. P-03, P-04, P-07, P-09 e P-10 não decididas. **Fase 5 concluída (2026-12-30).** STEP-QLT-01 e 02 (PRs #80, #81) e a [área social](social/README.md) (STEP-SOC-00 a 11) concluídos: STEP-SOC-09 no PR #95 (merge `ffb5723`, regras publicadas em `teams-fc3ac` em 2026-12-30); STEP-SOC-10 concluído em 2026-12-30 (PR #96, merge `b96ef3a`). Sem perguntas em aberto. Propostas P-03 a P-10 continuam não decididas ([proposals](proposals/2026-12-28-pos-fase-4.md)). Histórico (2026-12-28): fase 5 planejada. Fases 1 a 4 e renovação de design (STEP-DSG-01 a 12) concluídas (`master` 37739fa, PR #79). Nova fase 5: [portfolio-and-ci](portfolio-and-ci/README.md) (STEP-QLT-01 e 02, P-01 e P-02, pronto para desenvolvimento) e depois a [área social](social/README.md) inspirada no Orkut (STEP-SOC-00 a 10). **Perguntas em aberto:** Q-SOC-2 (confirmar S-SOC-1 a 14; bloqueia o STEP-SOC-01) e Q-SOC-1 (bloqueia só o STEP-SOC-09). Propostas P-03 a P-10 não decididas ([proposals](proposals/2026-12-28-pos-fase-4.md)). STEP-REQ-02 cancelado em 2026-12-28. Limitações aceitas continuam registradas (por exemplo L-PRS-1, L-MSG-2, L-DEL-1 a 4).
 
 ## 1. Contexto e restrições
 
@@ -65,7 +65,11 @@ A linha de base do comportamento atual está em [`current/`](current/README.md) 
 | 3 | novo (2026-12-18) | Seletor de emojis no chat, como no WhatsApp | [emoji-picker](emoji-picker/README.md) | **Cancelado** em 2026-12-18 (emojis já vêm do teclado do aparelho; achados em L-DLV-4) |
 | 4 | #1 | Exclusão de conta | [account-deletion](account-deletion/README.md) | **Concluído** em 2026-12-28: STEP-DEL-01 (PR #75, f5f9154), STEP-DEL-02 e 03 (PR #76, e42598e), STEP-DSG-11 (revisão visual); regras publicadas |
 | 5 | P-01, P-02 | README do portfólio e CI | [portfolio-and-ci](portfolio-and-ci/README.md) | Pronto para desenvolvimento (2026-12-28) |
-| 5 | novo (2026-12-28) | Área social inspirada no Orkut | [social](social/README.md) | **Concluído** em 2026-12-30: STEP-SOC-00 a 09 e SOC-11 (PRs #83 a #95; SOC-09 no PR #95, merge `ffb5723`); STEP-SOC-10 aprovado pelo dono, PR em preparação |
+| 5 | novo (2026-12-28) | Área social inspirada no Orkut | [social](social/README.md) | **Concluído** em 2026-12-30: STEP-SOC-00 a 09 e SOC-11 (PRs #83 a #95; SOC-09 no PR #95, merge `ffb5723`); STEP-SOC-10 (PR #96, merge `b96ef3a`) |
+| 6 | P-06 | Silenciar conversa | [mute-conversations](mute-conversations/README.md) | Requisitos escritos (2026-12-31); pronto para dados, design e desenvolvimento |
+| 6 | P-05 | Fixar conversas | [pinned-conversations](pinned-conversations/README.md) | Requisitos escritos (2026-12-31); depois do STEP-MUT-01 |
+| 6 | P-08 | Menções (@nome) em grupos | [mentions](mentions/README.md) | Requisitos escritos (2026-12-31); depois do STEP-PIN-01 |
+| 7 | novo (2026-12-31) | Encontrar pessoas: busca por nome e sugestões | [user-discovery](user-discovery/README.md) | **Aprovada** (2026-12-31, Q-DSC-1 a 14 = A); depois da fase 6; Q-DSC-15 = A; sem perguntas em aberto |
 
 **Por que esta ordem:**
 - **Fase 1 — chat do dia a dia.** É o que mais aparece para quem avalia o portfólio. A estrutura de dados de grupos vem primeiro porque não lidas, presença e edição dependem da chave das conversas.
@@ -273,7 +277,7 @@ Pedidos do usuário em 2026-12-28: "o que tem para ser feito mais neste projeto 
 | 24 | ~~STEP-SOC-04~~ (postagens, Novidades, aba nova; PR #87) · ~~STEP-SOC-11~~ (área social como tela inicial; PR #88) | SOC-01 | DM-15 | — |
 | 25 | ~~STEP-SOC-05~~ (curtidas; PR #89) · ~~STEP-SOC-06~~ (comentários; PR #90) · ~~STEP-SOC-07~~ (Fotos; PR #92) | SOC-04 | DM-15 (SOC-07 sem dado novo) | — |
 | 26 | ~~STEP-SOC-09~~ (denúncia; concluído em 2026-12-30, PR #95, merge `ffb5723`; regras publicadas em `teams-fc3ac`; teste do dono aprovado) | SOC-02, 03, 04, 06 | DM-15 | Q-SOC-1 |
-| 27 | STEP-SOC-10 (revisão visual final e README; implementado, 11 desvios R-SOC-1 a 11 corrigidos, teste do dono aprovado em 2026-12-30, PR em preparação) | SOC-01 a 09 | — | — |
+| 27 | ~~STEP-SOC-10~~ (revisão visual final e README; 11 desvios R-SOC-1 a 11 corrigidos; concluído em 2026-12-30, PR #96, merge `b96ef3a`) | SOC-01 a 09 | — | — |
 
 **Ordem sequencial recomendada:** QLT-01 → QLT-02 → SOC-00 → SOC-01 → SOC-02 → SOC-03 → SOC-04 → SOC-05 → SOC-06 → SOC-07 → SOC-08 → SOC-09 → SOC-10. Motivo: CI antes da maior mudança de regras desde a fase 3; perfil como base; textos antes de fotos; feed e fotos (cota) antes do que se apoia neles; visitas e denúncia, mais sensíveis, no fim.
 
@@ -284,6 +288,33 @@ Pedidos do usuário em 2026-12-28: "o que tem para ser feito mais neste projeto 
 **Custo (Spark, Expo Go):** sem serviço pago nem build nativo. Pontos a acompanhar: fotos de postagens (até 50 por pessoa, ≈ 9,5 MB), escrita por postagem (até ~500 caminhos com 500 contatos) e download das Novidades (só prévias).
 
 **Regressão em todo passo (RG):** a da §4.1, mais o que cada passo lista em "O que deve continuar funcionando".
+
+### 4.7 Ordem de implementação da fase 6
+
+Aprovadas em 2026-12-31: P-06 e P-05 ("pode seguir com silenciar a conversar e fixar a conversa, recomendadas") e P-08 ("pode incluir o P-08 tambem nestes requisitos."). Mesmas regras da §4.1. Pré-requisito: fase 5 concluída.
+
+| Onda | Passo | Depende de | Dados (DM) | Bloqueado por |
+|---|---|---|---|---|
+| 28 | STEP-MUT-01 (silenciar conversa; **implementado** em 2026-12-31, branch `feat/mute-conversations-step-mut-01`; regras publicadas em `teams-fc3ac`; teste do dono aprovado; PR em preparação) | fase 5 | `mutedAt` em `conversations` | — |
+| 29 | STEP-PIN-01 (fixar conversas) | STEP-MUT-01 | `pinnedAt` em `conversations`; W18 remove `pinnedAt` | — |
+| 30 | STEP-MEN-01 (mencionar e ver menções) | STEP-PIN-01 | `mentions` em `messages` de grupo (W12, W14, W15) | — |
+| 31 | STEP-MEN-02 (aviso de menção e marca "@") | STEP-MEN-01, STEP-MUT-01 | marca de menção no resumo do mencionado (W12) | — |
+
+**Ordem sequencial:** MUT-01 → PIN-01 → MEN-01 → MEN-02. MUT e PIN mexem no mesmo menu e na mesma regra de `conversations`; MEN mexe em `messages` e, no MEN-02, também em `conversations`; por isso nenhum é paralelo. Silenciar primeiro porque muda as regras de aviso (BR-PSH-002) e de contagem (BR-UNR-003); a menção fura o silêncio, então o MEN-02 vem depois do MUT-01; menções por último por serem as de maior risco (escrita em `messages` e no resumo de outro membro).
+
+**Regressão em todo passo (RG):** a da §4.1, mais o que cada passo lista.
+
+### 4.8 Ordem de implementação da fase 7
+
+Aprovada em 2026-12-31 (Q-DSC-14 = A: depois da fase 6). Pré-requisito: STEP-MEN-02 concluído.
+
+| Onda | Passo | Depende de | Dados (DM) | Bloqueado por |
+|---|---|---|---|---|
+| 32 | STEP-DSC-01 (opção de privacidade e diretório) | fase 6 | diretório público, opção, `sentRequests.email` opcional | — |
+| 33 | STEP-DSC-02 (busca por nome e pedido pelo resultado) | STEP-DSC-01 | consulta de prefixo; limite de 50 pendentes | — |
+| 34 | STEP-DSC-03 (sugestões) | STEP-DSC-02 | dispensadas | — |
+
+**Ordem sequencial:** DSC-01 → DSC-02 → DSC-03. O diretório é preenchido antes de existir a busca.
 
 ## 5. Funcionalidades reduzidas pelo custo zero
 
@@ -344,7 +375,7 @@ Situação em 2026-12-27: onda 16 concluída e STEP-GRP-03 aprovado. Revisão do
 
 **Fase 5 (2026-12-28):** abertas **Q-SOC-1** (denúncias na exclusão de conta; bloqueia só o STEP-SOC-09) e **Q-SOC-2** (confirmar S-SOC-1 a 14; bloqueia o STEP-SOC-01) em [social §15](social/README.md#15-perguntas-em-aberto). STEP-QLT-01 e 02 sem perguntas. P-03 a P-10 aguardam decisão do usuário (não bloqueiam nada).
 
-**Fase 5 (2026-12-30):** Q-SOC-1 a Q-SOC-11 respondidas; fase 5 concluída (STEP-SOC-10 com PR em preparação). P-03 a P-10 continuam não decididas.
+**Fase 5 (2026-12-30):** Q-SOC-1 a Q-SOC-11 respondidas; fase 5 concluída (STEP-SOC-10 no PR #96, merge `b96ef3a`). P-03 a P-10 continuam não decididas.
 
 ## 8. Suposições (todas confirmadas em 2026-12-10, Q16 = A)
 
@@ -464,3 +495,11 @@ Retiradas: S-DEL-1 e S-DEL-2 (o app não será publicado) e S-PSH-1 (push fora d
 | 2026-12-28 | **Propostas pós-fase 4 (P-01 a P-10)** | Pedido do usuário: "o que tem para ser feito mais neste projeto do que foi planejado". Propostas em [proposals/2026-12-28-pos-fase-4.md](proposals/2026-12-28-pos-fase-4.md). Aprovadas P-01 e P-02 (13A), README em inglês; P-03 a P-10 não decididas. Criado [portfolio-and-ci](portfolio-and-ci/README.md) (STEP-QLT-01 e 02). |
 | 2026-12-28 | **Fase 5 — área social inspirada no Orkut (SOC)** | Respostas do usuário: "1A 2A 3A 4A 5B 6A 7A 8A 9B 10A 12A 13A 14A", "6 limite por pessoa 50 fotos.", "11A". Só contatos; perfil + Novidades; sem comunidades, avaliações e fã; visitantes opt-in e recíprocos; 1 foto por postagem e 50 por pessoa; álbum automático; não contato com nome e iniciais; denúncia que esconde, bloqueia e grava para o console; exclusão apaga todo o conteúdo social; 1 depoimento por autor com nova aprovação ao editar; curtidas só em postagens; README e CI antes; aba nova. Criado [social](social/README.md) (FR-SOC-001 a 017, BR-SOC-001 a 016, STEP-SOC-00 a 10) e a §4.6 (ondas 20 a 27). Abertas Q-SOC-1 e Q-SOC-2. |
 | 2026-12-30 | **STEP-SOC-09 concluído; STEP-SOC-10 implementado; fase 5 concluída (SOC)** | STEP-SOC-09: PR #95 mergeado (merge `ffb5723`), regras publicadas em `teams-fc3ac` em 2026-12-30, teste do dono aprovado. STEP-SOC-10: revisão do UI com 11 desvios (R-SOC-1 a 11), todos corrigidos (R-SOC-5 = A, escopo = A; "fazer o recomendado"); README atualizado; sem mudança de regras; teste do dono aprovado ("ja testei pode abrir o PR"); PR em preparação. Área social e fase 5 concluídas; P-03 a P-10 não decididas. |
+| 2026-12-30 | **STEP-SOC-10 concluído (SOC)** | PR #96 mergeado (merge `b96ef3a`). Fase 5 concluída. |
+| 2026-12-31 | **Fase 6 planejada (MUT, PIN)** | Resposta do usuário: "pode seguir com silenciar a conversar e fixar a conversa, recomendadas". P-06 e P-05 aprovadas; requisitos em [mute-conversations](mute-conversations/README.md) e [pinned-conversations](pinned-conversations/README.md) com a opção recomendada nas Q-MUT-1 a 6 e Q-PIN-1 a 5. Notas de exceção na BR-PSH-002, BR-UNR-003 e FR-SOC-018 (valem a partir do STEP-MUT-01). P-03, P-04 e P-07 a P-10 não decididas. |
+| 2026-12-31 | **P-08 na fase 6 (MEN)** | Resposta do usuário: "pode incluir o P-08 tambem nestes requisitos." Requisitos em [mentions](mentions/README.md) (STEP-MEN-01 e 02, depois do STEP-PIN-01) com a opção recomendada nas Q-MEN-1 a 10; BR-MUT-006 reescrita (menção fura o silêncio a partir do STEP-MEN-02). P-03, P-04, P-07, P-09 e P-10 não decididas. |
+| 2026-12-31 | **Fase 6 confirmada; novo pedido DSC** | Pergunta: "Você confirma as 21 respostas recomendadas ... e posso começar o modelo de dados e o design da fase 6 em paralelo?" Resposta: "sim". Novo pedido: "Quero que quando for adicionar algum contato eu possa pesquisar e va aparecendo os contatos que existem na aplicação no geral, mas que tambem tenha disponivel uma lista de usuarios que eu possa adicionar como sugestões. è possivel ?" → [user-discovery](user-discovery/README.md) (rascunho; Q-DSC-1 a 14 em aberto; fase 7 proposta). |
+| 2026-12-31 | **Fase 7 aprovada (DSC)** | Pergunta: "Quais são as suas respostas para as perguntas Q-DSC-1 a Q-DSC-14?" Resposta: "todas recomendadas" (todas = A). Fase 7 depois da fase 6 (§4.8). Aberta a Q-DSC-15 (confirmar S-DSC-2 a 4). |
+| 2026-12-31 | **Q-DM-20, Q-DSC-15, Q-UI6-1 a 3** | Pergunta: "Quais são as suas respostas para a Q-DM-20, a Q-DSC-15 e as Q-UI6-1 a Q-UI6-3?" Resposta: "sim, as recomendadas". Mentions: BR-MEN-002 (só quem o autor bloqueou fica fora; quem bloqueou o autor ignora a menção), §8 (`mentions` uid → nome; marca "@" apagada no W17). MUT: sem "Desfazer". PIN: anúncios "Conversa fixada." / "Conversa desafixada.". DSC: S-DSC-2 a 4 confirmadas. Sem perguntas em aberto nas fases 6 e 7. |
+| 2026-12-31 | **Q-DM-21, Q-UI7-1 a 3 (DSC); início do STEP-MUT-01** | Pergunta: "Quais são as suas respostas para a Q-DM-21 e as Q-UI7-1 a Q-UI7-3?" Resposta: "sim, todas recomendadas" (todas = A; registradas em [user-discovery §14](user-discovery/README.md#14-registro-de-decisões)). STEP-MUT-01 em desenvolvimento desde 2026-12-31, branch `feat/mute-conversations-step-mut-01`. |
+| 2026-12-31 | **STEP-MUT-01 implementado (MUT)** | Regras publicadas em `teams-fc3ac` em 2026-12-31 depois da revisão independente do DADOS (aprovada); typecheck ok, npm test 2877 ok, test:rules 1118 ok; teste do dono aprovado em 2026-12-31 ("funciona, pode abrir o PR"); PR em preparação. Sem mudança de regra de negócio. |

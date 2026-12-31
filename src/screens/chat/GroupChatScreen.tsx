@@ -14,6 +14,7 @@ import { useCurrentUser } from '../../hooks/useAuth';
 import { useAnnouncesNoticeChanges } from '../../hooks/useAnnouncesNoticeChanges';
 import { useChatImages } from '../../hooks/useChatImages';
 import { useChatSummary } from '../../hooks/useChatSummary';
+import { useChatMute } from '../../hooks/useConversationMute';
 import { useClearConversation } from '../../hooks/useClearConversation';
 import { useComposerDraft } from '../../hooks/useComposerDraft';
 import { useIsOffline } from '../../hooks/useConnection';
@@ -166,8 +167,12 @@ export function GroupChatScreen({
     members: isActive ? members.entries : undefined,
     nameOf,
   });
+  // Vale também em grupo de que saí (FR-MUT-001); o W50 precisa do resumo.
+  const mute = useChatMute(groupId, summaryData);
   const optionsMenu = useGroupChatMenu(name, {
     onOpenInfo: membership === undefined ? undefined : openInfo,
+    onToggleMute: mute.onToggleMute,
+    isMuted: mute.isMuted,
     onLeave: leave.canLeave ? leave.confirmLeave : undefined,
     onClear:
       summaryData === null || summaryData === undefined
@@ -195,6 +200,7 @@ export function GroupChatScreen({
         ),
         accessibilityHint: OPEN_GROUP_INFO_HINT,
         onPress: openInfo,
+        isMuted: mute.isMuted,
       }),
       headerRight: optionsButtonFor(optionsMenu.open),
     });
@@ -206,6 +212,7 @@ export function GroupChatScreen({
     typingText,
     openInfo,
     optionsMenu.open,
+    mute.isMuted,
   ]);
 
   const isLoading = live.status === 'loading' || members.status === 'loading';

@@ -391,6 +391,7 @@ auth.uid === $uid
 ```
 
 - `«OWNER_ONLY_OK»`: `auth.uid === $uid || (newData.child('archivedAt').val() === data.child('archivedAt').val() && newData.child('clearedAt').val() === data.child('clearedAt').val() && newData.child('hiddenLastMessageId').val() === data.child('hiddenLastMessageId').val())` [V3] (`hiddenLastMessageId` desde o STEP-MSG-01)
+- **Fase 6 (DM-16, §41, §42, §44):** `«OWNER_ONLY_OK»` ganha `mutedAt` e `pinnedAt` iguais e "não apagar `lastMentionAt`" para quem não é o dono; filhas novas `mutedAt`, `pinnedAt`, `lastMentionAt`, `lastMentionBy` antes do `$other`.
 - `«NAME_KEEP_OK»` (outro membro não apaga o nome do grupo; no 1:1 o outro pode apagar `name`/`email`, usado na exclusão de conta): `auth.uid === $uid || «DIRECT» || !data.child('name').exists() || newData.child('name').exists()`
 
 O que isso impede: texto/data falsos no resumo do outro; inflar `unreadCount` sem mensagem nova; zerar o contador do outro; arquivar/limpar a conversa do outro; apagar o resumo do outro (`newData.exists()` obrigatório); escrever no resumo de quem saiu do grupo; renomear o grupo no resumo de alguém sem ser admin (BR-GRP-008); gravar nome/e-mail do outro diferente da fonte.
@@ -1726,3 +1727,255 @@ Sem índice: `likes/$uid/$postId` (lista inteira, ≤ contatos do autor), `testi
 | V14 | Fan-out de 500 entradas (cada uma lê 4 nós de `contacts`/`blocks`) e W30 pesado (~25 mil caminhos) passam em tempo aceitável | SOC-04 | Limitar o fan-out aos 500 contatos (já é o máximo do app) e o W30 em dois updates (social primeiro, sem marcador; depois o W30 atual) |
 | V16 | Listener de consulta (`posts/{x}` na lista do perfil) é cancelado quando o contato é removido, como o listener por id (V5) | SOC-04 (relatado pelo MOB em 2026-12-29: no emulador a lista não é cancelada; por id é, teste em `social-posts.rules.test.mts`) | **Em uso:** o app fecha os listeners de `posts/{x}` e da postagem aberta pelo listener do estado do contato (A8/bloqueio). A regra continua negando novas leituras; o risco é só o listener já aberto receber postagens novas até o app fechá-lo. `feed/me` é do próprio leitor e não depende de contato (a W49 esconde as entradas) |
 | V15 | Comparação de strings de ~55 mil caracteres (cópia da prévia na denúncia) | SOC-09 | Copiar só o texto; prévia fica de fora da cópia |
+
+---
+
+## 40. Fase 6 (DM-16): silenciar, fixar e menções — visão geral
+
+> **Para o desenvolvedor:** as expressões dos §41–§44 são exatamente as validadas no rascunho (texto das filhas e trechos a acrescentar ao `.validate` do resumo e da mensagem); os casos do [rules-tests](rules-tests.md) §14 são os das sondas. O rascunho em si não fica no repositório.
+
+Desenho de 2026-12-31 a partir de [mute-conversations](../requirements/mute-conversations/README.md), [pinned-conversations](../requirements/pinned-conversations/README.md) e [mentions](../requirements/mentions/README.md) (Q-MUT-1..6, Q-PIN-1..5 e Q-MEN-1..10 = recomendadas). **Validado num rascunho fora do repositório** (cópia do `database.rules.json` do `master` com as mudanças abaixo): a suíte atual inteira passa (1.103 testes) e 15 testes de sonda da fase 6 passam (1.118 no total), no emulador `demo-teams`. **Não aplicado em `database.rules.json`.** Só campos novos em nós que já existem; sem nó novo, sem índice, sem migração.
+
+| Passo | `database.rules.json` | Arquivo de testes (namespace) |
+|---|---|---|
+| STEP-MUT-01 | `conversations/$uid/$chatId/mutedAt` + `«OWNER_ONLY_OK»` | `rules-tests/mute.rules.test.mts` (`demo-teams-mute`) |
+| STEP-PIN-01 | `conversations/$uid/$chatId/pinnedAt` + `«OWNER_ONLY_OK»` | `rules-tests/pin.rules.test.mts` (`demo-teams-pin`) |
+| STEP-MEN-01 | `messages/$chatId/$messageId/mentions` + ramo `deletedAt` | `rules-tests/mentions.rules.test.mts` (`demo-teams-mentions`) |
+| STEP-MEN-02 | `conversations/$uid/$chatId/lastMentionAt`, `lastMentionBy` + `«OWNER_ONLY_OK»` e `«MENTION_PAIR»` | `rules-tests/mention-marks.rules.test.mts` (`demo-teams-mention-marks`) |
+
+Cada passo só acrescenta (as filhas novas entram **antes** do `$other: false`). Publicação: regras do passo **antes** do app do passo (o app novo com as regras antigas é negado pelo `$other`). Rollback: reverter o app; as regras podem ficar (campos ignorados pelo app antigo).
+
+### 40.1 Decisões
+
+| # | Decisão | Por quê |
+|---|---|---|
+| D-P6-1 | `mutedAt` e `pinnedAt` com o mesmo padrão de `archivedAt`: número `=== now` ou igual ao antigo; desfazer = remover; só o dono (`«OWNER_ONLY_OK»` exige igualdade para quem não é o dono, o que também impede apagar). | Padrão já testado (W18). O outro participante não sabe nem muda (BR-MUT-002, BR-PIN-002). |
+| D-P6-2 | `pinnedAt` **novo** só sem `archivedAt` no estado novo (Q-PIN-2 = A). A regra **não** obriga o W18 a remover `pinnedAt`. | Uma versão antiga do app arquiva sem conhecer `pinnedAt`; obrigar a remoção negaria o arquivar dela. A BR-PIN-002 já define "fixada ⇔ `pinnedAt` existe **e** não arquivada", então o resto é derivado no app. |
+| D-P6-3 | **Limite de 3 fixadas só no app** (BR-PIN-003). | As regras não contam filhos. As alternativas (contador `pinCount` ou 3 vagas fixas `pins/{uid}/{0,1,2}`) acrescentam um nó por usuário a manter em sincronia em W18, W19, W30 e nos dois aparelhos, mais regra e testes, para proteger só a lista do próprio dono (um app modificado só prejudica a si mesmo). A BR-PIN-003 já trata mais de 3 (mostra as 3 mais recentes). Custo alto, ganho quase nulo. |
+| D-P6-4 | `mentions` = mapa **uid → nome escrito** (texto 1–60), não `uid → true`. A regra exige que o texto contenha `'@' + nome`. | A BR-MEN-005 / Q-MEN-4 = A pede o destaque do trecho **como foi escrito**, também depois de o mencionado trocar de nome; com `true` o app só teria o nome atual e perderia o destaque. O nome já está no texto (sem dado novo de fato), e a regra prende cada menção ao texto. |
+| D-P6-5 | Limite de 19 menções **não contado** pela regra: cada chave tem de ser membro ativo e ≠ autor, então o limite segue o tamanho do grupo. | As regras não contam filhos. O máximo de 20 membros é só do app (BA-2); um app modificado num grupo inflado poderia passar de 19, sem dano (≈ 90 B por menção). |
+| D-P6-6 | Bloqueio na menção: a regra nega só quando **o autor** bloqueou o mencionado (`blocks/{autor}/{alvo}`). "O alvo bloqueou o autor" **não** é conferido. | O autor não tem como saber quem o bloqueou (`blocks/{x}` só x lê); negar o envio revelaria o bloqueio e quebraria a mensagem. Mesma assimetria da Q-DM-19. O app do mencionado ignora menções de quem ele bloqueou (sem faixa, sem marca "@"). **Q-DM-20 = A** (usuário, 2026-12-31; README §12). |
+| D-P6-7 | Marca de menção = par `lastMentionAt` (horário do servidor) + `lastMentionBy` (uid do autor) no resumo do mencionado, gravado pelo autor no W12. Some quando o dono abre o grupo (W17) ou apaga a conversa (W19), como o `unreadCount`; o app mostra "@" enquanto o campo existe. | Comparar com `lastReadAt` (BR-MEN-007) exigiria ler o `chatReads` de cada grupo na lista (N leituras a mais) e não funcionaria em grupo somente leitura (o W17 não grava `chatReads` lá, Q-DM-11 = B). Limpar no W17 dá o mesmo efeito com dado que a lista já assina. `lastMentionBy` permite ao mencionado esconder a marca de quem ele bloqueou (FR-MEN-003). |
+| D-P6-8 | A faixa de menção sai do resumo, sem leitura nova: a última mensagem me menciona ⇔ `lastMentionAt === updatedAt` (a regra exige `lastMentionAt === now` e a mensagem com `createdAt === now` na mesma operação). | Nada além do listener de `conversations/me` (A11, A30). |
+
+## 41. STEP-MUT-01: `mutedAt`
+
+```jsonc
+"conversations": { "$uid": { "$chatId": {
+  // .validate: acrescentar ao «OWNER_ONLY_OK» (ramo de quem não é o dono):
+  //   && newData.child('mutedAt').val() === data.child('mutedAt').val()
+  "mutedAt": { ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())" },
+  "$other": { ".validate": false }
+}}}
+```
+
+- `.write` sem mudança: o dono (vivo) grava em 1:1 e em grupo, também de que saiu (precisa de `chatMembers/{g}/{eu}` no estado novo, que continua existindo com `leftAt`), e somente leitura/bloqueio (FR-MUT-001). Precisa do resumo existir (o `.validate` exige os 6 campos obrigatórios).
+- **Escritas existentes (W11–W25, W18, W19) não apagam nem recusam `mutedAt`:** todas gravam campos isolados do resumo (write-sets, nota do topo); a única que grava o nó inteiro é o W20, e só para um grupo novo (resumo inexistente). Para quem não é o dono, `«OWNER_ONLY_OK»` exige `mutedAt` igual, então o envio passa sem tocar no campo e um mapa que o apagasse seria negado. Conferido no rascunho (W11, W12, W18, W19).
+- **W30:** `conversations/{eu} = null` apaga o nó inteiro (o `.validate` não roda em remoção) e leva `mutedAt` junto (BR-MUT-008). A anonimização dos resumos 1:1 dos outros só apaga `name`/`email`; o `mutedAt` deles fica (é deles).
+- Custo da expressão: 2 comparações a mais por gravação de resumo de outra pessoa (até 20 num W12); nenhuma leitura de outro nó.
+
+## 42. STEP-PIN-01: `pinnedAt`
+
+```jsonc
+// .validate: acrescentar ao «OWNER_ONLY_OK»:  && newData.child('pinnedAt').val() === data.child('pinnedAt').val()
+"pinnedAt": { ".validate": "newData.isNumber() && (newData.val() === data.val() || (newData.val() === now && !newData.parent().child('archivedAt').exists()))" }
+```
+
+- Fixar arquivada (ou fixar e arquivar no mesmo `update`) é negado; arquivar uma fixada **com** `pinnedAt = null` (W18 novo) passa; arquivar **sem** remover (app antigo) também passa e o app novo trata como não fixada (D-P6-2).
+- Limite de 3: só no app (D-P6-3).
+- W19 ("Apagar conversa") não toca `pinnedAt` (Q-PIN-4 = A). W30 apaga com o nó.
+- Custo: 1 leitura de irmão no estado novo, só quando `pinnedAt` muda.
+
+## 43. STEP-MEN-01: `mentions` em mensagens de texto de grupo
+
+```jsonc
+"messages": { "$chatId": { "$messageId": {
+  // .validate, ramo deletedAt: acrescentar  && !newData.hasChild('mentions')
+  "mentions": {
+    ".validate": "newData.hasChildren() && !$chatId.contains('_') && newData.parent().child('type').val() === 'text'",
+    "$mUid": {
+      ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60
+        && newData.parent().parent().child('text').isString()
+        && newData.parent().parent().child('text').val().contains('@' + newData.val())
+        && $mUid !== auth.uid
+        && root.child('chatMembers').child($chatId).child($mUid).exists()
+        && !root.child('chatMembers').child($chatId).child($mUid).child('leftAt').exists()
+        && !root.child('blocks').child(auth.uid).child($mUid).exists()"
+    }
+  },
+  "$other": { ".validate": false }
+}}}
+```
+
+- **Só grupo e só texto** (BR-MEN-001): `!$chatId.contains('_')` e `type === 'text'` (imagem com legenda, sistema e 1:1 negados).
+- **Nunca o autor:** quem grava é sempre o autor (`senderUid === auth.uid` na criação; edição só pelo autor no `.write`).
+- **Membro ativo** no estado antigo (`root`), como o `«WRITER_OK»` do grupo. Conta excluída: a entrada de `chatMembers` já não tem `name` e ganha `leftAt` no W30, então não passa. `mentions: true`, valor `true` e nome fora do texto: negados.
+- **Edição (W14):** o `.write` atual já limita a edição ao autor, ao tipo texto, a 15 min e a quem ainda pode enviar, e o `.validate` da mensagem exige `editedAt === now` em toda mudança de mensagem existente: mudar `mentions` fora disso é negado, e mudar só `mentions` também exige `editedAt`. O W14 de grupo regrava o mapa inteiro (ou `null`), então cada menção é conferida contra o texto novo.
+- **V17 (confirmada no rascunho):** uma gravação que toca só `messages/g/m/text` **não** reavalia as filhas de `mentions` (irmãs não gravadas). Consequência: um app antigo que edita o texto deixa o mapa antigo (D-P6-4: o app só destaca onde `'@' + nome` aparece no texto, então nada falso aparece). O app novo sempre regrava o mapa.
+- **Apagar para todos (W15):** o W15 já grava o **nó inteiro** (remove `mentions` sozinho, também no app antigo); o ramo `deletedAt` passa a negar `mentions` presente.
+- Custo: por menção, 3 leituras de `root` (2 em `chatMembers`, 1 em `blocks`) + `contains` em até 1.000 caracteres; até 19 por mensagem. Nenhuma mudança para mensagens sem `mentions`.
+
+## 44. STEP-MEN-02: marca de menção no resumo do mencionado
+
+```jsonc
+"conversations": { "$uid": { "$chatId": {
+  // .validate: acrescentar
+  //   ao «OWNER_ONLY_OK»: && (!data.child('lastMentionAt').exists() || newData.child('lastMentionAt').exists())
+  //   no fim («MENTION_PAIR»): && newData.child('lastMentionAt').exists() === newData.child('lastMentionBy').exists()
+  "lastMentionAt": { ".validate": "newData.isNumber() && (newData.val() === data.val() || (auth.uid !== $uid && newData.val() === now
+      && newData.parent().child('lastMentionBy').val() === auth.uid
+      && «NR(4)».child('messages').child($chatId).child(newData.parent().child('lastMessageId').val()).child('createdAt').val() === now
+      && «NR(4)».child('messages').child($chatId).child(newData.parent().child('lastMessageId').val()).child('mentions').child($uid).exists()))" },
+  "lastMentionBy": { ".validate": "newData.isString() && (newData.val() === data.val() || (newData.val() === auth.uid && newData.parent().child('lastMentionAt').val() === now))" }
+}}}
+```
+
+- **Quem grava:** só quem não é o dono, só na operação que cria a mensagem para a qual a prévia do resumo aponta (`createdAt === now`; o `«PREVIEW_OK»` já prende o autor dessa mensagem a `auth.uid`) e só se essa mensagem menciona o dono do resumo. Como `mentions` só aceita membros ativos e não bloqueados pelo autor, a marca herda as duas condições. O `.write` atual já só deixa gravar no resumo de membro ativo (`«TARGET_OK»`).
+- **Edição não marca** (Q-MEN-5 = A): no W14 a mensagem não tem `createdAt === now`.
+- **O dono** só mantém ou apaga (o valor novo exige `auth.uid !== $uid`); apaga os dois juntos no W17 e no W19 (`«MENTION_PAIR»`). **Outro membro** não apaga nem troca (só regrava com uma menção real e nova). Menção sem marca (app modificado): só menos aviso; aceito.
+- Bloqueio no sentido "o mencionado bloqueou o autor": a regra não nega (D-P6-6); o app do mencionado esconde a marca e a faixa pelo `lastMentionBy`.
+- **W30:** apaga com `conversations/{eu}` (BR-MEN-011). O `lastMentionBy` de um excluído nos resumos dos outros fica até eles abrirem o grupo (uid pseudônimo, como `lastSenderUid`, §5.1).
+- Custo: só quando os campos estão no mapa, 2 leituras de `newData` (a mensagem da mesma operação); 1 comparação a mais em toda gravação de resumo.
+
+## 45. Fase 6: premissa, tamanho e o que não muda
+
+| # | Premissa | Resultado |
+|---|---|---|
+| V17 | Gravar um campo isolado (`messages/g/m/text`) não reavalia irmãs (`mentions/*`); gravar `mentions` reavalia cada filha | **Confirmada** no rascunho (2026-12-31). Repetir no `mentions.rules.test.mts`. |
+
+- Tamanho do arquivo de regras: +~5,6 KB (≈ 100 KB no rascunho com indentação de 2), longe do limite.
+- Sem índice novo: tudo é lido do listener de `conversations/me` (A11) e da página de mensagens (A12).
+- `«PREVIEW_OK»`, `«UNREAD_OK»`, `«NAME_KEEP_OK»`, `.write` de `conversations` e de `messages`: sem mudança.
+
+---
+
+## 46. Fase 7 (DM-17): encontrar pessoas — visão geral
+
+Desenho de 2026-12-31 a partir de [user-discovery](../requirements/user-discovery/README.md) (Q-DSC-1 a 15 = A). **Validado num rascunho fora do repositório**, montado sobre o rascunho da fase 6 (§40): a suíte atual inteira passa (1.103 testes) e 11 testes de sonda da fase 7 passam (1.114 no total), no emulador `demo-teams`. **Não aplicado em `database.rules.json`.** As expressões abaixo são exatamente as do rascunho; `«SLOT(base, uid, i)»` = `base.child('discoverySettings').child(uid).child('tokens').child('i')`, `«NR(n)»` = `newData` subindo n níveis.
+
+| Passo | Mudança em `database.rules.json` | Arquivo de testes (namespace) |
+|---|---|---|
+| STEP-DSC-01 | nós `directory`, `discoverySettings`; `users/$uid/name` (entradas acompanham o nome); marcador `deletedUsers` | `rules-tests/discovery.rules.test.mts` (`demo-teams-discovery`) |
+| STEP-DSC-02 | `.read` de consulta em `directory` (já vem do DSC-01, ver §48); `sentRequests` com `email` opcional | `rules-tests/discovery-search.rules.test.mts` (`demo-teams-discovery-search`) |
+| STEP-DSC-03 | nó `dismissedSuggestions`; marcador | `rules-tests/discovery-suggestions.rules.test.mts` (`demo-teams-discovery-suggestions`) |
+
+Publicação: regras do passo **antes** do app do passo. Rollback: reverter o app; as entradas ficam e podem ser apagadas pelo dono (desligar) ou ficam até a exclusão de conta.
+
+### 46.1 Decisões
+
+| # | Decisão | Por quê |
+|---|---|---|
+| D-DSC-1 | Diretório plano `directory/{palavra}~{uid} = { uid, name }`, uma entrada por palavra normalizada (até 5). Consulta `orderByKey().startAt(p).endAt(p + '\uf8ff').limitToFirst(20)`. **Sem `.indexOn`** (a ordem por chave não precisa de índice). | Uma consulta só por tecla, sem índice, e as entradas de uma pessoa são achadas por qualquer palavra (Q-DSC-4 = A). `~` separa a palavra do uid (é tirado da palavra na normalização) e mantém a ordem alfabética pela palavra. |
+| D-DSC-2 | As palavras ficam também em `discoverySettings/{uid}/tokens/{0..4}` (privado), e **cada entrada precisa de uma vaga** que aponte para ela. Trocar ou apagar uma vaga exige apagar a entrada antiga na mesma operação; o nó da opção só é apagado com o marcador. | Sem isso, um app modificado criaria quantas entradas quisesse (aparecer em todas as buscas, encher o banco). Com as vagas, no máximo 5 entradas por pessoa, nunca órfãs, e o W30 consegue (e é obrigado a) apagar todas. Guardar as palavras também deixa uma versão futura com outra normalização apagar as entradas antigas. |
+| D-DSC-3 | A regra **não** prova que a palavra vem do nome (não há normalização de acentos nas regras). Prova só: minúsculas, sem `~`, 1–60, ≤ 5, e `name` = `users/{uid}/name`. | Limitação das regras. Um app modificado pode se indexar sob até 5 palavras quaisquer, mas o resultado mostra o nome real (risco baixo, §51). |
+| D-DSC-4 | `users/$uid/name` passa a exigir que cada entrada existente nas vagas tenha o nome novo no estado final. O W2 regrava as entradas. | Um nome trocado não pode continuar público com o valor antigo (FR-DSC-001). Custo: um app antigo de quem está encontrável não consegue trocar o nome até atualizar; aceito (**Q-DM-21 = A**, usuário, 2026-12-31). |
+| D-DSC-5 | Opção num nó novo `discoverySettings`, não em `privacySettings`. | `privacySettings` é lido por contatos e gravado inteiro pelo W28 das versões atuais (apagaria o campo novo); a opção e o convite só interessam ao dono. |
+| D-DSC-6 | `sentRequests.email` opcional, com `email` **ou** `name` obrigatório. | BR-DSC-007. O aceite (`contacts`) não usa o `sentRequests` (copia de `contactRequests`, que continua com o e-mail do remetente): sem efeito no aceite (testado). |
+| D-DSC-7 | Limite de 50 pedidos pendentes enviados **só no app** (BR-DSC-010). | As regras não contam filhos. Um contador exigiria que o destinatário (W5, W6, W9) e o W30 de terceiros o decrementassem no nó do remetente, com corridas e mais uma cópia a manter; um app modificado já envia pedidos sem limite hoje (por e-mail). |
+
+## 47. STEP-DSC-01: `discoverySettings` e `directory` (gravação)
+
+```jsonc
+"discoverySettings": { "$uid": {
+  ".read":  "auth != null && auth.uid === $uid && «ALIVE»",
+  ".write": "auth != null && auth.uid === $uid && «ALIVE» && (newData.exists() || «NR(2)».child('deletedUsers').child(auth.uid).exists())",
+  ".validate": "newData.hasChildren(['discoverable', 'updatedAt'])
+     && (newData.child('discoverable').val() === true || !newData.child('tokens').exists())
+     && «OLD_SLOT(0)» && … && «OLD_SLOT(4)»",
+  "discoverable": { ".validate": "newData.isBoolean()" },
+  "updatedAt":    { ".validate": "newData.val() === now" },
+  "inviteSeenAt": { ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())" },
+  "tokens": { ".validate": "newData.hasChildren()",
+    "$i": { ".validate": "$i.matches(/^[0-4]$/) && newData.isString() && newData.val().length >= 1 && newData.val().length <= 60
+       && newData.val() === newData.val().toLowerCase() && !newData.val().contains('~')
+       && «NR(4)».child('directory').child(newData.val() + '~' + $uid).exists()" } },
+  "$other": { ".validate": false }
+}},
+// «OLD_SLOT(i)»: (!data.child('tokens').child('i').exists()
+//                 || newData.child('tokens').child('i').val() === data.child('tokens').child('i').val()
+//                 || !«NR(2)».child('directory').child(data.child('tokens').child('i').val() + '~' + $uid).exists())
+
+"directory": {
+  ".read": "(§48)",
+  "$key": {
+    ".read":  "auth != null && «ALIVE»",
+    ".write": "auth != null && $key.endsWith('~' + auth.uid) && (!newData.exists() || «ALIVE»)",
+    ".validate": "newData.hasChildren(['uid', 'name'])
+       && newData.child('name').val() === «NR(2)».child('users').child(auth.uid).child('name').val()
+       && «NR(2)».child('discoverySettings').child(auth.uid).child('discoverable').val() === true
+       && ((«SLOT(«NR(2)», auth.uid, 0)».exists() && $key === «SLOT(«NR(2)», auth.uid, 0)».val() + '~' + auth.uid) || … até 4)",
+    "uid":  { ".validate": "newData.val() === auth.uid" },
+    "name": { ".validate": "newData.isString()" },
+    "$other": { ".validate": false }          // nunca e-mail nem foto (BR-DSC-002)
+  }
+}
+```
+
+- **Só o dono** grava e apaga a própria entrada (sufixo `~{uid}`); ninguém mais apaga. A entrada exige a opção ligada, a vaga e o nome igual ao de `users` no estado final.
+- **Desligar** = `discoverable: false` sem `tokens`; `«OLD_SLOT»` obriga a apagar as entradas na mesma operação (testado: desligar mantendo entradas é negado).
+- Vaga apontando para entrada já apagada (o dono apagou só a entrada): aceito, inofensivo (V17: a vaga não é reavaliada); o app sempre grava as duas.
+- O `.validate` do pai roda quando um filho é apagado (`tokens/1 = null`): **confirmado** no rascunho (V18c).
+- **`users/$uid/name`** (D-DSC-4), acrescentar ao `.validate`, para i de 0 a 4:
+  `&& (!«SLOT(«NR(3)», $uid, i)».exists() || !«NR(3)».child('directory').child(«SLOT(«NR(3)», $uid, i)».val() + '~' + $uid).exists() || «NR(3)».child('directory').child(«SLOT(«NR(3)», $uid, i)».val() + '~' + $uid).child('name').val() === newData.val())`
+- **Marcador `deletedUsers/$uid/.validate`**, acrescentar: `&& !«NR(2)».child('discoverySettings').child($uid).exists() && !«NR(2)».child('dismissedSuggestions').child($uid).exists()` e, para i de 0 a 4, `&& (!«SLOT(root, $uid, i)».exists() || !«NR(2)».child('directory').child(«SLOT(root, $uid, i)».val() + '~' + $uid).exists())` (a linha de `dismissedSuggestions` pode entrar já no DSC-01: o nó ausente passa).
+- Guardas `exists()` antes de concatenar: um `null + '~'` daria erro de avaliação (negaria tudo). Com a guarda, contas sem a opção passam (suíte atual inteira passou).
+- Custo: entrada ≈ 12 leituras de `newData`; opção ≈ 5 leituras de `directory` + as das vagas gravadas; `users/name` + 5 verificações em toda gravação do nome (W1, W1b, W2); marcador + 12. Nenhuma leitura de lista.
+
+## 48. STEP-DSC-02: consulta e pedido sem e-mail
+
+```jsonc
+"directory": {
+  ".read": "auth != null && «ALIVE» && query.orderByKey === true
+     && query.limitToFirst != null && query.limitToFirst <= 20
+     && query.startAt != null && query.startAt.length >= 3
+     && query.endAt === query.startAt + '\uf8ff'"     // no JSON: o caractere U+F8FF (ou o escape \uf8ff dentro da string)
+}
+```
+
+- Aceita **só** a consulta do app; nega: ler o nó inteiro, `limitToFirst` > 20 ou ausente, `limitToLast`, `orderByChild`, prefixo com menos de 3 caracteres, `endAt` diferente de `startAt + '\uf8ff'` (impede pedir um intervalo largo **e** paginar: com `startAt` = última chave recebida, só as chaves que começam com ela voltam). Leitura por id (`directory/{palavra}~{uid}`) para qualquer logado vivo (sugestões, S-DSC-4).
+- **V18 confirmadas no rascunho:** (a) `query.startAt` chega como texto e `.length` funciona; (b) `query.startAt + '\uf8ff'` compara com o `endAt` do SDK; (c) ver §47.
+- O `.read` do pai pode ser publicado já no DSC-01 (a consulta só passa a ser usada no DSC-02); publicar junto evita um terceiro deploy. Recomendado: no DSC-01.
+- **`sentRequests/$fromUid/$toUid/.validate`:** `newData.hasChildren(['email', 'createdAt'])` → `newData.hasChildren(['createdAt']) && (newData.hasChild('email') || newData.hasChild('name'))`. O resto (par com `contactRequests`, `createdAt === now`) sem mudança. `contactRequests` sem mudança (continua com o e-mail de quem pede).
+
+## 49. STEP-DSC-03: `dismissedSuggestions`
+
+```jsonc
+"dismissedSuggestions": { "$uid": {
+  ".read":  "auth != null && auth.uid === $uid && «ALIVE»",
+  ".write": "auth != null && auth.uid === $uid && !newData.exists() && «NR(2)».child('deletedUsers').child(auth.uid).exists()",
+  "$otherUid": {
+    ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && «ALIVE» && $otherUid !== auth.uid && root.child('users').child($otherUid).exists()",
+    ".validate": "newData.hasChildren(['dismissedAt'])",
+    "dismissedAt": { ".validate": "newData.val() === now" },
+    "$other": { ".validate": false }
+  }
+}}
+```
+
+- Criada uma vez, permanente (sem desfazer, BR-DSC-009), como `hiddenMessages`; o nó inteiro só sai no W30. Tamanho limitado pelas pessoas com quem dividi grupos.
+
+## 50. Fase 7: premissas, índices e o que não muda
+
+| # | Premissa | Resultado |
+|---|---|---|
+| V18 | (a) `query.startAt.length` e (b) `query.startAt + '\uf8ff' === query.endAt` nas regras; (c) `.validate` do pai roda quando só um filho é apagado | **Confirmadas** no rascunho (2026-12-31). Repetir nos arquivos do §46. |
+
+- Índices: nenhum. Tamanho das regras: +~10 KB sobre o rascunho da fase 6.
+- `contactRequests`, `contacts`, `publicProfiles`, `privacySettings`, `blocks`: sem mudança.
+
+## 51. Revisão de segurança (primeira leitura pública por consulta)
+
+**O que fica público:** para **qualquer logado vivo**, e só de quem ligou a opção (desligada por padrão, Q-DSC-1 = A): o nome exibido e o uid. Sem e-mail, sem foto, sem contatos, sem grupos. Qualquer pessoa pode criar uma conta (cadastro aberto), então "logado" não é barreira de identidade.
+
+| Risco | O que as regras limitam | O que não limitam / mitigação |
+|---|---|---|
+| **Cópia do diretório (scraping)** | 20 por consulta; prefixo ≥ 3; nenhuma paginação dentro do prefixo (D-DSC-1, §48); nada sem consulta | O número de consultas por pessoa e por tempo (as regras não contam leituras; sem servidor; App Check não funciona no Expo Go). Copiar tudo = percorrer prefixos de 3 letras e estender os que voltam cheios: com N encontráveis, da ordem de N/20 consultas mais as de 3 letras (~17 mil para a-z + 0-9). Aceito (Q-DSC-7 = A). Mitigação: opção desligada por padrão; desligar apaga na hora (uma cópia feita antes não pode ser desfeita; o texto da opção avisa). |
+| **Enumeração por id** | Precisa da palavra + uid | Quem já conhece o nome e o uid (ex.: grupo em comum) descobre se a pessoa está encontrável. É o uso das sugestões (S-DSC-4). |
+| **Uso do uid copiado** | Pedido segue as regras de hoje (bloqueio, duplicado, conta excluída); `publicProfiles`, `presence`, `privacySettings` continuam só para contatos/pedido | Spam de pedidos por app modificado: o limite de 50 é só do app (D-DSC-7); o mesmo já vale hoje por e-mail. Mitigação: bloquear (BR-CON-007). Com um pedido enviado, o remetente lê o perfil público (nome e foto) do destinatário, como hoje. |
+| **Poluir a busca / encher o banco** | ≤ 5 entradas por pessoa, nome real obrigatório, só o dono grava, nunca órfãs (D-DSC-2) | Palavras não provadas contra o nome (D-DSC-3): até 5 palavras quaisquer, mostrando o nome real. |
+| **Nome antigo público** | W2 obrigado a atualizar as entradas (D-DSC-4) | — |
+| **Conta excluída no diretório** | O marcador exige as entradas apagadas | — |
+| **Injeção / consulta montada pelo usuário** | A regra só aceita a forma exata | O app monta a consulta com o prefixo normalizado (texto), nunca um objeto vindo da entrada do usuário. |
+| **Leitura por conta excluída ou anônimo** | `«ALIVE»` e `auth != null` | — |
+
+**LGPD:** base legal = consentimento (opt-in explícito, art. 7º, I; padrão desligado, art. 46 e privacidade por padrão); finalidade = ser encontrado para pedidos de contato; mínimo (nome + uid); revogação imediata (desligar apaga); apagado no W30; a opção e as dispensadas entram na exportação (BR-DSC-011).

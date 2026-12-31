@@ -37,7 +37,8 @@ export type NoticeContext = {
 
 /**
  * Ponto único da decisão "avisar ou não". O STEP-GRP-03 (grupos, BR-PSH-005)
- * e o STEP-MSG-04 (arquivadas, BR-PSH-002) estendem esta função.
+ * e o STEP-MSG-04 (arquivadas, BR-PSH-002) e o STEP-MUT-01 (silenciadas,
+ * BR-MUT-003) estendem esta função.
  */
 export function shouldShowNotice(
   event: NoticeEvent,
@@ -54,6 +55,7 @@ export function shouldShowNotice(
     // No grupo o autor não precisa ser contato; quem eu bloqueei não avisa.
     return (
       !event.isArchived &&
+      !event.isMuted &&
       event.senderUid !== context.myUid &&
       context.blockedIds?.has(event.senderUid) !== true &&
       context.openGroupId !== event.groupId
@@ -94,9 +96,11 @@ export function shouldShowNotice(
     return true;
   }
   // Arquivada continua arquivada ao receber mensagem e não avisa, inclusive
-  // as mensagens de sistema de grupo (BR-PSH-002, D-MSG-1).
+  // as mensagens de sistema de grupo (BR-PSH-002, D-MSG-1); silenciada também
+  // não (BR-MUT-003).
   return (
     !event.isArchived &&
+    !event.isMuted &&
     event.senderUid !== context.myUid &&
     context.contactIds.has(event.peerUid) &&
     context.openChatPeerUid !== event.peerUid

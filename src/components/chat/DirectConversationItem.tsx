@@ -16,6 +16,8 @@ type DirectConversationItemProps = {
   onPress: () => void;
   onLongPress: () => void;
   accessibilityActions: readonly ListItemAccessibilityAction[];
+  /** Silenciada, como mostrada (FR-MUT-001). */
+  isMuted: boolean;
 };
 
 /** Uma conversa 1:1 do resumo, igual em Conversas e em Arquivadas (com "digitando…"). */
@@ -26,6 +28,7 @@ export function DirectConversationItem({
   onPress,
   onLongPress,
   accessibilityActions,
+  isMuted,
 }: DirectConversationItemProps) {
   const typingText = useDirectListTyping(
     conversation.id,
@@ -51,6 +54,7 @@ export function DirectConversationItem({
       onLongPress={onLongPress}
       accessibilityActions={accessibilityActions}
       typingText={typingText}
+      isMuted={isMuted}
     />
   );
 }

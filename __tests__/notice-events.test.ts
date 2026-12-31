@@ -74,6 +74,7 @@ describe('createNoticeEventTracker', () => {
           messageType: 'text',
           text: 'Tudo bem?',
           isArchived: false,
+          isMuted: false,
         },
       ]);
     });
@@ -91,6 +92,17 @@ describe('createNoticeEventTracker', () => {
       ]);
 
       expect(events).toEqual([expect.objectContaining({ isArchived: true })]);
+    });
+
+    it('should mark a message that arrives in a muted conversation (BR-MUT-003)', () => {
+      const tracker = createNoticeEventTracker();
+      tracker.conversations([conversationWith({ mutedAt: 5 })]);
+
+      const events = tracker.conversations([
+        conversationWith({ lastMessageId: 'm2', unreadCount: 2, mutedAt: 5 }),
+      ]);
+
+      expect(events).toEqual([expect.objectContaining({ isMuted: true })]);
     });
 
     it('should report the first message of a new conversation', () => {

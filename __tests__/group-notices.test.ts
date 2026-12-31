@@ -27,6 +27,7 @@ const groupEvent = (
   messageType: 'text',
   text: 'Preciso enviar hoje',
   isArchived: false,
+  isMuted: false,
   ...changes,
 });
 
@@ -64,6 +65,21 @@ describe('shouldShowNotice for groups (FR-PSH-001, BR-PSH-005)', () => {
   it('should not show a message of an archived group', () => {
     expect(
       shouldShowNotice(groupEvent({ isArchived: true }), idleContext),
+    ).toBe(false);
+  });
+
+  it('should not show a message of a muted group (BR-MUT-003)', () => {
+    expect(shouldShowNotice(groupEvent({ isMuted: true }), idleContext)).toBe(
+      false,
+    );
+  });
+
+  it('should not show a system message about me in a muted group (Q-MUT-4 = A)', () => {
+    expect(
+      shouldShowNotice(
+        groupEvent({ messageType: 'system', text: '', isMuted: true }),
+        idleContext,
+      ),
     ).toBe(false);
   });
 
@@ -278,6 +294,7 @@ describe('createNoticeEventTracker groups', () => {
         messageType: 'text',
         text: 'Tudo certo?',
         isArchived: false,
+        isMuted: false,
       },
     ]);
   });
@@ -289,6 +306,22 @@ describe('createNoticeEventTracker groups', () => {
     expect(
       tracker.groups([group({ lastMessageType: 'system', lastMessage: '' })]),
     ).toHaveLength(1);
+  });
+
+  it('should mark the readmission of a muted group I had left as muted (FR-MUT-002)', () => {
+    const tracker = createNoticeEventTracker();
+    tracker.groups([group({ mutedAt: 5, unreadCount: 0 })]);
+
+    expect(
+      tracker.groups([
+        group({
+          mutedAt: 5,
+          lastMessageId: 'm2',
+          lastMessageType: 'system',
+          lastMessage: '',
+        }),
+      ]),
+    ).toEqual([expect.objectContaining({ isMuted: true })]);
   });
 
   it('should not report a change without a new unread message', () => {

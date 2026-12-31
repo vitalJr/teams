@@ -109,6 +109,8 @@ export const ConversationSchema = z.object({
   hiddenLastMessageId: z.string().optional(),
   /** Horário do servidor ao arquivar (W18); arquivada enquanto existe (D-MSG-1). */
   archivedAt: z.number().optional(),
+  /** Horário do servidor ao silenciar (W50); silenciada enquanto existe (BR-MUT-002). Inválido = ausente. */
+  mutedAt: z.number().optional().catch(undefined),
   /** Horário do servidor ao apagar a conversa (W19); só mensagens depois dele (BR-MSG-005). */
   clearedAt: z.number().optional(),
 });

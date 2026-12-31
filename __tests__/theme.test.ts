@@ -38,3 +38,15 @@ describe('readReceipt token (D57)', () => {
     expect(darkColors.readReceipt).toBe('#9BE7FF');
   });
 });
+
+describe('badgeMuted tokens (design fase 6, D6-1)', () => {
+  it('should use the neutral pair of the design in the light theme', () => {
+    expect(lightColors.badgeMuted).toBe('#5E5E6B');
+    expect(lightColors.onBadgeMuted).toBe('#FFFFFF');
+  });
+
+  it('should use the neutral pair of the design in the dark theme', () => {
+    expect(darkColors.badgeMuted).toBe('#C3C3CF');
+    expect(darkColors.onBadgeMuted).toBe('#1B1B22');
+  });
+});

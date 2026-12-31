@@ -866,3 +866,109 @@ Sem regra nova (álbum coberto em §13.4). Testes unitários do app.
 | Revisão 2026-12-30: entrada `socialOut/carol/reports/k` com `authorUid` diferente do `$authorUid` da cópia; comentário com `postId` vazio ou ausente; postagem com foto e cópia sem `preview` | ❌ cada um |
 | Q-SOC-11 = A: Carol já denunciou o recado de Bob e o desbloqueou; grava só o W9 (bloquear Bob de novo) | ✅ (a entrada e a cópia antigas ficam iguais) |
 | Q-SOC-11 = A: no mesmo caso, W9 + nova denúncia do mesmo conteúdo | ❌ |
+
+## 14. Fase 6 (DM-16): silenciar, fixar e menções
+
+Desenho de 2026-12-31 (rules-design §40–§45). Um arquivo e um namespace por passo (tabela do §40). Mundo: **Alice** e **Bob** contatos (1:1 `alice_bob`); grupo **G** com Alice (admin), Bob, Carol e Frank ativos e Dave que saiu; Alice bloqueou Frank; **Eve** fora de tudo. Resumos de todos já existem. 15 sondas destes casos passaram num rascunho (1.118 testes no total, suíte atual inteira incluída); o `dev-mobile-senior` escreve os arquivos definitivos com os mapas do app (`w11()`, `w12()`, W14, W15, W17, W18, W19 reais). Em todo passo: a suíte atual inteira continua passando, inclusive o W30 de `account-deletion.rules.test.mts` com os campos novos semeados.
+
+### 14.1 STEP-MUT-01: `rules-tests/mute.rules.test.mts`
+
+| Caso | Esperado |
+|---|---|
+| Alice silencia `alice_bob` e G com `TS`; reativa (`remove`) | ✅ |
+| Dave silencia G (grupo de que saiu); Alice silencia 1:1 somente leitura e com bloqueio | ✅ |
+| `mutedAt` do cliente (passado, futuro), texto, booleano | ❌ cada um |
+| Silenciar sem resumo; Eve; anônimo; conta com marcador | ❌ cada um |
+| Bob grava ou apaga `mutedAt` de Alice (sozinho ou junto com W11) | ❌ cada um |
+| W11 de Bob, W12 de Bob, W13, W14, W15, W21 (readmissão), W22, W24 com `mutedAt` semeado no resumo do outro: `mutedAt` intacto | ✅ |
+| W18 (arquivar/desarquivar) e W19 da Alice: `mutedAt` intacto | ✅ |
+| W30 da Alice com `mutedAt` semeado | ✅ (o nó some) |
+
+### 14.2 STEP-PIN-01: `rules-tests/pin.rules.test.mts`
+
+| Caso | Esperado |
+|---|---|
+| Alice fixa com `TS`; desafixa | ✅ |
+| `pinnedAt` do cliente, texto; Bob grava ou apaga o de Alice; Eve; marcador | ❌ cada um |
+| Fixar conversa arquivada; fixar e arquivar no mesmo `update` | ❌ cada um |
+| W18 novo (arquivar + `pinnedAt = null`) | ✅ |
+| W18 antigo (só `archivedAt`) numa fixada | ✅ (app trata como não fixada) |
+| W19 numa fixada: `pinnedAt` intacto | ✅ |
+| Quarta fixada | ✅ (limite só no app, D-P6-3; teste documenta) |
+| Envios do outro (W11, W12) com `pinnedAt` semeado: intacto | ✅ |
+
+### 14.3 STEP-MEN-01: `rules-tests/mentions.rules.test.mts`
+
+| Caso | Esperado |
+|---|---|
+| W12 de Alice "@Bob e @Carol" com `{ bob: 'Bob', carol: 'Carol' }` | ✅ |
+| Mencionar a si mesma; Dave (saiu); Eve (não membro); Frank (bloqueado pela autora) | ❌ cada um |
+| Nome fora do texto; valor `true`; `mentions` escalar; nome > 60; mapa vazio (não gravável) | ❌ cada um |
+| `mentions` em 1:1 (W11); em imagem com legenda de grupo (W13) | ❌ cada um |
+| Frank (bloqueado por Alice) menciona Alice | ✅ (D-P6-6; o app de Alice esconde; Q-DM-20 = A) |
+| W14 de Alice no prazo: texto + mapa novo (acrescenta Bob) / mapa `null` | ✅ / ✅ |
+| Mudar `mentions` sem `editedAt`; Bob muda o mapa de Alice; fora dos 15 min; autora que saiu do grupo | ❌ cada um |
+| V17: Carol sai; W14 só com `text`+`editedAt` | ✅ (irmãs não reavaliadas) |
+| V17: Carol sai; W14 regravando o mapa com Carol | ❌ |
+| W15 (nó inteiro) numa mensagem com menções: `mentions` some | ✅ |
+| Apagar para todos mantendo `mentions` (campos isolados) | ❌ |
+| Mensagem sem `mentions` (W12 atual) e mensagens antigas | ✅ (sem mudança) |
+
+### 14.4 STEP-MEN-02: `rules-tests/mention-marks.rules.test.mts`
+
+| Caso | Esperado |
+|---|---|
+| W12 de Alice mencionando Bob com `lastMentionAt = TS`, `lastMentionBy = alice` no resumo de Bob | ✅ |
+| Carol menciona Bob depois (substitui a marca) | ✅ |
+| Marca no resumo de Carol (não mencionada); `lastMentionBy` ≠ autora; só `lastMentionAt` ou só `lastMentionBy`; `lastMentionAt` do cliente | ❌ cada um |
+| Marca numa mensagem sem `mentions`; marca no W14 (edição); marca sem mensagem nova | ❌ cada um |
+| Bob grava a própria marca; Alice grava a marca no próprio resumo | ❌ cada um |
+| Carol, num W12, apaga ou troca a marca de Bob sem mencioná-lo | ❌ |
+| W12 comum de Carol: marca de Bob intacta | ✅ |
+| Bob apaga só `lastMentionAt` | ❌ (`«MENTION_PAIR»`) |
+| W17 de Bob (`unreadCount = 0` + os dois `null`), também em G depois de sair; W19 com os dois `null` | ✅ |
+| W30 de Bob com marca semeada | ✅ |
+
+## 15. Fase 7 (DM-17): encontrar pessoas
+
+Desenho de 2026-12-31 (rules-design §46–§51). Mundo: **Alice** ("Álvaro Souza"), **Bob**, **Carol** com `users`, `publicProfiles` e `userEmails`; **Eve** com marcador; anônimo. 11 sondas destes casos passaram num rascunho (1.114 no total, suíte atual inteira incluída). O `dev-mobile-senior` escreve os arquivos com os mapas do app (W52, W53, W53b, W2 ampliado, W3n, W54, W30). Em todo passo: suíte atual inteira passando.
+
+### 15.1 STEP-DSC-01: `rules-tests/discovery.rules.test.mts`
+
+| Caso | Esperado |
+|---|---|
+| W52 (opção + vagas `alvaro`, `souza` + 2 entradas); Bob lê `directory/alvaro~alice` por id | ✅ |
+| W53 (desligar apagando as entradas); W53b ("Agora não") | ✅ |
+| Entrada com nome ≠ `users`; sem vaga; com `email` ou `photo`; com `uid` ≠ dono; opção desligada com entrada; 6 vagas; vaga com maiúscula ou `~`; vaga sem entrada; `updatedAt` do cliente | ❌ cada um |
+| Bob grava ou apaga uma entrada de Alice | ❌ cada um |
+| Trocar uma vaga sem apagar a entrada antiga; apagar uma vaga sem apagar a entrada; desligar mantendo entradas | ❌ cada um |
+| Apagar uma vaga e a entrada juntas | ✅ |
+| Apagar `discoverySettings/alice` sem marcador; Bob lê a opção | ❌ cada um |
+| W2 de quem está encontrável sem atualizar as entradas (app antigo) | ❌ (D-DSC-4, Q-DM-21 = A) |
+| W2 ampliado (apaga `souza`, grava `lima`, regrava `alvaro` com o nome novo, novas vagas) | ✅ |
+| W2 de quem nunca ligou a opção | ✅ (sem mudança) |
+| W30 sem apagar as entradas / a opção / as dispensadas | ❌ cada um |
+| W30 completo | ✅ |
+
+### 15.2 STEP-DSC-02: `rules-tests/discovery-search.rules.test.mts`
+
+Semente: 25 entradas `ana00~u0` … `ana24~u24`.
+
+| Caso | Esperado |
+|---|---|
+| `orderByKey().startAt('ana').endAt('ana\uf8ff').limitToFirst(20)` (volta 20); com `limitToFirst(5)` | ✅ |
+| `limitToFirst(21)`; sem limite; `limitToLast(20)`; `orderByChild('name')`; prefixo de 2 caracteres; `endAt('zzz')` (intervalo largo) | ❌ cada um |
+| Ler `directory` inteiro; `directory.limitToFirst(20)` sem `startAt`/`endAt` | ❌ cada um |
+| Paginar: `startAt('ana19~u19').endAt('ana\uf8ff')` | ❌ |
+| Anônimo; Eve (marcador) por consulta e por id | ❌ cada um |
+| W3n (`sentRequests` com `name`, sem `email`) e o aceite (W6) depois | ✅ |
+| `sentRequests` sem `name` e sem `email` | ❌ |
+| W3 de hoje (com `email`) | ✅ (sem mudança) |
+
+### 15.3 STEP-DSC-03: `rules-tests/discovery-suggestions.rules.test.mts`
+
+| Caso | Esperado |
+|---|---|
+| Alice dispensa Bob; Alice lê `dismissedSuggestions/alice` | ✅ |
+| Dispensar de novo; apagar a dispensa; dispensar a si mesma; uid sem `users`; `dismissedAt` do cliente; Bob grava ou lê as de Alice | ❌ cada um |
+| W30 de Alice com `dismissedSuggestions/alice = null` | ✅ |
