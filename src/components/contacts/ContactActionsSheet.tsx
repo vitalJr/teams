@@ -1,6 +1,7 @@
 import React from 'react';
 import { CLEAR_CONVERSATION_LABEL } from '../../lib/clear-conversation';
 import { muteMenuAction } from '../../lib/mute';
+import { pinMenuAction } from '../../lib/pin';
 import { ActionSheet, type ActionSheetItem } from '../ui';
 
 /** Rótulos das ações, também usados nas `accessibilityActions` de Contatos. */
@@ -15,6 +16,9 @@ type ContactActionsSheetProps = {
   contactName: string | null;
   /** "Ver perfil", sempre o primeiro item (screens.md §12.1). */
   onViewProfile?: () => void;
+  /** Só no chat com a lista carregada e não arquivada: "Fixar" / "Desafixar" (FR-PIN-001). */
+  onTogglePin?: () => void;
+  isPinned?: boolean;
   /** Só no chat com resumo: "Silenciar" / "Reativar avisos", logo depois de "Ver perfil" (FR-MUT-001). */
   onToggleMute?: () => void;
   /** Estado mostrado da conversa: escolhe o texto do item de silenciar. */
@@ -35,6 +39,8 @@ type ContactActionsSheetProps = {
 export function ContactActionsSheet({
   contactName,
   onViewProfile,
+  onTogglePin,
+  isPinned = false,
   onToggleMute,
   isMuted = false,
   onRemove,
@@ -49,6 +55,9 @@ export function ContactActionsSheet({
       icon: 'person-outline',
       onPress: onViewProfile,
     });
+  }
+  if (onTogglePin !== undefined) {
+    items.push({ ...pinMenuAction(isPinned), onPress: onTogglePin });
   }
   if (onToggleMute !== undefined) {
     items.push({ ...muteMenuAction(isMuted), onPress: onToggleMute });

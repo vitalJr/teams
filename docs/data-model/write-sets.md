@@ -311,6 +311,7 @@ chatReads/c/me                 = { lastReadAt: TS }   // STEP-PRS-03; Q-DM-11 = 
 ```
 arquivar:              set(ref 'conversations/me/c/archivedAt', TS)
 desarquivar/Desfazer:  remove(ref 'conversations/me/c/archivedAt')
+// fase 6 (STEP-PIN-01): arquivar = update { archivedAt: TS, pinnedAt: null }; desarquivar/Desfazer = update { archivedAt: null, pinnedAt: null } (W51)
 ```
 - **Arquivada ⇔ `archivedAt` existe** (D-MSG-1, 2026-12-21; não comparar com `updatedAt`). Mensagem nova, recebida ou enviada por mim (W11/W13), edição (W14) e apagar para todos (W15) **não desarquivam**: nenhum desses toca em `archivedAt` (a regra impede o outro participante). Só saem do arquivo por Desarquivar/"Desfazer" (abaixo) ou por apagar a conversa (W19).
 - "Desfazer" = o mesmo `remove()`. S-MSG-3: conferir `.info/connected` antes de arquivar, desarquivar e "Desfazer"; sem conexão, "Sem conexão com a internet." e nada muda; a lista muda quando a promessa resolve (o listener de `conversations/me` reflete).
@@ -325,6 +326,7 @@ desarquivar/Desfazer:  remove(ref 'conversations/me/c/archivedAt')
 conversations/me/c/clearedAt   = TS
 conversations/me/c/unreadCount = 0
 conversations/me/c/archivedAt  = null   // D-MSG-1 / Q-MSG-10 = A: apagar a conversa também desarquiva (mesmo update)
+conversations/me/c/pinnedAt    = null   // fase 6 (STEP-PIN-01): SÓ se o resumo tinha archivedAt (não refixa, Q-PIN-2 = A); sem archivedAt, pinnedAt fica (Q-PIN-4 = A)
 ```
 O app passa a consultar `startAt(max(joinedAt, clearedAt + 1))` e esconde a conversa enquanto `clearedAt >= updatedAt`.
 
@@ -833,8 +835,8 @@ fixar:      set(ref 'conversations/me/c/pinnedAt', TS)     // só se a conversa 
 desafixar:  remove(ref 'conversations/me/c/pinnedAt')
 ```
 - Antes de fixar: lista carregada; contar as fixadas visíveis (abaixo). Com 3: "Você pode fixar até 3 conversas." e não gravar (a regra não conta, D-P6-3). Sem "Fixar" em "Arquivadas" (a regra também nega `pinnedAt` novo com `archivedAt`).
-- **W18 (arquivar) passa a ser um `update`:** `{ 'conversations/me/c/archivedAt': TS, 'conversations/me/c/pinnedAt': null }` (sempre o `null`, mesmo se não estava fixada). Desarquivar/"Desfazer" continua só `archivedAt = null` (não refixa, Q-PIN-2 = A).
-- W19 não toca `pinnedAt` (Q-PIN-4 = A). W30 apaga com o nó. W31 não exporta.
+- **W18 (arquivar) passa a ser um `update`:** `{ 'conversations/me/c/archivedAt': TS, 'conversations/me/c/pinnedAt': null }` (sempre o `null`, mesmo se não estava fixada). **Desarquivar/"Desfazer" também é um `update`:** `{ archivedAt: null, pinnedAt: null }`, para não refixar uma conversa arquivada por uma versão antiga do app, que mantém o `pinnedAt` (D-P6-2; BR-PIN-006, Q-PIN-2 = A). Revisão de 2026-12-31.
+- W19: `pinnedAt` fica numa conversa não arquivada (Q-PIN-4 = A); se o resumo tinha `archivedAt` (o W19 desarquiva), o mesmo update leva `pinnedAt = null` (pelo mesmo motivo do desarquivar). W30 apaga com o nó. W31 não exporta.
 - **Leituras (sem custo):** `fixada(c) = pinnedAt existe && !archivedAt` (BR-PIN-002). Fixadas visíveis = as 3 de `pinnedAt` mais alto entre as fixadas (BR-PIN-003; as demais com `pinnedAt` são tratadas como não fixadas na ordem e no menu). Ordem (BR-PIN-004): linha "Arquivadas" → fixadas visíveis por `pinnedAt` desc → demais por `updatedAt` desc. Busca: ordem de hoje, só com a marca (BR-PIN-005).
 - **Zod (MOB):** `ConversationSchema.pinnedAt = z.number().optional().catch(undefined)`.
 

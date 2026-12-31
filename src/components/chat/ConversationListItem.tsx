@@ -6,6 +6,7 @@ import {
   type MessagePreview,
 } from '../../lib/format';
 import { withMutedSuffix } from '../../lib/mute';
+import { withPinnedSuffix } from '../../lib/pin';
 import { typingSpokenText } from '../../lib/typing';
 import { Avatar, ListItem, type ListItemAccessibilityAction } from '../ui';
 import { ConversationRowMarks } from './ConversationRowMarks';
@@ -42,6 +43,8 @@ type ConversationListItemProps = {
   isDeleted?: boolean;
   /** Silenciada (FR-MUT-001): sino, contador cinza, data sem destaque e ", silenciada" no rótulo. */
   isMuted?: boolean;
+  /** Fixada (FR-PIN-001): alfinete e ", fixada" no rótulo. */
+  isPinned?: boolean;
 };
 
 const EMPTY_PREVIEW = '\u00A0';
@@ -64,18 +67,23 @@ export function ConversationListItem({
   typingText,
   isDeleted = false,
   isMuted = false,
+  isPinned = false,
 }: ConversationListItemProps) {
   const preview =
     typingText === undefined
       ? givenPreview ?? conversationPreview(lastMessage, myUid)
       : { text: typingText, spokenText: typingSpokenText(typingText) };
+  // Ordem dos sufixos do design fase 6 §5: ", fixada" e depois ", silenciada".
   const label = withMutedSuffix(
-    conversationAccessibilityLabel({
-      name: spokenName,
-      unreadCount,
-      preview: preview.spokenText,
-      spokenDate: formatSpokenListDate(updatedAt, now),
-    }),
+    withPinnedSuffix(
+      conversationAccessibilityLabel({
+        name: spokenName,
+        unreadCount,
+        preview: preview.spokenText,
+        spokenDate: formatSpokenListDate(updatedAt, now),
+      }),
+      isPinned,
+    ),
     isMuted,
   );
   const isUnread = unreadCount > 0;
@@ -93,8 +101,12 @@ export function ConversationListItem({
       isSubtitleHighlighted={typingText !== undefined}
       isSubtitleItalic={preview.isItalic}
       trailing={
-        isUnread || isMuted ? (
-          <ConversationRowMarks unreadCount={unreadCount} isMuted={isMuted} />
+        isUnread || isMuted || isPinned ? (
+          <ConversationRowMarks
+            unreadCount={unreadCount}
+            isMuted={isMuted}
+            isPinned={isPinned}
+          />
         ) : undefined
       }
       isUnread={isUnread}

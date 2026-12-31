@@ -894,6 +894,8 @@ Desenho de 2026-12-31 (rules-design §40–§45). Um arquivo e um namespace por 
 | W18 novo (arquivar + `pinnedAt = null`) | ✅ |
 | W18 antigo (só `archivedAt`) numa fixada | ✅ (app trata como não fixada) |
 | W19 numa fixada: `pinnedAt` intacto | ✅ |
+| Desarquivar/"Desfazer" com `{ archivedAt: null, pinnedAt: null }` numa arquivada que manteve `pinnedAt` (W18 antigo); W19 numa arquivada com `pinnedAt = null` | ✅ |
+| Bob desarquiva ou apaga o `pinnedAt` de Alice | ❌ |
 | Quarta fixada | ✅ (limite só no app, D-P6-3; teste documenta) |
 | Envios do outro (W11, W12) com `pinnedAt` semeado: intacto | ✅ |
 

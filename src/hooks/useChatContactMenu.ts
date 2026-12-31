@@ -10,6 +10,9 @@ type ChatMenuOptions = {
   canBlock: boolean;
   /** "Ver perfil": sempre presente, então o menu nunca fica vazio (screens.md §12.1). */
   onViewProfile: () => void;
+  /** "Fixar" / "Desafixar": só com a lista carregada e não arquivada (W51). */
+  onTogglePin?: () => void;
+  isPinned?: boolean;
   /** "Silenciar" / "Reativar avisos": só quando o meu resumo existe (W50). */
   onToggleMute?: () => void;
   isMuted?: boolean;
@@ -27,6 +30,8 @@ export function useChatContactMenu(
     canRemove,
     canBlock,
     onViewProfile,
+    onTogglePin,
+    isPinned,
     onToggleMute,
     isMuted,
     onClearConversation,
@@ -43,6 +48,8 @@ export function useChatContactMenu(
     sheet: {
       contactName: isOpen ? contact.name : null,
       onViewProfile,
+      onTogglePin,
+      isPinned,
       onToggleMute,
       isMuted,
       onRemove: canRemove ? () => removeContact(contact) : undefined,

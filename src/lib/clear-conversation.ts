@@ -20,17 +20,21 @@ export const CLEAR_CONVERSATION_TIMEOUT_MS = 10000;
 /**
  * W19 num único `update` na raiz: `clearedAt` do servidor, não lidas zeradas
  * e sempre `archivedAt = null` (apagar também desarquiva, Q-MSG-10 = A).
+ * `wasArchived`: o resumo tinha `archivedAt`; desarquivar não refixa, então
+ * `pinnedAt` sai junto (BR-PIN-006). Sem arquivar, a fixada continua (Q-PIN-4 = A).
  */
 export function buildClearConversationUpdate(
   uid: string,
   chatId: string,
   serverTime: unknown,
+  wasArchived = false,
 ): Record<string, unknown> {
   const summaryPath = `conversations/${uid}/${chatId}`;
   return {
     [`${summaryPath}/clearedAt`]: serverTime,
     [`${summaryPath}/unreadCount`]: 0,
     [`${summaryPath}/archivedAt`]: null,
+    ...(wasArchived ? { [`${summaryPath}/pinnedAt`]: null } : {}),
   };
 }
 
