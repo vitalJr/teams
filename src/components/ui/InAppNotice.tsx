@@ -36,7 +36,10 @@ import {
 /** Conteúdo de um aviso dentro do app (components.md, InAppNotice). */
 export type InAppNoticeContent = {
   leading: InAppNoticeLeadingKind;
+  /** Encolhe e corta com "…" primeiro (nome do grupo). */
   title: string;
+  /** Fim do título sempre inteiro (" · {autor} mencionou você", STEP-MEN-02). */
+  titleFixed?: string;
   text: string;
   textIcon?: MessagePreview['icon'];
   /** Lido pelo leitor de tela ao aparecer e como rótulo do cartão. */
@@ -173,13 +176,24 @@ export function InAppNotice({
         >
           <InAppNoticeLeading leading={content.leading} />
           <View style={styles.texts}>
-            <Text
-              style={styles.title}
-              numberOfLines={1}
-              maxFontSizeMultiplier={maxFontScale.default}
-            >
-              {content.title}
-            </Text>
+            <View style={styles.titleRow}>
+              <Text
+                style={[styles.title, styles.titleShrink]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={maxFontScale.default}
+              >
+                {content.title}
+              </Text>
+              {content.titleFixed !== undefined && (
+                <Text
+                  style={styles.title}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={maxFontScale.default}
+                >
+                  {content.titleFixed}
+                </Text>
+              )}
+            </View>
             <View style={styles.textRow}>
               {content.textIcon !== undefined && (
                 <Ionicons
@@ -222,7 +236,9 @@ const createStyles = (c: ColorTokens) =>
     },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.ms },
     texts: { flex: 1 },
+    titleRow: { flexDirection: 'row' },
     title: { ...typography.labelSmall, color: c.onSurface },
+    titleShrink: { flexShrink: 1 },
     textRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     text: { flex: 1, ...typography.bodySmall, color: c.onSurfaceVariant },
     pressed: {

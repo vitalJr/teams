@@ -19,6 +19,10 @@ export const NO_ONE_TO_MENTION = 'Ninguém para mencionar';
 /** Sufixo do rótulo acessível do balão que me menciona (design fase 6 §5). */
 export const MENTION_TO_ME_LABEL = ', menção a você';
 
+/** Rótulo da linha com a marca "@": o de hoje + ", menção a você" (BR-MEN-007). */
+export const withMentionSuffix = (label: string, hasMention: boolean): string =>
+  hasMention ? `${label}${MENTION_TO_ME_LABEL}` : label;
+
 /** `messages/{g}/{m}/mentions`: uid → nome como foi escrito (D-P6-4). */
 export type MessageMentions = Record<string, string>;
 
@@ -206,6 +210,44 @@ export function mentionsToSave(
   }
   return count === 0 ? null : saved;
 }
+
+/** O que o resumo do grupo diz da marca "@" (DM-16, D-P6-7). */
+export type MentionMarkSummary = {
+  updatedAt: number;
+  lastSenderUid: string;
+  lastMentionAt?: number;
+  lastMentionBy?: string;
+};
+
+/**
+ * A última mensagem do resumo me menciona (D-P6-8): a marca é da mesma
+ * gravação (`lastMentionAt === updatedAt`) e do mesmo autor. Sem leitura nova.
+ */
+export const lastMessageMentionsMe = (summary: MentionMarkSummary): boolean =>
+  summary.lastMentionAt !== undefined &&
+  summary.lastMentionAt === summary.updatedAt &&
+  summary.lastMentionBy === summary.lastSenderUid;
+
+/**
+ * Marca "@" na linha (BR-MEN-007): há menção a mim não vista, de alguém que
+ * eu não bloqueei (BR-MEN-002). Vale também arquivada e silenciada.
+ */
+export const hasMentionMark = (
+  summary: Pick<MentionMarkSummary, 'lastMentionAt' | 'lastMentionBy'>,
+  isBlockedByMe: (uid: string) => boolean,
+): boolean =>
+  summary.lastMentionAt !== undefined &&
+  summary.lastMentionBy !== undefined &&
+  !isBlockedByMe(summary.lastMentionBy);
+
+/** W17 e W19 de grupo: o dono apaga a marca "@" (os dois campos juntos, «MENTION_PAIR»). */
+export const clearMentionMark = (
+  uid: string,
+  chatId: string,
+): Record<string, null> => ({
+  [`conversations/${uid}/${chatId}/lastMentionAt`]: null,
+  [`conversations/${uid}/${chatId}/lastMentionBy`]: null,
+});
 
 /** Os dois mapas têm as mesmas pessoas com os mesmos nomes (`null` = sem menções). */
 export function sameMentions(

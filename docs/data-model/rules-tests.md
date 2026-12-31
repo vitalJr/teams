@@ -930,7 +930,7 @@ Desenho de 2026-12-31 (rules-design §40–§45). Um arquivo e um namespace por 
 | W12 comum de Carol: marca de Bob intacta | ✅ |
 | Bob apaga só `lastMentionAt` | ❌ (`«MENTION_PAIR»`) |
 | W17 de Bob (`unreadCount = 0` + os dois `null`), também em G depois de sair; W19 com os dois `null` | ✅ |
-| W30 de Bob com marca semeada | ✅ |
+| W30 de Alice com a marca semeada no resumo dela de G1 (em `account-deletion.rules.test.mts`): a marca some com `conversations/alice` | ✅ |
 
 ## 15. Fase 7 (DM-17): encontrar pessoas
 

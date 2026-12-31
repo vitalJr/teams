@@ -28,6 +28,7 @@ const groupEvent = (
   text: 'Preciso enviar hoje',
   isArchived: false,
   isMuted: false,
+  isMentionToMe: false,
   ...changes,
 });
 
@@ -156,6 +157,7 @@ describe('resolveGroupNotice', () => {
       authorName: 'Bia Lima',
       messageType: 'text',
       text: 'Preciso enviar hoje',
+      isMentionToMe: false,
     });
   });
 
@@ -295,6 +297,7 @@ describe('createNoticeEventTracker groups', () => {
         text: 'Tudo certo?',
         isArchived: false,
         isMuted: false,
+        isMentionToMe: false,
       },
     ]);
   });
@@ -364,5 +367,177 @@ describe('noticeMemberName (BR-GRP-015)', () => {
         publicName: 'Bia Lima',
       }),
     ).toBe('Bia Lima');
+  });
+});
+
+describe('mention notice (STEP-MEN-02, FR-MEN-003, BR-MEN-006)', () => {
+  const mentionEvent = (changes: Partial<GroupSummaryNoticeEvent> = {}) =>
+    groupEvent({ isMentionToMe: true, ...changes });
+
+  describe('shouldShowNotice', () => {
+    it('should show a mention in a group that is not muted', () => {
+      expect(shouldShowNotice(mentionEvent(), idleContext)).toBe(true);
+    });
+
+    it('should show a mention in a muted group (BR-MUT-006)', () => {
+      expect(
+        shouldShowNotice(mentionEvent({ isMuted: true }), idleContext),
+      ).toBe(true);
+    });
+
+    it('should keep hiding an ordinary message in a muted group', () => {
+      expect(
+        shouldShowNotice(groupEvent({ isMuted: true }), idleContext),
+      ).toBe(false);
+    });
+
+    it('should not show a mention in an archived group (BR-PSH-002)', () => {
+      expect(
+        shouldShowNotice(
+          mentionEvent({ isArchived: true, isMuted: true }),
+          idleContext,
+        ),
+      ).toBe(false);
+    });
+
+    it('should not show a mention from someone I blocked (BR-MEN-002)', () => {
+      expect(
+        shouldShowNotice(mentionEvent({ isMuted: true }), {
+          ...idleContext,
+          blockedIds: new Set(['bia']),
+        }),
+      ).toBe(false);
+    });
+
+    it('should treat a message from someone who blocked me as ordinary (no mark reaches me)', () => {
+      // A regra nega a menção de quem me bloqueou; o evento chega sem marca.
+      expect(
+        shouldShowNotice(groupEvent({ isMuted: true }), idleContext),
+      ).toBe(false);
+      expect(shouldShowNotice(groupEvent(), idleContext)).toBe(true);
+    });
+
+    it('should not show a mention while that group chat is open', () => {
+      expect(
+        shouldShowNotice(mentionEvent(), { ...idleContext, openGroupId: 'G1' }),
+      ).toBe(false);
+    });
+
+    it('should not show a mention while a sheet or alert is open (BR-PSH-007)', () => {
+      expect(
+        shouldShowNotice(mentionEvent(), {
+          ...idleContext,
+          isBlockingOverlayOpen: true,
+        }),
+      ).toBe(false);
+    });
+  });
+
+  describe('createNoticeEventTracker', () => {
+    const summary = (
+      changes: Partial<GroupConversation> = {},
+    ): GroupConversation => ({
+      id: 'G1',
+      name: 'Equipe',
+      lastMessageId: 'm1',
+      lastMessage: 'Oi',
+      lastMessageType: 'text',
+      lastSenderUid: 'bia',
+      updatedAt: 1000,
+      unreadCount: 1,
+      ...changes,
+    });
+    const mentionedMessage = summary({
+      lastMessageId: 'm2',
+      lastMessage: '@Eu e @Caio, olhem',
+      updatedAt: 2000,
+      unreadCount: 2,
+      lastMentionAt: 2000,
+      lastMentionBy: 'bia',
+    });
+
+    it('should report one mention event for a message that mentions me and another member', () => {
+      const tracker = createNoticeEventTracker();
+      tracker.groups([summary()]);
+
+      expect(tracker.groups([mentionedMessage])).toEqual([
+        expect.objectContaining({ messageId: 'm2', isMentionToMe: true }),
+      ]);
+    });
+
+    it('should report an ordinary message when the mark is from an earlier message', () => {
+      const tracker = createNoticeEventTracker();
+      tracker.groups([mentionedMessage]);
+
+      expect(
+        tracker.groups([
+          {
+            ...mentionedMessage,
+            lastMessageId: 'm3',
+            lastSenderUid: 'caio',
+            updatedAt: 3000,
+            unreadCount: 3,
+          },
+        ]),
+      ).toEqual([expect.objectContaining({ isMentionToMe: false })]);
+    });
+
+    it('should not report anything when the mentioned message is edited (Q-MEN-5 = A)', () => {
+      const tracker = createNoticeEventTracker();
+      tracker.groups([mentionedMessage]);
+
+      expect(
+        tracker.groups([
+          { ...mentionedMessage, lastMessage: '@Eu e @Caio, olhem agora' },
+        ]),
+      ).toEqual([]);
+    });
+  });
+
+  describe('noticeContentFor', () => {
+    const content = noticeContentFor({
+      kind: 'groupMessage',
+      groupId: 'G1',
+      groupName: 'Equipe',
+      authorName: 'Bia Lima',
+      messageType: 'text',
+      text: '@Eu olha isso',
+      isMentionToMe: true,
+    });
+
+    it('should split the title so only the group name shrinks', () => {
+      expect(content.title).toBe('Equipe');
+      expect(content.titleFixed).toBe(' · Bia Lima mencionou você');
+    });
+
+    it('should put the "@" seal on the group avatar', () => {
+      expect(content.leading).toEqual({
+        kind: 'avatar',
+        name: 'Equipe',
+        uid: 'G1',
+        seal: 'mention',
+      });
+    });
+
+    it('should announce who mentioned me, where and the text', () => {
+      expect(content.text).toBe('@Eu olha isso');
+      expect(content.announcement).toBe(
+        'Bia Lima mencionou você no grupo Equipe: @Eu olha isso',
+      );
+      expect(content.target).toEqual({
+        kind: 'groupChat',
+        groupId: 'G1',
+        name: 'Equipe',
+      });
+    });
+  });
+
+  it('should pass the mention flag through resolveGroupNotice', async () => {
+    const notice = await resolveGroupNotice(mentionEvent(), MY_UID, {
+      nameOf: jest.fn(async () => 'Bia Lima'),
+      readMessage: jest.fn(async () => null),
+    });
+
+    expect(notice).toEqual(expect.objectContaining({ isMentionToMe: true }));
   });
 });

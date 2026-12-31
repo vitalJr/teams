@@ -333,6 +333,12 @@ export function buildGroupSendUpdate(
   for (const recipient of recipients) {
     preview(recipient);
     changes[`conversations/${recipient}/${groupId}/unreadCount`] = increment(1);
+    // Marca "@" no resumo de cada mencionado ativo (W12, BR-MEN-007), uma por pessoa.
+    if (mentions?.[recipient] !== undefined) {
+      changes[`conversations/${recipient}/${groupId}/lastMentionAt`] =
+        serverTimestamp();
+      changes[`conversations/${recipient}/${groupId}/lastMentionBy`] = myUid;
+    }
   }
   return changes;
 }

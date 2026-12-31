@@ -1,5 +1,7 @@
 // "Apagar conversa" (FR-MSG-006, BR-MSG-005, W19).
 import { writeIfConnected, type ConnectedWriteResult } from './connected-write';
+import { isGroupChatId } from './keys';
+import { clearMentionMark } from './mentions';
 
 export const CLEAR_CONVERSATION_LABEL = 'Apagar conversa';
 
@@ -35,6 +37,8 @@ export function buildClearConversationUpdate(
     [`${summaryPath}/unreadCount`]: 0,
     [`${summaryPath}/archivedAt`]: null,
     ...(wasArchived ? { [`${summaryPath}/pinnedAt`]: null } : {}),
+    // Apagar a conversa também tira a marca "@" (W19, BR-MEN-007).
+    ...(isGroupChatId(chatId) ? clearMentionMark(uid, chatId) : {}),
   };
 }
 

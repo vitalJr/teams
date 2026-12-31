@@ -4,11 +4,14 @@
 import {
   activeMentionQuery,
   applyMentionChoice,
+  clearMentionMark,
   draftMentionsFrom,
   draftParts,
   filterMentionCandidates,
+  hasMentionMark,
   isSuggestionListOpen,
   keepMentionsOf,
+  lastMessageMentionsMe,
   sameMentions,
   MAX_MENTIONS,
   mentionCandidates,
@@ -16,6 +19,7 @@ import {
   mentionsMe,
   mentionsToSave,
   shiftMentions,
+  withMentionSuffix,
   type DraftMention,
   type MentionCandidate,
 } from '../src/lib/mentions';
@@ -408,5 +412,66 @@ describe('sameMentions', () => {
     expect(sameMentions({ ana: 'Ana' }, null)).toBe(false);
     expect(sameMentions({ ana: 'Ana' }, { ana: 'Ana Paula' })).toBe(false);
     expect(sameMentions({ ana: 'Ana' }, { bia: 'Bia' })).toBe(false);
+  });
+});
+
+describe('marca de menção (STEP-MEN-02, D-P6-8, BR-MEN-007)', () => {
+  const summary = {
+    updatedAt: 2000,
+    lastSenderUid: 'bia',
+    lastMentionAt: 2000,
+    lastMentionBy: 'bia',
+  };
+  const nobodyBlocked = () => false;
+
+  describe('lastMessageMentionsMe', () => {
+    it('should be true when the mark is from the last message and its author', () => {
+      expect(lastMessageMentionsMe(summary)).toBe(true);
+    });
+
+    it('should be false when a later message moved updatedAt', () => {
+      expect(lastMessageMentionsMe({ ...summary, updatedAt: 3000 })).toBe(false);
+    });
+
+    it('should be false when the last message is from someone else', () => {
+      expect(lastMessageMentionsMe({ ...summary, lastSenderUid: 'caio' })).toBe(false);
+    });
+
+    it('should be false without a mark', () => {
+      expect(lastMessageMentionsMe({ updatedAt: 2000, lastSenderUid: 'bia' })).toBe(false);
+    });
+  });
+
+  describe('hasMentionMark', () => {
+    it('should show the mark while it is in the summary', () => {
+      expect(hasMentionMark(summary, nobodyBlocked)).toBe(true);
+    });
+
+    it('should hide the mark when I blocked its author (BR-MEN-002)', () => {
+      expect(hasMentionMark(summary, uid => uid === 'bia')).toBe(false);
+    });
+
+    it('should hide the mark after it is cleared', () => {
+      expect(hasMentionMark({}, nobodyBlocked)).toBe(false);
+    });
+  });
+
+  it('should clear both fields together («MENTION_PAIR»)', () => {
+    expect(clearMentionMark('me', 'G1')).toEqual({
+      'conversations/me/G1/lastMentionAt': null,
+      'conversations/me/G1/lastMentionBy': null,
+    });
+  });
+
+  describe('withMentionSuffix', () => {
+    it('should add ", menção a você" when there is a mark', () => {
+      expect(withMentionSuffix('Equipe, 2 não lidas', true)).toBe(
+        'Equipe, 2 não lidas, menção a você',
+      );
+    });
+
+    it('should keep the label as it is without a mark', () => {
+      expect(withMentionSuffix('Equipe', false)).toBe('Equipe');
+    });
   });
 });

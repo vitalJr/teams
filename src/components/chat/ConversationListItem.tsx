@@ -1,4 +1,5 @@
 import React from 'react';
+import { withMentionSuffix } from '../../lib/mentions';
 import { formatListDate, formatSpokenListDate } from '../../lib/dates';
 import {
   conversationAccessibilityLabel,
@@ -45,6 +46,8 @@ type ConversationListItemProps = {
   isMuted?: boolean;
   /** Fixada (FR-PIN-001): alfinete e ", fixada" no rótulo. */
   isPinned?: boolean;
+  /** Só grupo: marca "@" e ", menção a você" no rótulo (BR-MEN-007). */
+  hasMention?: boolean;
 };
 
 const EMPTY_PREVIEW = '\u00A0';
@@ -68,20 +71,24 @@ export function ConversationListItem({
   isDeleted = false,
   isMuted = false,
   isPinned = false,
+  hasMention = false,
 }: ConversationListItemProps) {
   const preview =
     typingText === undefined
       ? givenPreview ?? conversationPreview(lastMessage, myUid)
       : { text: typingText, spokenText: typingSpokenText(typingText) };
-  // Ordem dos sufixos do design fase 6 §5: ", fixada" e depois ", silenciada".
+  // Ordem dos sufixos do design fase 6 §5: ", menção a você", ", fixada" e ", silenciada".
   const label = withMutedSuffix(
     withPinnedSuffix(
-      conversationAccessibilityLabel({
-        name: spokenName,
-        unreadCount,
-        preview: preview.spokenText,
-        spokenDate: formatSpokenListDate(updatedAt, now),
-      }),
+      withMentionSuffix(
+        conversationAccessibilityLabel({
+          name: spokenName,
+          unreadCount,
+          preview: preview.spokenText,
+          spokenDate: formatSpokenListDate(updatedAt, now),
+        }),
+        hasMention,
+      ),
       isPinned,
     ),
     isMuted,
@@ -101,11 +108,12 @@ export function ConversationListItem({
       isSubtitleHighlighted={typingText !== undefined}
       isSubtitleItalic={preview.isItalic}
       trailing={
-        isUnread || isMuted || isPinned ? (
+        isUnread || isMuted || isPinned || hasMention ? (
           <ConversationRowMarks
             unreadCount={unreadCount}
             isMuted={isMuted}
             isPinned={isPinned}
+            hasMention={hasMention}
           />
         ) : undefined
       }

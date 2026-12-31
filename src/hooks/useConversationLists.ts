@@ -3,9 +3,11 @@ import { splitArchived } from '../lib/archive';
 import { withoutCleared } from '../lib/clear-conversation';
 import { mergeConversations } from '../lib/conversation-list';
 import { DELETED_USER_NAME } from '../lib/deleted-users';
+import { hasMentionMark } from '../lib/mentions';
 import { withPinFlags, withShownPins } from '../lib/pin';
 import { withPublicProfiles } from '../lib/public-profiles';
 import type { DirectConversation } from '../modules/chat/chat.schema';
+import { isInBlockedList, useBlockedUsers } from './useBlockedUsers';
 import { useContacts } from './useContacts';
 import { usePendingArchive } from './useConversationArchive';
 import { usePendingPin } from './useConversationPin';
@@ -29,7 +31,11 @@ export type ListedDirectConversation = DirectConversation & {
   /** O outro tem marcador de exclusão: "Usuário excluído" (S-DEL-4). */
   isDeleted?: boolean;
 } & PinFlags;
-export type ListedGroupConversation = GroupListItem & { kind: 'group' } & PinFlags;
+export type ListedGroupConversation = GroupListItem & {
+  kind: 'group';
+  /** Marca "@": menção a mim não vista, de quem eu não bloqueei (BR-MEN-007). */
+  hasMention?: boolean;
+} & PinFlags;
 /**
  * `isPinned`: uma das fixadas do topo (BR-PIN-003); `isCleared`: apagada sem
  * mensagem nova, só fica na lista se fixada, sem prévia (Q-PIN-4 = A).
@@ -92,6 +98,7 @@ export function useConversationLists(): {
   );
   const pending = usePendingArchive();
   const pendingPins = usePendingPin();
+  const blockedUsers = useBlockedUsers();
 
   return useMemo(() => {
     if (conversations.status !== 'ready') {
@@ -120,9 +127,12 @@ export function useConversationLists(): {
             isContact: contactIds.has(conversation.peerUid),
           },
     );
+    const isBlockedByMe = (memberUid: string) =>
+      isInBlockedList(blockedUsers, memberUid);
     const grouped = groups.data.map(group => ({
       ...group,
       kind: 'group' as const,
+      hasMention: hasMentionMark(group, isBlockedByMe),
     }));
     const { main, archived } = splitArchived(
       withShownPins(
@@ -146,5 +156,6 @@ export function useConversationLists(): {
     pendingPins,
     contactIds,
     deletedPeers,
+    blockedUsers,
   ]);
 }

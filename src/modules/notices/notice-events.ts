@@ -1,4 +1,5 @@
 import { isArchived } from '../../lib/archive';
+import { lastMessageMentionsMe } from '../../lib/mentions';
 import { isMuted } from '../../lib/mute';
 import type {
   Conversation,
@@ -61,6 +62,8 @@ export type GroupSummaryNoticeEvent = {
   isArchived: boolean;
   /** Silenciado: sem aviso, nem das mensagens de sistema sobre mim (BR-MUT-003, Q-MUT-4 = A). */
   isMuted: boolean;
+  /** A mensagem me menciona: faixa própria, que fura o silêncio (BR-MEN-006, BR-MUT-006). */
+  isMentionToMe: boolean;
 };
 
 export type NoticeEvent =
@@ -154,6 +157,7 @@ export function createNoticeEventTracker() {
           text: group.lastMessage,
           isArchived: isArchived(group),
           isMuted: isMuted(group),
+          isMentionToMe: lastMessageMentionsMe(group),
         }));
     },
 

@@ -172,7 +172,8 @@ async function seedAliceWorld(extraContacts = 0) {
     [`chatMembers/${G1}/alice`]: member('admin', 3, 'alice'),
     [`chatMembers/${G1}/bob`]: member('member', 1, 'bob'),
     [`chatMembers/${G1}/hank`]: member('member', 2, 'hank'),
-    [`conversations/alice/${G1}`]: groupSummary('G1'),
+    // STEP-MEN-02: a marca "@" de Alice sai com o nó (BR-MEN-011).
+    [`conversations/alice/${G1}`]: { ...groupSummary('G1'), lastMentionAt: 5, lastMentionBy: 'bob' },
     [`messages/${G1}/m1`]: { senderUid: 'alice', type: 'text', text: 'g', createdAt: 10 },
     [`chats/${G2}`]: { name: 'G2', createdAt: 1, createdBy: 'bob' },
     [`chatMembers/${G2}/bob`]: member('admin', 1, 'bob'),
@@ -361,6 +362,7 @@ describe('W30: the whole deletion', () => {
     assert.equal(await readRaw(`conversations/bob/${AB}/lastMessage`), 'oi');
     assert.equal(await readRaw(`conversations/bob/${AB}/mutedAt`), 4);
     assert.equal(await readRaw(`conversations/bob/${AB}/pinnedAt`), 4);
+    assert.equal(await readRaw(`conversations/alice/${G1}/lastMentionAt`), null);
     assert.equal(await readRaw(`chatMembers/${G1}/bob/role`), 'admin');
     assert.ok(await readRaw(`chatMembers/${G1}/alice/leftAt`));
     assert.equal(await readRaw(`chatMembers/${G1}/alice/name`), null);

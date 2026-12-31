@@ -1,6 +1,9 @@
 // Confirmação de leitura (FR-PRS-003, BR-PRS-004, BR-PRS-006, BR-PRS-008,
 // BR-PRS-011, S-PRS-2, S-PRS-5, S-PRS-8, W17, A24). Sem Firebase.
 
+import { isGroupChatId } from './keys';
+import { clearMentionMark } from './mentions';
+
 /** No máximo 1 W17 por segundo por chat aberto (S-PRS-8). */
 export const READ_WRITE_INTERVAL_MS = 1000;
 
@@ -95,6 +98,10 @@ export function buildMarkAsReadUpdate({
   const changes: Record<string, unknown> = {
     [`conversations/${uid}/${chatId}/unreadCount`]: 0,
   };
+  // Abrir o grupo tira a marca "@" (BR-MEN-007, W17), também somente leitura.
+  if (isGroupChatId(chatId)) {
+    Object.assign(changes, clearMentionMark(uid, chatId));
+  }
   if (withReadReceipt) {
     changes[`chatReads/${chatId}/${uid}`] = { lastReadAt: serverTimestamp };
   }
