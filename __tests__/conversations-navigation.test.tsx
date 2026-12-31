@@ -34,9 +34,14 @@ jest.mock('../src/hooks/useConversationLists', () => ({
   useConversationLists: () => ({
     main: {
       status: 'ready',
-      data: [{ kind: 'direct', id: 'ana_bruno', peerUid: 'bruno', name: 'Bruno' }],
+      // Por última mensagem: Bruno, depois Carla (fixada, BR-PIN-004).
+      data: [
+        { kind: 'direct', id: 'ana_bruno', peerUid: 'bruno', name: 'Bruno', updatedAt: 2 },
+        { kind: 'direct', id: 'ana_carla', peerUid: 'carla', name: 'Carla', updatedAt: 1, isPinned: true },
+      ],
     },
     archived: { status: 'ready', data: [] },
+    pinnedIds: ['ana_carla'],
   }),
 }));
 jest.mock('../src/components/chat/ListedConversationItem', () => {
@@ -113,6 +118,26 @@ it('should open the conversation list over Novidades from the icon', async () =>
 
   expect(routeNames()).toEqual(['Home', 'Conversations']);
   expect(shownTexts()).toContain('Bruno');
+});
+
+it('should show the pinned conversation on top without a search (FR-PIN-002)', async () => {
+  await openConversationList();
+
+  expect(shownTexts().indexOf('Carla')).toBeLessThan(shownTexts().indexOf('Bruno'));
+});
+
+it('should use the order of today while searching (BR-PIN-005)', async () => {
+  await openConversationList();
+  const searchInput = (root.container.queryAll(
+    (node: any) => typeof node.props?.onChangeText === 'function',
+  ) as any[])[0];
+
+  // "r" está nos dois nomes.
+  await act(async () => searchInput.props.onChangeText('r'));
+
+  const bruno = shownTexts().indexOf('Bruno');
+  expect(bruno).toBeGreaterThanOrEqual(0);
+  expect(bruno).toBeLessThan(shownTexts().indexOf('Carla'));
 });
 
 it('should title the stacked list "Conversas" with an arrow-only back on iOS', () => {

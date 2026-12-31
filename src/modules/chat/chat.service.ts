@@ -16,6 +16,7 @@ import {
 import { db } from '../../config/firebase';
 import { isArchived } from '../../lib/archive';
 import { isMuted } from '../../lib/mute';
+import type { PinState } from '../../lib/pin';
 import { buildClearConversationUpdate } from '../../lib/clear-conversation';
 import { combineSubscriptions } from '../../lib/combine-subscriptions';
 import { AppError, isPermissionDenied } from '../../lib/errors';
@@ -698,11 +699,15 @@ export function clearConversation(
   return clearChat(uid, chatIdFor(uid, partnerUid));
 }
 
-/** W19 pelo id da conversa (1:1 ou grupo, BR-MSG-005). */
-export function clearChat(uid: string, chatId: string): Promise<void> {
+/** W19 pelo id da conversa (1:1 ou grupo, BR-MSG-005); `wasArchived`: tira também `pinnedAt`. */
+export function clearChat(
+  uid: string,
+  chatId: string,
+  wasArchived = false,
+): Promise<void> {
   const clearing = update(
     ref(db),
-    buildClearConversationUpdate(uid, chatId, serverTimestamp()),
+    buildClearConversationUpdate(uid, chatId, serverTimestamp(), wasArchived),
   );
   loadedMessages.forget(uid, chatId);
   return clearing;
@@ -959,6 +964,8 @@ export type ChatPartnerCopy = {
   name?: string;
   email?: string;
   lastMessageId?: string;
+  /** Arquivada: "Apagar conversa" também tira `pinnedAt` (W19, BR-PIN-006). */
+  archivedAt?: number;
   /** Silenciada (W50): a marca no título e o item do "Mais opções" (FR-MUT-001). */
   mutedAt?: number;
 };
@@ -967,6 +974,7 @@ const ChatPartnerCopySchema = ConversationSchema.pick({
   name: true,
   email: true,
   lastMessageId: true,
+  archivedAt: true,
   mutedAt: true,
 }).partial({ lastMessageId: true });
 
@@ -1178,6 +1186,29 @@ export function subscribeUnreadConversationsCount(
             isListedChat(uid, conversation.id),
           ),
         ),
+      ),
+    onError,
+  );
+}
+
+/**
+ * `pinnedAt` e `archivedAt` de todas as conversas da lista, para o "Fixar"
+ * do chat contar as fixadas (BR-PIN-003). O mesmo listener de
+ * `conversations/me` da lista: sem leitura nova.
+ */
+export function subscribeChatPinStates(
+  uid: string,
+  onData: (states: PinState[]) => void,
+  onError: (error: Error) => void,
+): Unsubscribe {
+  return subscribeList(
+    ref(db, `conversations/${uid}`),
+    ConversationSchema,
+    conversations =>
+      onData(
+        conversations
+          .filter(conversation => isListedChat(uid, conversation.id))
+          .map(({ id, pinnedAt, archivedAt }) => ({ id, pinnedAt, archivedAt })),
       ),
     onError,
   );

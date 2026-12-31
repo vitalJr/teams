@@ -1,11 +1,8 @@
-import { ref, remove, serverTimestamp, set } from 'firebase/database';
+import { ref, serverTimestamp, update } from 'firebase/database';
 import { db } from '../../config/firebase';
 import { chatIdFor } from '../../lib/keys';
 
-const archivedAtPath = (uid: string, chatId: string) =>
-  `conversations/${uid}/${chatId}/archivedAt`;
-
-/** W18 — arquivar: `archivedAt` = horário do servidor. */
+/** W18 — arquivar: `archivedAt` = horário do servidor; também desafixa (BR-PIN-006). */
 export function archiveConversation(
   uid: string,
   peerUid: string,
@@ -13,12 +10,18 @@ export function archiveConversation(
   return archiveChat(uid, chatIdFor(uid, peerUid));
 }
 
-/** W18 pelo id da conversa (1:1 ou grupo). */
+/**
+ * W18 pelo id da conversa (1:1 ou grupo): `pinnedAt` sai na mesma gravação,
+ * mesmo se não estava fixada; desarquivar não refixa (Q-PIN-2 = A).
+ */
 export function archiveChat(uid: string, chatId: string): Promise<void> {
-  return set(ref(db, archivedAtPath(uid, chatId)), serverTimestamp());
+  return update(ref(db, `conversations/${uid}/${chatId}`), {
+    archivedAt: serverTimestamp(),
+    pinnedAt: null,
+  });
 }
 
-/** W18 — desarquivar e "Desfazer": remove `archivedAt`. */
+/** W18 — desarquivar e "Desfazer": remove `archivedAt` e `pinnedAt` (não refixa, BR-PIN-006). */
 export function unarchiveConversation(
   uid: string,
   peerUid: string,
@@ -26,7 +29,14 @@ export function unarchiveConversation(
   return unarchiveChat(uid, chatIdFor(uid, peerUid));
 }
 
-/** W18 (desarquivar) pelo id da conversa (1:1 ou grupo). */
+/**
+ * W18 (desarquivar) pelo id da conversa (1:1 ou grupo). `pinnedAt` sai junto:
+ * uma versão antiga do app arquiva sem desafixar, e a conversa não pode
+ * voltar fixada ao desarquivar (Q-PIN-2 = A).
+ */
 export function unarchiveChat(uid: string, chatId: string): Promise<void> {
-  return remove(ref(db, archivedAtPath(uid, chatId)));
+  return update(ref(db, `conversations/${uid}/${chatId}`), {
+    archivedAt: null,
+    pinnedAt: null,
+  });
 }

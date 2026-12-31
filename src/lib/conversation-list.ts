@@ -17,14 +17,21 @@ export function mergeConversations<T extends Sortable>(
     );
 }
 
-type SearchableConversation =
+type SearchableConversation = { isCleared?: boolean } & (
   | ({ kind: 'direct' } & Parameters<typeof conversationSearchFields>[0])
-  | { kind: 'group'; name: string; preview: { text: string } };
+  | { kind: 'group'; name: string; preview: { text: string } }
+);
 
-/** Campos da busca (BR-SRC-001): no grupo, o nome e a prévia exibida. */
+/**
+ * Campos da busca (BR-SRC-001): no grupo, o nome e a prévia exibida. A fixada
+ * apagada não tem prévia (Q-PIN-4 = A): só o nome.
+ */
 export function listedConversationSearchFields(
   conversation: SearchableConversation,
 ): string[] {
+  if (conversation.isCleared === true) {
+    return [conversation.name];
+  }
   if (conversation.kind === 'direct') {
     return conversationSearchFields(conversation);
   }

@@ -3,34 +3,33 @@ import {
   unarchiveConversation,
 } from '../src/modules/chat/archive.service';
 
-const mockSet = jest.fn(
+const mockUpdate = jest.fn(
   async (_path: string, _value: unknown): Promise<void> => undefined,
 );
-const mockRemove = jest.fn(async (_path: string): Promise<void> => undefined);
 
 jest.mock('firebase/database', () => ({
   ref: (_db: unknown, path = '') => path,
   serverTimestamp: () => 'TS',
-  set: (path: string, value: unknown) => mockSet(path, value),
-  remove: (path: string) => mockRemove(path),
+  update: (path: string, value: unknown) => mockUpdate(path, value),
 }));
 jest.mock('../src/config/firebase', () => ({ db: {} }));
 
 describe('W18', () => {
-  it('should archive with the server time', async () => {
+  it('should archive with the server time and unpin in the same write (BR-PIN-006)', async () => {
     await archiveConversation('me', 'ana');
 
-    expect(mockSet).toHaveBeenCalledWith(
-      'conversations/me/ana_me/archivedAt',
-      'TS',
+    expect(mockUpdate).toHaveBeenCalledWith(
+      'conversations/me/ana_me',
+      { archivedAt: 'TS', pinnedAt: null },
     );
   });
 
-  it('should unarchive by removing archivedAt', async () => {
+  it('should unarchive (and "Desfazer") removing archivedAt and pinnedAt, so it never comes back pinned (BR-PIN-006)', async () => {
     await unarchiveConversation('me', 'ana');
 
-    expect(mockRemove).toHaveBeenCalledWith(
-      'conversations/me/ana_me/archivedAt',
-    );
+    expect(mockUpdate).toHaveBeenCalledWith('conversations/me/ana_me', {
+      archivedAt: null,
+      pinnedAt: null,
+    });
   });
 });

@@ -9,18 +9,22 @@ type ConversationRowMarksProps = {
   unreadCount: number;
   /** Sino cortado antes do contador, que fica cinza (BR-MUT-004, design fase 6 §6). */
   isMuted: boolean;
+  /** Alfinete depois do sino (FR-PIN-001, design fase 6 §6). */
+  isPinned?: boolean;
 };
 
 /**
- * Marcas da 2ª linha da conversa, à direita: sino de silenciada e contador.
+ * Marcas da 2ª linha da conversa, à direita, nesta ordem: sino de silenciada,
+ * alfinete de fixada e contador.
  * Decorativas: o estado vai no rótulo da linha.
  */
 export function ConversationRowMarks({
   unreadCount,
   isMuted,
+  isPinned = false,
 }: ConversationRowMarksProps) {
   const { colors } = useTheme();
-  if (!isMuted && unreadCount <= 0) {
+  if (!isMuted && !isPinned && unreadCount <= 0) {
     return null;
   }
   return (
@@ -33,6 +37,14 @@ export function ConversationRowMarks({
         <Ionicons
           testID="muted-mark"
           name="notifications-off"
+          size={iconSize.sm}
+          color={colors.onSurfaceVariant}
+        />
+      )}
+      {isPinned && (
+        <Ionicons
+          testID="pinned-mark"
+          name="pin"
           size={iconSize.sm}
           color={colors.onSurfaceVariant}
         />

@@ -33,6 +33,7 @@ export function useClearConversation() {
       chatId: string,
       snackbarOptions: Pick<ShowSnackbarOptions, 'isAboveTabBar'>,
       onStarted?: () => void,
+      wasArchived = false,
     ) => {
       const showFailure = () =>
         showSnackbar({
@@ -41,7 +42,7 @@ export function useClearConversation() {
         });
       const result = await clearConversationIfConnected({
         isConnected: isConnectedNow.current,
-        clear: () => clearChat(uid, chatId),
+        clear: () => clearChat(uid, chatId, wasArchived),
         onStarted: () => onStarted?.(),
         onLateFailure: showFailure,
       });
@@ -69,7 +70,12 @@ export function useClearConversation() {
   const confirmClear = useCallback(
     (
       chatId: string,
-      options: { isAboveTabBar?: boolean; onStarted?: () => void } = {},
+      options: {
+        isAboveTabBar?: boolean;
+        onStarted?: () => void;
+        /** O resumo tem `archivedAt`: a gravação tira também `pinnedAt`. */
+        wasArchived?: boolean;
+      } = {},
     ) =>
       confirmDestructive({
         ...CLEAR_CONVERSATION_CONFIRM,
@@ -78,6 +84,7 @@ export function useClearConversation() {
             chatId,
             { isAboveTabBar: options.isAboveTabBar },
             options.onStarted,
+            options.wasArchived,
           ),
       }),
     [clear],

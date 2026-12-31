@@ -19,6 +19,8 @@ type ListedConversationItemProps = {
   accessibilityActions: readonly ListItemAccessibilityAction[];
 };
 
+const CLEARED_PREVIEW = { text: '', spokenText: '' };
+
 /** Um item de Conversas ou Arquivadas: 1:1 ou grupo (screens.md §25.6). */
 export function ListedConversationItem({
   conversation,
@@ -30,6 +32,7 @@ export function ListedConversationItem({
       <DirectConversationItem
         conversation={conversation}
         isMuted={isMuted}
+        isPinned={conversation.isPinned === true}
         {...itemProps}
       />
     );
@@ -38,6 +41,7 @@ export function ListedConversationItem({
     <GroupConversationItem
       conversation={conversation}
       isMuted={isMuted}
+      isPinned={conversation.isPinned === true}
       {...itemProps}
     />
   );
@@ -50,6 +54,7 @@ function GroupConversationItem({
 }: Omit<ListedConversationItemProps, 'conversation'> & {
   conversation: ListedGroupConversation;
   isMuted: boolean;
+  isPinned: boolean;
 }) {
   const typingText = useGroupListTyping(conversation.id);
   return (
@@ -62,7 +67,10 @@ function GroupConversationItem({
         text: conversation.lastMessage,
         senderUid: conversation.lastSenderUid,
       }}
-      preview={conversation.preview}
+      // Fixada apagada sem mensagem nova: sem prévia (Q-PIN-4 = A).
+      preview={
+        conversation.isCleared === true ? CLEARED_PREVIEW : conversation.preview
+      }
       updatedAt={conversation.updatedAt}
       unreadCount={conversation.unreadCount}
       typingText={typingText}

@@ -111,6 +111,8 @@ export const ConversationSchema = z.object({
   archivedAt: z.number().optional(),
   /** Horário do servidor ao silenciar (W50); silenciada enquanto existe (BR-MUT-002). Inválido = ausente. */
   mutedAt: z.number().optional().catch(undefined),
+  /** Horário do servidor ao fixar (W51); fixada se existe e não arquivada (BR-PIN-002). Inválido = ausente. */
+  pinnedAt: z.number().optional().catch(undefined),
   /** Horário do servidor ao apagar a conversa (W19); só mensagens depois dele (BR-MSG-005). */
   clearedAt: z.number().optional(),
 });

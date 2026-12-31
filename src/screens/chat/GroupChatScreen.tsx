@@ -15,6 +15,7 @@ import { useAnnouncesNoticeChanges } from '../../hooks/useAnnouncesNoticeChanges
 import { useChatImages } from '../../hooks/useChatImages';
 import { useChatSummary } from '../../hooks/useChatSummary';
 import { useChatMute } from '../../hooks/useConversationMute';
+import { useChatPin } from '../../hooks/useConversationPin';
 import { useClearConversation } from '../../hooks/useClearConversation';
 import { useComposerDraft } from '../../hooks/useComposerDraft';
 import { useIsOffline } from '../../hooks/useConnection';
@@ -146,13 +147,15 @@ export function GroupChatScreen({
   const announcesNotice = useAnnouncesNoticeChanges(membership?.status);
 
   const { confirmClear } = useClearConversation();
+  const wasArchived = summaryData?.archivedAt !== undefined;
   const clearConversation = useCallback(() => {
     const { routes, index } = navigation.getState();
     confirmClear(groupId, {
       isAboveTabBar: routes[index - 1]?.name === 'Home',
+      wasArchived,
       onStarted: () => navigation.goBack(),
     });
-  }, [navigation, confirmClear, groupId]);
+  }, [navigation, confirmClear, groupId, wasArchived]);
   const openInfo = useCallback(
     () => navigation.navigate('GroupInfo', { groupId, name }),
     [navigation, groupId, name],
@@ -169,8 +172,11 @@ export function GroupChatScreen({
   });
   // Vale também em grupo de que saí (FR-MUT-001); o W50 precisa do resumo.
   const mute = useChatMute(groupId, summaryData);
+  const pin = useChatPin(groupId);
   const optionsMenu = useGroupChatMenu(name, {
     onOpenInfo: membership === undefined ? undefined : openInfo,
+    onTogglePin: pin.onTogglePin,
+    isPinned: pin.isPinned,
     onToggleMute: mute.onToggleMute,
     isMuted: mute.isMuted,
     onLeave: leave.canLeave ? leave.confirmLeave : undefined,

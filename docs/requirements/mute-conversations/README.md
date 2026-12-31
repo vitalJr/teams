@@ -1,7 +1,7 @@
 # Silenciar conversa (P-06)
 
 > Responsável: `business-analyst-senior`. Criado em 2026-12-31 (fase 6).
-> Status: **requisitos escritos; Q-MUT-1 a Q-MUT-6 com a opção recomendada aplicada** (resposta do usuário em 2026-12-31: "pode seguir com silenciar a conversar e fixar a conversa, recomendadas"). Respostas confirmadas pelo usuário em 2026-12-31 ("sim", §14). STEP-MUT-01 implementado (branch `feat/mute-conversations-step-mut-01`): regras publicadas em `teams-fc3ac` em 2026-12-31 depois da revisão independente do DADOS (aprovada); typecheck ok, npm test 2877 ok, test:rules 1118 ok; teste do dono aprovado em 2026-12-31 ("funciona, pode abrir o PR"); PR em preparação.
+> Status: **requisitos escritos; Q-MUT-1 a Q-MUT-6 com a opção recomendada aplicada** (resposta do usuário em 2026-12-31: "pode seguir com silenciar a conversar e fixar a conversa, recomendadas"). Respostas confirmadas pelo usuário em 2026-12-31 ("sim", §14). STEP-MUT-01 **concluído** (PR #97, merge `6b0de5d`, 2026-12-31; branch `feat/mute-conversations-step-mut-01`): regras publicadas em `teams-fc3ac` em 2026-12-31 depois da revisão independente do DADOS (aprovada); typecheck ok, npm test 2877 ok, test:rules 1118 ok; teste do dono aprovado em 2026-12-31 ("funciona, pode abrir o PR").
 > Origem: [proposals/2026-12-28-pos-fase-4.md](../proposals/2026-12-28-pos-fase-4.md), P-06.
 
 ## 1. Visão geral
@@ -117,7 +117,7 @@ Nenhuma. Só app e Security Rules (Spark, Expo Go).
 
 | Passo | Título | FR / BR | Depende de | Agentes | Paralelo com |
 |---|---|---|---|---|---|
-| STEP-MUT-01 | Silenciar conversa — **implementado**, teste do dono aprovado em 2026-12-31; PR em preparação | FR-MUT-001 a 003; BR-MUT-001 a 008 | fase 5 concluída | DADOS, UI, MOB | — (antes do STEP-PIN-01: mesmo menu e mesma regra de `conversations`) |
+| STEP-MUT-01 | Silenciar conversa — **concluído** (PR #97, merge `6b0de5d`) | FR-MUT-001 a 003; BR-MUT-001 a 008 | fase 5 concluída | DADOS, UI, MOB | — (antes do STEP-PIN-01: mesmo menu e mesma regra de `conversations`) |
 
 ### STEP-MUT-01 — Silenciar conversa
 - **Escopo:** DADOS: aceitar `mutedAt` em `conversations/{uid}/{chatId}` (só o dono, horário do servidor ou removido), testes de regras, Zod; conferir W18, W19 e W30. UI: itens do menu, marca na linha e no chat, contador neutro, rótulos. MOB: menu da lista e do chat, filtro nas faixas (BR-MUT-003), número do ícone (BR-MUT-004), testes. Regras publicadas antes do app (dado primeiro).
@@ -125,7 +125,7 @@ Nenhuma. Só app e Security Rules (Spark, Expo Go).
 - **Agentes:** DADOS, UI, MOB.
 - **O que deve continuar funcionando:** RG; faixas de mensagens 1:1 e grupo e de pedidos (PSH); faixas sociais (BR-SOC-013); arquivar, desarquivar, "Desfazer" e "Apagar conversa" (MSG); número do ícone de conversas e da linha "Arquivadas"; não lidas e `lastReadAt` (UNR); exclusão de conta e "Baixar meus dados".
 - **Como verificar:** critérios da FR-MUT-001 a 003; testes de regras (só o dono grava; só horário do servidor; outro participante não lê nem grava); testes unitários do filtro de faixa e da contagem do ícone (exemplo da BR-MUT-004); teste do dono com 2 contas (1:1 e grupo).
-- **Situação (2026-12-31):** regras publicadas em `teams-fc3ac` em 2026-12-31 depois da revisão independente do DADOS (aprovada); typecheck ok, npm test 2877 ok, test:rules 1118 ok; teste do dono aprovado em 2026-12-31 ("funciona, pode abrir o PR"); PR em preparação.
+- **Situação (2026-12-31):** regras publicadas em `teams-fc3ac` em 2026-12-31 depois da revisão independente do DADOS (aprovada); typecheck ok, npm test 2877 ok, test:rules 1118 ok; teste do dono aprovado em 2026-12-31 ("funciona, pode abrir o PR"); concluído com o PR #97 (merge `6b0de5d`, 2026-12-31).
 - **Riscos e rollback:** baixo. Risco de esconder faixas de conversas não silenciadas → testes do filtro. Rollback: reverter o app; `mutedAt` gravado é ignorado; a regra que o aceita pode ficar.
 
 ## 14. Registro de decisões
@@ -138,6 +138,7 @@ Nenhuma. Só app e Security Rules (Spark, Expo Go).
 | 2026-12-31 | Confirmação das respostas recomendadas | Pergunta: "Você confirma as 21 respostas recomendadas (as 11 de silenciar e fixar e as 10 de menções), e posso começar o modelo de dados e o design da fase 6 em paralelo?" Resposta do usuário: "sim". Q-MUT-1 a 6 confirmadas; modelo de dados e design da fase 6 iniciados. |
 | 2026-12-31 | Q-DM-20, Q-UI6-1 a 3 e Q-DSC-15 | Pergunta: "Quais são as suas respostas para a Q-DM-20, a Q-DSC-15 e as Q-UI6-1 a Q-UI6-3?" Resposta do usuário: "sim, as recomendadas". Q-UI6-2 = A: sem "Desfazer" depois de silenciar (BR-MUT-007). |
 | 2026-12-31 | STEP-MUT-01 implementado | Regras publicadas em `teams-fc3ac` em 2026-12-31 depois da revisão independente do DADOS (aprovada); typecheck ok, npm test 2877 ok, test:rules 1118 ok; teste do dono aprovado em 2026-12-31 ("funciona, pode abrir o PR"); PR em preparação. Sem mudança de regra de negócio. |
+| 2026-12-31 | STEP-MUT-01 concluído | PR #97 mergeado (merge `6b0de5d`). |
 
 **Perguntas desta rodada (para registro):**
 - **Q-MUT-1 — Prazo.** A) Sem prazo, até reativar (**recomendada**: simples, sem expiração para conferir). B) 8 h / 1 semana / sempre.

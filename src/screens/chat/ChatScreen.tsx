@@ -38,6 +38,7 @@ import { useChatMessages } from '../../hooks/useChatMessages';
 import { useChatPartnerCopy } from '../../hooks/useChatPartnerCopy';
 import { useClearConversation } from '../../hooks/useClearConversation';
 import { useChatMute } from '../../hooks/useConversationMute';
+import { useChatPin } from '../../hooks/useConversationPin';
 import { useIsOffline } from '../../hooks/useConnection';
 import { useImageSend } from '../../hooks/useImageSend';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
@@ -135,24 +136,30 @@ export function ChatScreen({ navigation, route }: RootScreenProps<'Chat'>) {
   );
   const { confirmClear } = useClearConversation();
   // Assim que a gravação sai, volta para a lista de origem, que mostra o aviso.
+  const wasArchived =
+    summary.status === 'ready' && summary.data?.archivedAt !== undefined;
   const clearConversation = useCallback(() => {
     const { routes, index } = navigation.getState();
     confirmClear(chatId, {
       isAboveTabBar: routes[index - 1]?.name === 'Home',
+      wasArchived,
       onStarted: () => navigation.goBack(),
     });
-  }, [navigation, confirmClear, chatId]);
+  }, [navigation, confirmClear, chatId, wasArchived]);
   // Vale em somente leitura e com bloqueio; o W50 precisa do resumo.
   const mute = useChatMute(
     chatId,
     summary.status === 'ready' ? summary.data : undefined,
   );
+  const pin = useChatPin(chatId);
   const contactMenu = useChatContactMenu(
     { id: contactId, name },
     {
       canRemove: !isReadOnly,
       canBlock: !isBlocked,
       onViewProfile: openProfile,
+      onTogglePin: pin.onTogglePin,
+      isPinned: pin.isPinned,
       onToggleMute: mute.onToggleMute,
       isMuted: mute.isMuted,
       // Vale em somente leitura e com bloqueio; o W19 precisa do resumo.

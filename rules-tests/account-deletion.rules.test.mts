@@ -116,9 +116,10 @@ async function seedAliceWorld(extraContacts = 0) {
     'blocks/erin/alice': entry('alice'),
     'blocks/alice/frank': entry('frank'),
     'deletedUsers/gina': { deletedAt: 5 },
-    // STEP-MUT-01: mutedAt nos dois lados; o da Alice sai com o nó (BR-MUT-008), o do Bob fica.
-    [`conversations/alice/${AB}`]: summaryOf('bob', { mutedAt: 4 }),
-    [`conversations/bob/${AB}`]: summaryOf('alice', { archivedAt: 3, clearedAt: 2, mutedAt: 4 }),
+    // STEP-MUT-01 e PIN-01: mutedAt/pinnedAt nos dois lados; os da Alice saem
+    // com o nó (BR-MUT-008, BR-PIN-008), os do Bob ficam.
+    [`conversations/alice/${AB}`]: summaryOf('bob', { mutedAt: 4, pinnedAt: 4 }),
+    [`conversations/bob/${AB}`]: summaryOf('alice', { archivedAt: 3, clearedAt: 2, mutedAt: 4, pinnedAt: 4 }),
     [`conversations/alice/${AE}`]: summaryOf('erin'),
     [`conversations/erin/${AE}`]: summaryOf('alice'),
     [`conversations/alice/${AF}`]: summaryOf('frank'),
@@ -359,6 +360,7 @@ describe('W30: the whole deletion', () => {
     assert.equal(await readRaw(`conversations/bob/${AB}/email`), null);
     assert.equal(await readRaw(`conversations/bob/${AB}/lastMessage`), 'oi');
     assert.equal(await readRaw(`conversations/bob/${AB}/mutedAt`), 4);
+    assert.equal(await readRaw(`conversations/bob/${AB}/pinnedAt`), 4);
     assert.equal(await readRaw(`chatMembers/${G1}/bob/role`), 'admin');
     assert.ok(await readRaw(`chatMembers/${G1}/alice/leftAt`));
     assert.equal(await readRaw(`chatMembers/${G1}/alice/name`), null);
@@ -496,7 +498,8 @@ describe('W30: the 1:1 summaries of the others', () => {
     await assertFails(deleteAlice(changes));
   });
 
-  it("should deny W30 changing Bob's unreadCount, archivedAt, clearedAt or mutedAt", async () => {
+  it("should deny W30 changing Bob's unreadCount, archivedAt, clearedAt, mutedAt or pinnedAt", async () => {
+    await assertFails(deleteAlice({ ...w30(), [`conversations/bob/${AB}/pinnedAt`]: null }));
     await assertFails(deleteAlice({ ...w30(), [`conversations/bob/${AB}/mutedAt`]: null }));
     await assertFails(deleteAlice({ ...w30(), [`conversations/bob/${AB}/unreadCount`]: 5 }));
     await assertFails(deleteAlice({ ...w30(), [`conversations/bob/${AB}/archivedAt`]: NOW }));

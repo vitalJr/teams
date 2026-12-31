@@ -28,6 +28,9 @@ jest.mock('../src/hooks/useConversationArchive', () => ({
   ARCHIVE_TIMEOUT_MS: 10000,
   useConversationArchive: () => ({ archive: jest.fn(), unarchive: jest.fn() }),
 }));
+jest.mock('../src/hooks/useConversationPin', () => ({
+  useConversationPin: () => ({ togglePin: jest.fn() }),
+}));
 jest.mock('../src/hooks/useClearConversation', () => ({
   useClearConversation: () => ({ confirmClear: jest.fn() }),
 }));
@@ -165,11 +168,12 @@ describe('useChatMute', () => {
 describe('useConversationMenu with mute (design fase 6 §3)', () => {
   const conversation = { id: 'ana_me', name: 'Ana', updatedAt: 1 };
 
-  it('should list "Silenciar", "Arquivar" and "Apagar conversa" in the main list', async () => {
+  it('should list "Fixar", "Silenciar", "Arquivar" and "Apagar conversa" in the main list', async () => {
     await renderHook(() => useConversationMenu('main'));
     await act(async () => probed.open(conversation));
 
     expect(probed.sheet.items.map((item: any) => item.label)).toEqual([
+      'Fixar',
       'Silenciar',
       'Arquivar',
       'Apagar conversa',
@@ -192,14 +196,14 @@ describe('useConversationMenu with mute (design fase 6 §3)', () => {
 
     expect(
       probed.actionsFor(conversation).map((action: any) => action.label),
-    ).toEqual(['Silenciar', 'Arquivar', 'Apagar conversa']);
+    ).toEqual(['Fixar', 'Silenciar', 'Arquivar', 'Apagar conversa']);
   });
 
   it('should mute when "Silenciar" is pressed', async () => {
     await renderHook(() => useConversationMenu('main'));
     await act(async () => probed.open(conversation));
 
-    await act(() => probed.sheet.items[0].onPress());
+    await act(() => probed.sheet.items[1].onPress());
 
     expect(mockMuteChat).toHaveBeenCalledWith('me', 'ana_me');
   });

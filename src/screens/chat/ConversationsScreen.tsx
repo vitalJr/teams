@@ -28,6 +28,7 @@ import { useOpenConversation } from '../../hooks/useOpenChat';
 import { useThemedStyles } from '../../hooks/useTheme';
 import { listedConversationSearchFields } from '../../lib/conversation-list';
 import { archivedRowSummary } from '../../lib/archive';
+import { pinnedFirst } from '../../lib/pin';
 import { filterBySearch, searchTerm } from '../../lib/search';
 import type { RootScreenProps } from '../../navigation/types';
 
@@ -51,12 +52,12 @@ export function ConversationsScreen({
 }: RootScreenProps<'Conversations'>) {
   const styles = useThemedStyles(createStyles);
   const isOffline = useIsOffline();
-  const { main, archived } = useConversationLists();
+  const { main, archived, pinnedIds } = useConversationLists();
   const loadedMessages = useLoadedMessages();
   const { uid } = useCurrentUser();
   const now = useNow();
   const openConversation = useOpenConversation();
-  const menu = useConversationMenu('main');
+  const menu = useConversationMenu('main', pinnedIds.length);
   const newConversation = useNewConversationMenu();
   const openNewConversation = newConversation.open;
   const [query, setQuery] = useState('');
@@ -70,22 +71,26 @@ export function ConversationsScreen({
   }, [navigation, openNewConversation]);
 
   // Refiltra a cada atualização em tempo real, mantendo a ordem por data. Só a
-  // lista principal: as arquivadas saem antes da busca (BR-SRC-006).
+  // lista principal: as arquivadas saem antes da busca (BR-SRC-006). Sem
+  // busca, as fixadas ficam no topo; com busca, a ordem de hoje (BR-PIN-005).
   const filtered = useMemo(
     () =>
       main.status === 'ready'
         ? {
             ...main,
-            data: filterBySearch(
-              main.data,
-              query,
-              listedConversationSearchFields,
-              (conversation, needle) =>
-                loadedMessages.hasMatch(uid, conversation.id, needle),
-            ),
+            data:
+              searchTerm(query) === ''
+                ? pinnedFirst(main.data, pinnedIds)
+                : filterBySearch(
+                    main.data,
+                    query,
+                    listedConversationSearchFields,
+                    (conversation, needle) =>
+                      loadedMessages.hasMatch(uid, conversation.id, needle),
+                  ),
           }
         : main,
-    [main, query, loadedMessages, uid],
+    [main, pinnedIds, query, loadedMessages, uid],
   );
 
   // Linha "Arquivadas" só com ao menos 1 arquivada e sem texto na busca (D43).

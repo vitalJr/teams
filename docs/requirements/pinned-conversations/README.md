@@ -1,7 +1,7 @@
 # Fixar conversas (P-05)
 
 > Responsável: `business-analyst-senior`. Criado em 2026-12-31 (fase 6).
-> Status: **requisitos escritos; Q-PIN-1 a Q-PIN-5 com a opção recomendada aplicada** (resposta do usuário em 2026-12-31: "pode seguir com silenciar a conversar e fixar a conversa, recomendadas"). Respostas confirmadas pelo usuário em 2026-12-31 ("sim", §14). Nenhum passo iniciado.
+> Status: **requisitos escritos; Q-PIN-1 a Q-PIN-5 com a opção recomendada aplicada** (resposta do usuário em 2026-12-31: "pode seguir com silenciar a conversar e fixar a conversa, recomendadas"). Respostas confirmadas pelo usuário em 2026-12-31 ("sim", §14). STEP-PIN-01 **verificado, pronto para o PR** (2026-12-31; branch `feat/pinned-conversations-step-pin-01`): regras do PIN-01 aprovadas sem mudança pelo DADOS e publicadas em `teams-fc3ac` em 2026-12-31 ("Deploy complete"); typecheck ok, npm test 2929 ok (183 suítes), test:rules 1132 ok (0 falhas), lint 0 erros (3 avisos antigos em `icons-base.js` dos protótipos); teste do dono no aparelho com o plano manual de 17 itens aprovado em 2026-12-31.
 > Origem: [proposals/2026-12-28-pos-fase-4.md](../proposals/2026-12-28-pos-fase-4.md), P-05.
 
 ## 1. Visão geral
@@ -59,7 +59,7 @@ Como usuário, quero que as fixadas fiquem paradas no topo, para achá-las sempr
 
 **FR-PIN-003 — Fixar e outras ações** (BR-PIN-006) — *STEP-PIN-01.*
 - Dado uma conversa fixada, quando toco em "Arquivar", então ela é arquivada e desafixada na mesma gravação; "Desfazer" a desarquiva, mas ela não volta a ficar fixada (Q-PIN-2 = A).
-- Dado uma conversa fixada, quando uso "Apagar conversa", então ela continua fixada, sem prévia, até chegar mensagem nova (Q-PIN-4 = A).
+- Dado uma conversa fixada, quando uso "Apagar conversa", então ela continua fixada, sem prévia, até chegar mensagem nova (Q-PIN-4 = A). Esclarecimento (2026-12-31): é a única exceção à FR-MSG-006 ("some da lista"): a conversa apagada fica no bloco de fixadas com a prévia vazia e a data da última mensagem, encontrável na busca só pelo nome, e conta no limite de 3; uma conversa apagada não fixada continua sumindo da lista, como hoje. Ao desafixar uma conversa apagada sem mensagem nova, ela some da lista.
 - Dado uma conversa fixada com alguém que me bloqueou, que excluiu a conta, ou um grupo de que saí ou fui removido, então ela continua fixada até eu desafixar.
 
 ## 7. Regras de negócio
@@ -115,7 +115,7 @@ Nenhuma. Só app e Security Rules (Spark, Expo Go).
 
 | Passo | Título | FR / BR | Depende de | Agentes | Paralelo com |
 |---|---|---|---|---|---|
-| STEP-PIN-01 | Fixar conversas | FR-PIN-001 a 003; BR-PIN-001 a 008 | STEP-MUT-01 | DADOS, UI, MOB | — |
+| STEP-PIN-01 | Fixar conversas — **verificado, pronto para o PR** (2026-12-31) | FR-PIN-001 a 003; BR-PIN-001 a 008 | STEP-MUT-01 | DADOS, UI, MOB | — |
 
 ### STEP-PIN-01 — Fixar conversas
 - **Escopo:** DADOS: aceitar `pinnedAt` em `conversations/{uid}/{chatId}` (só o dono, horário do servidor ou removido); W18 remove `pinnedAt`; testes de regras, Zod; conferir W19 e W30. UI: itens do menu, marca na linha, posição abaixo de "Arquivadas", mensagem do limite. MOB: menu da lista e do chat, ordem (BR-PIN-004), limite (BR-PIN-003), arquivar desafixa, testes. Regras publicadas antes do app.
@@ -133,6 +133,9 @@ Nenhuma. Só app e Security Rules (Spark, Expo Go).
 | 2026-12-31 | Q-PIN-1 a Q-PIN-5 | Opção recomendada aplicada ("recomendadas"): Q-PIN-1 = A (a fixada por último no topo; ordem fixa); Q-PIN-2 = A (arquivar desafixa; sem fixar em "Arquivadas"); Q-PIN-3 = A (4ª: mensagem, nada muda); Q-PIN-4 = A ("Apagar conversa" mantém fixada); Q-PIN-5 = A (não entra na exportação). |
 | 2026-12-31 | Confirmação das respostas recomendadas | Pergunta: "Você confirma as 21 respostas recomendadas (as 11 de silenciar e fixar e as 10 de menções), e posso começar o modelo de dados e o design da fase 6 em paralelo?" Resposta do usuário: "sim". Q-PIN-1 a 5 confirmadas; modelo de dados e design da fase 6 iniciados. |
 | 2026-12-31 | Q-DM-20, Q-UI6-1 a 3 e Q-DSC-15 | Pergunta: "Quais são as suas respostas para a Q-DM-20, a Q-DSC-15 e as Q-UI6-1 a Q-UI6-3?" Resposta do usuário: "sim, as recomendadas". Q-UI6-3 = A: só o leitor de tela anuncia "Conversa fixada." / "Conversa desafixada." (BR-PIN-007). |
+| 2026-12-31 | Início do STEP-PIN-01 | STEP-MUT-01 concluído (PR #97, merge `6b0de5d`); STEP-PIN-01 em desenvolvimento, branch `feat/pinned-conversations-step-pin-01`. |
+| 2026-12-31 | Esclarecimento do STEP-PIN-01 (sem regra nova) | Pergunta do desenvolvedor sobre FR-PIN-003 e Q-PIN-4 = A. Conferido pela analista: conversa fixada apagada fica no bloco de fixadas, sem prévia, com a data, buscável só pelo nome, contando no limite de 3; não fixada apagada continua sumindo (FR-MSG-006). |
+| 2026-12-31 | STEP-PIN-01 implementado | Regras do PIN-01 aprovadas sem mudança pelo DADOS e publicadas em `teams-fc3ac` em 2026-12-31 ("Deploy complete"); typecheck ok, npm test 2929 ok (183 suítes), test:rules 1132 ok (0 falhas), lint 0 erros (3 avisos antigos em `icons-base.js` dos protótipos); teste do dono no aparelho com o plano manual de 17 itens aprovado em 2026-12-31; PR em preparação. Sem mudança de regra de negócio. |
 
 **Perguntas desta rodada (para registro):**
 - **Q-PIN-1 — Ordem entre as fixadas.** A) A fixada por último fica no topo; mensagem nova não muda a ordem (**recomendada**: posições estáveis, como no WhatsApp). B) Pela última mensagem.

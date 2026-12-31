@@ -10,6 +10,8 @@ type DirectConversationItemProps = {
     photo?: string;
     isContact: boolean;
     isDeleted?: boolean;
+    /** Fixada apagada sem mensagem nova: sem prévia (Q-PIN-4 = A). */
+    isCleared?: boolean;
   };
   myUid: string;
   now: number;
@@ -18,6 +20,8 @@ type DirectConversationItemProps = {
   accessibilityActions: readonly ListItemAccessibilityAction[];
   /** Silenciada, como mostrada (FR-MUT-001). */
   isMuted: boolean;
+  /** Uma das fixadas do topo (FR-PIN-001). */
+  isPinned: boolean;
 };
 
 /** Uma conversa 1:1 do resumo, igual em Conversas e em Arquivadas (com "digitando…"). */
@@ -29,6 +33,7 @@ export function DirectConversationItem({
   onLongPress,
   accessibilityActions,
   isMuted,
+  isPinned,
 }: DirectConversationItemProps) {
   const typingText = useDirectListTyping(
     conversation.id,
@@ -44,7 +49,8 @@ export function DirectConversationItem({
         type: conversation.lastMessageType,
         text: conversation.lastMessage,
         senderUid: conversation.lastSenderUid,
-        isHidden: isLastMessageHidden(conversation),
+        isHidden:
+          isLastMessageHidden(conversation) || conversation.isCleared === true,
       }}
       updatedAt={conversation.updatedAt}
       unreadCount={conversation.unreadCount}
@@ -55,6 +61,7 @@ export function DirectConversationItem({
       accessibilityActions={accessibilityActions}
       typingText={typingText}
       isMuted={isMuted}
+      isPinned={isPinned}
     />
   );
 }

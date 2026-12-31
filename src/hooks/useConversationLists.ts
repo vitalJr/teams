@@ -3,10 +3,12 @@ import { splitArchived } from '../lib/archive';
 import { withoutCleared } from '../lib/clear-conversation';
 import { mergeConversations } from '../lib/conversation-list';
 import { DELETED_USER_NAME } from '../lib/deleted-users';
+import { withPinFlags, withShownPins } from '../lib/pin';
 import { withPublicProfiles } from '../lib/public-profiles';
 import type { DirectConversation } from '../modules/chat/chat.schema';
 import { useContacts } from './useContacts';
 import { usePendingArchive } from './useConversationArchive';
+import { usePendingPin } from './useConversationPin';
 import { useConversations } from './useConversations';
 import {
   useDeletedUsers,
@@ -26,8 +28,13 @@ export type ListedDirectConversation = DirectConversation & {
   isContact: boolean;
   /** O outro tem marcador de exclusão: "Usuário excluído" (S-DEL-4). */
   isDeleted?: boolean;
-};
-export type ListedGroupConversation = GroupListItem & { kind: 'group' };
+} & PinFlags;
+export type ListedGroupConversation = GroupListItem & { kind: 'group' } & PinFlags;
+/**
+ * `isPinned`: uma das fixadas do topo (BR-PIN-003); `isCleared`: apagada sem
+ * mensagem nova, só fica na lista se fixada, sem prévia (Q-PIN-4 = A).
+ */
+type PinFlags = { isPinned?: boolean; isCleared?: boolean };
 export type ListedConversation =
   | ListedDirectConversation
   | ListedGroupConversation;
@@ -43,6 +50,8 @@ const peerUid = (conversation: DirectConversation) => conversation.peerUid;
 export function useConversationLists(): {
   main: SubscriptionResult<ListedConversation[]>;
   archived: SubscriptionResult<ListedConversation[]>;
+  /** As fixadas do topo, a fixada por último primeiro (BR-PIN-004); vazio enquanto carrega. */
+  pinnedIds: readonly string[];
 } {
   const conversations = useConversations();
   const groups = useGroupConversations();
@@ -82,13 +91,14 @@ export function useConversationLists(): {
       : [],
   );
   const pending = usePendingArchive();
+  const pendingPins = usePendingPin();
 
   return useMemo(() => {
     if (conversations.status !== 'ready') {
-      return { main: conversations, archived: conversations };
+      return { main: conversations, archived: conversations, pinnedIds: [] };
     }
     if (groups.status !== 'ready') {
-      return { main: groups, archived: groups };
+      return { main: groups, archived: groups, pinnedIds: [] };
     }
     const direct = withPublicProfiles(
       conversations.data,
@@ -114,20 +124,26 @@ export function useConversationLists(): {
       ...group,
       kind: 'group' as const,
     }));
-    // Apagada e sem mensagem nova: fora das duas listas (W19).
     const { main, archived } = splitArchived(
-      withoutCleared(mergeConversations<ListedConversation>(direct, grouped)),
+      withShownPins(
+        mergeConversations<ListedConversation>(direct, grouped),
+        pendingPins,
+      ),
       pending,
     );
+    // Apagada e sem mensagem nova: fora das duas listas (W19), menos a fixada.
+    const pinned = withPinFlags(main);
     return {
-      main: { ...conversations, data: main },
-      archived: { ...conversations, data: archived },
+      main: { ...conversations, data: pinned.data },
+      archived: { ...conversations, data: withoutCleared(archived) },
+      pinnedIds: pinned.pinnedIds,
     };
   }, [
     conversations,
     groups,
     publicProfiles,
     pending,
+    pendingPins,
     contactIds,
     deletedPeers,
   ]);
