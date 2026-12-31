@@ -47,6 +47,15 @@ describe('writeMessageEdit', () => {
     });
   });
 
+  it('should send the recomputed mentions with the group edit, also on the retry', async () => {
+    mockUpdate.mockRejectedValueOnce(permissionDenied());
+
+    await writeMessageEdit({ ...INPUT, chatId: 'G1', text: '@Ana', mentions: { ana: 'Ana' } });
+
+    expect(mockUpdate.mock.calls[0]?.[1]['messages/G1/m1/mentions']).toEqual({ ana: 'Ana' });
+    expect(mockUpdate.mock.calls[1]?.[1]['messages/G1/m1/mentions']).toEqual({ ana: 'Ana' });
+  });
+
   it('should not touch the previews when the message is not the last', async () => {
     await writeMessageEdit({ ...INPUT, isLast: false });
 

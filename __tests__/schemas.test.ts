@@ -10,6 +10,7 @@ import {
   IMAGE_DATA_URL_PREFIX,
   IMAGE_THUMBNAIL_MAX_LENGTH,
   MessageImageSchema,
+  MessageMentionsSchema,
   MessageSchema,
   MessageTextSchema,
 } from '../src/modules/chat/chat.schema';
@@ -60,6 +61,28 @@ describe('SignInInputSchema', () => {
   });
 });
 
+describe('MessageMentionsSchema (BR-MEN-004)', () => {
+  const many = (count: number) =>
+    Object.fromEntries(
+      Array.from({ length: count }, (_unused, personIndex) => [`u${personIndex}`, `Nome ${personIndex}`]),
+    );
+
+  it('should accept 1 to 19 entries', () => {
+    expect(MessageMentionsSchema.safeParse(many(1)).success).toBe(true);
+    expect(MessageMentionsSchema.safeParse(many(19)).success).toBe(true);
+  });
+
+  it('should reject an empty map and more than 19 entries', () => {
+    expect(MessageMentionsSchema.safeParse({}).success).toBe(false);
+    expect(MessageMentionsSchema.safeParse(many(20)).success).toBe(false);
+  });
+
+  it('should reject empty names and names over 60 characters', () => {
+    expect(MessageMentionsSchema.safeParse({ bia: '' }).success).toBe(false);
+    expect(MessageMentionsSchema.safeParse({ bia: 'x'.repeat(61) }).success).toBe(false);
+  });
+});
+
 describe('MessageTextSchema', () => {
   it('should reject blank messages', () => {
     expect(MessageTextSchema.safeParse('   ').success).toBe(false);
@@ -71,6 +94,28 @@ describe('MessageTextSchema', () => {
 });
 
 describe('MessageSchema', () => {
+  it('should keep the mentions map and read old messages without it (STEP-MEN-01)', () => {
+    const base = { type: 'text', senderUid: 'a', text: '@Bia oi', createdAt: 1 };
+    const mentioned = MessageSchema.safeParse({ ...base, mentions: { bia: 'Bia' } });
+    const old = MessageSchema.safeParse(base);
+
+    expect(mentioned.success && mentioned.data.mentions).toEqual({ bia: 'Bia' });
+    expect(old.success && old.data.mentions).toBeUndefined();
+  });
+
+  it('should drop an invalid mentions value without dropping the message', () => {
+    const invalid = MessageSchema.safeParse({
+      type: 'text',
+      senderUid: 'a',
+      text: 'oi',
+      createdAt: 1,
+      mentions: true,
+    });
+
+    expect(invalid.success).toBe(true);
+    expect(invalid.success && invalid.data.mentions).toBeUndefined();
+  });
+
   it('should keep deletedAt of a message deleted for everyone and drop an invalid one', () => {
     const base = { type: 'text', senderUid: 'a', createdAt: 1 };
     const deleted = MessageSchema.safeParse({ ...base, deletedAt: 5 });

@@ -1,6 +1,7 @@
 import { ref, serverTimestamp, update } from 'firebase/database';
 import { db } from '../../config/firebase';
 import { isPermissionDenied } from '../../lib/errors';
+import type { MessageMentions } from '../../lib/mentions';
 import { buildEditMessageUpdate } from '../../lib/message-edit';
 import { TimeoutError, withTimeout } from '../../lib/timeout';
 
@@ -24,6 +25,8 @@ export type MessageEditInput = {
   isLast: boolean;
   /** Os outros participantes ativos (1:1: o outro; grupo: membros sem `leftAt`). */
   recipients: readonly string[];
+  /** Só grupo: o mapa recalculado pelo texto final, ou `null` sem menções (BR-MEN-008). */
+  mentions?: MessageMentions | null;
 };
 
 /**
@@ -38,6 +41,7 @@ export async function writeMessageEdit({
   text,
   isLast,
   recipients,
+  mentions,
 }: MessageEditInput): Promise<void> {
   const write = (summaryUids: readonly string[]) =>
     update(
@@ -48,6 +52,7 @@ export async function writeMessageEdit({
         text,
         summaryUids,
         serverTimestamp: serverTimestamp(),
+        mentions,
       }),
     );
   if (!isLast) {

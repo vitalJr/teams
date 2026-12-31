@@ -83,3 +83,17 @@ describe('composerAction', () => {
     expect(composerAction(' oi ', 'oi').isEnabled).toBe(false);
   });
 });
+
+describe('composerAction com outra mudança (menções, BR-MEN-008)', () => {
+  it('should enable "Salvar edição" with the same text when the mentions changed', () => {
+    expect(composerAction('@Ana oi', '@Ana oi', true).isEnabled).toBe(true);
+  });
+
+  it('should keep it disabled for the same text without other changes', () => {
+    expect(composerAction('@Ana oi', '@Ana oi', false).isEnabled).toBe(false);
+  });
+
+  it('should keep it disabled for an empty text even with other changes', () => {
+    expect(composerAction('  ', '@Ana oi', true).isEnabled).toBe(false);
+  });
+});

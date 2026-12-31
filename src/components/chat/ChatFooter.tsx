@@ -1,4 +1,4 @@
-import React, { type ComponentProps } from 'react';
+import React, { type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { spacing } from '../theme';
 import { InlineMessage } from '../ui';
@@ -12,6 +12,8 @@ type ChatFooterProps = {
   /** Erro do último envio (texto inválido), mostrado acima do campo. */
   sendError: string | null;
   composer: ComponentProps<typeof MessageComposer>;
+  /** Acima do campo (ex.: a lista de sugestões de menção, STEP-MEN-01). */
+  aboveComposer?: ReactNode;
 };
 
 /**
@@ -23,12 +25,14 @@ export function ChatFooter({
   readOnlyNotice,
   sendError,
   composer,
+  aboveComposer,
 }: ChatFooterProps) {
   if (isReadOnly) {
     return <ReadOnlyNotice {...readOnlyNotice} />;
   }
   return (
     <>
+      {aboveComposer}
       {sendError !== null && (
         <View style={styles.sendError}>
           <InlineMessage tone="error" message={sendError} />

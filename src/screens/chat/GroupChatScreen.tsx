@@ -7,11 +7,13 @@ import { ChatOptionsButton } from '../../components/chat/ChatOptionsButton';
 import { ChatSkeleton } from '../../components/chat/ChatSkeleton';
 import { FailedMessageSheet } from '../../components/chat/FailedMessageSheet';
 import { ImageSendPreview } from '../../components/chat/ImageSendPreview';
+import { MentionSuggestions } from '../../components/chat/MentionSuggestions';
 import { MessageList } from '../../components/chat/MessageList';
 import { sizes, spacing, type ColorTokens } from '../../components/theme';
 import { ActionSheet, ConnectionBanner, ErrorState } from '../../components/ui';
 import { useCurrentUser } from '../../hooks/useAuth';
 import { useAnnouncesNoticeChanges } from '../../hooks/useAnnouncesNoticeChanges';
+import { isInBlockedList, useBlockedUsers } from '../../hooks/useBlockedUsers';
 import { useChatImages } from '../../hooks/useChatImages';
 import { useChatSummary } from '../../hooks/useChatSummary';
 import { useChatMute } from '../../hooks/useConversationMute';
@@ -28,6 +30,7 @@ import { useLeaveGroup } from '../../hooks/useLeaveGroup';
 import { useLeftGroupNameSync } from '../../hooks/useLeftGroupNameSync';
 import { useMarkChatAsRead } from '../../hooks/useMarkChatAsRead';
 import { useMemberIdentities } from '../../hooks/useMemberIdentities';
+import { useMentionSuggestions } from '../../hooks/useMentionSuggestions';
 import { useMessageEdit } from '../../hooks/useMessageEdit';
 import { useMessageMenu } from '../../hooks/useMessageMenu';
 import { useReadReceipts } from '../../hooks/useReadReceipts';
@@ -48,6 +51,7 @@ import {
   membersSubtitle,
 } from '../../lib/group-chat';
 import { OPEN_GROUP_INFO_HINT } from '../../lib/group-info';
+import { mentionCandidates } from '../../lib/mentions';
 import { groupReaders, newestIncomingId } from '../../lib/read-receipts';
 import { typingLabel, typingSpokenText } from '../../lib/typing';
 import { MESSAGE_MAX_LENGTH } from '../../modules/chat/chat.schema';
@@ -84,9 +88,10 @@ export function GroupChatScreen({
   const typers = useChatTypers(groupId, isActive && !isOffline, typerUid =>
     activeUids === undefined ? false : activeUids.has(typerUid),
   );
+  // Os membros ativos também: nomes e fotos da lista de sugestões (FR-MEN-001).
   const identityUids = useMemo(
-    () => [...new Set([...peopleUids, ...typers])],
-    [peopleUids, typers],
+    () => [...new Set([...peopleUids, ...typers, ...(activeUids ?? [])])],
+    [peopleUids, typers, activeUids],
   );
   const authorOf = useMemberIdentities(identityUids, members.members);
   const typingText =
@@ -111,7 +116,27 @@ export function GroupChatScreen({
   const access = groupChatAccess(membership);
   const isReadOnly = access === 'readOnly';
   const draft = useComposerDraft();
-  const send = useSendGroupMessage(groupId);
+  const blockedUsers = useBlockedUsers();
+  const isBlockedByMe = useCallback(
+    (memberUid: string) => isInBlockedList(blockedUsers, memberUid),
+    [blockedUsers],
+  );
+  const candidates = useMemo(
+    () =>
+      mentionCandidates(members.entries ?? [], {
+        myUid: user.uid,
+        isBlockedByMe,
+        identityOf: authorOf,
+      }),
+    [members.entries, user.uid, isBlockedByMe, authorOf],
+  );
+  const mention = useMentionSuggestions({
+    draft,
+    candidates,
+    isEnabled: isActive && !isReadOnly,
+    maxLength: MESSAGE_MAX_LENGTH,
+  });
+  const send = useSendGroupMessage(groupId, mention.mentionsNow);
   const imageSend = useImageSend(useSendGroupImage(groupId), {
     take: draft.take,
     restore: draft.restore,
@@ -133,6 +158,7 @@ export function GroupChatScreen({
     isReadOnly,
     draft,
     messages,
+    mentionsFor: mention.mentionsNow,
   });
   // Editando, o texto do campo não é uma nova mensagem: sem "digitando…" (P-PRS-D3 = A).
   const isEditing = edit.composerEditing !== undefined;
@@ -257,7 +283,11 @@ export function GroupChatScreen({
       keyboardVerticalOffset={headerHeight}
     >
       <ConnectionBanner isVisible={isOffline} />
-      <View style={styles.messages}>
+      {/* Tocar nas mensagens fecha a lista de sugestões (design fase 6). */}
+      <View
+        style={styles.messages}
+        onTouchStart={mention.isOpen ? mention.dismiss : undefined}
+      >
         {isLoading && !isPendingOnly && loadError === null && (
           <ChatSkeleton withAvatars />
         )}
@@ -274,7 +304,7 @@ export function GroupChatScreen({
             myUid={user.uid}
             isReadByOthers={isReadByOthers}
             partnerName={name}
-            group={{ authorOf, startLabel: startLabel ?? '' }}
+            group={{ authorOf, startLabel: startLabel ?? '', isBlockedByMe }}
             historyEdge={isPendingOnly ? 'loading' : chat.edge}
             onLoadOlder={chat.loadOlder}
             onPressFailed={failedMenu.open}
@@ -297,6 +327,14 @@ export function GroupChatScreen({
             announcesChanges: announcesNotice,
           }}
           sendError={send.error}
+          aboveComposer={
+            mention.isOpen ? (
+              <MentionSuggestions
+                suggestions={mention.suggestions}
+                onChoose={mention.choose}
+              />
+            ) : undefined
+          }
           composer={{
             text: draft.text,
             onChangeText: draft.onChangeText,
@@ -304,6 +342,9 @@ export function GroupChatScreen({
             maxLength: MESSAGE_MAX_LENGTH,
             onAttach: imageSend.openSheet,
             editing: edit.composerEditing,
+            mentions: draft.mentions,
+            selection: mention.selection,
+            onSelectionChange: mention.onSelectionChange,
           }}
         />
       )}

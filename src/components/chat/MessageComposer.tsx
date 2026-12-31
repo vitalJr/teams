@@ -12,6 +12,7 @@ import { useCounterAnnouncements } from '../../hooks/useCounterAnnouncements';
 import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import { useTheme, useThemedStyles } from '../../hooks/useTheme';
 import { characterCounter, composerAction } from '../../lib/composer';
+import { draftParts, type DraftMention } from '../../lib/mentions';
 import { EDITING_ANNOUNCEMENT } from '../../lib/message-edit';
 import { radius, spacing, typography, type ColorTokens } from '../theme';
 import { IconButton } from '../ui';
@@ -22,6 +23,8 @@ export type ComposerEditing = {
   originalText: string;
   onCancel: () => void;
   onSave: () => void;
+  /** Mudança além do texto (as menções, BR-MEN-008): "Salvar" fica ativo. */
+  hasOtherChanges?: boolean;
 };
 
 type MessageComposerProps = {
@@ -42,6 +45,11 @@ type MessageComposerProps = {
   isSending?: boolean;
   /** Muda para pedir foco no campo (ex.: "Comentar" na Postagem). */
   focusRequest?: number;
+  /** Só grupo: menções escolhidas, destacadas no campo (STEP-MEN-01). */
+  mentions?: readonly DraftMention[];
+  /** Posição do cursor pedida pelo app (depois de escolher um nome). */
+  selection?: { start: number; end: number };
+  onSelectionChange?: (selection: { start: number; end: number }) => void;
 };
 
 /** Campo de mensagem + botões de anexar e enviar, no rodapé do chat. */
@@ -57,6 +65,9 @@ export function MessageComposer({
   counterFrom,
   isSending = false,
   focusRequest = 0,
+  mentions,
+  selection,
+  onSelectionChange,
 }: MessageComposerProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -64,7 +75,11 @@ export function MessageComposer({
   const isKeyboardVisible = useKeyboardHeight() > 0;
   const counter = characterCounter(text.length, maxLength, counterFrom);
   // O envio é otimista: o campo nunca fica preso esperando o servidor.
-  const action = composerAction(text, editing?.originalText);
+  const action = composerAction(
+    text,
+    editing?.originalText,
+    editing?.hasOtherChanges,
+  );
   useCounterAnnouncements(counter?.label ?? null, counter?.isAtLimit ?? false);
   const inputRef = useRef<InputRef>(null);
   useEditingFocus(inputRef, editing !== undefined);
@@ -73,6 +88,14 @@ export function MessageComposer({
       inputRef.current?.focus();
     }
   }, [focusRequest]);
+
+  // Com menção, o texto vai como trechos aninhados (sem `value`), para o
+  // "@Nome" ligado ficar em destaque (design fase 6; sem fundo no Android).
+  const parts =
+    mentions === undefined || mentions.length === 0
+      ? null
+      : draftParts(text, mentions);
+  const hasStyledParts = parts?.some(part => part.isMention) ?? false;
 
   // A área segura de baixo só vale com o teclado fechado.
   const paddingBottom = (isKeyboardVisible ? 0 : insets.bottom) + spacing.sm;
@@ -110,9 +133,28 @@ export function MessageComposer({
           multiline
           autoFocus={autoFocus}
           maxLength={maxLength}
-          value={text}
+          value={hasStyledParts ? undefined : text}
           onChangeText={onChangeText}
-        />
+          selection={selection}
+          onSelectionChange={
+            onSelectionChange === undefined
+              ? undefined
+              : event => onSelectionChange(event.nativeEvent.selection)
+          }
+        >
+          {hasStyledParts && parts !== null && (
+            <Text>
+              {parts.map(part => (
+                <Text
+                  key={part.start}
+                  style={part.isMention ? styles.mention : undefined}
+                >
+                  {part.text}
+                </Text>
+              ))}
+            </Text>
+          )}
+        </TextInput>
         <IconButton
           icon={action.icon}
           label={action.label}
@@ -171,6 +213,7 @@ const createStyles = (c: ColorTokens) =>
       marginBottom: spacing.xs,
     },
     counterLimit: { color: c.error },
+    mention: { color: c.primary, fontWeight: '600' },
     input: {
       flex: 1,
       minHeight: INPUT_MIN_HEIGHT,
