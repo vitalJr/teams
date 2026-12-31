@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Prosa — protótipo estático da fase 6 (silenciar, fixar, menções)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Protótipo estático usado para gerar as imagens de docs/design/phase-6/.
+  Uso: index.html?s=<tela>&t=<light|dark>. Sem parâmetro: galeria com todas as telas.
+  base.css e icons-base.js = cópia dos do protótipo social (mesmos tokens de src/components/theme.ts).
+-->
+<link rel="stylesheet" href="base.css">
+<style>
+.convbtn .badge{position:absolute;top:2px;left:24px;height:18px;min-width:18px;font-size:11px;padding:0 5px;border:2px solid var(--surface);box-sizing:content-box}
+.i.s12{width:12px;height:12px}
+.navh .t{margin-right:0}
+:root{--badgeMuted:#5E5E6B;--onBadgeMuted:#FFFFFF}
+[data-theme=dark]{--badgeMuted:#C3C3CF;--onBadgeMuted:#1B1B22}
+.trail{display:flex;align-items:center;gap:4px;flex:none}
+.trail .st{color:var(--onSurfaceVariant);display:inline-flex}
+.badge.mutedb{background:var(--badgeMuted);color:var(--onBadgeMuted)}
+.atmark{width:20px;height:20px;border-radius:999px;background:var(--primary);color:var(--onPrimary);font-size:13px;line-height:20px;font-weight:700;text-align:center;flex:none}
+.whohead{display:flex;flex-direction:column;min-width:0}
+.whohead .n{display:flex;align-items:center;gap:4px;font-size:17px;font-weight:600}
+.sugg{flex:none;background:var(--surfaceRaised);border-top:1px solid var(--outlineVariant);box-shadow:0 -2px 6px rgba(0,0,0,.08);max-height:252px;overflow:hidden}
+[data-theme=dark] .sugg{box-shadow:none}
+.sugg .r{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 16px;font-size:16px;position:relative}
+.sugg .r+.r:before{content:"";position:absolute;top:0;left:60px;right:0;height:1px;background:var(--outlineVariant)}
+.sugg .r.focus{box-shadow:inset 0 0 0 2px var(--primary)}
+.sugg .empty{min-height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;font-size:14px;color:var(--onSurfaceVariant)}
+.mt{color:var(--primary);font-weight:600}
+.mine .mt{color:var(--onBubbleMine)}
+.mme{background:var(--primaryContainer);color:var(--onPrimaryContainer);font-weight:600;border-radius:4px;padding:0 2px}
+.field2 .caret{display:inline-block;width:2px;height:20px;background:var(--primary);vertical-align:-4px;margin-left:1px}
+.mseal{position:absolute;right:-3px;bottom:-3px;width:16px;height:16px;border-radius:999px;background:var(--primary);color:var(--onPrimary);border:2px solid var(--surfaceRaised);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;box-sizing:content-box}
+.ttl{display:flex;min-width:0;font-size:14px;line-height:18px;font-weight:600}
+.ttl .g{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0;flex-shrink:1}
+.ttl .a{white-space:nowrap;flex-shrink:0}
+.scrollc{flex:1;overflow:hidden;background:var(--background);position:relative}
+.fcard{background:var(--surface);border:1px solid var(--outlineVariant);border-radius:16px;margin:12px 16px 0;padding:16px;height:220px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="icons-base.js"></script>
+<script>
+Object.assign(P,{
+ bellOff:'<path d="M9.5 19.5a2.5 2.5 0 0 0 5 0"/><path d="M17.5 13.5V10a5.5 5.5 0 0 0-8.8-4.4M6.6 8.5A5.6 5.6 0 0 0 6.5 10v4L4.5 17h11"/><path d="M3.5 3.5l17 17"/>',
+ bellOffF:'<path fill="currentColor" stroke="none" d="M12 3a6.5 6.5 0 0 1 6.5 6.5v4.3l1.3 2.2L7 3.9A6.4 6.4 0 0 1 12 3zM5.6 7.4l11 11H4.3a.8.8 0 0 1-.7-1.2L5.5 14V10c0-.9.04-1.8.1-2.6zM9.5 19.5h5a2.5 2.5 0 0 1-5 0z"/><path stroke-width="2" d="M3.5 3.5l17 17"/>',
+ bell:'<path d="M9.5 19.5a2.5 2.5 0 0 0 5 0"/><path d="M12 3.5A6 6 0 0 0 6 9.5v4.5L4.5 17h15L18 14V9.5a6 6 0 0 0-6-6z"/>',
+ pin:'<path d="M9 3.5h6M10 3.5v5.5l-3.5 4h11L14 9V3.5M12 13v7.5"/>',
+ pinF:'<path fill="currentColor" d="M9 3h6v1.5h-1V9l3.5 4.5h-11L10 9V4.5H9z"/><path stroke-width="2" d="M12 13.5V21"/>',
+ at:'<circle cx="12" cy="12" r="3.6"/><path d="M15.6 8.5v4.8a2.4 2.4 0 0 0 4.8 0V12a8.4 8.4 0 1 0-3.3 6.7"/>',
+ info2:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/>',
+ news:'<rect x="3" y="4" width="14.5" height="16" rx="2"/><path d="M17.5 8H21v10a2 2 0 0 1-2 2h-1.5M6.5 8h7.5M6.5 12h7.5M6.5 16h4.5"/>',
+ newsF:'<rect fill="currentColor" x="3" y="4" width="14.5" height="16" rx="2"/><path d="M17.5 8H21v10a2 2 0 0 1-2 2h-1.5"/>',
+});
+const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24">${P[n]}</svg>`;
+const AVC=['#5458AF','#1F5FBF','#00695C','#2E7D32','#AD1457','#A8430F','#7B1FA2','#455A64'];
+const av=(ini,ci,s=48)=>`<div class="av av${s}" style="background:${AVC[ci]}" aria-hidden="true">${ini}</div>`;
+const status=()=>`<div class="status"><span>9:41</span><span class="sys"><svg width="17" height="11" viewBox="0 0 17 11"><rect x="0" y="7" width="3" height="4" rx="1" fill="currentColor"/><rect x="4.5" y="5" width="3" height="6" rx="1" fill="currentColor"/><rect x="9" y="2.5" width="3" height="8.5" rx="1" fill="currentColor"/><rect x="13.5" y="0" width="3" height="11" rx="1" fill="currentColor"/></svg><span class="bat"></span></span></div>`;
+const home=()=>`<div class="homeind"></div>`;
+const snack=(txt,act='',bottom=48,icon='')=>`<div class="snack" style="bottom:${bottom}px;z-index:4">${icon?ic(icon,'s20'):''}<span>${txt}</span>${act?`<b>${act}</b>`:''}</div>`;
+const sheet=(title,opts)=>`<div class="scrim" style="align-items:flex-end;padding:0;z-index:6"><div class="sheet" style="position:relative;width:100%"><div class="grab"></div>${title?`<div class="labelSmall muted" style="padding:4px 24px 8px">${title}</div>`:''}${opts.map(o=>`<div class="opt" style="${o[2]?'color:var(--error)':''}">${ic(o[0])}<span>${o[1]}</span></div>`).join('')}<div class="opt">${ic('closeX')}<span>Cancelar</span></div></div></div>`;
+const offline=()=>`<div class="offline">${ic('offline','s20')}<span>Sem conexão com a internet.</span></div>`;
+
+/* ---------- linha da conversa ---------- */
+// c: {ini,ci,name,prev,date,n,muted,pinned,at}
+const row=c=>{const un=c.n>0;const dateStyle=un&&!c.muted?'color:var(--primary);font-weight:600':'';
+ const trail=`${c.muted?`<span class="st" title="Silenciada">${ic('bellOffF','s16')}</span>`:''}${c.pinned?`<span class="st" title="Fixada">${ic('pinF','s16')}</span>`:''}${c.at?`<span class="atmark" aria-hidden="true">@</span>`:''}${un?`<span class="badge ${c.muted?'mutedb':''}">${c.n}</span>`:''}`;
+ return `<div class="li">${av(c.ini,c.ci)}<div class="txt"><div class="l1"><span class="title ellip" style="flex:1;${un?'font-weight:700':''}">${c.name}</span><span class="caption ${un&&!c.muted?'':'muted'}" style="${dateStyle}">${c.date}</span></div><div class="l2"><span class="bodySmall ${un?'':'muted'} ellip" style="flex:1;${un?'font-weight:600;color:var(--onSurface)':''}">${c.prev}</span><span class="trail">${trail}</span></div></div></div>`;};
+const ARCH=(cnt=1)=>`<div class="arch" role="button" style="border-bottom:1px solid var(--outlineVariant)"><div class="ci">${ic('archive','s20')}</div><span class="body" style="font-size:16px;${cnt?'font-weight:700':''}">Arquivadas</span><span style="margin-left:auto;display:flex;align-items:center;gap:8px">${cnt?`<span class="badge">${cnt}</span>`:''}<span style="color:var(--outline);display:inline-flex">${ic('chev','s20')}</span></span></div>`;
+const convHead=()=>`<div class="navh" style="background:var(--surface);border-bottom:none"><div class="iconbtn primary">${ic('back')}</div><div class="t">Conversas</div><div class="iconbtn tonal">${ic('create','s20')}</div></div><div class="lt" style="padding-top:0;border-bottom:1px solid var(--outlineVariant)"><div class="search" style="margin-top:0">${ic('search','s20')}<span class="body">Buscar</span></div></div>`;
+const convStack=(rows,{arch=1,over='',off=false}={})=>status()+convHead()+(off?offline():'')+`<div class="list">${arch!==null?ARCH(arch):''}${rows.map(row).join('')}</div>`+home()+over;
+
+const A={ini:'AS',ci:0,name:'Ana Souza',prev:'Você: até amanhã!',date:'10:02',n:0};
+const B={ini:'BL',ci:1,name:'Bruno Lima',prev:'Combinado 👍',date:'09:12',n:2};
+const G={ini:'PJ',ci:5,name:'Projeto Feira',prev:'Carla: levo as caixas',date:'08:40',n:5,muted:true};
+const C={ini:'CD',ci:4,name:'Carla Dias',prev:'Foto',date:'Ontem',n:1};
+const D={ini:'DR',ci:2,name:'Diego Rocha',prev:'Valeu pela dica!',date:'Ontem',n:0};
+const E={ini:'EM',ci:6,name:'Elisa Martins',prev:'Você: combinado',date:'24 de dez.',n:0};
+const T={ini:'TS',ci:3,name:'Trilha de sábado',prev:'Rafael: alguém tem lanterna?',date:'23 de dez.',n:0,muted:true};
+
+const S={};
+/* ---------- STEP-MUT-01 ---------- */
+S['mut-list']=()=>convStack([A,B,G,C,D,T,E]);
+S['mut-menu-list']=()=>convStack([A,B,G,C,D,T,E],{over:sheet('Bruno Lima',[['pin','Fixar'],['bellOff','Silenciar'],['archive','Arquivar'],['trash','Apagar conversa',1]])});
+S['mut-menu-list-muted']=()=>convStack([A,B,G,C,D,T,E],{over:sheet('Projeto Feira',[['pin','Fixar'],['bell','Reativar avisos'],['archive','Arquivar'],['trash','Apagar conversa',1]])});
+S['mut-snack']=()=>convStack([A,{...B,muted:true},G,C,D,T,E],{over:snack('Conversa silenciada.')});
+S['mut-snack-reactivated']=()=>convStack([A,B,{...G,muted:false},C,D,T,E],{over:snack('Avisos reativados.')});
+S['mut-offline']=()=>convStack([A,B,G,C,D,T,E],{off:true,over:snack('Sem conexão com a internet.','',48,'offline')});
+S['mut-error']=()=>convStack([A,B,G,C,D,T,E],{over:snack('Não foi possível silenciar a conversa. Tente de novo.')});
+
+const chatHead=({name='Projeto Feira',sub='5 membros',ini='PJ',ci=5,muted=true})=>`<div class="chathead"><div class="iconbtn primary">${ic('back')}</div><div class="who">${av(ini,ci,32)}<div class="whohead"><span class="n"><span class="ellip">${name}</span>${muted?`<span class="muted" style="display:inline-flex" title="Silenciada">${ic('bellOffF','s16')}</span>`:''}</span><span class="chsub">${sub}</span></div></div><div class="iconbtn" style="color:var(--onSurface)">${ic('more')}</div></div>`;
+const gmsg=(who,ini,ci,html,o={})=>`<div class="sender" style="margin-left:40px">${who}</div><div class="grow">${av(ini,ci,28)}<div class="b theirs" style="max-width:76%">${html}<div class="meta">${o.t||'08:40'}</div></div></div>`;
+const mymsg=(html,t='08:42')=>`<div class="b mine gstart">${html}<div class="meta">${t} <span class="rr">✓✓</span></div></div>`;
+const composer=(val='',ph='Mensagem',caret=false)=>`<div class="composer"><div class="row"><div class="iconbtn" style="color:var(--onSurfaceVariant)">${ic('image')}</div><div class="field2">${val?`<span>${val}</span>${caret?'<span class="caret"></span>':''}`:`<span class="muted">${ph}</span>`}</div><div class="send ${val?'':'off'}">${ic('send')}</div></div><div style="height:34px"></div></div>`;
+const groupMsgs=()=>`<div class="msgs"><div class="sep">Hoje</div>${gmsg('Carla Dias','CD',4,'Bom dia! Montei a lista do que falta para sábado.',{t:'08:31'})}${gmsg('Carla Dias','CD',4,'Levo as caixas e a mesa dobrável.',{t:'08:40'})}${mymsg('Eu levo o toldo 👍')}</div>`;
+S['mut-chat']=()=>status()+chatHead({})+groupMsgs()+composer();
+S['mut-chat-menu']=()=>status()+chatHead({})+groupMsgs()+composer()+sheet('Projeto Feira',[['info','Dados do grupo'],['pin','Fixar'],['bell','Reativar avisos'],['exit','Sair do grupo',1],['trash','Apagar conversa',1]]);
+S['mut-chat-menu-1to1']=()=>status()+chatHead({name:'Bruno Lima',sub:'online',ini:'BL',ci:1,muted:false})+`<div class="msgs"><div class="sep">Hoje</div><div class="b theirs gstart">Amanhã às 9 no café?<div class="meta">09:10</div></div>${mymsg('Combinado 👍','09:12')}</div>`+composer()+sheet('Bruno Lima',[['person','Ver perfil'],['pin','Fixar'],['bellOff','Silenciar'],['personRemove','Remover contato',1],['ban','Bloquear Bruno Lima',1],['trash','Apagar conversa',1]]);
+
+/* Novidades: o número do ícone não conta silenciadas */
+const convIcon=(n=0)=>`<div class="iconbtn convbtn">${ic('chat')}${n?`<span class="badge">${n}</span>`:''}</div>`;
+const feedHead=(n)=>`<div class="lt" style="border-bottom:1px solid var(--outlineVariant)"><div class="row"><span class="headline">Novidades</span><div style="display:flex;align-items:center"><div class="iconbtn tonal">${ic('create','s20')}</div><div class="iconbtn">${av('PR',3,32)}</div>${convIcon(n)}</div></div></div>`;
+const tabsF=()=>`<div class="tabbar">${[['Novidades','newsF',1],['Contatos','people'],['Pedidos','mail'],['Conta','personCircle']].map(t=>`<div class="tab ${t[2]?'on':''}"><div class="pill">${ic(t[1])}</div><span>${t[0]}</span></div>`).join('')}</div><div class="homeind"></div>`;
+S['mut-feed-count']=()=>status()+feedHead(2)+`<div class="scrollc"><div class="fcard"><div class="caption muted">Bruno Lima e Carla Dias têm não lidas → 2. "Projeto Feira" (silenciada, 5 não lidas) não entra.</div></div><div class="fcard" style="height:300px"></div></div>`+tabsF();
+
+/* ---------- STEP-PIN-01 ---------- */
+const PA={...A,pinned:true},PC={...C,pinned:true};
+S['pin-list']=()=>convStack([PC,PA,B,G,D,T,E]);
+S['pin-menu']=()=>convStack([PC,PA,B,G,D,T,E],{over:sheet('Ana Souza',[['pin','Desafixar'],['bellOff','Silenciar'],['archive','Arquivar'],['trash','Apagar conversa',1]])});
+S['pin-limit']=()=>convStack([{...PC},{...PA},{...B,pinned:true},G,D,T,E],{over:snack('Você pode fixar até 3 conversas.','',48,'info2')});
+S['pin-muted-both']=()=>convStack([{...G,pinned:true},PC,PA,B,D,T,E]);
+S['pin-search']=()=>status()+`<div class="navh" style="background:var(--surface);border-bottom:none"><div class="iconbtn primary">${ic('back')}</div><div class="t">Conversas</div><div class="iconbtn tonal">${ic('create','s20')}</div></div><div class="lt" style="padding-top:0;border-bottom:1px solid var(--outlineVariant)"><div class="search" style="margin-top:0;color:var(--onSurface)">${ic('search','s20')}<span class="body">a</span></div></div><div class="list">${[B,G,PC,PA,T].map(row).join('')}</div>`+home();
+
+/* ---------- STEP-MEN-01 ---------- */
+const MEMBERS=[['Ana Souza','AS',0],['Bruno Lima','BL',1],['Carla Dias','CD',4],['Diego Rocha','DR',2]];
+const sugg=(list,{focus=-1}={})=>`<div class="sugg" role="list" aria-label="Pessoas para mencionar">${list.length?list.map((m,i)=>`<div class="r ${i===focus?'focus':''}" role="button" aria-label="Mencionar ${m[0]}">${av(m[1],m[2],32)}<span>${m[0]}</span></div>`).join(''):`<div class="empty">${ic('at','s20')}<span>Ninguém para mencionar</span></div>`}</div>`;
+const chatG=()=>status()+chatHead({muted:false})+groupMsgs();
+S['men-suggest']=()=>chatG()+sugg(MEMBERS)+composer('@','',true);
+S['men-suggest-filter']=()=>chatG()+sugg([MEMBERS[1]])+composer('Oi @br','',true);
+S['men-suggest-empty']=()=>chatG()+sugg([])+composer('@','',true);
+S['men-input']=()=>chatG()+composer('<span class="mt">@Bruno Lima</span> pode revisar a lista?','',true);
+S['men-bubbles']=()=>status()+chatHead({muted:false})+`<div class="msgs"><div class="sep">Hoje</div>${gmsg('Carla Dias','CD',4,'<span class="mt">@Bruno Lima</span> você consegue o toldo?',{t:'08:31'})}${gmsg('Ana Souza','AS',0,'<span class="mme">@Paula Reis</span> pode revisar a lista até sexta?',{t:'08:40'})}${mymsg('Posso sim! <span class="mt">@Ana Souza</span> mando hoje à noite.')}</div>`+composer();
+
+/* ---------- STEP-MEN-02 ---------- */
+const notice=(title,a,text)=>`<div class="inapp" role="button"><div style="position:relative;flex:none">${av('PJ',5,32)}<span class="mseal">@</span></div><div style="flex:1;min-width:0"><div class="ttl"><span class="g">${title}</span><span class="a">${a}</span></div><div class="bodySmall muted ellip">${text}</div></div></div>`;
+S['men-notice']=()=>status()+feedHead(2)+`<div class="scrollc"><div class="fcard"></div><div class="fcard" style="height:300px"></div></div>`+tabsF()+notice('Projeto Feira',' · Ana mencionou você','@Paula Reis pode revisar a lista até sexta?');
+S['men-notice-long']=()=>status()+feedHead(2)+`<div class="scrollc"><div class="fcard"></div><div class="fcard" style="height:300px"></div></div>`+tabsF()+notice('Feira de trocas do bairro — organização 2027',' · Ana mencionou você','@Paula Reis pode revisar a lista até sexta?');
+S['men-row-mark']=()=>convStack([{...G,at:true,prev:'Ana: @Paula Reis pode revisar a lis…',date:'08:40'},B,PC,PA,D,T,E].map(r=>r),{});
+S['men-row-mark-archived']=()=>status()+`<div class="navh" style="background:var(--surface)"><div class="iconbtn primary">${ic('back')}</div><div class="t">Arquivadas</div><div style="width:48px"></div></div><div class="list">${[{ini:'VZ',ci:7,name:'Vizinhos do 12',prev:'Ana: @Paula Reis a reunião mudou',date:'07:55',n:3,at:true},{ini:'FA',ci:1,name:'Família',prev:'Tio Zé: Foto',date:'Ontem',n:0}].map(row).join('')}</div>`+home();
+
+/* ---------- render ---------- */
+const q=new URLSearchParams(location.search);const s=q.get('s');const t=q.get('t')||'light';
+const root=document.getElementById('root');
+const phone=(id,th)=>`<div class="phone" data-theme="${th}">${S[id]()}</div>`;
+if(s){document.body.style.background='transparent';root.innerHTML=phone(s,t);}
+else root.innerHTML=`<div class="gallery">${Object.keys(S).map(k=>`<div><div class="cap">${k}</div>${phone(k,'light')}</div>`).join('')}</div>`;
+</script>
+</body>
+</html>

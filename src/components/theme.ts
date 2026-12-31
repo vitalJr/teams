@@ -131,6 +131,9 @@ export type ColorTokens = {
   /** Contador (abas e conversas não lidas). */
   badge: string;
   onBadge: string;
+  /** Contador da conversa silenciada (BR-MUT-004, design fase 6 D6-1): cinza, não chama atenção. */
+  badgeMuted: string;
+  onBadgeMuted: string;
 
   /** Véu de modal/sheet. */
   scrim: string;
@@ -180,6 +183,8 @@ export const lightColors: ColorTokens = {
 
   badge: red[600],
   onBadge: neutral[0],
+  badgeMuted: neutral[600],
+  onBadgeMuted: neutral[0],
 
   scrim: 'rgba(18, 18, 23, 0.5)',
   pressedOverlay: 'rgba(27, 27, 34, 0.08)',
@@ -225,6 +230,8 @@ export const darkColors: ColorTokens = {
 
   badge: red[200],
   onBadge: red[900],
+  badgeMuted: neutral[300],
+  onBadgeMuted: neutral[900],
 
   scrim: 'rgba(0, 0, 0, 0.6)',
   pressedOverlay: 'rgba(237, 237, 242, 0.12)',

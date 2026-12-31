@@ -2,17 +2,23 @@ import { useCallback, useState } from 'react';
 import type { ActionSheetItem } from '../components/ui';
 import { CLEAR_CONVERSATION_LABEL } from '../lib/clear-conversation';
 import { GROUP_INFO_LABEL, LEAVE_GROUP_LABEL } from '../lib/group-info';
+import { muteMenuAction } from '../lib/mute';
 
 /** Cada ação só aparece quando existe (ex.: "Sair do grupo" só para membro ativo). */
 export type GroupChatMenuActions = {
   onOpenInfo?: () => void;
+  /** "Silenciar" / "Reativar avisos": só com o resumo carregado (FR-MUT-001). */
+  onToggleMute?: () => void;
+  isMuted?: boolean;
   onLeave?: () => void;
   onClear?: () => void;
 };
 
-/** Itens do "Mais opções" do chat do grupo, na ordem de screens.md §26.4. */
+/** Itens do "Mais opções" do chat do grupo, na ordem de screens.md §26.4 e do design fase 6 §3. */
 export function groupChatMenuItems({
   onOpenInfo,
+  onToggleMute,
+  isMuted = false,
   onLeave,
   onClear,
 }: GroupChatMenuActions): ActionSheetItem[] {
@@ -23,6 +29,9 @@ export function groupChatMenuItems({
       icon: 'information-circle-outline',
       onPress: onOpenInfo,
     });
+  }
+  if (onToggleMute !== undefined) {
+    items.push({ ...muteMenuAction(isMuted), onPress: onToggleMute });
   }
   if (onLeave !== undefined) {
     items.push({

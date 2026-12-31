@@ -1,8 +1,10 @@
 import { useCallback, useState } from 'react';
 import type { ActionSheetItem, IconName } from '../components/ui';
 import { CLEAR_CONVERSATION_LABEL } from '../lib/clear-conversation';
+import { isMuted, muteMenuAction } from '../lib/mute';
 import { useClearConversation } from './useClearConversation';
 import { useConversationArchive } from './useConversationArchive';
+import { useConversationMute, usePendingMute } from './useConversationMute';
 
 /** O que o menu usa de uma conversa da lista (1:1 ou grupo; `id` = id da conversa). */
 type MenuConversation = {
@@ -10,6 +12,7 @@ type MenuConversation = {
   name: string;
   updatedAt: number;
   archivedAt?: number;
+  mutedAt?: number;
 };
 
 /** `main`: lista de Conversas ("Arquivar"); `archived`: tela Arquivadas ("Desarquivar"). */
@@ -17,7 +20,10 @@ export type ConversationListKind = 'main' | 'archived';
 
 type MenuAction = { label: string; icon: IconName };
 
-/** O primeiro item do menu de cada lista; o último é sempre "Apagar conversa". */
+/**
+ * O item de arquivar de cada lista, depois de "Silenciar" / "Reativar avisos";
+ * o último é sempre "Apagar conversa" (design fase 6 §3).
+ */
 export const CONVERSATION_MENU_ACTION: Record<
   ConversationListKind,
   MenuAction
@@ -37,6 +43,8 @@ const CLEAR_ACTION: MenuAction = {
  */
 export function useConversationMenu(kind: ConversationListKind) {
   const { archive, unarchive } = useConversationArchive();
+  const { toggleMute } = useConversationMute();
+  const pendingMute = usePendingMute();
   const { confirmClear } = useClearConversation();
   // A conversa fica guardada enquanto a folha some (o fade usa os itens).
   const [target, setTarget] = useState<MenuConversation | null>(null);
@@ -59,18 +67,39 @@ export function useConversationMenu(kind: ConversationListKind) {
     [confirmClear],
   );
 
+  // O estado mostrado: o anterior enquanto a gravação não termina.
+  const isShownMuted = useCallback(
+    (conversation: MenuConversation) =>
+      pendingMute.get(conversation.id) ?? isMuted(conversation),
+    [pendingMute],
+  );
+
+  const mute = useCallback(
+    (conversation: MenuConversation) =>
+      toggleMute(conversation.id, isShownMuted(conversation)),
+    [toggleMute, isShownMuted],
+  );
+
   const actionsFor = useCallback(
     (conversation: MenuConversation) => [
+      {
+        label: muteMenuAction(isShownMuted(conversation)).label,
+        onActivate: () => mute(conversation),
+      },
       { label: menuAction.label, onActivate: () => run(conversation) },
       { label: CLEAR_ACTION.label, onActivate: () => clear(conversation) },
     ],
-    [menuAction.label, run, clear],
+    [isShownMuted, mute, menuAction.label, run, clear],
   );
 
   const items: ActionSheetItem[] =
     target === null
       ? []
       : [
+          {
+            ...muteMenuAction(isShownMuted(target)),
+            onPress: () => mute(target),
+          },
           { ...menuAction, onPress: () => run(target) },
           {
             ...CLEAR_ACTION,

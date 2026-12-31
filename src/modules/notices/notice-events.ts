@@ -1,4 +1,5 @@
 import { isArchived } from '../../lib/archive';
+import { isMuted } from '../../lib/mute';
 import type {
   Conversation,
   DirectConversation,
@@ -27,6 +28,8 @@ export type MessageNoticeEvent = {
   text: string;
   /** A conversa está arquivada: sem aviso (BR-PSH-002, D-MSG-1). */
   isArchived: boolean;
+  /** A conversa está silenciada: sem aviso (BR-MUT-003). */
+  isMuted: boolean;
 };
 
 /** Novo pedido recebido (FR-PSH-002). */
@@ -56,6 +59,8 @@ export type GroupSummaryNoticeEvent = {
   messageType: string;
   text: string;
   isArchived: boolean;
+  /** Silenciado: sem aviso, nem das mensagens de sistema sobre mim (BR-MUT-003, Q-MUT-4 = A). */
+  isMuted: boolean;
 };
 
 export type NoticeEvent =
@@ -122,6 +127,7 @@ export function createNoticeEventTracker() {
           messageType: conversation.lastMessageType,
           text: conversation.lastMessage,
           isArchived: isArchived(conversation),
+          isMuted: isMuted(conversation),
         }));
     },
 
@@ -147,6 +153,7 @@ export function createNoticeEventTracker() {
           messageType: group.lastMessageType,
           text: group.lastMessage,
           isArchived: isArchived(group),
+          isMuted: isMuted(group),
         }));
     },
 

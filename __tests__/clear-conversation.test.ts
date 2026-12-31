@@ -16,6 +16,12 @@ describe('buildClearConversationUpdate (W19)', () => {
       'conversations/me/ana_me/archivedAt': null,
     });
   });
+
+  it('should keep the conversation muted (BR-MUT-005, Q-MUT-5 = A)', () => {
+    expect(buildClearConversationUpdate('me', 'ana_me', 'TS')).not.toHaveProperty(
+      ['conversations/me/ana_me/mutedAt'],
+    );
+  });
 });
 
 describe('isCleared', () => {

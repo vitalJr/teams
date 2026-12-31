@@ -40,7 +40,7 @@
 
 **Inclui:** aba Pedidos dividida em "Recebidos" e "Enviados"; cancelar pedido enviado; impedir pedido duplicado; ordenação por data; contador de recebidos (badge, ver [`unread-and-timestamps`](../unread-and-timestamps/README.md)).
 **Cancelado (adiado em 2026-12-14, cancelado em 2026-12-28 por decisão do usuário):** intervalo de 7 dias após recusa (BR-REQ-005, BR-REQ-009) e expiração de 30 dias (FR-REQ-006, BR-REQ-007), que eram o STEP-REQ-02.
-**Fora do escopo:** convite por e-mail para quem não tem conta; buscar pessoas por nome; sugestões de contatos.
+**Fora do escopo:** convite por e-mail para quem não tem conta; buscar pessoas por nome; sugestões de contatos (em análise desde 2026-12-31 em [user-discovery](../user-discovery/README.md), fase 7 proposta).
 
 ## 5. Fluxos
 

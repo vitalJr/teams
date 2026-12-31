@@ -3,6 +3,7 @@ import type {
   ListedConversation,
   ListedGroupConversation,
 } from '../../hooks/useConversationLists';
+import { useShownMuted } from '../../hooks/useConversationMute';
 import { useGroupListTyping } from '../../hooks/useListTyping';
 import { groupSpokenName } from '../../lib/group-chat';
 import type { ListItemAccessibilityAction } from '../ui';
@@ -23,12 +24,23 @@ export function ListedConversationItem({
   conversation,
   ...itemProps
 }: ListedConversationItemProps) {
+  const isMuted = useShownMuted(conversation.id, conversation.mutedAt);
   if (conversation.kind === 'direct') {
     return (
-      <DirectConversationItem conversation={conversation} {...itemProps} />
+      <DirectConversationItem
+        conversation={conversation}
+        isMuted={isMuted}
+        {...itemProps}
+      />
     );
   }
-  return <GroupConversationItem conversation={conversation} {...itemProps} />;
+  return (
+    <GroupConversationItem
+      conversation={conversation}
+      isMuted={isMuted}
+      {...itemProps}
+    />
+  );
 }
 
 /** Um grupo da lista, com "{nome} está digitando…" no lugar da prévia. */
@@ -37,6 +49,7 @@ function GroupConversationItem({
   ...itemProps
 }: Omit<ListedConversationItemProps, 'conversation'> & {
   conversation: ListedGroupConversation;
+  isMuted: boolean;
 }) {
   const typingText = useGroupListTyping(conversation.id);
   return (

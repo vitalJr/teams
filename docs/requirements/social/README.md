@@ -1,7 +1,7 @@
 # Área social (inspirada no Orkut)
 
 > Pedido do usuário em 2026-12-28. Prefixo de IDs: `SOC`. Fase: **5**.
-> Status (2026-12-30): **fase 5 e área social concluídas.** STEP-SOC-00 a 09 e SOC-11 concluídos (PRs #83 a #95; SOC-09 no PR #95, merge `ffb5723`, regras publicadas em `teams-fc3ac` em 2026-12-30); STEP-SOC-10 implementado e aprovado pelo dono em 2026-12-30, PR em preparação. Histórico: **requisitos escritos; suposições S-SOC-1 a S-SOC-19 confirmadas (Q-SOC-2 e Q-SOC-9); Q-SOC-1 e Q-SOC-3 a Q-SOC-9 respondidas em 2026-12-29 ("todas recomendadas"); S-SOC-20 e S-SOC-21 confirmadas (Q-SOC-10 = A, 2026-12-29); nova ordem SOC-04 → 11 → 05 aprovada; sem perguntas em aberto**. **Mudança de 2026-12-28 (2ª rodada):** a área social passa a ser o foco e a tela inicial do app (aba Novidades), e as conversas passam a ser abertas por um ícone no cabeçalho dela (FR-SOC-018, BR-SOC-017, STEP-SOC-11). O design do STEP-SOC-00 precisa ser revisto pelo UI para a nova navegação (§13, STEP-SOC-00). A fase 5 começava só depois do STEP-QLT-01 e do STEP-QLT-02 ([portfolio-and-ci](../portfolio-and-ci/README.md), decisão 13A).
+> Status (2026-12-30): **fase 5 e área social concluídas.** STEP-SOC-00 a 09 e SOC-11 concluídos (PRs #83 a #95; SOC-09 no PR #95, merge `ffb5723`, regras publicadas em `teams-fc3ac` em 2026-12-30); STEP-SOC-10 concluído em 2026-12-30 (PR #96, merge `b96ef3a`). Histórico: **requisitos escritos; suposições S-SOC-1 a S-SOC-19 confirmadas (Q-SOC-2 e Q-SOC-9); Q-SOC-1 e Q-SOC-3 a Q-SOC-9 respondidas em 2026-12-29 ("todas recomendadas"); S-SOC-20 e S-SOC-21 confirmadas (Q-SOC-10 = A, 2026-12-29); nova ordem SOC-04 → 11 → 05 aprovada; sem perguntas em aberto**. **Mudança de 2026-12-28 (2ª rodada):** a área social passa a ser o foco e a tela inicial do app (aba Novidades), e as conversas passam a ser abertas por um ícone no cabeçalho dela (FR-SOC-018, BR-SOC-017, STEP-SOC-11). O design do STEP-SOC-00 precisa ser revisto pelo UI para a nova navegação (§13, STEP-SOC-00). A fase 5 começava só depois do STEP-QLT-01 e do STEP-QLT-02 ([portfolio-and-ci](../portfolio-and-ci/README.md), decisão 13A).
 > **Restrição (Q2 = B):** plano Spark (Auth + Realtime Database), Expo Go, sem Cloud Functions e sem Storage. Toda regra é aplicada pelo app e garantida pelas Security Rules; contadores, entradas do feed e limpezas são gravados pelo app em operações únicas, validadas pelas regras.
 
 ## 1. Visão geral
@@ -224,7 +224,7 @@ Como usuário, quero que o app abra na área social e que as conversas fiquem a 
 > Decidido em 2026-12-29 (Q-SOC-3 a Q-SOC-6 = A): tela inicial = aba Novidades; a aba Conversas sai da barra (abas: Novidades, Contatos, Pedidos, Conta); ícone de conversas no canto superior direito do cabeçalho da aba Novidades, e só ele mostra o número de conversas com não lidas.
 - Dado que entro no app (login ou app já logado aberto do zero) depois do STEP-SOC-11, então a primeira tela é a aba Novidades, não a lista de conversas; a barra tem 4 abas: Novidades, Contatos, Pedidos, Conta.
 - Dado a tela inicial, então vejo o ícone de conversas no canto superior direito do cabeçalho; quando toco nele, então abre a lista de conversas com tudo o que a aba Conversas tem hoje (busca, Arquivadas, "Nova conversa", novo grupo, estados carregando / vazio / erro / sem conexão) e um botão "Voltar".
-- Dado que 3 conversas têm não lidas, então o ícone de conversas mostra "3" (nenhum outro lugar mostra esse número; mesma contagem da BR-UNR-003: conversas, não mensagens; arquivadas fora; "99+" acima de 99); com 0, não mostra número. Rótulos acessíveis: "Conversas" (0), "Conversas, 1 não lida" (1), "Conversas, N não lidas" (2 a 99, por exemplo "Conversas, 3 não lidas"), "Conversas, mais de 99 não lidas" ("99+").
+- Dado que 3 conversas têm não lidas, então o ícone de conversas mostra "3" (nenhum outro lugar mostra esse número; mesma contagem da BR-UNR-003: conversas, não mensagens; arquivadas fora; silenciadas fora a partir do STEP-MUT-01 (BR-MUT-004); "99+" acima de 99); com 0, não mostra número. Rótulos acessíveis: "Conversas" (0), "Conversas, 1 não lida" (1), "Conversas, N não lidas" (2 a 99, por exemplo "Conversas, 3 não lidas"), "Conversas, mais de 99 não lidas" ("99+").
 - Dado que abro um chat e leio as mensagens, então o número do ícone diminui em até 1 s, como o badge de hoje (FR-UNR-002).
 - Dado que estou em qualquer tela e chega uma mensagem de Ana, então a faixa de aviso aparece como hoje (FR-PSH-001) e o toque abre o chat com Ana direto, sem passar pela lista; ao voltar do chat, volto à tela onde eu estava (S-SOC-16).
 - Dado que estou no chat com Ana e chega mensagem dela, então não há faixa (como hoje).
@@ -364,7 +364,7 @@ Pré-requisito: STEP-QLT-01 e STEP-QLT-02 concluídos (13A), Q-SOC-2 respondida 
 | STEP-SOC-07 | Fotos (álbum automático) — **concluído** (PR #92) | FR-SOC-013; BR-SOC-009 | SOC-04 | MOB | SOC-05, 06, 08 |
 | STEP-SOC-08 | Visitantes recentes — **concluído** (PR #93) | FR-SOC-014, 017; BR-SOC-010 | SOC-01 | DADOS, MOB | SOC-02 a 07 (merges de regras em sequência) |
 | STEP-SOC-09 | Denúncia — **concluído** (PR #95) | FR-SOC-015; BR-SOC-011 | SOC-02, 03, 04, 06; Q-SOC-1 (= C) e S-SOC-21 | DADOS, MOB | — |
-| STEP-SOC-10 | Revisão visual final e README — **implementado**, teste do dono aprovado em 2026-12-30; PR em preparação | — | SOC-01 a 09 e SOC-11 | UI, MOB | — |
+| STEP-SOC-10 | Revisão visual final e README — **concluído** (PR #96, merge `b96ef3a`) | — | SOC-01 a 09 e SOC-11 | UI, MOB | — |
 
 ```
 QLT-01 ─┐
@@ -455,7 +455,7 @@ QLT-02 ─┴─ SOC-00 ── SOC-01 ─┬─ SOC-02 ─┐
 - **O que deve continuar funcionando:** RG completa e todos os passos SOC.
 - **Como verificar:** relatório do UI sem desvios abertos; teste do dono no aparelho.
 - **Riscos e rollback:** baixo.
-- **Situação (2026-12-30):** revisão do UI com 11 desvios (R-SOC-1 a 11), todos corrigidos (R-SOC-5 = A; escopo = A; resposta do usuário: "fazer o recomendado"); README atualizado; sem mudança de regras; teste do dono aprovado ("ja testei pode abrir o PR"); PR em preparação.
+- **Situação (2026-12-30):** revisão do UI com 11 desvios (R-SOC-1 a 11), todos corrigidos (R-SOC-5 = A; escopo = A; resposta do usuário: "fazer o recomendado"); README atualizado; sem mudança de regras; teste do dono aprovado ("ja testei pode abrir o PR"); concluído com o PR #96 (merge `b96ef3a`, 2026-12-30).
 
 ## 14. Registro de decisões
 
@@ -478,6 +478,7 @@ QLT-02 ─┴─ SOC-00 ── SOC-01 ─┬─ SOC-02 ─┐
 | 2026-12-30 | STEP-SOC-09 (Denúncia): Q-SOC-11, conteúdo já denunciado com o autor desbloqueado depois | Resposta do usuário: "pode fazer o recomendado" (A). Denunciar de novo bloqueia o autor outra vez sem gravar nova denúncia (vale a primeira, com o motivo dela): "Você já denunciou este conteúdo. {nome} foi bloqueado."; com o autor ainda bloqueado, nada é gravado: "Você já denunciou este conteúdo.". FR-SOC-015 e BR-SOC-011 atualizados; o W48 (DADOS) precisa ser ajustado. |
 | 2026-12-30 | STEP-SOC-09 concluído | PR #95 mergeado (merge `ffb5723`); regras publicadas em `teams-fc3ac` em 2026-12-30; teste do dono aprovado. Sem mudança de regra de negócio. |
 | 2026-12-30 | STEP-SOC-10 implementado; área social e fase 5 concluídas | Revisão do UI: 11 desvios (R-SOC-1 a 11), todos corrigidos; R-SOC-5 = A e escopo = A (resposta do usuário: "fazer o recomendado"); README atualizado; sem mudança de regras; teste do dono aprovado ("ja testei pode abrir o PR"); PR em preparação. P-03 a P-10 continuam sem decisão. |
+| 2026-12-30 | STEP-SOC-10 concluído | PR #96 mergeado (merge `b96ef3a`). Área social concluída. |
 
 ## 15. Perguntas em aberto
 

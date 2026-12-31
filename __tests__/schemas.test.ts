@@ -278,6 +278,19 @@ describe('ConversationSchema', () => {
     ).toBe(false);
   });
 
+  it('should keep mutedAt of a muted conversation (W50)', () => {
+    const parsed = ConversationSchema.safeParse({ ...summary, mutedAt: 123 });
+
+    expect(parsed.success && parsed.data.mutedAt).toBe(123);
+  });
+
+  it('should keep the summary and ignore an invalid mutedAt', () => {
+    const parsed = ConversationSchema.safeParse({ ...summary, mutedAt: 'x' });
+
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data.mutedAt).toBeUndefined();
+  });
+
   it('should reject a negative or fractional unread count', () => {
     expect(
       ConversationSchema.safeParse({ ...summary, unreadCount: -1 }).success,

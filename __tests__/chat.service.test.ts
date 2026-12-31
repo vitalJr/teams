@@ -1229,6 +1229,29 @@ describe('countUnreadConversations (tab badge)', () => {
   it('should count a conversation again after it is unarchived', () => {
     expect(countUnreadConversations([{ unreadCount: 3 }])).toBe(1);
   });
+
+  it('should not count muted conversations (BR-MUT-004)', () => {
+    expect(
+      countUnreadConversations([
+        { unreadCount: 2 },
+        { unreadCount: 4, mutedAt: 10 },
+      ]),
+    ).toBe(1);
+  });
+
+  it('should be zero when only muted conversations have unread messages', () => {
+    expect(countUnreadConversations([{ unreadCount: 4, mutedAt: 10 }])).toBe(0);
+  });
+
+  it('should leave out the muted and the archived ones (BR-MUT-004 example)', () => {
+    expect(
+      countUnreadConversations([
+        { unreadCount: 1 },
+        { unreadCount: 2, mutedAt: 10 },
+        { unreadCount: 3, archivedAt: 10, mutedAt: 10 },
+      ]),
+    ).toBe(1);
+  });
 });
 
 describe('countUnreadConversations', () => {
@@ -1300,6 +1323,12 @@ describe('subscribeChatPartnerCopy', () => {
     expect(
       emit({ name: 'Bia', email: 'bia@example.com', unreadCount: 0 }),
     ).toHaveBeenCalledWith({ name: 'Bia', email: 'bia@example.com' });
+  });
+
+  it('should deliver mutedAt when the conversation is muted (FR-MUT-001)', () => {
+    expect(emit({ name: 'Bia', mutedAt: 50, unreadCount: 0 })).toHaveBeenCalledWith(
+      { name: 'Bia', mutedAt: 50 },
+    );
   });
 
   it('should deliver an empty copy when the summary has no name or email', () => {

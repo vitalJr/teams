@@ -1,5 +1,6 @@
 import React from 'react';
 import { CLEAR_CONVERSATION_LABEL } from '../../lib/clear-conversation';
+import { muteMenuAction } from '../../lib/mute';
 import { ActionSheet, type ActionSheetItem } from '../ui';
 
 /** Rótulos das ações, também usados nas `accessibilityActions` de Contatos. */
@@ -14,6 +15,10 @@ type ContactActionsSheetProps = {
   contactName: string | null;
   /** "Ver perfil", sempre o primeiro item (screens.md §12.1). */
   onViewProfile?: () => void;
+  /** Só no chat com resumo: "Silenciar" / "Reativar avisos", logo depois de "Ver perfil" (FR-MUT-001). */
+  onToggleMute?: () => void;
+  /** Estado mostrado da conversa: escolhe o texto do item de silenciar. */
+  isMuted?: boolean;
   /** Sem `onRemove` (ex.: conversa somente leitura), o item não aparece. */
   onRemove?: () => void;
   /** Sem `onBlock` (ex.: já bloqueado), o item não aparece. */
@@ -30,6 +35,8 @@ type ContactActionsSheetProps = {
 export function ContactActionsSheet({
   contactName,
   onViewProfile,
+  onToggleMute,
+  isMuted = false,
   onRemove,
   onBlock,
   onClearConversation,
@@ -42,6 +49,9 @@ export function ContactActionsSheet({
       icon: 'person-outline',
       onPress: onViewProfile,
     });
+  }
+  if (onToggleMute !== undefined) {
+    items.push({ ...muteMenuAction(isMuted), onPress: onToggleMute });
   }
   if (onRemove !== undefined) {
     items.push({

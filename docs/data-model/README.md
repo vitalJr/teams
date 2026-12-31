@@ -1,6 +1,8 @@
 # Teams — modelo de dados (Realtime Database)
 
-> Responsável: `data-architect-nosql-senior`. Atualizado em 2026-12-28.
+> Responsável: `data-architect-nosql-senior`. Atualizado em 2026-12-31.
+> **Fase 7 — DM-17 (2026-12-31, desenho; validado num rascunho fora do repositório sobre o rascunho da fase 6: suíte atual inteira + 11 sondas = 1.114 testes passando no emulador; não aplicado em `database.rules.json`):** encontrar pessoas ([user-discovery](../requirements/user-discovery/README.md)). **Primeira leitura pública por consulta.** Nós novos: `directory/{palavra}~{uid} = { uid, name }` (uma entrada por palavra normalizada, até 5; legível por qualquer logado vivo só pela consulta `orderByKey().startAt(p).endAt(p + '\uf8ff').limitToFirst(≤ 20)` com `p` ≥ 3 caracteres, ou por id; nó inteiro negado; só o dono grava, nome = `users`, nunca e-mail nem foto), `discoverySettings/{uid}` (privado: `discoverable`, `inviteSeenAt`, as vagas `tokens/0..4` que limitam e amarram as entradas) e `dismissedSuggestions/{uid}/{x}` (privado, permanente). `users/name` passa a exigir as entradas com o nome novo (W2 ampliado); `sentRequests.email` opcional (`email` ou `name`); marcador exige os três nós apagados (W30). Limite de 50 pedidos só no app. Sem índice, sem migração. Premissa V18 confirmada. Revisão de segurança em [rules-design](rules-design.md) §51. **Q-DM-21 = A** (usuário, 2026-12-31; §12): sem pergunta aberta no DM-17. Regras §46–§51, escritas em [write-sets](write-sets.md) "Fase 7" (W52–W54, W3n), testes em [rules-tests](rules-tests.md) §15. Afetados: §2, §3.1, §3.5, §4, §5.4, §6, §7, §11 (passo 17), §12.
+> **Fase 6 — DM-16 (2026-12-31, desenho; validado num rascunho fora do repositório: suíte atual inteira + 15 sondas = 1.118 testes passando no emulador; não aplicado em `database.rules.json`):** silenciar ([mute-conversations](../requirements/mute-conversations/README.md)), fixar ([pinned-conversations](../requirements/pinned-conversations/README.md)) e menções ([mentions](../requirements/mentions/README.md)). Só campos novos em nós existentes: `conversations/{uid}/{chatId}/mutedAt`, `pinnedAt` (só o dono, horário do servidor ou removido; `pinnedAt` novo só sem `archivedAt`), `lastMentionAt` + `lastMentionBy` (gravados pelo autor no W12 só no resumo de quem a mensagem nova menciona; o dono só apaga, no W17/W19) e `messages/{g}/{m}/mentions` (mapa uid → **nome escrito**, só texto de grupo, membro ativo, nunca o autor, nome contido no texto). Limite de 3 fixadas e de 19 menções **não** conferido pelas regras (D-P6-3, D-P6-5). W18 passa a remover `pinnedAt`; W12, W14, W17, W19 ganham campos; W30 e W31 sem mudança (o W30 já apaga `conversations/{eu}` inteiro). Premissa V17 confirmada. Sem índice, sem migração. **Q-DM-20 = A** (usuário, 2026-12-31; §12): sem pergunta aberta no DM-16. Regras em [rules-design](rules-design.md) §40–§45, escritas em [write-sets](write-sets.md) "Fase 6" (W50, W51), testes em [rules-tests](rules-tests.md) §14. Afetados: §2, §3.2, §4, §5.3, §6, §7, §11 (passo 16), §12.
 > **Fase 5 — DM-15 (2026-12-28, desenho; só documento: não aplicado em `database.rules.json` nem executado no emulador):** área social ([social](../requirements/social/README.md)). Nós novos `socialProfiles`, `scraps`, `testimonialsPending`, `testimonialsApproved`, `posts`, `postPhotos`, `postPreviews`, `photoCounts`, `feed`, `likes`, `comments`, `visitSettings`, `visits`, `reports`, `reportCopies` e os auxiliares `socialOut` (o que eu escrevi nos outros) e `socialRate` (intervalos). **Novidades por fan-out na escrita (S-SOC-4 vale).** Contadores exatos presos por regra; o marcador `deletedUsers` passa a exigir todo o conteúdo social ausente, inclusive o escrito nos outros (BR-SOC-014). Um bloco por passo (SOC-01..09; SOC-07 sem regra). Regras em [rules-design](rules-design.md) §29–§39, escritas em [write-sets](write-sets.md) "Área social" (W32–W49, W30/W31 ampliados), testes em [rules-tests](rules-tests.md) §13. Premissas novas V11–V15 a provar. **Atualização de 2026-12-29 (resposta do usuário: "todas recomendadas"):** Q-SOC-1 = C, a denúncia fica depois da exclusão de qualquer das duas contas só com tipo, motivo e data: `reports` passa a guardar só esses três campos e `reportCopies` guarda denunciante, dono, ids do conteúdo e a cópia, apagada no W30 dos dois lados ([rules-design](rules-design.md) §38.2–§38.3); Q-DM-16 = A, Q-DM-17 = A, Q-DM-18 = A (§12). Sem perguntas abertas no DM-15. Afetados: §2, §3.4, §4, §5.2, §6, §7, §8, §11 (passo 15), §12.
 > **2026-12-28 — STEP-REQ-02 cancelado** (decisão do usuário; contact-requests: FR-REQ-006, BR-REQ-005, 007 e 009): sem expiração de pedidos em 30 dias, sem intervalo de 7 dias após a recusa e sem `declinedRequests`. Desenho e testes retirados ([rules-design](rules-design.md) §4.1, [write-sets](write-sets.md) W5/W7, [rules-tests](rules-tests.md) §12); `database.rules.json` não tem `declinedRequests` (conferido). As menções a "adiado" nas revisões e no §11 abaixo são registro histórico.
 > **Fase 4 — DM-14 (2026-12-27, desenho; validado num rascunho fora do repositório, não aplicado em `database.rules.json` nem publicado):** exclusão de conta em três passos ([rules-design](rules-design.md) §25–§28, [write-sets](write-sets.md) "Exclusão de conta", [rules-tests](rules-tests.md) §11). **STEP-DEL-01:** `deletedUsers/{uid}` legível por qualquer logado vivo (N-DEL-2) e `«ALIVE»` nos 19 `.read`: o uid marcado só lê o próprio marcador (BR-DEL-011). **STEP-DEL-02:** o próprio grava o marcador só se, no estado novo, perfil, índice de e-mail e as 9 listas próprias não existem; listas próprias apagadas pelo nó pai só com o marcador; anonimização dos resumos 1:1 dos outros mesmo com bloqueio e mesmo se o resumo não existe (V8); `typing/{c}/me` entra no W30 (N-DEL-1); saída dos grupos e promoção do mais antigo já aceitas sem mensagem de sistema. **STEP-DEL-03:** sem mudança de regras. Sem índice novo, sem migração. No rascunho: a suíte atual passa (exceto o teste "fechado até a fase 4", que muda) e 22 testes de sonda do W30 passam (500 contatos: 2.531 caminhos). Premissas V8–V10 confirmadas (§10.1). Q-DM-14 = A e Q-DM-15 = A (usuário, 2026-12-27; §12), sem mudança de regra. Afetados: §2, §3.1, §4, §5, §8, §10.1, §11 (passo 14), §12.
@@ -110,6 +112,14 @@ Legenda: L = leitura, E = escrita. "Atômica" = um único `update()` multi-camin
 | A42 | Visitas (L/E) | `visits/me` `orderByChild('visitedAt')` `limitToLast(20)`; E: W44–W47; preferência `visitSettings/me` | FR-SOC-014, BR-SOC-010 |
 | A43 | Denunciar (E) | W48 (W9 + `reports` + `reportCopies` + `socialOut`); sem leitura no app | FR-SOC-015, BR-SOC-011 |
 | A44 | Exclusão e exportação sociais | W30 e W31 ampliados (`socialOut/me` + listas próprias) | FR-SOC-017, BR-SOC-014/015 |
+| A45 | Silenciar / reativar (E); filtro de faixa e número do ícone (L) | E: W50 em `conversations/me/c/mutedAt`. L: listener de `conversations/me` (A11), sem leitura nova | FR-MUT-001..003, BR-MUT-002..004 |
+| A46 | Fixar / desafixar (E); ordem da lista (L) | E: W51 em `conversations/me/c/pinnedAt`; W18 remove `pinnedAt`. L: A11 (ordem e limite de 3 no app) | FR-PIN-001..003, BR-PIN-002..004 |
+| A47 | Mencionar (E); destaque (L) | E: `mentions` na mensagem do W12 e do W14 (grupo). L: a própria mensagem na página (A12); candidatos do listener de `chatMembers/g` (A21) | FR-MEN-001/002/004, BR-MEN-002..005 |
+| A49 | Buscar pessoas pelo nome (L) | `directory` `orderByKey().startAt(p).endAt(p + '\uf8ff').limitToFirst(20)`, p ≥ 3; a regra só aceita esta forma | FR-DSC-002, BR-DSC-003/004 |
+| A50 | Ligar/desligar a opção; convite (E/L) | W52/W53/W53b em `discoverySettings/me` + `directory/{t}~me`; listener em `discoverySettings/me` | FR-DSC-001, BR-DSC-001/002 |
+| A51 | Sugestões e dispensar (L/E) | `chatMembers/g` dos meus grupos + `get(directory/{palavra}~{uid})` por candidato; W54 em `dismissedSuggestions/me` | FR-DSC-004, BR-DSC-008/009 |
+| A52 | Pedido pelo nome/sugestão (E) | W3n (`sentRequests` sem `email`); limite de 50 contado no app em `sentRequests/me` | FR-DSC-003, BR-DSC-007/010 |
+| A48 | Faixa de menção e marca "@" (E/L) | E: `lastMentionAt`/`lastMentionBy` no resumo de cada mencionado (W12); limpos no W17/W19. L: A11 (`lastMentionAt === updatedAt` = a última me menciona) | FR-MEN-003, BR-MEN-006/007 |
 
 ---
 
@@ -135,7 +145,7 @@ const JpegDataUrl = (max: number) =>
 | `userEmails/{emailKey}` | `Uid` (valor) | — | dono | qualquer logado, por chave | Sem mudança. |
 | `publicProfiles/{uid}` | `name: Name` (sem espaço nas pontas), `photo?: JpegDataUrl(20503)`, `updatedAt: ServerTime` | name, updatedAt | dono (toda gravação renova `updatedAt`, inclusive definir ou remover a `photo`, W2f) | dono, contatos (nos dois lados), quem me enviou pedido pendente, quem recebeu pedido meu (enquanto o `sentRequests` existir, sem limite de idade) | **Fonte da verdade do nome** (exibição). Em grupos, não contatos usam `chatMembers/{g}/{uid}/name` (BR-PRF-006). Zod: `PublicProfileSchema` e `ProfilePhotoSchema` (`src/modules/profile/profile.schema.ts`). `photo`: até 20.503 caracteres = JPEG de até 15 KiB (Q-DM-4 = B). |
 | `contactRequests/{toUid}/{fromUid}` | `name: Name`, `email: Email`, `createdAt: ServerTime` | todos | remetente cria (nunca sobrescreve um pendente); remetente ou destinatário apagam, sempre junto com o `sentRequests` | destinatário | `name`/`email` = do remetente. Sem prazo (expiração cancelada em 2026-12-28). |
-| `sentRequests/{fromUid}/{toUid}` | `name?: Name`, `email: Email`, `createdAt: ServerTime` | email, createdAt | remetente cria (só junto com o pedido) e apaga (cancelar); destinatário apaga só junto com o próprio recebido (aceitar, recusar, bloquear) | remetente | Espelho de `contactRequests` (par). Some na recusa e no bloqueio (Q-REQ-2 = B, Q-CON-2 = B). |
+| `sentRequests/{fromUid}/{toUid}` | `name?: Name`, `email?: Email`, `createdAt: ServerTime` | createdAt + (`email` ou `name`) (fase 7; antes `email` obrigatório) | remetente cria (só junto com o pedido) e apaga (cancelar); destinatário apaga só junto com o próprio recebido (aceitar, recusar, bloquear) | remetente | Espelho de `contactRequests` (par). Some na recusa e no bloqueio (Q-REQ-2 = B, Q-CON-2 = B). |
 | `contacts/{uid}/{contactUid}` | `name: Name`, `email: Email`, `createdAt: ServerTime` | todos | criado no aceite; qualquer um dos dois apaga | dono | `name` é reserva; o app mostra `publicProfiles`. |
 | `blocks/{blockerUid}/{blockedUid}` | `name: z.string().max(60)`, `email: z.string().max(254)`, `createdAt: ServerTime` | todos | dono: cria só no W9 (imutável, `createdAt === now`, sem contato nem pedido no estado final) e apaga (W10) | dono | Cópia para a lista de bloqueados (FR-CON-003), tirada de `contacts`, `contactRequests` ou `conversations` do bloqueador; `''` quando a fonte não tem o campo. Alvo precisa ter `users`. |
 | `chats/{groupId}` | `name: Name` (sem espaço nas pontas), `createdAt: ServerTime`, `createdBy: Uid` | todos | criador cria (id de 20 caracteres sem `_`); admins ativos renomeiam; ninguém apaga | membros (ativos ou que saíram) | **Só grupos.** Sem foto (BR-GRP-009). Sem `updatedAt`: o histórico do nome fica nas mensagens `groupRenamed` (autor, horário e novo nome). Zod: `GroupSchema`. |
@@ -165,6 +175,9 @@ const JpegDataUrl = (max: number) =>
 | `reports/{authorUid}/{reportId}` | `contentType`, `reason`, `createdAt` | todos | denunciante, uma vez, junto com `reportCopies`; nunca apagado pelo app | ninguém (console) | SOC-09. O que fica depois da exclusão de qualquer das contas (Q-SOC-1 = C). |
 | `reportCopies/{authorUid}/{reportId}` | `reporterUid`, `contentId`, `ownerUid`, `postId?`, `text?`, `preview?` | menos `postId`, `text`, `preview` | denunciante, com a denúncia; apagado no W30 do denunciado (nó inteiro) ou do denunciante (por id) | ninguém (console) | SOC-09. Cópia igual ao conteúdo real; tudo o que identifica alguém fica aqui (Q-SOC-1 = C). |
 | `socialOut/{uid}/{scraps\|testimonials\|likes\|comments\|visits\|reports}/{id}` | aponta para o conteúdo (`ownerUid`, `postAuthorUid`, `postId`, `true`, `{ authorUid, reportId }`) | — | dono, só junto com o conteúdo; apaga só com o conteúdo fora | dono | Índice "o que eu escrevi" (D-SOC-3): W30 e exportação. |
+| `directory/{palavra}~{uid}` | `uid: Uid`, `name: Name` | todos | dono (só com vaga em `discoverySettings`, opção ligada, `name` = `users`); apagado ao desligar, ao trocar de palavra e no W30 | qualquer logado vivo: consulta de prefixo ≤ 20 ou por id | Fase 7 (§3.5). Público, opt-in. |
+| `discoverySettings/{uid}` | `discoverable: boolean`, `inviteSeenAt?`, `tokens?: string[≤ 5]`, `updatedAt` | discoverable, updatedAt | dono (apagar só no W30) | dono | Fase 7. Ausente = desligada. |
+| `dismissedSuggestions/{uid}/{otherUid}` | `dismissedAt: ServerTime` | todos | dono, uma vez; nó inteiro só no W30 | dono | Fase 7. Permanente (BR-DSC-009). |
 | `socialRate/{uid}/{scrap\|post\|comment}` | `at: ServerTime`, `id` | todos | dono, junto com o item; apagar só no W30 | dono | Intervalos 10 s / 30 s / 5 s. |
 
 ### 3.2 Documentos principais
@@ -178,7 +191,9 @@ const MessageBase = z.object({
   editedAt: ServerTime.optional(),      // = now a cada edição
   deletedAt: ServerTime.optional(),     // = now em "apagar para todos"
 });
-const TextMessage = MessageBase.extend({ type: z.literal('text'), text: z.string().min(1).max(1000) });
+const TextMessage = MessageBase.extend({ type: z.literal('text'), text: z.string().min(1).max(1000),
+  // fase 6, STEP-MEN-01: só em grupo; uid → nome como foi escrito (1–60, contido no texto como '@' + nome); membro ativo, nunca o autor; 1–19 (19 só no app)
+  mentions: z.record(Uid, z.string().min(1).max(60)).optional() });
 // STEP-ATT-01: na leitura, `MessageSchema` (chat.schema.ts) continua tolerante: `image: MessageImageSchema.optional().catch(undefined)`
 // e `text` com default ''. Imagem sem `image` válido = "Mensagem não suportada nesta versão." (attachments §9).
 const ImageMessage = MessageBase.extend({
@@ -225,6 +240,10 @@ const Conversation = z.object({
   archivedAt: ServerTime.optional(),     // só o dono; arquivada se existe (D-MSG-1); sai só por W18 (remove) ou W19
   clearedAt: ServerTime.optional(),      // só o dono; some da lista se clearedAt >= updatedAt; mensagens com createdAt <= clearedAt ocultas
   hiddenLastMessageId: PushId.optional(), // só o dono (W16); prévia sem texto se === lastMessageId (BR-MSG-009); exige hiddenMessages/{dono}/{chatId}/{id}
+  mutedAt: ServerTime.optional(),        // fase 6, STEP-MUT-01: só o dono (W50); silenciada ⇔ existe
+  pinnedAt: ServerTime.optional(),       // fase 6, STEP-PIN-01: só o dono (W51); novo só sem archivedAt; fixada ⇔ existe e sem archivedAt; W18 remove
+  lastMentionAt: ServerTime.optional(),  // fase 6, STEP-MEN-02: autor de mensagem nova que menciona o dono (W12); o dono apaga (W17/W19)
+  lastMentionBy: Uid.optional(),         // junto com lastMentionAt (os dois ou nenhum); = autor
 });
 ```
 
@@ -306,6 +325,24 @@ erDiagram
 
 Decisões D-SOC-1 a D-SOC-13 em [rules-design](rules-design.md) §29.1.
 
+### 3.5 Encontrar pessoas (fase 7, DM-17)
+
+```ts
+const DirectoryEntry = z.object({ uid: Uid, name: Name });   // chave: `${palavra}~${uid}`
+const DiscoverySettings = z.object({ discoverable: z.boolean(), inviteSeenAt: ServerTime.optional(),
+  tokens: z.array(z.string().min(1).max(60)).max(5).optional(), updatedAt: ServerTime });
+const DismissedSuggestion = z.object({ dismissedAt: ServerTime });
+```
+
+Exemplo (Ana Souza, encontrável):
+
+```json
+{ "directory": { "ana~Kq3…": { "uid": "Kq3…", "name": "Ana Souza" }, "souza~Kq3…": { "uid": "Kq3…", "name": "Ana Souza" } },
+  "discoverySettings": { "Kq3…": { "discoverable": true, "inviteSeenAt": 1798000000000, "tokens": ["ana", "souza"], "updatedAt": 1798000000000 } } }
+```
+
+Por que assim (D-DSC-1 a 7 em [rules-design](rules-design.md) §46.1): chave plana para uma consulta de prefixo sem índice; vagas privadas para limitar a 5 entradas, impedir órfãs e permitir o W30; opção fora de `privacySettings` (lido por contatos e gravado inteiro pelo app atual).
+
 ---
 
 ## 4. Classificação dos dados
@@ -328,6 +365,10 @@ Decisões D-SOC-1 a D-SOC-13 em [rules-design](rules-design.md) §29.1.
 | Visitas | `visits`, `visitSettings` | Comportamental, sensível socialmente | Opt-in recíproco (LGPD art. 7º, I), só o dono lê os próprios visitantes, 30 dias, apagadas ao desligar. Base legal: consentimento. |
 | Denúncias | `reports`, `reportCopies` | Pessoal e sensível (quem denunciou quem) | Nenhuma leitura pelo app; só o dono do projeto no console. Base legal: legítimo interesse (segurança). Retenção (Q-SOC-1 = C): `reportCopies` até a exclusão de uma das duas contas (ou o console); `reports` (só tipo, motivo, data) até o dono do projeto apagar no console. |
 | Índices e intervalos | `socialOut`, `socialRate`, `photoCounts` | Técnico (ids e horários) | Só o dono. |
+| Diretório (nome + uid) | `directory` | Pessoal, **público** para logados | Só com consentimento (opt-in, padrão desligado); mínimo (sem e-mail, foto, contatos); consulta limitada pela regra; revogação apaga na hora; revisão em [rules-design](rules-design.md) §51. |
+| Opção, vagas, dispensadas | `discoverySettings`, `dismissedSuggestions` | Pessoal (preferência; quem eu dispensei) | Só o dono; apagados no W30; opção e dispensadas exportadas (sem uid). |
+| Silenciar, fixar | `conversations/*/mutedAt`, `pinnedAt` | Comportamental (preferência) | Só o dono lê e grava; o outro participante não sabe (BR-MUT-002, BR-PIN-002). Apagados no W30; fora da exportação. |
+| Menções | `messages/{g}/{m}/mentions` (uid + nome escrito), `conversations/*/lastMentionAt`, `lastMentionBy` | Pessoal (quem foi chamado por quem) | Mesma leitura das mensagens do grupo (janela `joinedAt`–`leftAt`); o nome já está no texto. Marca só no resumo do mencionado (só ele lê). Mapa fora da exportação (sem uid, Q-MEN-10 = A). |
 
 - Criptografia: TLS do SDK em trânsito; criptografia em repouso do Google. Sem criptografia por campo (não há servidor para guardar chaves; ponta a ponta está fora do escopo).
 - Dados de teste: só contas falsas no emulador (`demo-teams`); nunca dados reais em seeds.
@@ -390,6 +431,24 @@ Decisões D-SOC-1 a D-SOC-13 em [rules-design](rules-design.md) §29.1.
 | Nome copiado (`authorName`) | Some com o item | Some com o item (os itens que escrevi saem pelo `socialOut`) | Do item |
 | Caches de prévias e fotos no aparelho | Fora do banco; apagados com a limpeza local do W30 (S-DEL-6) e ao sair da conta | — | — |
 
+### 5.3 Fase 6 (DM-16)
+
+| Dado | Exclusão pelo usuário | Na exclusão de conta (W30) | Retenção |
+|---|---|---|---|
+| `mutedAt`, `pinnedAt` | Reativar / desafixar (remove); arquivar remove `pinnedAt` | Apagados com `conversations/{eu}` | Enquanto a conta e o resumo existirem; sem histórico |
+| `lastMentionAt`, `lastMentionBy` | Some ao abrir o grupo (W17) ou apagar a conversa (W19) | Os meus somem com o nó; o meu uid como `lastMentionBy` nos resumos de outros fica até eles abrirem o grupo (pseudônimo, como `lastSenderUid`) | Até a leitura |
+| `mentions` na mensagem | Editar (15 min) recalcula; apagar para todos remove (W15, nó inteiro) | Mantido com a mensagem (Q8, BR-MEN-011): uid pseudônimo + o nome já escrito no texto; o mencionado excluído continua como "@Pedro" | Como as mensagens (BR-DEL-010) |
+
+- Conflito avaliado: as menções a um excluído ficam nas mensagens dos outros (uid + nome). É o mesmo tratamento do texto e do `senderUid` (Q8, BR-DEL-004); apagar exigiria regravar mensagens de terceiros sem limite e quebraria a imutabilidade. Sem conflito novo com a LGPD além do já aceito na Q8.
+
+### 5.4 Fase 7 (DM-17)
+
+| Dado | Exclusão pelo usuário | Na exclusão de conta (W30) | Retenção |
+|---|---|---|---|
+| `directory` | Desligar a opção apaga todas as entradas (regra exige); trocar de nome troca as palavras | Apagadas (marcador exige) | Enquanto a opção estiver ligada. Cópias feitas por terceiros (scraping) fora do nosso alcance (risco aceito, Q-DSC-7 = A). |
+| `discoverySettings` | Não (só muda); apagar só no W30 | Apagado | Enquanto a conta existir |
+| `dismissedSuggestions` | Não (permanente, BR-DSC-009) | Apagado | Enquanto a conta existir. Guarda o uid de outra pessoa sem que ela saiba (só o dono lê; mínimo: só a data). |
+
 ---
 
 ## 6. Índices
@@ -401,6 +460,10 @@ Decisões D-SOC-1 a D-SOC-13 em [rules-design](rules-design.md) §29.1.
 Nenhum outro: as demais listas são lidas inteiras (pequenas, sob o uid do dono) e ordenadas no app.
 
 **Fase 5 (DM-15):** `scraps/$ownerUid` (`createdAt`), `testimonialsApproved/$ownerUid` (`approvedAt`), `posts/$uid` (`createdAt`, `lastCommentAt`), `postPreviews/$uid` (`createdAt`), `feed/$uid` (`createdAt`), `comments/$uid/$postId` (`createdAt`), `visits/$ownerUid` (`visitedAt`). Motivos em [rules-design](rules-design.md) §39.2.
+
+**Fase 7 (DM-17):** nenhum: a busca usa `orderByKey` em `directory`, que não precisa de `.indexOn`.
+
+**Fase 6 (DM-16):** nenhum índice novo (silenciar, fixar e a marca saem do listener de `conversations/me`; as menções vêm com a mensagem).
 
 ---
 
@@ -424,6 +487,11 @@ Nenhum outro: as demais listas são lidas inteiras (pequenas, sob o uid do dono)
 | `photoCounts/{u}/count` | Filhos de `postPhotos/{u}` | Mesma operação, ±1 preso ao `lastPostId`; exato. |
 | `feed/{r}/{p}` | `posts/{a}/{p}` | Criada só na publicação; apagada pelo autor ao apagar (contatos atuais) ou pelo leitor quando a postagem some ou fica ilegível (W49). |
 | `socialOut/{u}/…` | O conteúdo apontado | Criado com o conteúdo; pode ficar solto (inofensivo) quando o dono do perfil/postagem apaga; nunca o contrário. |
+| `messages/{g}/{m}/mentions/{uid}` (nome) | `chatMembers/{g}/{uid}/name` no momento da escolha | **Não** sincronizado: é o nome como foi escrito (Q-MEN-4 = A); a regra o prende ao texto da mesma mensagem, não à fonte. |
+| `conversations/{u}/{g}/lastMentionAt`, `lastMentionBy` | `messages/{g}/{lastMessageId}` (`createdAt`, `senderUid`, `mentions/{u}`) | Mesma operação do envio (W12), presos pela regra à mensagem nova; limpos pelo dono. Podem apontar para uma mensagem já apagada para todos (S-MEN-1) ou ficar com a menção mais recente quando há várias (aceito). |
+| `directory/{t}~{u}/name` | `users/{u}/name` | Mesma operação (W52, W2 ampliado); a regra exige igualdade nos dois sentidos (entrada = `users`; `users/name` só muda com as entradas). |
+| `discoverySettings/{u}/tokens` | Palavras de `users/{u}/name` (`directoryTokens`) | Gravadas com as entradas; a regra amarra vaga ↔ entrada, não palavra ↔ nome (D-DSC-3). |
+| `sentRequests/{me}/{x}/name` (pedido pelo nome) | `directory` no momento do pedido | Não sincronizado (reserva; o app mostra `publicProfiles/x`). |
 | `reportCopies` (`text`, `preview`) | Conteúdo denunciado no momento | Cópia exata exigida pela regra; não sincronizada (é a prova); apagada na exclusão de qualquer das duas contas (Q-SOC-1 = C). |
 
 ---
@@ -638,11 +706,24 @@ Em cada passo: regra + testes em `rules-tests/` ([`rules-tests.md`](rules-tests.
    - **SOC-09:** `reports` (tipo, motivo, data), `reportCopies` (vínculos e cópia), ramo `reports` de `socialOut`; marcador exige `reportCopies/me` ausente (Q-SOC-1 = C, rules-design §38.2–§38.3). Sonda V15 (e V12, chave calculada).
    - Sem migração (só nós novos), sem dado antigo a tratar.
 
+### Fase 6 (DM-16; desenho de 2026-12-31)
+16. Campos novos em `conversations` e `messages`, um bloco por passo, em sequência (MUT → PIN → MEN-01 → MEN-02), regras de cada passo publicadas **antes** do app do passo ([rules-design](rules-design.md) §40). Sem índice, sem migração, sem mudança no W30/W31.
+   - **MUT-01:** `mutedAt` + `«OWNER_ONLY_OK»`. W50. Zod `ConversationSchema.mutedAt`. Testes [rules-tests](rules-tests.md) §14.1.
+   - **PIN-01:** `pinnedAt` (novo só sem `archivedAt`) + `«OWNER_ONLY_OK»`. W51; W18 com `pinnedAt = null`. Limite de 3 no app. Testes §14.2.
+   - **MEN-01:** `messages/.../mentions` + ramo `deletedAt`. W12 e W14 de grupo com o mapa; W15 sem mudança. Zod `MentionsSchema`/`MessageSchema.mentions`. Testes §14.3 (com V17).
+   - **MEN-02:** `lastMentionAt`/`lastMentionBy` + `«OWNER_ONLY_OK»` + `«MENTION_PAIR»`. W12 com marca; W17/W19 limpam. Testes §14.4. Q-DM-20 = A: a regra fica como está; o app do mencionado ignora menções de quem ele bloqueou.
+
+### Fase 7 (DM-17; desenho de 2026-12-31)
+17. Nós novos `directory`, `discoverySettings`, `dismissedSuggestions` e mudanças em `users/name`, `sentRequests` e no marcador, em sequência (DSC-01 → 02 → 03), regras antes do app ([rules-design](rules-design.md) §46). Depois da fase 6 (Q-DSC-14 = A).
+   - **DSC-01:** `discoverySettings`, `directory` (gravação e, recomendado, já o `.read` de consulta), `users/name`, marcador. W52, W53, W53b, W2 ampliado, W30, W31 (opção). Testes [rules-tests](rules-tests.md) §15.1.
+   - **DSC-02:** `sentRequests.email` opcional; W3n; busca A49; limite de 50 no app. Testes §15.2.
+   - **DSC-03:** `dismissedSuggestions` (+ linha no marcador); W54; sugestões A51; W31 (dispensadas). Testes §15.3.
+
 ---
 
 ## 12. Decisões do analista sobre a revisão (resolvidas em 2026-12-10)
 
-Resolvidas pelo `business-analyst-senior` (registro em `docs/requirements/README.md` §9). Q-DM-2 e Q-DM-3 abertas e resolvidas em 2026-12-17 (afetam só o app do STEP-CON-02, não as regras). Q-DM-4 aberta e resolvida em 2026-12-18 (limite da foto, STEP-PRF-02). **Q-DM-5 a Q-DM-8 abertas e resolvidas em 2026-12-25 (STEP-GRP-03; "todas recomendadas": a, A, A, B).** **Q-DM-9 e Q-DM-10 abertas e resolvidas em 2026-12-26 (onda 15; A e A).** **Q-DM-11 a Q-DM-13 abertas e resolvidas em 2026-12-26 (onda 16; B, A, A).** **Q-DM-16 a Q-DM-18 abertas em 2026-12-28 e resolvidas em 2026-12-29 (fase 5, DM-15; "todas recomendadas": A, A, A); junto, Q-SOC-1 = C nos requisitos (rules-design §38.2–§38.3).**
+Resolvidas pelo `business-analyst-senior` (registro em `docs/requirements/README.md` §9). Q-DM-2 e Q-DM-3 abertas e resolvidas em 2026-12-17 (afetam só o app do STEP-CON-02, não as regras). Q-DM-4 aberta e resolvida em 2026-12-18 (limite da foto, STEP-PRF-02). **Q-DM-5 a Q-DM-8 abertas e resolvidas em 2026-12-25 (STEP-GRP-03; "todas recomendadas": a, A, A, B).** **Q-DM-9 e Q-DM-10 abertas e resolvidas em 2026-12-26 (onda 15; A e A).** **Q-DM-11 a Q-DM-13 abertas e resolvidas em 2026-12-26 (onda 16; B, A, A).** **Q-DM-16 a Q-DM-18 abertas em 2026-12-28 e resolvidas em 2026-12-29 (fase 5, DM-15; "todas recomendadas": A, A, A); junto, Q-SOC-1 = C nos requisitos (rules-design §38.2–§38.3).** **Q-DM-20 aberta e resolvida em 2026-12-31 (fase 6, DM-16; A).** **Q-DM-21 aberta e resolvida em 2026-12-31 (fase 7, DM-17; A).**
 
 | ID | Tema | Decisão | Referência |
 |---|---|---|---|
@@ -685,5 +766,7 @@ Resolvidas pelo `business-analyst-senior` (registro em `docs/requirements/README
 | Q-DM-19 | **A** (resposta do usuário, 2026-12-29: "sim, todas as recomendadas, pode publicar o firebase real para que eu possa testar"): assimetria aceita; a BR-SOC-012 é ajustada pelo analista; sem mudança de regra nem nó novo. Junto, confirmado: a exportação inclui os recados recebidos de autores que eu bloqueei. Era (revisão do STEP-SOC-02; conflito com a BR-SOC-012 "em qualquer sentido... em qualquer perfil"). Se Bruno **bloqueou** Carol, o app de Carol não tem como saber (`blocks/bruno` só Bruno lê; o bloqueado não é avisado, Q-DM-2) e continua mostrando os recados (e depois comentários, curtidas, depoimentos) de Bruno nos perfis e postagens de terceiros, antigos e novos. O sentido "Carol bloqueou Bruno" é escondido normalmente. **(A, recomendada)** aceitar a assimetria e ajustar a BR-SOC-012 (Bruno não grava nada para Carol nem lê o conteúdo dela; ela só vê o que ele escreve para os contatos de terceiros); **(B)** nó novo `blockedBy/{carol}/{bruno}` legível por Carol, gravado no W9 (revela o bloqueio, contra a Q-DM-2/BR-CON). | BR-SOC-012, D-SOC-7 |
 | BA-SOC-1 | Para o analista (não é pergunta): a estimativa do §11 dos requisitos sobe para ~255 KB por foto (≈ 12,8 MB por pessoa; 50 pessoas ≈ 640 MB) e o cache de prévias no aparelho passa a ser requisito de desempenho/cota. | §8 |
 | BA-SOC-2 | Para o analista: postagem **sem** `authorName` (quem lê já é contato do autor); curtida **com** `authorName` (a FR-SOC-010 mostra nome de não contatos). Ajustar a tabela do §8 dos requisitos. Depoimento pendente ganha `wasApproved` (marca "Editado" do design). | §8 dos requisitos |
+| Q-DM-20 | **A** (resposta do usuário, 2026-12-31: "sim, as recomendadas"): regra como no desenho (D-P6-6); o analista ajusta BR-MEN-002, FR-MEN-001 e o §8 de mentions (mapa uid → nome escrito; marca "@" limpa no W17). Era (2026-12-31, STEP-MEN-01/02; conflito com a BR-MEN-002 "menos quem me bloqueou"). O autor não tem como saber quem o bloqueou (`blocks/{x}` só x lê; mesma situação da Q-DM-19), então não consegue tirar essa pessoa da lista de sugestões, e a regra não pode negar a menção sem revelar o bloqueio. **(A, recomendada)** a lista do autor tira só quem **ele** bloqueou (a regra também nega esse caso); quem bloqueou o autor pode aparecer na lista e ser mencionado, mas o app dele ignora a menção (sem faixa, sem marca "@", sem destaque "a você") pelo `senderUid`/`lastMentionBy`; ajustar a BR-MEN-002 e o exemplo da FR-MEN-001 ("Davi me bloqueou"). **(B)** a regra nega também quando o alvo bloqueou o autor: o envio falha com a mensagem neutra (revela o bloqueio na prática e a mensagem não sai). | BR-MEN-002, FR-MEN-001, FR-MEN-003; [rules-design](rules-design.md) §40.1 D-P6-6 |
+| Q-DM-21 | **A** (resposta do usuário, 2026-12-31: "sim, todas recomendadas"): a regra obriga o W2 a regravar as entradas do diretório (D-DSC-4). Era (2026-12-31, STEP-DSC-01). Troca de nome com a opção ligada: a regra pode **obrigar** o W2 a regravar as entradas do diretório (D-DSC-4). Efeito colateral: num aparelho com a versão antiga do app, quem está encontrável não consegue trocar o nome (erro de gravação) até atualizar. **(A, recomendada)** obrigar na regra: o nome antigo nunca fica público depois da troca; versões antigas são raras (Expo Go, portfólio). **(B)** não obrigar: a troca sempre funciona, e o app novo corrige as entradas na próxima abertura; até lá o nome antigo continua na busca. | FR-DSC-001, BR-DSC-002; [rules-design](rules-design.md) §46.1 |
 | BA-SOC-3 | Para o analista/UI: na exportação, o recado ou comentário que escrevi no perfil/postagem de um ex-contato fica sem o nome do dono quando não há resumo 1:1 com ele; texto genérico a definir (ex.: "Perfil de outra pessoa"). | BR-SOC-015 |
 

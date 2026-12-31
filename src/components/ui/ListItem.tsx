@@ -37,6 +37,8 @@ type ListItemProps = {
   /** Linha de botões abaixo do texto, fora do elemento tocável. */
   actions?: ReactNode;
   isUnread?: boolean;
+  /** Data em `primary` e negrito (padrão: `isUnread`); falso na conversa silenciada (design fase 6). */
+  isMetaHighlighted?: boolean;
   onPress?: () => void;
   /** Toque longo: normalmente abre um `ActionSheet`. */
   onLongPress?: () => void;
@@ -60,6 +62,7 @@ export function ListItem({
   hasChevron = false,
   actions,
   isUnread = false,
+  isMetaHighlighted = isUnread,
   onPress,
   onLongPress,
   accessibilityActions = [],
@@ -103,7 +106,9 @@ export function ListItem({
               {title}
             </Text>
             {meta !== undefined && (
-              <Text style={[styles.meta, isUnread && styles.metaUnread]}>
+              <Text
+                style={[styles.meta, isMetaHighlighted && styles.metaUnread]}
+              >
                 {meta}
               </Text>
             )}

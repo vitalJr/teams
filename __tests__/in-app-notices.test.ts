@@ -21,6 +21,7 @@ const messageFromAna: MessageNoticeEvent = {
   messageType: 'text',
   text: 'Oi, tudo bem?',
   isArchived: false,
+  isMuted: false,
 };
 
 const requestFromBia: NoticeEvent = {
@@ -93,6 +94,18 @@ describe('shouldShowNotice', () => {
       expect(
         shouldShowNotice({ ...messageFromAna, isArchived: true }, idleContext),
       ).toBe(false);
+    });
+
+    it('should not show a message of a muted conversation (BR-MUT-003)', () => {
+      expect(
+        shouldShowNotice({ ...messageFromAna, isMuted: true }, idleContext),
+      ).toBe(false);
+    });
+
+    it('should show the message again after the notices are reactivated', () => {
+      expect(
+        shouldShowNotice({ ...messageFromAna, isMuted: false }, idleContext),
+      ).toBe(true);
     });
 
     it('should not show a system message of an archived conversation', () => {

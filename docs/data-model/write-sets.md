@@ -806,3 +806,161 @@ visitSettings/me
 ```
 - Nomes (Q-DM-15 = A, sem uid): autor dos recebidos = `publicProfiles` se contato, senão `authorName`; marcador → "Usuário excluído". Dono do perfil ou da postagem onde escrevi = `publicProfiles` se contato, senão o nome do resumo 1:1 (`conversations/me/c/name`), senão o texto genérico do UI (ver BA-SOC-3 no README §12).
 - Curtidas, visitas recebidas e denúncias não entram (não estão na FR-SOC-017).
+
+## Fase 6 (DM-16): silenciar, fixar e menções
+
+> Desenho de 2026-12-31 (regras em [rules-design](rules-design.md) §40–§45; testes em [rules-tests](rules-tests.md) §14). Todas as gravações são campos isolados do resumo; nenhuma regrava o nó `conversations/u/c` inteiro. Nenhuma leitura nova: tudo vem do listener de `conversations/me` (A11) e da página do chat (A12).
+
+### STEP-MUT-01 — Silenciar conversa
+
+**W50 — Silenciar / reativar avisos** (FR-MUT-001, BR-MUT-002)
+```
+silenciar:  set(ref 'conversations/me/c/mutedAt', TS)
+reativar:   remove(ref 'conversations/me/c/mutedAt')
+```
+- Só com o resumo carregado (sem ele a regra nega; "Silenciar" não aparece no "Mais opções" do chat, como S-MSG-10). Conferir `.info/connected` antes (S-MSG-3); sem conexão: "Sem conexão com a internet." e nada muda; negado/falha: textos do §9 de mute.
+- Vale em 1:1 e grupo, arquivada, somente leitura, bloqueio e grupo de que saí.
+- **W11–W25, W18, W19 sem mudança:** não tocam `mutedAt` (silêncio sobrevive a arquivar, desarquivar, apagar conversa, sair, ser readmitido; BR-MUT-005). **W30:** `conversations/me = null` já apaga (BR-MUT-008). **W31:** não exporta `mutedAt`.
+- **Leituras (sem custo):** silenciada ⇔ `mutedAt` existe. Faixa (BR-MUT-003): nenhuma de resumo com `mutedAt` (nem de sistema, Q-MUT-4 = A), até o STEP-MEN-02. Ícone de conversas (BR-MUT-004): conta resumos **sem** `archivedAt` e **sem** `mutedAt` com `unreadCount > 0`. Linha "Arquivadas": igual a hoje (arquivada e silenciada conta). Contador da linha: o mesmo `unreadCount`, em cor neutra.
+- **Zod (MOB):** `ConversationSchema.mutedAt = z.number().optional().catch(undefined)` (valor inválido não descarta o resumo).
+- Custo: 1 gravação de ~20 B por ação.
+
+### STEP-PIN-01 — Fixar conversas
+
+**W51 — Fixar / desafixar** (FR-PIN-001, BR-PIN-002)
+```
+fixar:      set(ref 'conversations/me/c/pinnedAt', TS)     // só se a conversa não tem archivedAt e há < 3 fixadas visíveis
+desafixar:  remove(ref 'conversations/me/c/pinnedAt')
+```
+- Antes de fixar: lista carregada; contar as fixadas visíveis (abaixo). Com 3: "Você pode fixar até 3 conversas." e não gravar (a regra não conta, D-P6-3). Sem "Fixar" em "Arquivadas" (a regra também nega `pinnedAt` novo com `archivedAt`).
+- **W18 (arquivar) passa a ser um `update`:** `{ 'conversations/me/c/archivedAt': TS, 'conversations/me/c/pinnedAt': null }` (sempre o `null`, mesmo se não estava fixada). Desarquivar/"Desfazer" continua só `archivedAt = null` (não refixa, Q-PIN-2 = A).
+- W19 não toca `pinnedAt` (Q-PIN-4 = A). W30 apaga com o nó. W31 não exporta.
+- **Leituras (sem custo):** `fixada(c) = pinnedAt existe && !archivedAt` (BR-PIN-002). Fixadas visíveis = as 3 de `pinnedAt` mais alto entre as fixadas (BR-PIN-003; as demais com `pinnedAt` são tratadas como não fixadas na ordem e no menu). Ordem (BR-PIN-004): linha "Arquivadas" → fixadas visíveis por `pinnedAt` desc → demais por `updatedAt` desc. Busca: ordem de hoje, só com a marca (BR-PIN-005).
+- **Zod (MOB):** `ConversationSchema.pinnedAt = z.number().optional().catch(undefined)`.
+
+### STEP-MEN-01 — Mencionar
+
+**W12 com menções** (FR-MEN-001, BR-MEN-003/004). O mapa do W12 com, na mensagem:
+```
+messages/g/m = { senderUid: me, type: 'text', text, mentions: { [uid]: nomeEscrito, … }, createdAt: TS }   // mentions só se ≥ 1
+```
+- `nomeEscrito` = o nome que o campo mostrou ao escolher (o de `chatMembers/g/{uid}/name`, = `publicProfiles` para contatos; BR-PRF-006), 1–60, e o texto final contém `'@' + nomeEscrito` (senão a menção se desfez: tirar do mapa, BR-MEN-003). Uma chave por pessoa (BR-MEN-004).
+- Candidatos (BR-MEN-002): membros **ativos** do listener de `chatMembers/g`, menos eu e menos os uids de `blocks/me` (a regra nega os dois). "Quem me bloqueou" o app não sabe e pode aparecer (D-P6-6, **Q-DM-20 = A**); o app de quem me bloqueou ignora a menção.
+- **Validar antes de gravar** com `MentionsSchema` (abaixo). Nunca em 1:1 nem em imagem (W13; a regra nega).
+- **Corrida/reenvio:** negado porque um mencionado saiu ou foi removido → reler `chatMembers/g` (como no W12) e reenviar **uma vez** com o mesmo `m`, sem as menções de quem não está mais ativo (texto igual). Fila sem conexão: o mapa vai junto (mesmo `m`).
+- STEP-MEN-01 não grava marca: a faixa continua a comum.
+
+**W14 de grupo com menções** (FR-MEN-004, BR-MEN-008). Acrescentar ao mapa do W14:
+```
+messages/g/m/mentions = { …recalculado pelo texto final… } | null
+```
+- Sempre regravar o mapa inteiro numa edição de grupo (a regra confere cada menção contra o texto novo; V17: sem regravar, o mapa antigo ficaria). Menção a quem saiu desde o envio: tirar do mapa (a regra nega). Sem marca nem faixa (Q-MEN-5 = A; a regra nega a marca).
+- **W15 sem mudança:** grava o nó inteiro e remove `mentions` (também em app antigo).
+
+**Leituras (sem custo):** destaque = cada ocorrência de `'@' + nome` no texto para cada `nome` do mapa; "a você" quando a chave é o meu uid (BR-MEN-005). Prévia, busca e exportação usam só o texto (BR-MEN-011: W31 **sem** `mentions`).
+
+**Zod (MOB):**
+```ts
+const MentionsSchema = z.record(Uid, z.string().min(1).max(60)).refine(m => Object.keys(m).length >= 1 && Object.keys(m).length <= 19);
+MessageSchema.mentions = z.record(z.string(), z.string()).optional().catch(undefined);   // leitura tolerante
+```
+
+### STEP-MEN-02 — Aviso de menção e marca "@"
+
+**W12 com marca** (FR-MEN-003, BR-MEN-006/007). Para cada `u` em `mentions` (já ativo e no mapa do W12), acrescentar:
+```
+conversations/u/g/lastMentionAt = TS
+conversations/u/g/lastMentionBy = me
+```
+- Nunca no meu resumo, nunca para quem não está em `mentions`, nunca no W14 (a regra nega). Um por pessoa mesmo com o nome duas vezes.
+
+**W17 e W19 com limpeza da marca:**
+```
+conversations/me/c/lastMentionAt = null
+conversations/me/c/lastMentionBy = null
+```
+- No W17, também na variante só com `unreadCount = 0` (chat somente leitura). Remover campo inexistente não custa nada. Abrir o grupo tira a marca em ≤ 1 s (BR-MEN-007).
+
+**Faixa e marca no app (sem leitura nova):**
+- Evento do resumo com `updatedAt` novo e `lastSenderUid !== me`: `mencaoAMim = lastMentionAt === updatedAt && lastMentionBy === lastSenderUid`.
+- Sem faixa se `archivedAt` (Q-MEN-3 = A), se o autor está em `blocks/me`, ou nas regras de hoje (chat aberto, BR-PSH-006/007/009). Com `mutedAt`: faixa **só** se `mencaoAMim` (BR-MUT-006). Texto: "{grupo} · {autor} mencionou você: {texto}" quando `mencaoAMim`.
+- Marca "@" na linha: `lastMentionAt` existe e `lastMentionBy` não está em `blocks/me`; também em "Arquivadas" e com silêncio; não muda o número do ícone.
+- Apagar para todos não limpa a marca (S-MEN-1).
+- **Zod (MOB):** `ConversationSchema.lastMentionAt = z.number().optional().catch(undefined)`, `lastMentionBy = z.string().optional().catch(undefined)`; marca só se os dois válidos.
+
+### Exclusão e exportação (fase 6)
+
+- **W30 sem mudança:** `conversations/me = null` leva `mutedAt`, `pinnedAt`, `lastMentionAt`, `lastMentionBy` (BR-MUT-008, BR-PIN-008, BR-MEN-011). As menções **a mim** e **minhas** ficam nas mensagens mantidas (Q8), com o texto; o `lastMentionBy` = meu uid nos resumos de outros fica até eles abrirem o grupo.
+- **W31 sem mudança:** não exporta silêncio, fixar, marca nem o mapa `mentions` (só o texto).
+
+## Fase 7 (DM-17): encontrar pessoas
+
+> Desenho de 2026-12-31 (regras em [rules-design](rules-design.md) §46–§51; testes em [rules-tests](rules-tests.md) §15). `T(n)` = palavras do nome `n`:
+
+```ts
+// mesma base da BR-SRC-001 (src/lib/search.ts normalizeForSearch); uma função só, usada na gravação e na busca
+function directoryTokens(name: string): string[] {
+  const words = normalizeForSearch(name).trim()
+    .replace(/[.#$\[\]\/~\u0000-\u001f\u007f]/g, '')   // proibidos em chave do RTDB e o separador
+    .split(/\s+/).filter(Boolean);
+  const five = words.length <= 5 ? words : [...words.slice(0, 4), words.slice(4).join(' ')];  // 6ª+ juntas à 5ª (BR-DSC-003)
+  return [...new Set(five)];                                                                    // 1–5, sem repetidas
+}
+const prefixOf = (texto: string) => directoryTokens(texto).join(' ');   // o que foi digitado, normalizado do mesmo jeito
+```
+Nome só com caracteres removidos (lista vazia): não ligar a opção ("Não foi possível ligar a opção.", texto do UI). `me.name` = `users/me/name`.
+
+### STEP-DSC-01 — Opção e diretório
+
+**W52 — Ligar "Aparecer na busca e nas sugestões"** (FR-DSC-001). `ts = T(me.name)`:
+```
+discoverySettings/me/discoverable = true
+discoverySettings/me/tokens       = ts                         // array → chaves "0".."4"
+discoverySettings/me/updatedAt    = TS
+discoverySettings/me/inviteSeenAt = TS                          // só se ligou pelo convite (e ainda não existe)
+directory/{t}~me                  = { uid: me, name: me.name }  // para cada t em ts
+```
+**W53 — Desligar:** `discoverable = false`, `tokens = null`, `updatedAt = TS`, `directory/{t}~me = null` para cada `t` das vagas **lidas** de `discoverySettings/me` (não recalcular pelo nome).
+**W53b — Convite "Agora não":** `discoverySettings/me = { discoverable: false, inviteSeenAt: TS, updatedAt: TS }` (nó inteiro, só se não existe). O convite aparece se `discoverySettings/me` não existe ou não tem `inviteSeenAt`.
+- Conferir `.info/connected` antes; sem conexão, "Sem conexão com a internet." e nada muda. A chave reflete o servidor (sem mudança otimista, como BR-PRS-010).
+- **Leitura:** listener em `discoverySettings/me` (só o dono; ausente = desligada) na tela de Privacidade e enquanto o app está aberto (o W2 precisa das vagas atuais).
+
+**W2 ampliado — Editar nome com a opção ligada** (D-DSC-4). Além do W2 de hoje, com `velhas` = vagas lidas e `novas = T(n)`:
+```
+directory/{t}~me              = null                     // t em velhas que não está em novas
+directory/{t}~me              = { uid: me, name: n }     // t em novas (inclusive as que já existiam: nome novo)
+discoverySettings/me/tokens   = novas                    // só se mudou
+discoverySettings/me/updatedAt = TS                      // só se tokens mudou
+```
+- Sem as vagas carregadas (listener ainda não respondeu), esperar; com a opção desligada, W2 igual a hoje. A regra nega o W2 que deixa uma entrada com o nome antigo (inclusive de app antigo: Q-DM-21 = A, aceito).
+
+### STEP-DSC-02 — Busca e pedido pelo resultado
+
+**Busca (A49, leitura):** só com `p = prefixOf(texto)` de 3 caracteres ou mais e texto sem "@":
+```ts
+get(query(ref(db, 'directory'), orderByKey(), startAt(p), endAt(p + '\uf8ff'), limitToFirst(20)))
+```
+- Uma consulta por tecla (debounce curto; descartar respostas antigas). Qualquer outra forma é negada (rules-design §48); sem "carregar mais" (BR-DSC-004). 20 resultados → "Mostrando os 20 primeiros…".
+- Resultado: chave `{t}~{uid}` → uid = depois do último `~`; agrupar por uid (a mesma pessoa pode voltar por duas palavras); validar com `DirectoryEntrySchema = z.object({ uid: Uid, name: Name })` e `entry.uid === uid da chave`. Tirar eu, `blocks/me`, `deletedUsers` (A27). Ordem alfabética pelo `name` normalizado. Situação (BR-DSC-006) por `contacts/me`, `sentRequests/me`, `contactRequests/me` (já assinados).
+- Texto com "@": W3 de hoje (e-mail).
+
+**W3n — Enviar pedido pelo nome ou pela sugestão** (FR-DSC-003, BR-DSC-007). `x` = uid do resultado, `nx` = `name` do diretório:
+```
+contactRequests/x/me = { name: myName, email: auth.email, createdAt: TS }   // igual ao W3
+sentRequests/me/x    = { name: nx, createdAt: TS }                          // sem email
+```
+- Mesmas leituras e mensagens do W3 (duplicado, cruzado, `blocks/me/x`, recusa neutra).
+- **Limite de 50 (BR-DSC-010, só no app):** antes de **todo** W3/W3n, contar `sentRequests/me` (listener já aberto); com 50 ou mais, a mensagem do FR-DSC-003 e não gravar.
+- **Enviados:** título = `publicProfiles/x/name` (legível pelo pedido) → `sentRequests.name` → `email` → "Usuário". `SentRequestSchema.email` passa a `z.string().optional()`; `name` continua opcional (a regra exige um dos dois).
+- **Versões antigas do app:** o `SentRequestSchema` atual exige `email` e o `parseList` **descarta** o item: o pedido enviado pelo nome não aparece em "Enviados" do app antigo (não dá para cancelar por lá) e não conta nos avisos. O pedido continua válido e aparece normal para o destinatário (que vê o e-mail de quem pediu). Reenviar pelo e-mail no app antigo é negado como duplicado ("já enviado"). Aceito (§51; some ao atualizar o app). O aceite não é afetado.
+
+### STEP-DSC-03 — Sugestões
+
+**Leitura (A51):** candidatos = membros ativos dos meus grupos ativos (listeners/`get` de `chatMembers/g`, como na aba Conversas), menos eu, contatos, pedidos pendentes nos dois sentidos, `blocks/me`, `deletedUsers` e `dismissedSuggestions/me`. Para cada candidato (≤ 19 por grupo, cache na sessão): `get(directory/{T(nome)[0]}~{uid})` com `nome = chatMembers/g/{uid}/name`; existe e `name` igual → encontrável (S-DSC-4); negado ou ausente → não sugerir. Ordenar (BR-DSC-008) e mostrar até 10. Sem conexão: sem a seção.
+**W54 — Dispensar** (BR-DSC-009): `set(ref 'dismissedSuggestions/me/x', { dismissedAt: TS })` (uma vez; a regra nega repetir). Listener em `dismissedSuggestions/me` com a tela aberta.
+- Zod: `DismissedSuggestionSchema = z.object({ dismissedAt: z.number() })`; `DiscoverySettingsSchema = z.object({ discoverable: z.boolean(), inviteSeenAt: z.number().optional(), tokens: z.array(z.string()).optional().catch(undefined), updatedAt: z.number() })` (o RTDB devolve as vagas como array ou objeto: aceitar os dois).
+
+### Exclusão e exportação (fase 7)
+
+- **W30:** ler `discoverySettings/me` junto das outras listas; acrescentar `directory/{t}~me = null` para cada vaga, `discoverySettings/me = null` e `dismissedSuggestions/me = null`. O marcador exige os três (sem eles o W30 inteiro é negado).
+- **W31:** acrescentar "Aparecer na busca e nas sugestões: ligado/desligado" (`discoverable`, ausente = desligado) e a lista de sugestões dispensadas pelo nome como o app mostra (`publicProfiles` se contato, senão `chatMembers/g/x/name` de um grupo em comum, senão "Usuário"; "Usuário excluído" com marcador), com a data; **sem uid** (Q-DM-15 = A). As palavras (`tokens`) e o diretório não entram (derivados do nome, que já está no arquivo).
