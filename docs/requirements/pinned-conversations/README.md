@@ -1,7 +1,7 @@
 # Fixar conversas (P-05)
 
 > Responsável: `business-analyst-senior`. Criado em 2026-12-31 (fase 6).
-> Status: **requisitos escritos; Q-PIN-1 a Q-PIN-5 com a opção recomendada aplicada** (resposta do usuário em 2026-12-31: "pode seguir com silenciar a conversar e fixar a conversa, recomendadas"). Respostas confirmadas pelo usuário em 2026-12-31 ("sim", §14). STEP-PIN-01 **verificado, pronto para o PR** (2026-12-31; branch `feat/pinned-conversations-step-pin-01`): regras do PIN-01 aprovadas sem mudança pelo DADOS e publicadas em `teams-fc3ac` em 2026-12-31 ("Deploy complete"); typecheck ok, npm test 2929 ok (183 suítes), test:rules 1132 ok (0 falhas), lint 0 erros (3 avisos antigos em `icons-base.js` dos protótipos); teste do dono no aparelho com o plano manual de 17 itens aprovado em 2026-12-31.
+> Status: **requisitos escritos; Q-PIN-1 a Q-PIN-5 com a opção recomendada aplicada** (resposta do usuário em 2026-12-31: "pode seguir com silenciar a conversar e fixar a conversa, recomendadas"). Respostas confirmadas pelo usuário em 2026-12-31 ("sim", §14). STEP-PIN-01 **concluído** (PR #98, merge `fd83b50`, 2026-12-31; branch `feat/pinned-conversations-step-pin-01`): regras do PIN-01 aprovadas sem mudança pelo DADOS e publicadas em `teams-fc3ac` em 2026-12-31 ("Deploy complete"); typecheck ok, npm test 2929 ok (183 suítes), test:rules 1132 ok (0 falhas), lint 0 erros (3 avisos antigos em `icons-base.js` dos protótipos); teste do dono no aparelho com o plano manual de 17 itens aprovado em 2026-12-31.
 > Origem: [proposals/2026-12-28-pos-fase-4.md](../proposals/2026-12-28-pos-fase-4.md), P-05.
 
 ## 1. Visão geral
@@ -115,7 +115,7 @@ Nenhuma. Só app e Security Rules (Spark, Expo Go).
 
 | Passo | Título | FR / BR | Depende de | Agentes | Paralelo com |
 |---|---|---|---|---|---|
-| STEP-PIN-01 | Fixar conversas — **verificado, pronto para o PR** (2026-12-31) | FR-PIN-001 a 003; BR-PIN-001 a 008 | STEP-MUT-01 | DADOS, UI, MOB | — |
+| STEP-PIN-01 | Fixar conversas — **concluído** (PR #98, merge `fd83b50`) | FR-PIN-001 a 003; BR-PIN-001 a 008 | STEP-MUT-01 | DADOS, UI, MOB | — |
 
 ### STEP-PIN-01 — Fixar conversas
 - **Escopo:** DADOS: aceitar `pinnedAt` em `conversations/{uid}/{chatId}` (só o dono, horário do servidor ou removido); W18 remove `pinnedAt`; testes de regras, Zod; conferir W19 e W30. UI: itens do menu, marca na linha, posição abaixo de "Arquivadas", mensagem do limite. MOB: menu da lista e do chat, ordem (BR-PIN-004), limite (BR-PIN-003), arquivar desafixa, testes. Regras publicadas antes do app.
@@ -136,6 +136,7 @@ Nenhuma. Só app e Security Rules (Spark, Expo Go).
 | 2026-12-31 | Início do STEP-PIN-01 | STEP-MUT-01 concluído (PR #97, merge `6b0de5d`); STEP-PIN-01 em desenvolvimento, branch `feat/pinned-conversations-step-pin-01`. |
 | 2026-12-31 | Esclarecimento do STEP-PIN-01 (sem regra nova) | Pergunta do desenvolvedor sobre FR-PIN-003 e Q-PIN-4 = A. Conferido pela analista: conversa fixada apagada fica no bloco de fixadas, sem prévia, com a data, buscável só pelo nome, contando no limite de 3; não fixada apagada continua sumindo (FR-MSG-006). |
 | 2026-12-31 | STEP-PIN-01 implementado | Regras do PIN-01 aprovadas sem mudança pelo DADOS e publicadas em `teams-fc3ac` em 2026-12-31 ("Deploy complete"); typecheck ok, npm test 2929 ok (183 suítes), test:rules 1132 ok (0 falhas), lint 0 erros (3 avisos antigos em `icons-base.js` dos protótipos); teste do dono no aparelho com o plano manual de 17 itens aprovado em 2026-12-31; PR em preparação. Sem mudança de regra de negócio. |
+| 2026-12-31 | STEP-PIN-01 concluído | PR #98 mergeado (merge `fd83b50`). |
 
 **Perguntas desta rodada (para registro):**
 - **Q-PIN-1 — Ordem entre as fixadas.** A) A fixada por último fica no topo; mensagem nova não muda a ordem (**recomendada**: posições estáveis, como no WhatsApp). B) Pela última mensagem.

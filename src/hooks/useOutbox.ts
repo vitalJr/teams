@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import type { PendingDelivery } from '../lib/delivery-status';
 import { toUserMessage } from '../lib/errors';
 import { chatIdFor } from '../lib/keys';
+import type { MessageMentions } from '../lib/mentions';
 import type { OutboxEntry } from '../lib/outbox';
 import type {
   OutgoingMessage,
@@ -91,10 +92,20 @@ export function useSendMessage(partnerUid: string) {
   );
 }
 
-/** O mesmo de `useSendMessage`, num grupo (W12). */
-export function useSendGroupMessage(groupId: string) {
+/**
+ * O mesmo de `useSendMessage`, num grupo (W12). `mentionsFor`: as menções do
+ * texto do campo na hora do envio, escolhidas na lista (STEP-MEN-01).
+ */
+export function useSendGroupMessage(
+  groupId: string,
+  mentionsFor?: () => MessageMentions | null,
+) {
   return useSendText(
-    useCallback((text: string) => sendGroupMessage(groupId, text), [groupId]),
+    useCallback(
+      (text: string) =>
+        sendGroupMessage(groupId, text, mentionsFor?.() ?? null),
+      [groupId, mentionsFor],
+    ),
   );
 }
 

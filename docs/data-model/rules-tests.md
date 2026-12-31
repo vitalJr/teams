@@ -905,7 +905,8 @@ Desenho de 2026-12-31 (rules-design §40–§45). Um arquivo e um namespace por 
 |---|---|
 | W12 de Alice "@Bob e @Carol" com `{ bob: 'Bob', carol: 'Carol' }` | ✅ |
 | Mencionar a si mesma; Dave (saiu); Eve (não membro); Frank (bloqueado pela autora) | ❌ cada um |
-| Nome fora do texto; valor `true`; `mentions` escalar; nome > 60; mapa vazio (não gravável) | ❌ cada um |
+| Nome fora do texto; valor `true`; `mentions` escalar; nome > 60 | ❌ cada um |
+| Mapa vazio `{}` (o RTDB não guarda nó vazio) | ✅ a mensagem é gravada, `mentions` ausente |
 | `mentions` em 1:1 (W11); em imagem com legenda de grupo (W13) | ❌ cada um |
 | Frank (bloqueado por Alice) menciona Alice | ✅ (D-P6-6; o app de Alice esconde; Q-DM-20 = A) |
 | W14 de Alice no prazo: texto + mapa novo (acrescenta Bob) / mapa `null` | ✅ / ✅ |

@@ -18,6 +18,7 @@ import { AppError, isPermissionDenied } from '../../lib/errors';
 import { LEFT_GROUP_SEND_REJECTED } from '../../lib/group-chat';
 import { leaveOutcome, otherActiveUids } from '../../lib/group-info';
 import { isGroupChatId, toGroupId } from '../../lib/keys';
+import { keepMentionsOf, type MessageMentions } from '../../lib/mentions';
 import { toOlderPage } from '../../lib/message-history';
 import { parseList, subscribeList, type Unsubscribe } from '../../lib/realtime';
 import { withTimeout } from '../../lib/timeout';
@@ -278,6 +279,8 @@ export type GroupSendInput = {
   text: string;
   /** Só imagem (W13 em grupo): miniatura, dimensões e a imagem completa. */
   image?: MessageImage & { fullImage: string };
+  /** Só texto (STEP-MEN-01): uid → nome escrito, de membros ativos. */
+  mentions?: MessageMentions;
 };
 
 /**
@@ -288,12 +291,19 @@ export type GroupSendInput = {
 export function buildGroupSendUpdate(
   input: GroupSendInput,
 ): Record<string, unknown> {
-  const { groupId, messageId, myUid, recipients, text, image } = input;
+  const { groupId, messageId, myUid, recipients, text, image, mentions } =
+    input;
   const type = image === undefined ? 'text' : 'image';
   const changes: Record<string, unknown> = {
     [`messages/${groupId}/${messageId}`]:
       image === undefined
-        ? { type, senderUid: myUid, text, createdAt: serverTimestamp() }
+        ? {
+            type,
+            senderUid: myUid,
+            text,
+            ...(mentions === undefined ? {} : { mentions }),
+            createdAt: serverTimestamp(),
+          }
         : {
             type,
             senderUid: myUid,
@@ -353,9 +363,11 @@ export async function writeGroupMessage(
     if (current === null) {
       throw notAMember();
     }
+    // Mencionado que saiu antes do envio: a regra nega; vai sem a menção dele (§9).
+    const mentions = keepMentionsOf(input.mentions, new Set(current));
     await update(
       ref(db),
-      buildGroupSendUpdate({ ...input, recipients: current }),
+      buildGroupSendUpdate({ ...input, mentions, recipients: current }),
     );
   }
 }

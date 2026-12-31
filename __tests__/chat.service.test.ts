@@ -46,6 +46,7 @@ import {
   shouldResetUnread,
   subscribeUnreadConversationsCount,
   subscribeUnreadCount,
+  takeReturnedChatMessage,
   takeReturnedText,
   toDirectConversations,
   toGroupConversations,
@@ -204,6 +205,29 @@ describe('sendMessage', () => {
 
       expect(outboxMessages()).toEqual([]);
       await expect(takeReturnedText('bia', false)).resolves.toBe('segunda');
+    });
+
+    it('should return a group text with its mentions (STEP-MEN-01)', async () => {
+      const members = { ana: { role: 'admin', joinedAt: 1 }, bia: { role: 'member', joinedAt: 1 } };
+      databaseMock.get.mockImplementationOnce(async () => ({
+        exists: () => true,
+        val: () => members,
+        forEach: (visit: (child: unknown) => boolean | void) => {
+          Object.entries(members).forEach(([key, value]) =>
+            visit({ key, val: () => value, ref: { toString: () => key } }),
+          );
+          return false;
+        },
+      }));
+      databaseMock.update.mockImplementationOnce(() => new Promise(() => {}));
+      sendGroupMessage('G0123456789abcdefghi', '@Bia oi', { bia: 'Bia' });
+      await flushPromises();
+
+      signOutAndBackIn('ana');
+
+      await expect(
+        takeReturnedChatMessage('G0123456789abcdefghi', false),
+      ).resolves.toEqual({ text: '@Bia oi', mentions: { bia: 'Bia' } });
     });
 
     it('should never show the returned text to another account', async () => {
@@ -1556,6 +1580,27 @@ describe('sendGroupMessage (W12, STEP-GRP-03)', () => {
     expect(changes).not.toHaveProperty(
       'conversations/caio/G0123456789abcdefghi/unreadCount',
     );
+  });
+
+  it('should write the chosen mentions that are still in the trimmed text (STEP-MEN-01)', async () => {
+    (push as jest.Mock).mockReturnValueOnce({ key: 'g3' });
+    databaseMock.get.mockImplementationOnce(async () => ({
+      exists: () => true,
+      ...membersSnapshot({
+        ana: { role: 'admin', joinedAt: 1 },
+        bia: { role: 'member', joinedAt: 1 },
+      }),
+    }));
+
+    sendGroupMessage('G0123456789abcdefghi', ' @Bia oi ', { bia: 'Bia', caio: 'Caio' });
+    await flushPromises();
+
+    const changes = (databaseMock.update.mock.calls[0] as unknown[])[1] as Record<string, any>;
+    expect(changes['messages/G0123456789abcdefghi/g3']).toMatchObject({
+      text: '@Bia oi',
+      mentions: { bia: 'Bia' },
+    });
+    expect(changes['conversations/bia/G0123456789abcdefghi/lastMessage']).toBe('@Bia oi');
   });
 
   it('should fail without "Tentar de novo" when I am no longer a member (§25.4)', async () => {

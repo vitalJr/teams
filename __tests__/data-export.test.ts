@@ -48,6 +48,20 @@ describe('toExportedMessage', () => {
     });
   });
 
+  it('should export a mention as the text as written, without the uid map (BR-MEN-011)', () => {
+    const exported = toExportedMessage(
+      { ...baseMessage({ text: '@Bia pode revisar?' }), mentions: { bia: 'Bia' } },
+      context,
+    );
+
+    expect(exported).toEqual({
+      author: 'Ana Souza',
+      sentAt: '2026-12-27T14:30:00.000Z',
+      type: 'text',
+      text: '@Bia pode revisar?',
+    });
+  });
+
   it('should name my own messages "Você"', () => {
     const exported = toExportedMessage(baseMessage({ senderUid: 'me' }), context);
     expect(exported.author).toBe('Você');

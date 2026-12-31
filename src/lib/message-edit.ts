@@ -5,6 +5,7 @@
 export const EDIT_WINDOW_MS = 15 * 60 * 1000;
 
 import { LEFT_GROUP_SEND_REJECTED } from './group-chat';
+import type { MessageMentions } from './mentions';
 
 export const EDIT_EXPIRED_MESSAGE = 'O prazo para esta ação expirou.';
 
@@ -68,7 +69,10 @@ export function editedTextToSave(
 /**
  * W14: o novo `text`, `editedAt` do servidor e, quando a mensagem é a última,
  * só o `lastMessage` dos resumos em `summaryUids` (id, autor, tipo, data e
- * contador não mudam: a ordem e as não lidas ficam iguais).
+ * contador não mudam: a ordem e as não lidas ficam iguais). Num grupo,
+ * `mentions` regrava o mapa inteiro pelo texto final, ou o apaga com `null`
+ * (BR-MEN-008; sem regravar, o mapa antigo ficaria, V17). `undefined` (1:1)
+ * não toca o campo.
  */
 export function buildEditMessageUpdate({
   chatId,
@@ -76,17 +80,22 @@ export function buildEditMessageUpdate({
   text,
   summaryUids,
   serverTimestamp,
+  mentions,
 }: {
   chatId: string;
   messageId: string;
   text: string;
   summaryUids: readonly string[];
   serverTimestamp: unknown;
+  mentions?: MessageMentions | null;
 }): Record<string, unknown> {
   const changes: Record<string, unknown> = {
     [`messages/${chatId}/${messageId}/text`]: text,
     [`messages/${chatId}/${messageId}/editedAt`]: serverTimestamp,
   };
+  if (mentions !== undefined) {
+    changes[`messages/${chatId}/${messageId}/mentions`] = mentions;
+  }
   for (const uid of summaryUids) {
     changes[`conversations/${uid}/${chatId}/lastMessage`] = text;
   }
@@ -116,13 +125,19 @@ export function decideEditSave({
   target,
   serverNow,
   isConnected,
+  mentionsChanged = false,
 }: {
   typed: string;
   target: EditTarget;
   serverNow: number;
   isConnected: boolean;
+  /** Só grupo: o mapa de menções mudou, mesmo com o texto igual (BR-MEN-008). */
+  mentionsChanged?: boolean;
 }): EditSaveDecision {
-  const text = editedTextToSave(typed, target.originalText);
+  const changedText = editedTextToSave(typed, target.originalText);
+  const trimmed = typed.trim();
+  const text =
+    changedText ?? (mentionsChanged && trimmed !== '' ? trimmed : null);
   if (text === null) {
     return { kind: 'unchanged' };
   }

@@ -27,6 +27,7 @@ import { DELETED_PREVIEW_TYPE } from '../../lib/message-delete';
 import { buildMarkAsReadUpdate } from '../../lib/read-receipts';
 import { DIRECT_SEND_REJECTED } from '../../lib/message-edit';
 import { toOlderPage } from '../../lib/message-history';
+import { MENTION_TRIGGER, type MessageMentions } from '../../lib/mentions';
 import {
   createLoadedMessages,
   type LoadedMessage,
@@ -69,6 +70,7 @@ import {
   ConversationSchema,
   MessageCaptionSchema,
   MessageImageSchema,
+  MessageMentionsSchema,
   MessageSchema,
   MessageTextSchema,
   type Conversation,
@@ -215,20 +217,26 @@ export function createTextMessage(
   });
 }
 
-/** Mensagem de texto de um grupo (W12): sem `partnerUid`. */
+/**
+ * Mensagem de texto de um grupo (W12): sem `partnerUid`. `mentions`: o mapa
+ * das menções escolhidas na lista (STEP-MEN-01); só vão as que estão no texto.
+ */
 export function createGroupTextMessage(
   groupId: string,
   textInput: unknown,
+  mentions: MessageMentions | null = null,
 ): OutgoingMessage {
-  return createTextMessageIn(groupId, textInput, {});
+  return createTextMessageIn(groupId, textInput, {}, mentions);
 }
 
 function createTextMessageIn(
   chatId: string,
   textInput: unknown,
   target: { partnerUid?: string },
+  mentionsInput: MessageMentions | null = null,
 ): OutgoingMessage {
   const text = parseInput(MessageTextSchema, textInput);
+  const mentions = mentionsInText(text, mentionsInput);
   const user = requireUser();
   return {
     id: newMessageId(chatId),
@@ -237,8 +245,25 @@ function createTextMessageIn(
     type: TEXT_MESSAGE_TYPE,
     senderUid: user.uid,
     text,
+    ...(mentions === undefined ? {} : { mentions }),
     createdAt: Date.now(),
   };
+}
+
+/** As menções cujo "@{nome}" está no texto final (a regra exige), validadas. */
+function mentionsInText(
+  text: string,
+  mentions: MessageMentions | null,
+): MessageMentions | undefined {
+  if (mentions === null) {
+    return undefined;
+  }
+  const kept = Object.entries(mentions).filter(([, name]) =>
+    text.includes(MENTION_TRIGGER + name),
+  );
+  return kept.length === 0
+    ? undefined
+    : parseInput(MessageMentionsSchema, Object.fromEntries(kept));
 }
 
 /**
@@ -437,6 +462,7 @@ function writeGroupOutgoing(
       myUid: message.senderUid,
       text: message.text,
       image,
+      mentions: message.mentions,
     },
     recipients,
   ).catch(error => {
@@ -543,8 +569,12 @@ export function sendImage(
 }
 
 /** Envio otimista de texto num grupo (W12, FR-GRP-004): mesma fila do 1:1. */
-export function sendGroupMessage(groupId: string, textInput: unknown): void {
-  enqueueOutgoing(createGroupTextMessage(groupId, textInput));
+export function sendGroupMessage(
+  groupId: string,
+  textInput: unknown,
+  mentions: MessageMentions | null = null,
+): void {
+  enqueueOutgoing(createGroupTextMessage(groupId, textInput, mentions));
 }
 
 /** Envio otimista de imagem num grupo (W13 em grupo): mesma fila do 1:1. */
@@ -591,18 +621,28 @@ function watchConnection() {
 }
 
 /** Texto da última pendente de cada conversa de quem saiu da conta (FR-DLV-005). */
-const returnedTexts = createReturnedTexts<ReturnedMessage>();
+/** Pendente guardada ao sair da conta, com as menções do texto (STEP-MEN-01). */
+type ReturnedChatMessage = ReturnedMessage & { mentions?: MessageMentions };
+
+const returnedTexts = createReturnedTexts<ReturnedChatMessage>();
 
 /**
- * Só o texto (ou a legenda) e o id: a imagem pendente nunca é guardada para
- * depois (BR-ATT-008).
+ * Só o texto (ou a legenda), as menções e o id: a imagem pendente nunca é
+ * guardada para depois (BR-ATT-008).
  */
 const toReturnedMessage = ({
   id,
   chatId,
   senderUid,
   text,
-}: OutgoingMessage): ReturnedMessage => ({ id, chatId, senderUid, text });
+  mentions,
+}: OutgoingMessage): ReturnedChatMessage => ({
+  id,
+  chatId,
+  senderUid,
+  text,
+  ...(mentions === undefined ? {} : { mentions }),
+});
 
 /** Mensagens que o chat mostrou nesta sessão, para a busca de Conversas (FR-SRC-004). */
 const loadedMessages = createLoadedMessages();
@@ -824,16 +864,31 @@ export function takeReturnedText(
 }
 
 /** O mesmo de `takeReturnedText`, pelo id da conversa (também grupos). */
-export function takeReturnedChatText(
+export async function takeReturnedChatText(
   chatId: string,
   isReadOnly: boolean,
 ): Promise<string | null> {
+  return (await takeReturnedChatMessage(chatId, isReadOnly))?.text ?? null;
+}
+
+/** O texto devolvido e as menções dele (grupo), ou `null` (FR-DLV-005). */
+export async function takeReturnedChatMessage(
+  chatId: string,
+  isReadOnly: boolean,
+): Promise<{ text: string; mentions?: MessageMentions } | null> {
   const { uid } = requireUser();
-  return resolveReturnedText(returnedTexts.take(uid, chatId), {
+  const message = returnedTexts.take(uid, chatId);
+  const text = await resolveReturnedText(message, {
     isReadOnly,
     isConnected: isConnectedNow,
     isOnServer: isMessageOnServer,
   });
+  if (text === null) {
+    return null;
+  }
+  return message?.mentions === undefined
+    ? { text }
+    : { text, mentions: message.mentions };
 }
 
 /**

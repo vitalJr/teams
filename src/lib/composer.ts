@@ -54,11 +54,13 @@ export type ComposerAction = {
 
 /**
  * Enviar precisa de texto; salvar a edição precisa de texto diferente do
- * original (FR-MSG-002), sem contar espaços nas pontas.
+ * original (FR-MSG-002), sem contar espaços nas pontas, ou de outra mudança
+ * (`hasOtherChanges`: as menções, BR-MEN-008).
  */
 export function composerAction(
   text: string,
   editingOriginalText?: string,
+  hasOtherChanges = false,
 ): ComposerAction {
   const typed = text.trim();
   if (editingOriginalText === undefined) {
@@ -67,6 +69,8 @@ export function composerAction(
   return {
     icon: 'checkmark',
     label: 'Salvar edição',
-    isEnabled: typed !== '' && typed !== editingOriginalText.trim(),
+    isEnabled:
+      typed !== '' &&
+      (hasOtherChanges || typed !== editingOriginalText.trim()),
   };
 }

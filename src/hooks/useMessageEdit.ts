@@ -2,6 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { OFFLINE_MESSAGE } from '../lib/errors';
 import { isGroupChatId } from '../lib/keys';
 import {
+  draftMentionsFrom,
+  sameMentions,
+  type DraftMention,
+  type MessageMentions,
+} from '../lib/mentions';
+import {
   decideEditSave,
   EDIT_EXPIRED_MESSAGE,
   editRefusalMessage,
@@ -18,8 +24,15 @@ import { useSnackbar } from './useSnackbar';
 /** O que o hook usa do rascunho do composer (`useComposerDraft`). */
 type DraftControls = {
   take: () => string;
-  replace: (text: string) => void;
+  replace: (text: string, mentions?: DraftMention[]) => void;
+  /** O texto e as menções de agora (lidos antes de `take`). */
+  snapshot: () => DraftSnapshot;
 };
+
+type DraftSnapshot = { text: string; mentions: DraftMention[] };
+
+/** A mensagem em edição, com as menções que ela tinha ao abrir a edição. */
+type EditingState = EditTarget & { originalMentions: DraftMention[] };
 
 /**
  * Modo de edição do composer (STEP-MSG-02, screens.md §24.2 e §27).
@@ -35,6 +48,7 @@ export function useMessageEdit({
   isReadOnly,
   draft,
   messages,
+  mentionsFor,
 }: {
   chatId: string;
   recipients: readonly string[];
@@ -43,6 +57,11 @@ export function useMessageEdit({
   draft: DraftControls;
   /** As mensagens do chat, para saber se a editada foi apagada. */
   messages: readonly { id: string; deletedAt?: number }[];
+  /**
+   * Só grupo: o mapa de menções de um rascunho (padrão: o do campo agora),
+   * recalculado (BR-MEN-008); lido antes de o campo ser esvaziado.
+   */
+  mentionsFor?: (snapshot?: DraftSnapshot) => MessageMentions | null;
 }) {
   const { uid } = useCurrentUser();
   const showSnackbar = useSnackbar();
@@ -52,11 +71,25 @@ export function useMessageEdit({
   useEffect(() => {
     isConnectedNow.current = isConnected;
   }, [isConnected]);
-  const [target, setTarget] = useState<EditTarget | null>(null);
-  const targetNow = useRef<EditTarget | null>(null);
-  // O rascunho que estava no campo volta ao sair da edição.
-  const savedDraft = useRef('');
-  const { take, replace } = draft;
+  const [target, setTarget] = useState<EditingState | null>(null);
+  const targetNow = useRef<EditingState | null>(null);
+  // O rascunho que estava no campo volta ao sair da edição, com as menções.
+  const savedDraft = useRef<DraftSnapshot>({ text: '', mentions: [] });
+  const { take, replace, snapshot } = draft;
+
+  /** Mesmo texto, menções diferentes também é mudança (BR-MEN-008). */
+  const mentionsChanged = useCallback(
+    (editing: EditingState, current: DraftSnapshot) =>
+      mentionsFor !== undefined &&
+      !sameMentions(
+        mentionsFor(current),
+        mentionsFor({
+          text: editing.originalText,
+          mentions: editing.originalMentions,
+        }),
+      ),
+    [mentionsFor],
+  );
 
   const showExpired = useCallback(
     () =>
@@ -69,7 +102,7 @@ export function useMessageEdit({
     [showSnackbar],
   );
 
-  const setEditing = useCallback((next: EditTarget | null) => {
+  const setEditing = useCallback((next: EditingState | null) => {
     targetNow.current = next;
     setTarget(next);
   }, []);
@@ -79,22 +112,31 @@ export function useMessageEdit({
       return;
     }
     setEditing(null);
-    replace(savedDraft.current);
+    replace(savedDraft.current.text, savedDraft.current.mentions);
   }, [replace, setEditing]);
 
   const start = useCallback(
-    (message: { id: string; text: string; createdAt: number }) => {
+    (message: {
+      id: string;
+      text: string;
+      createdAt: number;
+      mentions?: MessageMentions;
+    }) => {
       if (targetNow.current === null) {
-        savedDraft.current = take();
+        savedDraft.current = snapshot();
+        take();
       }
-      replace(message.text);
+      // As menções da mensagem voltam ligadas no campo (FR-MEN-004).
+      const originalMentions = draftMentionsFrom(message.text, message.mentions);
+      replace(message.text, originalMentions);
       setEditing({
         messageId: message.id,
         originalText: message.text,
         createdAt: message.createdAt,
+        originalMentions,
       });
     },
-    [take, replace, setEditing],
+    [take, replace, snapshot, setEditing],
   );
 
   const save = useCallback(async () => {
@@ -102,15 +144,18 @@ export function useMessageEdit({
     if (editing === null) {
       return;
     }
+    const current = snapshot();
+    const mentions = mentionsFor?.(current);
     const typed = take();
     const decision = decideEditSave({
       typed,
       target: editing,
       serverNow: serverNow(),
       isConnected: isConnectedNow.current,
+      mentionsChanged: mentionsChanged(editing, current),
     });
     if (decision.kind === 'unchanged' || decision.kind === 'offline') {
-      replace(typed);
+      replace(typed, current.mentions);
       if (decision.kind === 'offline') {
         showOffline();
       }
@@ -142,6 +187,7 @@ export function useMessageEdit({
           text: decision.text,
           isLast: summaryLastMessageId === editing.messageId,
           recipients,
+          mentions,
         }),
     });
     if (result === 'timeout') {
@@ -152,6 +198,8 @@ export function useMessageEdit({
   }, [
     take,
     replace,
+    snapshot,
+    mentionsChanged,
     finish,
     serverNow,
     showOffline,
@@ -161,6 +209,7 @@ export function useMessageEdit({
     chatId,
     summaryLastMessageId,
     recipients,
+    mentionsFor,
   ]);
 
   const editingId = target?.messageId;
@@ -180,7 +229,13 @@ export function useMessageEdit({
     composerEditing:
       target === null
         ? undefined
-        : { originalText: target.originalText, onCancel: finish, onSave: save },
+        : {
+            originalText: target.originalText,
+            onCancel: finish,
+            onSave: save,
+            // Lido a cada renderização: o rascunho muda o estado da tela.
+            hasOtherChanges: mentionsChanged(target, snapshot()),
+          },
     start,
   };
 }

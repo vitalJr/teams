@@ -9,6 +9,7 @@ import {
 } from '../../lib/delivery-status';
 import { messageBodyText } from '../../lib/format';
 import { displayableImage } from '../../lib/image-message';
+import { mentionParts, type MessageMentions } from '../../lib/mentions';
 import {
   groupMessages,
   sequenceEdges,
@@ -46,6 +47,8 @@ export type ListMessage = {
   deletedAt?: number;
   /** Minha, ainda sem confirmação do servidor. */
   delivery?: PendingDelivery;
+  /** Só texto de grupo: uid → nome escrito (STEP-MEN-01). */
+  mentions?: MessageMentions;
   /** Só em `type: 'system'` (grupo): o evento, o alvo e o novo nome. */
   event?: string;
   targetUid?: string;
@@ -60,7 +63,11 @@ export type GroupListOptions = {
   authorOf: (uid: string) => ListAuthor;
   /** Texto do topo quando não há mais antigas. */
   startLabel: string;
+  /** Autor que eu bloqueei: a menção a mim não ganha o destaque "a você" (Q-DM-20 = A). */
+  isBlockedByMe?: (uid: string) => boolean;
 };
+
+const NOT_BLOCKED = () => false;
 
 type MessageListProps = {
   chatId: string;
@@ -195,9 +202,17 @@ export function MessageList({
         />
       );
     }
+    const mentionPartsOf =
+      group !== undefined &&
+      !isDeleted &&
+      message.type === 'text' &&
+      message.mentions !== undefined
+        ? mentionParts(message, myUid, group.isBlockedByMe ?? NOT_BLOCKED)
+        : undefined;
     return (
       <MessageBubble
         text={messageBodyText(item.message)}
+        mentionParts={mentionPartsOf}
         time={time}
         isMine={isMine}
         authorName={authorName}

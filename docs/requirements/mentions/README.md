@@ -1,7 +1,7 @@
 # Menções (@nome) em grupos (P-08)
 
 > Responsável: `business-analyst-senior`. Criado em 2026-12-31 (fase 6).
-> Status: **requisitos escritos; Q-MEN-1 a Q-MEN-10 com a opção recomendada aplicada** (aprovação da P-08 pelo usuário em 2026-12-31: "pode incluir o P-08 tambem nestes requisitos."). Respostas confirmadas pelo usuário em 2026-12-31 ("sim", §14). Nenhum passo iniciado.
+> Status: **requisitos escritos; Q-MEN-1 a Q-MEN-10 com a opção recomendada aplicada** (aprovação da P-08 pelo usuário em 2026-12-31: "pode incluir o P-08 tambem nestes requisitos."). Respostas confirmadas pelo usuário em 2026-12-31 ("sim", §14). STEP-MEN-01 **verificado, pronto para o PR** (2026-12-31; branch `feat/mentions-step-men-01`): Regras do MEN-01 revisadas pelo DADOS (aprovadas com notas, nada bloqueante; nota baixa D-P6-4 aceita: o nome gravado na menção não fica preso ao nome real do membro, mantido "nome como escrito"; `docs/data-model/rules-tests.md` §14.3 corrigido, mapa vazio) e publicadas em `teams-fc3ac` em 2026-12-31 ("Deploy complete", sem mudança depois); typecheck 0 erros, npm test 3035 ok (186 suítes), test:rules 1169 ok (0 falhas; 37 de menções), lint 0 erros (3 avisos antigos); correções no passo: edição que muda só as menções agora é gravada (BR-MEN-008); menções mantidas quando o rascunho volta (sair da edição, cancelar imagem, texto devolvido); UI corrigiu `docs/design/phase-6/README.md:82` (a lista esconde só quem eu bloqueei; BR-MEN-002, Q-DM-20 = A); teste do dono no aparelho com o plano manual de 15 itens aprovado em 2026-12-31.
 > Origem: [proposals/2026-12-28-pos-fase-4.md](../proposals/2026-12-28-pos-fase-4.md), P-08. Fora do escopo em [group-chats §4](../group-chats/README.md) até esta decisão.
 
 ## 1. Visão geral
@@ -127,7 +127,7 @@ Nenhuma. Só app e Security Rules (Spark, Expo Go).
 
 | Passo | Título | FR / BR | Depende de | Agentes | Paralelo com |
 |---|---|---|---|---|---|
-| STEP-MEN-01 | Mencionar e ver menções | FR-MEN-001, 002, 004 (texto); BR-MEN-001 a 005, 008 a 011 | STEP-PIN-01 | DADOS, UI, MOB | — |
+| STEP-MEN-01 | Mencionar e ver menções — **verificado, pronto para o PR** (2026-12-31) | FR-MEN-001, 002, 004 (texto); BR-MEN-001 a 005, 008 a 011 | STEP-PIN-01 | DADOS, UI, MOB | — |
 | STEP-MEN-02 | Aviso de menção e marca "@" | FR-MEN-003, 004 (aviso); BR-MEN-006, 007, 011 | STEP-MEN-01, STEP-MUT-01 | DADOS, UI, MOB | — |
 
 ### STEP-MEN-01 — Mencionar e ver menções
@@ -154,6 +154,7 @@ Nenhuma. Só app e Security Rules (Spark, Expo Go).
 | 2026-12-31 | Q-MEN-1 a Q-MEN-10 | Opção recomendada aplicada, como nas Q-MUT e Q-PIN (a mostrar ao usuário junto com elas): todas = A. |
 | 2026-12-31 | Confirmação das respostas recomendadas | Pergunta: "Você confirma as 21 respostas recomendadas (as 11 de silenciar e fixar e as 10 de menções), e posso começar o modelo de dados e o design da fase 6 em paralelo?" Resposta do usuário: "sim". Q-MEN-1 a 10 confirmadas; modelo de dados e design da fase 6 iniciados. |
 | 2026-12-31 | Q-DM-20, Q-UI6-1 a 3 e Q-DSC-15 | Pergunta: "Quais são as suas respostas para a Q-DM-20, a Q-DSC-15 e as Q-UI6-1 a Q-UI6-3?" Resposta do usuário: "sim, as recomendadas". Q-DM-20 = A: lista e regra excluem só quem o autor bloqueou; quem bloqueou o autor ignora a menção no próprio app (BR-MEN-002, FR-MEN-001, 003). Q-UI6-1 = A: "Ninguém para mencionar" (já em FR-MEN-001). §8: `mentions` = uid → nome escrito (D-P6-4); marca "@" apagada ao abrir o grupo (W17), mesmo efeito da BR-MEN-007. |
+| 2026-12-31 | STEP-MEN-01 implementado | Regras do MEN-01 revisadas pelo DADOS (aprovadas com notas, nada bloqueante; nota baixa D-P6-4 aceita: o nome gravado na menção não fica preso ao nome real do membro, mantido "nome como escrito"; `docs/data-model/rules-tests.md` §14.3 corrigido, mapa vazio) e publicadas em `teams-fc3ac` em 2026-12-31 ("Deploy complete", sem mudança depois); typecheck 0 erros, npm test 3035 ok (186 suítes), test:rules 1169 ok (0 falhas; 37 de menções), lint 0 erros (3 avisos antigos); correções no passo: edição que muda só as menções agora é gravada (BR-MEN-008); menções mantidas quando o rascunho volta (sair da edição, cancelar imagem, texto devolvido); UI corrigiu `docs/design/phase-6/README.md:82` (a lista esconde só quem eu bloqueei; BR-MEN-002, Q-DM-20 = A); teste do dono no aparelho com o plano manual de 15 itens aprovado em 2026-12-31; PR em preparação. Sem mudança de regra de negócio. |
 
 **Perguntas desta rodada (para registro):**
 - **Q-MEN-1 — Texto da faixa.** A) "{grupo} · {autor} mencionou você: {texto}" (**recomendada**: diz por que avisou). B) A faixa de hoje, sem mudança.

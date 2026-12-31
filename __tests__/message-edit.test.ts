@@ -131,6 +131,48 @@ describe('decideEditSave', () => {
 describe('buildEditMessageUpdate', () => {
   const TS = { '.sv': 'timestamp' };
 
+  it('should rewrite the whole mentions map in a group edit (BR-MEN-008)', () => {
+    expect(
+      buildEditMessageUpdate({
+        chatId: 'G1',
+        messageId: 'm1',
+        text: '@Ana oi',
+        summaryUids: [],
+        serverTimestamp: TS,
+        mentions: { ana: 'Ana' },
+      }),
+    ).toEqual({
+      'messages/G1/m1/text': '@Ana oi',
+      'messages/G1/m1/editedAt': TS,
+      'messages/G1/m1/mentions': { ana: 'Ana' },
+    });
+  });
+
+  it('should remove the mentions when the edit leaves none', () => {
+    const changes = buildEditMessageUpdate({
+      chatId: 'G1',
+      messageId: 'm1',
+      text: 'oi',
+      summaryUids: [],
+      serverTimestamp: TS,
+      mentions: null,
+    });
+
+    expect(changes['messages/G1/m1/mentions']).toBeNull();
+  });
+
+  it('should not touch mentions in a 1:1 edit', () => {
+    const changes = buildEditMessageUpdate({
+      chatId: 'ana_me',
+      messageId: 'm1',
+      text: '@Ana',
+      summaryUids: [],
+      serverTimestamp: TS,
+    });
+
+    expect(changes).not.toHaveProperty('messages/ana_me/m1/mentions');
+  });
+
   it('should write only text and editedAt for an older message', () => {
     expect(
       buildEditMessageUpdate({
@@ -194,5 +236,21 @@ describe('editRefusalMessage', () => {
 describe('canEditMessage for a message deleted for everyone (STEP-MSG-03)', () => {
   it('should not allow editing it', () => {
     expect(canEditMessage({ ...MINE, deletedAt: NOW }, OPEN_CHAT)).toBe(false);
+  });
+});
+
+describe('decideEditSave com menções (BR-MEN-008)', () => {
+  const target = { messageId: 'm1', originalText: '@Ana oi', createdAt: NOW - MINUTE };
+
+  it('should save the same text when only the mentions changed', () => {
+    expect(
+      decideEditSave({ typed: ' @Ana oi ', target, serverNow: NOW, isConnected: true, mentionsChanged: true }),
+    ).toEqual({ kind: 'save', text: '@Ana oi' });
+  });
+
+  it('should keep "unchanged" for the same text and the same mentions', () => {
+    expect(
+      decideEditSave({ typed: '@Ana oi', target, serverNow: NOW, isConnected: true, mentionsChanged: false }),
+    ).toEqual({ kind: 'unchanged' });
   });
 });

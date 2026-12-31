@@ -3,6 +3,7 @@ import type { ActionSheetItem } from '../components/ui';
 import { copyToClipboard } from '../lib/clipboard';
 import { chooseDestructive, confirmDestructive } from '../lib/confirm';
 import { OFFLINE_MESSAGE } from '../lib/errors';
+import type { MessageMentions } from '../lib/mentions';
 import { canDeleteForAll, type DeletableMessage } from '../lib/message-delete';
 import {
   canEditMessage,
@@ -29,7 +30,11 @@ import { useSnackbar } from './useSnackbar';
 
 export type MenuTarget = MenuMessage &
   EditableMessage &
-  DeletableMessage & { id: string };
+  DeletableMessage & {
+    id: string;
+    /** Só texto de grupo: voltam ligadas ao editar (FR-MEN-004). */
+    mentions?: MessageMentions;
+  };
 
 /**
  * "Editar" (STEP-MSG-02) e "Apagar para todos" (STEP-MSG-03): sem esta opção,

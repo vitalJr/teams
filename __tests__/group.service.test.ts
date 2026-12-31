@@ -216,6 +216,68 @@ describe('writeGroupMessage', () => {
   });
 });
 
+describe('W12 com menções (STEP-MEN-01, BR-MEN-004)', () => {
+  const base = { groupId: 'G1', messageId: 'm1', myUid: 'ana', recipients: ['bia', 'dan'] };
+
+  it('should write the mentions map in the text message', () => {
+    const changes = buildGroupSendUpdate({
+      ...base,
+      text: '@Bia pode revisar?',
+      mentions: { bia: 'Bia' },
+    });
+
+    expect(changes['messages/G1/m1']).toEqual({
+      type: 'text',
+      senderUid: 'ana',
+      text: '@Bia pode revisar?',
+      mentions: { bia: 'Bia' },
+      createdAt: 'TS',
+    });
+  });
+
+  it('should not write mentions when there are none (old shape)', () => {
+    const changes = buildGroupSendUpdate({ ...base, text: 'Oi' });
+
+    expect(changes['messages/G1/m1']).not.toHaveProperty('mentions');
+  });
+
+  it('should keep the preview as the text as written, without highlight data', () => {
+    const changes = buildGroupSendUpdate({
+      ...base,
+      text: '@Bia pode revisar?',
+      mentions: { bia: 'Bia' },
+    });
+
+    expect(changes['conversations/dan/G1/lastMessage']).toBe('@Bia pode revisar?');
+  });
+
+  it('should drop the mention of a member who left when the retry rereads the members (§9)', async () => {
+    updateMock.mockRejectedValueOnce(denied());
+    getMock.mockResolvedValueOnce(
+      listSnapshot({ ana: MEMBERS.ana, dan: { role: 'member', joinedAt: 2 } }),
+    );
+
+    await writeGroupMessage(
+      { groupId: 'G1', messageId: 'm1', myUid: 'ana', text: '@Bia e @Dan', mentions: { bia: 'Bia', dan: 'Dan' } },
+      ['bia', 'dan'],
+    );
+
+    expect(updateMock.mock.calls[1][1]['messages/G1/m1'].mentions).toEqual({ dan: 'Dan' });
+  });
+
+  it('should send without the mentions field when no mentioned member is still active', async () => {
+    updateMock.mockRejectedValueOnce(denied());
+    getMock.mockResolvedValueOnce(listSnapshot({ ana: MEMBERS.ana }));
+
+    await writeGroupMessage(
+      { groupId: 'G1', messageId: 'm1', myUid: 'ana', text: '@Bia oi', mentions: { bia: 'Bia' } },
+      ['bia'],
+    );
+
+    expect(updateMock.mock.calls[1][1]['messages/G1/m1']).not.toHaveProperty('mentions');
+  });
+});
+
 describe('subscribeGroupMessages ("Leituras do grupo no app")', () => {
   it('should ask an active member for the last 50 from the window start', () => {
     subscribeGroupMessages('G1', { start: 100 }, jest.fn(), jest.fn());

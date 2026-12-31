@@ -14,6 +14,7 @@ import {
   deletedBubbleAccessibilityLabel,
 } from '../../lib/message-delete';
 import type { BubblePosition } from '../../lib/message-groups';
+import { MENTION_TO_ME_LABEL, type MentionPart } from '../../lib/mentions';
 import {
   menuAccessibilityActions,
   menuOptionFromAction,
@@ -59,6 +60,8 @@ type MessageBubbleProps = {
   isEdited?: boolean;
   /** Apagada para todos (W15): "Mensagem apagada", só com a hora (§30.3). */
   isDeleted?: boolean;
+  /** Só texto de grupo: o texto em trechos, com as menções destacadas (BR-MEN-005). */
+  mentionParts?: readonly MentionPart[];
 };
 
 /** Balão de mensagem com a hora; mensagens seguidas formam um grupo (D13). */
@@ -77,6 +80,7 @@ export function MessageBubble({
   leading,
   isEdited = false,
   isDeleted = false,
+  mentionParts,
 }: MessageBubbleProps) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
@@ -85,6 +89,8 @@ export function MessageBubble({
   const startsGroup = position === 'single' || position === 'first';
   const isFailed = status === 'failed';
   const spokenAuthor = isMine ? 'Você' : authorName;
+  const mentionsMe =
+    mentionParts?.some(part => part.kind === 'mentionSelf') ?? false;
   const accessibilityLabel = isDeleted
     ? deletedBubbleAccessibilityLabel(spokenAuthor, time)
     : bubbleAccessibilityLabel(
@@ -94,7 +100,12 @@ export function MessageBubble({
         status,
         failureReason,
         isEdited,
-      );
+      ) + (mentionsMe ? MENTION_TO_ME_LABEL : '');
+  const mentionStyle = {
+    mention: isMine ? styles.mentionMine : styles.mentionTheirs,
+    mentionSelf: styles.mentionSelf,
+    plain: undefined,
+  };
   const rowStyle = [
     styles.row,
     isMine ? styles.rowMine : styles.rowTheirs,
@@ -130,7 +141,13 @@ export function MessageBubble({
   ) : (
     <>
       <Text style={[styles.text, isMine ? styles.textMine : styles.textTheirs]}>
-        {text}
+        {mentionParts === undefined
+          ? text
+          : mentionParts.map(part => (
+              <Text key={part.start} style={mentionStyle[part.kind]}>
+                {part.text}
+              </Text>
+            ))}
       </Text>
       <BubbleMeta
         time={time}
@@ -217,6 +234,14 @@ const createStyles = (c: ColorTokens) =>
     text: { ...typography.body },
     textMine: { color: c.onBubbleMine },
     textTheirs: { color: c.onBubbleTheirs },
+    // Menções (design fase 6): peso 600 sempre; não é só cor.
+    mentionMine: { color: c.onBubbleMine, fontWeight: '600' },
+    mentionTheirs: { color: c.primary, fontWeight: '600' },
+    mentionSelf: {
+      color: c.onPrimaryContainer,
+      backgroundColor: c.primaryContainer,
+      fontWeight: '600',
+    },
     deletedLine: {
       flexDirection: 'row',
       alignItems: 'center',

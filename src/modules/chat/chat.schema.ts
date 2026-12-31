@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_MENTIONS, MENTION_NAME_MAX_LENGTH } from '../../lib/mentions';
 import type { WithId } from '../../lib/realtime';
 
 export const MESSAGE_MAX_LENGTH = 1000;
@@ -71,8 +72,24 @@ export const MessageSchema = z.object({
   event: z.string().optional().catch(undefined),
   targetUid: z.string().optional().catch(undefined),
   name: z.string().optional().catch(undefined),
+  /**
+   * Só texto de grupo (STEP-MEN-01, DM-16): uid → nome como foi escrito.
+   * Leitura tolerante: mensagens antigas não têm; valor inválido = sem menções.
+   */
+  mentions: z.record(z.string(), z.string()).optional().catch(undefined),
 });
 export type Message = WithId<z.infer<typeof MessageSchema>>;
+
+/**
+ * `mentions` a gravar (W12, W14 de grupo): 1 a 19 entradas, uid → nome de 1 a
+ * 60 caracteres (BR-MEN-004). As regras conferem membro ativo, autor e texto.
+ */
+export const MessageMentionsSchema = z
+  .record(z.string().min(1).max(128), z.string().min(1).max(MENTION_NAME_MAX_LENGTH))
+  .refine(mentions => {
+    const count = Object.keys(mentions).length;
+    return count >= 1 && count <= MAX_MENTIONS;
+  }, 'Menções inválidas.');
 
 /**
  * Mensagem minha criada no aparelho, aguardando a confirmação do servidor
