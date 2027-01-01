@@ -1653,3 +1653,25 @@ describe('toGroupConversations', () => {
     ).toBe('Grupo');
   });
 });
+
+describe('countUnreadConversations with a mention mark (STEP-MEN-02)', () => {
+  const mark = { lastMentionAt: 5, lastMentionBy: 'bia' };
+
+  it('should not count a read group only because it has a mention mark', () => {
+    const readWithMark = { unreadCount: 0, ...mark };
+
+    expect(countUnreadConversations([readWithMark])).toBe(0);
+  });
+
+  it('should not count a muted group with a mention (BR-MUT-004)', () => {
+    const mutedWithMark = { unreadCount: 3, mutedAt: 10, ...mark };
+
+    expect(countUnreadConversations([mutedWithMark])).toBe(0);
+  });
+
+  it('should count an unread group with a mark as one conversation', () => {
+    const unreadWithMark = { unreadCount: 3, ...mark };
+
+    expect(countUnreadConversations([unreadWithMark, { unreadCount: 1 }])).toBe(2);
+  });
+});

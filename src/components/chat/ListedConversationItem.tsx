@@ -74,6 +74,7 @@ function GroupConversationItem({
       updatedAt={conversation.updatedAt}
       unreadCount={conversation.unreadCount}
       typingText={typingText}
+      hasMention={conversation.hasMention === true}
       {...itemProps}
     />
   );

@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../../hooks/useTheme';
 import { iconSize, spacing } from '../theme';
 import { Badge } from '../ui';
+import { MentionMark } from './MentionMark';
 
 type ConversationRowMarksProps = {
   unreadCount: number;
@@ -11,20 +12,23 @@ type ConversationRowMarksProps = {
   isMuted: boolean;
   /** Alfinete depois do sino (FR-PIN-001, design fase 6 §6). */
   isPinned?: boolean;
+  /** Marca "@" logo antes do contador (BR-MEN-007, design fase 6). */
+  hasMention?: boolean;
 };
 
 /**
  * Marcas da 2ª linha da conversa, à direita, nesta ordem: sino de silenciada,
- * alfinete de fixada e contador.
+ * alfinete de fixada, "@" de menção e contador.
  * Decorativas: o estado vai no rótulo da linha.
  */
 export function ConversationRowMarks({
   unreadCount,
   isMuted,
   isPinned = false,
+  hasMention = false,
 }: ConversationRowMarksProps) {
   const { colors } = useTheme();
-  if (!isMuted && !isPinned && unreadCount <= 0) {
+  if (!isMuted && !isPinned && !hasMention && unreadCount <= 0) {
     return null;
   }
   return (
@@ -49,6 +53,7 @@ export function ConversationRowMarks({
           color={colors.onSurfaceVariant}
         />
       )}
+      {hasMention && <MentionMark />}
       <Badge count={unreadCount} tone={isMuted ? 'muted' : 'default'} />
     </View>
   );

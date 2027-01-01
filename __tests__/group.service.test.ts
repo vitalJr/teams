@@ -497,3 +497,50 @@ describe('readMyActiveGroupIds (W2, BR-PRF-006)', () => {
     await expect(readMyActiveGroupIds('ana')).resolves.toEqual([]);
   });
 });
+
+describe('W12 com marca de menção (STEP-MEN-02, BR-MEN-007)', () => {
+  const base = { groupId: 'G1', messageId: 'm1', myUid: 'ana', recipients: ['bia', 'dan'] };
+
+  it('should mark only the summary of the mentioned recipient, with my uid', () => {
+    const changes = buildGroupSendUpdate({
+      ...base,
+      text: '@Bia pode revisar?',
+      mentions: { bia: 'Bia' },
+    });
+
+    expect(changes['conversations/bia/G1/lastMentionAt']).toBe('TS');
+    expect(changes['conversations/bia/G1/lastMentionBy']).toBe('ana');
+    expect(changes).not.toHaveProperty('conversations/dan/G1/lastMentionAt');
+    expect(changes).not.toHaveProperty('conversations/dan/G1/lastMentionBy');
+  });
+
+  it('should mark each mentioned recipient once, never my own summary', () => {
+    const changes = buildGroupSendUpdate({
+      ...base,
+      text: '@Bia e @Dan',
+      mentions: { bia: 'Bia', dan: 'Dan' },
+    });
+    const markPaths = Object.keys(changes).filter(path => path.endsWith('/lastMentionBy'));
+
+    expect(markPaths.sort()).toEqual([
+      'conversations/bia/G1/lastMentionBy',
+      'conversations/dan/G1/lastMentionBy',
+    ]);
+  });
+
+  it('should not write a mark for a mention of someone who is not a recipient', () => {
+    const changes = buildGroupSendUpdate({
+      ...base,
+      text: '@Caio oi',
+      mentions: { caio: 'Caio' },
+    });
+
+    expect(Object.keys(changes).some(path => path.includes('lastMention'))).toBe(false);
+  });
+
+  it('should not write a mark on a message without mentions', () => {
+    const changes = buildGroupSendUpdate({ ...base, text: 'Oi' });
+
+    expect(Object.keys(changes).some(path => path.includes('lastMention'))).toBe(false);
+  });
+});

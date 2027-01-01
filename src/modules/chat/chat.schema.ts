@@ -130,6 +130,12 @@ export const ConversationSchema = z.object({
   mutedAt: z.number().optional().catch(undefined),
   /** Horário do servidor ao fixar (W51); fixada se existe e não arquivada (BR-PIN-002). Inválido = ausente. */
   pinnedAt: z.number().optional().catch(undefined),
+  /**
+   * Marca "@" (STEP-MEN-02, BR-MEN-007): horário e autor da última mensagem
+   * nova que me mencionou; apagada ao abrir o grupo (W17). Inválido = ausente.
+   */
+  lastMentionAt: z.number().optional().catch(undefined),
+  lastMentionBy: z.string().optional().catch(undefined),
   /** Horário do servidor ao apagar a conversa (W19); só mensagens depois dele (BR-MSG-005). */
   clearedAt: z.number().optional(),
 });

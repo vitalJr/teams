@@ -29,7 +29,15 @@ describe('buildClearConversationUpdate (W19)', () => {
       'conversations/me/G1/unreadCount': 0,
       'conversations/me/G1/archivedAt': null,
       'conversations/me/G1/pinnedAt': null,
+      'conversations/me/G1/lastMentionAt': null,
+      'conversations/me/G1/lastMentionBy': null,
     });
+  });
+
+  it('should not touch the mention mark in a 1:1 (mentions are only in groups)', () => {
+    expect(buildClearConversationUpdate('me', 'ana_me', 'TS')).not.toHaveProperty(
+      ['conversations/me/ana_me/lastMentionAt'],
+    );
   });
 
   it('should keep the conversation muted (BR-MUT-005, Q-MUT-5 = A)', () => {

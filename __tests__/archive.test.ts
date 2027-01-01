@@ -196,3 +196,14 @@ describe('createPendingArchive', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 });
+
+describe('archivedRowSummary with a mention mark (STEP-MEN-02)', () => {
+  it('should count only unread archived conversations, not the mark', () => {
+    const readWithMark = { unreadCount: 0, lastMentionAt: 5, lastMentionBy: 'bia' };
+    const unreadWithMark = { unreadCount: 2, lastMentionAt: 5, lastMentionBy: 'bia' };
+
+    expect(archivedRowSummary([readWithMark, unreadWithMark])).toEqual({
+      unreadConversations: 1,
+    });
+  });
+});

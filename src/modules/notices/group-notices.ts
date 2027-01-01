@@ -14,6 +14,8 @@ export type GroupMessageNotice = {
   authorName: string;
   messageType: string;
   text: string;
+  /** A mensagem me menciona: título "… mencionou você" (BR-MEN-006). */
+  isMentionToMe?: boolean;
 };
 
 /** Sistema sobre mim, feita por outra pessoa: "{ator} adicionou você." / "{ator} criou o grupo.". */
@@ -70,6 +72,7 @@ export async function resolveGroupNotice(
       authorName: await readers.nameOf(event.groupId, event.senderUid),
       messageType: event.messageType,
       text: event.text,
+      isMentionToMe: event.isMentionToMe,
     };
   }
   const message = await readers.readMessage(event.groupId, event.messageId);

@@ -141,6 +141,8 @@ describe('buildMarkAsReadUpdate (W17)', () => {
       }),
     ).toEqual({
       'conversations/me/G1/unreadCount': 0,
+      'conversations/me/G1/lastMentionAt': null,
+      'conversations/me/G1/lastMentionBy': null,
       'chatReads/G1/me': { lastReadAt: 'TS' },
     });
   });
@@ -153,7 +155,26 @@ describe('buildMarkAsReadUpdate (W17)', () => {
         withReadReceipt: false,
         serverTimestamp: 'TS',
       }),
-    ).toEqual({ 'conversations/me/G1/unreadCount': 0 });
+    ).toEqual({
+      'conversations/me/G1/unreadCount': 0,
+      // Abrir o grupo tira a marca "@" também somente leitura (BR-MEN-007).
+      'conversations/me/G1/lastMentionAt': null,
+      'conversations/me/G1/lastMentionBy': null,
+    });
+  });
+
+  it('should not touch the mention mark in a 1:1', () => {
+    expect(
+      buildMarkAsReadUpdate({
+        uid: 'me',
+        chatId: 'ana_me',
+        withReadReceipt: true,
+        serverTimestamp: 'TS',
+      }),
+    ).toEqual({
+      'conversations/me/ana_me/unreadCount': 0,
+      'chatReads/ana_me/me': { lastReadAt: 'TS' },
+    });
   });
 });
 

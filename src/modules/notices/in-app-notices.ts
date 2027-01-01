@@ -52,10 +52,12 @@ export function shouldShowNotice(
     return false;
   }
   if (event.kind === 'groupSummary') {
-    // No grupo o autor não precisa ser contato; quem eu bloqueei não avisa.
+    // No grupo o autor não precisa ser contato; quem eu bloqueei não avisa,
+    // nem com menção (BR-MEN-002). A menção a mim fura o silêncio, não o
+    // arquivar (BR-MEN-006, BR-MUT-006).
     return (
       !event.isArchived &&
-      !event.isMuted &&
+      (!event.isMuted || event.isMentionToMe) &&
       event.senderUid !== context.myUid &&
       context.blockedIds?.has(event.senderUid) !== true &&
       context.openGroupId !== event.groupId
@@ -117,13 +119,23 @@ export type NoticeTarget =
   | { kind: 'post'; authorUid: string; postId: string };
 
 export type NoticeLeading =
-  | { kind: 'avatar'; name: string; uid: string; photo?: string }
+  | {
+      kind: 'avatar';
+      name: string;
+      uid: string;
+      photo?: string;
+      /** Selo "@" no canto do avatar: aviso de menção (design fase 6). */
+      seal?: 'mention';
+    }
   | { kind: 'icon'; icon: 'person-add-outline' | 'people-outline' };
 
 /** Conteúdo do aviso (screens.md §19, tabela "Textos e destinos"). */
 export type NoticeContent = {
   leading: NoticeLeading;
+  /** Encolhe e corta com "…" primeiro. */
   title: string;
+  /** Fim do título que fica sempre inteiro (" · {autor} mencionou você"). */
+  titleFixed?: string;
   text: string;
   textIcon?: MessagePreview['icon'];
   announcement: string;
@@ -209,6 +221,24 @@ export function noticeContentFor(event: DisplayableNotice): NoticeContent {
         type: event.messageType,
         text: truncatePreview(event.text, NOTICE_PREVIEW_MAX_LENGTH),
       });
+      if (event.isMentionToMe === true) {
+        // "{grupo} · {autor} mencionou você: {texto}" (BR-MEN-006, Q-MEN-1 = A).
+        return {
+          leading: {
+            kind: 'avatar',
+            name: event.groupName,
+            uid: event.groupId,
+            seal: 'mention',
+          },
+          title: event.groupName,
+          titleFixed: ` · ${event.authorName} mencionou você`,
+          text: preview.text,
+          textIcon: preview.icon,
+          announcement: `${event.authorName} mencionou você no grupo ${event.groupName}: ${preview.spokenText}`,
+          hint: CHAT_HINT,
+          target: groupTarget(event),
+        };
+      }
       return {
         leading: { kind: 'avatar', name: event.groupName, uid: event.groupId },
         title: `${event.groupName} · ${event.authorName}`,
